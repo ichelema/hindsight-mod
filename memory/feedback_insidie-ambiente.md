@@ -14,6 +14,9 @@ metadata:
 - Python: `/e/msys64/home/Sphynx/.local/share/mise/shims/python`, con `PYTHONUTF8=1`.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
 - Tipi OpenAPI: `bunx openapi-typescript@7 … --default-non-nullable false` (vedi `api/endpoints.md`).
-- Linear: `E:\AI\Claude\Trinity\skills\linear\scripts\linear.py` (team `ICH`, progetto
-  `Trinity`); workflow di creazione in `commands/workflow/0_create-issue.md`. I documenti
-  Linear si collegano a una issue con `documentCreate` + `issueId`.
+- Linear: usa la skill `trinity:linear` (`/trinity:linear`), caricata in ogni progetto dal plugin
+  Trinity: `SKILL.md` + `references/` (auth, query comuni, mutazioni, workflow git/PR). Script
+  `E:\AI\Claude\Trinity\skills\linear\scripts\linear.py` (team `ICH`, progetto `Trinity`).
+  Ciclo di una issue nei command `commands/workflow/0_create-issue.md`, `2_work-issue.md`,
+  `4_review-fix-loop.md`. I documenti Linear si collegano a una issue con `documentCreate` +
+  `issueId`. Issue e spec Linear in inglese.

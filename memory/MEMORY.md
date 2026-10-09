@@ -11,4 +11,4 @@ puntatori), `feedback_` (insidie e regole di lavoro). Fatto che cambia → aggio
 - [Benchmark ICH-170](reference_benchmark-ich170.md) — Haiku low + addendum 72,2% vs Luna 54,9% su 117 finestre; lezioni; strumenti temporanei in `~/.claude/tmp/haiku-bench`
 - [API delle mod verificate](reference_api-mod-verificate.md) — `$.model.complete` senza schema JSON, `$.fs` senza delete e non atomico, `$.env.set` da verificare sugli hook, reload senza riavvio (`/reload-plugins`, `--plugin-dir`)
 - [Architettura Python attuale](project_architettura-python-attuale.md) — flusso retain/drain, 184 eventi di produzione, soglia Jev 0.47, file chiave
-- [Insidie dell'ambiente](feedback_insidie-ambiente.md) — Blast Radius su `rm -f`, D:/E: stesso disco, python mise + `PYTHONUTF8=1`, `bunx tsc`, Linear
+- [Insidie dell'ambiente](feedback_insidie-ambiente.md) — Blast Radius su `rm -f`, D:/E: stesso disco, python mise + `PYTHONUTF8=1`, `bunx tsc`, Linear via skill `trinity:linear`
