@@ -253,7 +253,7 @@ mods/trinity-memory/
   hooks/hooks.json                # "modules": ["./register.ts"]
   hooks/register.ts               # unico punto che conosce $ e i flag
   hooks/bridge.ts                 # helper puri del bridge (ICH-171 §4)
-  hooks/handlers/<evento>.ts      # un file per evento classico (da M4)
+  hooks/handlers/<script>.ts      # un file per script hook, stesso nome (es. hindsight-recall.ts; da M4)
   src/core/                       # moduli di dominio, gemelli dei .py
   src/hindsight/                  # client tipizzato + copia del .d.ts
   src/ports/                      # interfacce, adapter su $, fake
@@ -295,8 +295,8 @@ Memorie esistenti (8): `project_obiettivo-mod-unica`, `project_stato-e-roadmap`,
 
 Memorie da aggiungere con il piano:
 
-- [ ] `feedback_regole-porting.md`: le sette regole dei Principi, più i divieti: niente import di `claude-code` in `src/core`, niente `any` nei tipi Hindsight, niente modifiche a fixture registrate né ai file in `api/`, niente `$.process.run` verso il Python (G1).
-- [ ] `reference_comandi.md`: task mise di test e benchmark, comando `unittest` del Python, mappa `.py`/`.sh` → `.ts`.
+- [x] `feedback_regole-porting.md`: le sette regole dei Principi, più i divieti: niente import di `claude-code` in `src/core`, niente `any` nei tipi Hindsight, niente modifiche a fixture registrate né ai file in `api/`, niente `$.process.run` verso il Python (G1).
+- [x] `reference_comandi.md`: task mise di test e benchmark, comando `unittest` del Python, mappa `.py`/`.sh` → `.ts`.
 - [ ] `reference_grafo-moduli.md`: la tabella dei livelli di dipendenza di questo piano, aggiornata da `docs/inventory.md`.
 - [ ] Una memoria per ogni ADR (`project_adr-001-context-injection`, `project_adr-002-worker-drain`, `project_adr-003-config`): decisione in due righe e link a `docs/adr/`.
 

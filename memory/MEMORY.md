@@ -12,3 +12,5 @@ puntatori), `feedback_` (insidie e regole di lavoro). Fatto che cambia → aggio
 - [API delle mod verificate](reference_api-mod-verificate.md) — `$.model.complete` senza schema JSON, `$.fs` senza delete e non atomico, `$.env.set` da verificare sugli hook, reload senza riavvio (`/reload-plugins`, `--plugin-dir`)
 - [Architettura Python attuale](project_architettura-python-attuale.md) — flusso retain/drain, 184 eventi di produzione, soglia Jev 0.47, file chiave
 - [Insidie dell'ambiente](feedback_insidie-ambiente.md) — Blast Radius su `rm -f`, D:/E: stesso disco, python mise + `PYTHONUTF8=1`, `bunx tsc`, Linear via skill `trinity:linear`
+- [Regole del porting](feedback_regole-porting.md) — 7 regole (mappa 1:1, parità HTTP, core puro, Python intatto, una issue per modulo, tipi generati, G1) e divieti: niente `claude-code` in `src/core`, niente `any`, fixture e `api/` intoccabili, niente `$.process.run` verso il Python
+- [Comandi e mappa dei file](reference_comandi.md) — unittest Python da `hooks/hindsight` (254 test, un e2e instabile), task mise esistenti e da creare (`test-mod*` in M4.1), benchmark, mappa `.py`/`.sh` → `.ts`
