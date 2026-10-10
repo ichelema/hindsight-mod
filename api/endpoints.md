@@ -7,8 +7,6 @@
 | `openapi-0.10.3.local.json` | Contratto OpenAPI 3.1 del server **installato** (0.10.3 dal 2026-10-09), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
 | `hindsight-api-0.10.3.d.ts` | Tipi TypeScript generati da `openapi-0.10.3.local.json`, per la mod (`$.http.fetch`). **Usare questi.** |
 | `openapi-0.10.3.json` | Contratto 0.10.3 scaricato dal sito di Hindsight (copia di `C:\Download\openapi.json`). |
-| `openapi-0.10.2.json`, `hindsight-api-0.10.2.d.ts` | Versione precedente del server, tenuta come storico. |
-| `gen.log` | Log della prima generazione dei tipi; si può cancellare. |
 
 ### Differenze fra le versioni
 
