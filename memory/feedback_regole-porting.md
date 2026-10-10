@@ -24,8 +24,8 @@ Valgono in ogni sessione della migrazione. Fonte: piano di migrazione (§Princip
    reversibile evento per evento: un commit con flag `off` e l'hook Python di nuovo in `hooks.json`.
 5. **Una issue = una sessione = un branch.** Più di un modulo o più di ~400 righe Python: spezzare
    prima di iniziare. `hindsight_retain_gate.py` (916 righe) e il worker (2031) si spezzano per funzione.
-6. **Tipi Hindsight generati, mai scritti a mano.** Fonte `api/openapi-0.10.3.local.json`; si
-   rigenerano solo col comando di `api/endpoints.md`, sempre con `--default-non-nullable false`.
+6. **Tipi Hindsight generati, mai scritti a mano.** Fonte `doc/api/openapi-0.10.3.local.json`; si
+   rigenerano solo col comando di `doc/api/endpoints.md`, sempre con `--default-non-nullable false`.
    Il `.d.ts` si **copia** in `src/hindsight/`. Un cambio di versione del server è una issue a sé.
 7. **G1: niente logica nuova appoggiata al Python.** Esempio: al «Sì» del consenso la POST la fa la
    mod in TS (D3 di `spec/retain/us-01-domanda-consenso.md`).
@@ -34,7 +34,7 @@ Valgono in ogni sessione della migrazione. Fonte: piano di migrazione (§Princip
 
 - import di `claude-code` in `src/core`;
 - `any` nei tipi Hindsight;
-- modifiche alle fixture registrate (`fixtures/golden/`) e ai file in `api/`;
+- modifiche alle fixture registrate (`fixtures/golden/`) e ai file in `doc/api/`;
 - `$.process.run` (o flag del worker) verso il Python.
 
 **Perché:** il Python è l'oracolo e il golden test è la prova di parità: un refactoring, un fix,

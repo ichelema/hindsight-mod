@@ -22,7 +22,7 @@ Tre cartelle con ruoli distinti. Nessuna duplica le altre.
 
 | Cartella | Ruolo | Contenuto |
 | --- | --- | --- |
-| `C:\Download\hindsight-mod\` (questo repo git, branch `master`) | **Progettazione e conoscenza** | `spec/` (macro spec, user story, ICH-171), `api/` (contratto OpenAPI + tipi, fonte di verità), `memory/` (base di conoscenza indicizzata), `docs/inventory.md`, `docs/adr/`, questo piano |
+| `C:\Download\hindsight-mod\` (questo repo git, branch `master`) | **Progettazione e conoscenza** | `spec/` (macro spec, user story, ICH-171), `doc/api/` (contratto OpenAPI + tipi, fonte di verità), `memory/` (base di conoscenza indicizzata), `docs/inventory.md`, `docs/adr/`, questo piano |
 | `E:\AI\Claude\Trinity\hooks\hindsight\` | **Sistema Python in produzione** (da sostituire) | 6 hook `.sh` + worker, `lib/` (8 moduli), `ops/`, `tools/`, `benchmark/`, 5 file `test_*.py` (254 test), `README.md` (mappa autorevole) |
 | `E:\AI\Claude\Trinity\mods\trinity-memory\` (G2, da creare in M1) | **Codice della mod** | `.claude-plugin/plugin.json`, `hooks/register.ts`, `src/`, `tests/`, `fixtures/golden/`, `PORTING.md`. Caricata da `~/.claude/mods/trinity-memory` tramite junction (`mklink /J`) o `ln -sfn`; task mise `install-memory-mod` |
 
@@ -115,7 +115,7 @@ Sette regole valgono per ogni sessione. Vivono nella memoria `memory/feedback_re
 3. **Core puro, `$` solo ai bordi.** La logica di dominio riceve porte iniettate (`HttpPort`, `StorePort`, `ClockPort`, `EnvPort`, `FsPort`, `ModelPort`). Solo `hooks/register.ts` e gli adapter conoscono `$`. Compatibile con ICH-171 §4 (`hooks/bridge.ts` = helper puri); l'aggiunta di `src/core` e `src/ports` alla struttura di §4 va annotata nella spec ICH-171 quando parte M4.
 4. **Python sempre funzionante fino al cutover.** Nessun commit rompe gli hook Python; il cutover è reversibile evento per evento.
 5. **Una issue, una sessione, un branch.** Se una issue richiede più di un modulo o più di ~400 righe Python, va spezzata prima di iniziare. `hindsight_retain_gate.py` (916 righe) e il worker (2031) si spezzano per funzione.
-6. **Tipi Hindsight generati, non scritti a mano.** Fonte di verità: `api/openapi-0.10.3.local.json` (dal server installato). Si rigenerano solo con il comando di `api/endpoints.md`, sempre con `--default-non-nullable false`. Il file `.d.ts` viene **copiato** in `mods/trinity-memory/src/hindsight/` (il codice sta in Trinity, il contratto qui); un cambio di versione del server è una issue a sé.
+6. **Tipi Hindsight generati, non scritti a mano.** Fonte di verità: `doc/api/openapi-0.10.3.local.json` (dal server installato). Si rigenerano solo con il comando di `doc/api/endpoints.md`, sempre con `--default-non-nullable false`. Il file `.d.ts` viene **copiato** in `mods/trinity-memory/src/hindsight/` (il codice sta in Trinity, il contratto qui); un cambio di versione del server è una issue a sé.
 7. **G1: niente nuova logica appoggiata al Python.** Nessuna funzione nuova della mod chiama il worker Python con `$.process.run` o flag. Esempio: al «Sì» del consenso la mod fa la POST in TS (D3 di `us-01`).
 
 ## Mappatura Python → mod
@@ -141,9 +141,9 @@ Ogni hook Python diventa un handler `on('classic.<Event>', …)` che riceve lo s
 - `$.fs.write` non è atomico: nel bridge ICH-171 il Python fa polling di `<id>.resp.json` ogni 50 ms e può leggere un file a metà. **Mitigazione da aggiungere a ICH-171:** il Python ritenta se il JSON non si parsa.
 - Reload: `claude --plugin-dir <dir>` ricarica il modulo hook al salvataggio e `/reload-plugins` ricarica le mod installate. Non serve riavviare Claude Code a ogni modifica (corregge la memoria `reference_api-mod-verificate`).
 
-**Perimetro.** Si porta il percorso automatico di `api/endpoints.md`: 6 endpoint, 7 chiamanti. `ops/` e `tools/` restano in Python; il loro destino è il punto aperto "ops-tools" di 00-macro §7 (script Bun o comandi della mod).
+**Perimetro.** Si porta il percorso automatico di `doc/api/endpoints.md`: 6 endpoint, 7 chiamanti. `ops/` e `tools/` restano in Python; il loro destino è il punto aperto "ops-tools" di 00-macro §7 (script Bun o comandi della mod).
 
-**API esterne (da `api/endpoints.md` e dal codice):**
+**API esterne (da `doc/api/endpoints.md` e dal codice):**
 
 | Servizio | Dove oggi | Nella mod |
 | --- | --- | --- |
@@ -295,7 +295,7 @@ Memorie esistenti (8): `project_obiettivo-mod-unica`, `project_stato-e-roadmap`,
 
 Memorie da aggiungere con il piano:
 
-- [x] `feedback_regole-porting.md`: le sette regole dei Principi, più i divieti: niente import di `claude-code` in `src/core`, niente `any` nei tipi Hindsight, niente modifiche a fixture registrate né ai file in `api/`, niente `$.process.run` verso il Python (G1).
+- [x] `feedback_regole-porting.md`: le sette regole dei Principi, più i divieti: niente import di `claude-code` in `src/core`, niente `any` nei tipi Hindsight, niente modifiche a fixture registrate né ai file in `doc/api/`, niente `$.process.run` verso il Python (G1).
 - [x] `reference_comandi.md`: task mise di test e benchmark, comando `unittest` del Python, mappa `.py`/`.sh` → `.ts`.
 - [ ] `reference_grafo-moduli.md`: la tabella dei livelli di dipendenza di questo piano, aggiornata da `docs/inventory.md`.
 - [ ] Una memoria per ogni ADR (`project_adr-001-context-injection`, `project_adr-002-worker-drain`, `project_adr-003-config`): decisione in due righe e link a `docs/adr/`.
@@ -392,4 +392,4 @@ Il rollback di un evento è un solo commit: flag `off` e hook Python di nuovo in
 | Sessioni Claude troppo lunghe | Compattazione, porting parziali | Una issue = un modulo; handoff obbligatorio |
 | `$.store` oltre 4 MiB | Errori di scrittura | Solo stato minimo nello store |
 
-**Fonti verificate:** [Riferimento mod](https://code.claude.com/docs/en/plugins/mods/reference), [Eventi](https://code.claude.com/docs/en/plugins/mods/events), [Test](https://code.claude.com/docs/en/plugins/mods/test), tipi installati `index.d.ts`, `api/openapi-0.10.3.local.json`, `hooks/hooks.json` e `hooks/hindsight/` in Trinity, `spec/00-macro.md`, `spec/spec.md`, `spec/retain/us-01-domanda-consenso.md`.
+**Fonti verificate:** [Riferimento mod](https://code.claude.com/docs/en/plugins/mods/reference), [Eventi](https://code.claude.com/docs/en/plugins/mods/events), [Test](https://code.claude.com/docs/en/plugins/mods/test), tipi installati `index.d.ts`, `doc/api/openapi-0.10.3.local.json`, `hooks/hooks.json` e `hooks/hindsight/` in Trinity, `spec/00-macro.md`, `spec/spec.md`, `spec/retain/us-01-domanda-consenso.md`.

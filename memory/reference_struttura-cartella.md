@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di C:/Download/hindsight-mod (spec, api, doc, CLAUDE_FABLE.md)
+description: cosa contiene ogni file e cartella di C:/Download/hindsight-mod (spec, doc, doc/api, CLAUDE_FABLE.md)
 metadata:
   type: reference
 ---
@@ -18,5 +18,5 @@ metadata:
 | `spec/<area>/us-NN-<slug>.md` | **user story** (micro spec) per area: `fondamenta`, `retain`, `recall`, `diagnostica`, `server`, `ops-tools`, `ritiro-python`. In italiano. |
 | `spec/retain/us-01-domanda-consenso.md` | user story del **consenso del retain** (domanda Sì/No fuori contesto). Decisioni D1-D3 (D3 promossa a G1). |
 | `spec/spec.md` | spec di **ICH-171** = milestone M1 (retain gate su Haiku via bridge). Copia identica del documento Linear. In inglese. |
-| `api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-0.10.3.d.ts`), mappa degli endpoint usati. Vedi `api/endpoints.md`. |
 | `doc/` | documentazione esterna (PDF sull'architettura dei function hooks). |
+| `doc/api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-0.10.3.d.ts`), mappa degli endpoint usati. Vedi `doc/api/endpoints.md`. |
