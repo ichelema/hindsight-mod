@@ -644,7 +644,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 
 ## Allegato C — Infrastruttura, backup, lavoro precedente
 
-- **VPS `infomaniak`:** Hindsight 1.0.0 (verificato sul PC Windows il 2026-10-14, sulla VPS no), `systemd --user` (`hindsight.service`, `hindsight-cp.service`, `hindsight-backup.timer`); DB Postgres embedded in `~/.pg0` su **btrfs** (`/dev/sda3` su `/`, `df -T`); nessun `zfs`/`zpool` nel PATH dell'utente. Backup: `pg_dump` giornaliero in `~/backups/hindsight` (file `hindsight-<timestamp>.dump` + `LATEST` + `.meta.json`, ultimi 5), ripristino con `mise run db-restore`; snapshot dell'intera VPS fatti a mano dalla console Infomaniak.
+- **VPS `infomaniak`:** Hindsight 1.0.0 (`hindsight-api-slim` 1.0.0 e `info.version` di `/openapi.json`, verificati sulla VPS il 2026-10-16), `systemd --user` (`hindsight.service`, `hindsight-cp.service`, `hindsight-backup.timer`); DB Postgres embedded in `~/.pg0` su **btrfs** (`/dev/sda3` su `/`, `df -T`); nessun `zfs`/`zpool` nel PATH dell'utente. Backup: `pg_dump` giornaliero in `~/backups/hindsight` (file `hindsight-<timestamp>.dump` + `LATEST` + `.meta.json`, ultimi 5), ripristino con `mise run db-restore`; snapshot dell'intera VPS fatti a mano dalla console Infomaniak.
 - **Server locale Arch Linux:** ZFS, copia completa di tutto ciò che riguarda Trinity. Posto giusto per le prove di restore (dal file `.dump`, non da una copia a caldo di `~/.pg0`) e per un'eventuale istanza di test con dati reali, con snapshot/rollback ZFS tra un giro e l'altro.
 - **Client:** tunnel SSH aperto da `hindsight-ensure-up.sh` (`HINDSIGHT_SSH_TUNNEL=hindsight-vps`), porte `127.0.0.1:8888` (API + MCP) e `localhost:9999` (Control Plane); nessun fallback locale.
 - **Linear prima delle modifiche:** progetto «Hindsight-mod» in backlog, senza milestone; ICH-145, 165, 172, 174 in Backlog; ICH-171 in Todo; ICH-173 Done. Stati del team ICH: Maybe, Backlog, Todo, In Progress, In Review, Done, Duplicate, Canceled.
@@ -656,7 +656,6 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 ## Allegato D — Cosa non è verificato
 
 - Suite di test Python non eseguita (solo contata); `claude plugin test` non eseguito su nessuna mod; `claude plugin validate` eseguito solo su Trinity.
-- Versione di Hindsight sulla VPS.
 - Timeout di 30 s di `$.http.fetch`, hot reload e campo `multiple` di `userConfig`: letti dalle stringhe del binario, non da API documentata.
 - Comportamento di `$.store` con più sessioni, sopravvivenza delle chiamate a Esc, convivenza in `AbovePrompt`: oggetto di ICH-191.
 - Le skill di Matt Pocock riportate in Trinity non sono ancora state provate in una sessione nuova (servono riavvio e ICH-189).
@@ -665,7 +664,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 
 ## Allegato E — Fatti sull'API di Hindsight dal piano rev. 2
 
-Verificati sul contratto 0.10.3 (`doc/api/openapi-0.10.3.local.json`); da riverificare sulla 1.0.0 in ICH-187. Elenco degli endpoint e dei chiamanti: `doc/api/endpoints.md`.
+Ricontrollati sul contratto 1.0.0 (`doc/api/openapi-1.0.0.local.json`, ICH-187), identico allo 0.10.3 a parte il numero di versione. Gli schemi confermano `limit` assente, `type` nei risultati, i campi di `RetainRequest` e i parametri del clone; l'idempotenza con lo stesso `operation_id` è un comportamento del server, da provare dal vivo. Elenco degli endpoint e dei chiamanti: `doc/api/endpoints.md`.
 
 - URL = `bank.api_base` + `/banks/<nome percent-encodato>` + endpoint; nessuna autenticazione sul server.
 - `POST /memories/recall` ignora `limit`: con i tipi generati, `limit` è un errore di compilazione.

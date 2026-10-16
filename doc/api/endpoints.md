@@ -4,19 +4,17 @@
 
 | File | Contenuto |
 |---|---|
-| `openapi-0.10.3.local.json` | Contratto OpenAPI 3.1 del server **installato** (0.10.3 dal 2026-10-09), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
-| `hindsight-api-0.10.3.d.ts` | Tipi TypeScript generati da `openapi-0.10.3.local.json`, per la mod (`$.http.fetch`). **Usare questi.** |
-| `openapi-0.10.3.json` | Contratto 0.10.3 scaricato dal sito di Hindsight (copia di `C:\Download\openapi.json`). |
+| `openapi-1.0.0.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.0.0, verificato il 2026-10-16), scaricato via tunnel da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
+| `hindsight-api-1.0.0.d.ts` | Tipi TypeScript generati da `openapi-1.0.0.local.json`, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
 
 ### Differenze fra le versioni
 
-- **0.10.2 → 0.10.3 (server locale):** stessi 77 endpoint e 195 schemi. Cambia solo il testo
-  della descrizione di due campi: `MemoryItem.document_id` (body del retain) e
-  `MinScores.reranker`. I tipi sono equivalenti.
-- **0.10.3 sito ↔ 0.10.3 locale:** differiscono solo `Body_file_retain`,
-  `Body_import_bank_transfer`, `Body_import_documents`: i file in upload sono descritti come
-  `format: binary` (sito) o `contentMediaType` (server). Stesso significato; vale il file del
-  server.
+- **0.10.3 → 1.0.0 (2026-10-16, ICH-187):** contratto identico a parte `info.version`: stessi 77
+  percorsi (99 operazioni) e 195 schemi, nessuna differenza nemmeno nelle descrizioni. I tipi
+  generati sono identici riga per riga. Gli endpoint usati dagli hook (sotto) non cambiano.
+  I file 0.10.3, compresa la copia presa dal sito di Hindsight, restano nella storia git.
+- **0.10.2 → 0.10.3:** stessi 77 percorsi e 195 schemi. Cambia solo il testo della descrizione di
+  due campi: `MemoryItem.document_id` (body del retain) e `MinScores.reranker`.
 
 ## Come rigenerare i tipi
 
@@ -32,7 +30,7 @@ bunx openapi-typescript@7 openapi-<versione>.local.json --default-non-nullable f
 Uso nella mod:
 
 ```ts
-import type { paths, components } from './hindsight-api-0.10.3'
+import type { paths, components } from './hindsight-api-1.0.0'
 type RecallBody = paths['/v1/default/banks/{bank_id}/memories/recall']['post']['requestBody']['content']['application/json']
 type RetainBody = paths['/v1/default/banks/{bank_id}/memories']['post']['requestBody']['content']['application/json']
 ```
@@ -44,8 +42,10 @@ Verificato con `tsc --strict`: body validi compilano; un campo inesistente (`lim
 
 URL: `bank.api_base` di `hindsight.config.json` (`http://127.0.0.1:8888/v1/default`) +
 `/banks/<nome>` da `bank_url()` (`hooks/hindsight/lib/hindsight_config.py`, nome
-percent-encodato) + endpoint. Nessuna autenticazione (server locale). Client: `urllib.request`,
-una richiesta costruita a mano in ogni file, nessun modulo client condiviso.
+percent-encodato) + endpoint. Il server gira solo sulla VPS e si raggiunge via tunnel SSH su
+`127.0.0.1:8888`. Nessuna autenticazione: il contratto prevede un parametro `authorization`
+facoltativo, ma il server non lo richiede. Client: `urllib.request`, una richiesta costruita a mano
+in ogni file, nessun modulo client condiviso.
 
 ### Percorso automatico (hook) — da portare nella mod
 
@@ -64,18 +64,17 @@ una richiesta costruita a mano in ogni file, nessun modulo client condiviso.
 | Endpoint | Chiamante |
 |---|---|
 | `/banks`, `/documents`, `/documents/{id}` (GET, DELETE), `/memories` (POST) | `ops/hindsight-promote.py` |
-| `/operations`, `/banks` | `ops/hindsight-drain-retain.py` |
 | `/mental-models` (GET, POST, `/refresh`) | `ops/hindsight-mental-models.sh` |
 | `/reflect` | `ops/hindsight-reflect.sh` |
-| PUT del bank (mission) | `ops/hindsight-set-mission.sh` |
+| PATCH `/config` del bank (mission) | `ops/hindsight-set-mission.sh` |
 | `/documents`, `/memories` | `tools/hindsight_export.py`, `tools/hindsight_import.py` |
-| `/health`, `/memories/recall`, `/mental-models` | `tools/hindsight-check.sh` (curl) |
+| `/health`, `/banks`, `/tags`, `/memories/recall`, `/mental-models` | `tools/hindsight-check.sh` (curl) |
 
 ### API esterne chiamate dal Python (con chiave)
 
 | Servizio | Chiave | Dove | Destino |
 |---|---|---|---|
-| OpenAI (`gpt-5.6-luna`) | `OPENAI_API_KEY` | `lib/hindsight_recall_filter.py` (`api_json`), `ops/hindsight-promote.py`; gate fino a ICH-171 | Haiku via mod (ICH-171 fasi 1-3) |
+| OpenAI (`gpt-5.6-luna`) | `OPENAI_API_KEY` | `lib/hindsight_recall_filter.py` (`api_json`, usato dal gate e dal filtro del recall), `ops/hindsight-promote.py` | modello del gate e del filtro: ADR di ICH-192 (ICH-171 cancellata) |
 | TypeSafe Jev | `TYPESAFE_API_KEY` | `lib/hindsight_retain_gate.py` (`ask_jev`) | resta esterna |
 | Voyage rerank | `VOYAGE_API_KEY` | `lib/hindsight_multibank.py` | resta esterna |
 
@@ -88,9 +87,10 @@ una richiesta costruita a mano in ogni file, nessun modulo client condiviso.
 | `GET /banks/{bank_id}/llm-requests` | debug delle chiamate LLM del server | |
 | `GET /banks/{bank_id}/stats` | attesa di estrazione e consolidamento (`pending_operations`) | |
 
-## Fatti noti sull'API (verificati in passato)
+## Fatti noti sull'API (contratto 1.0.0, ricontrollati il 2026-10-16)
 
 - `POST /memories/recall` ignora `limit` (non è nello schema `RecallRequest`): il tetto dei
   candidati è lato client. Con i tipi generati, `limit` è un errore di compilazione.
-- Nei risultati del recall il tipo del fatto è nella chiave `type`, non `fact_type`.
-- `GET /v1/default/operations` (senza bank) restituisce 404: usare `/banks/{bank_id}/operations`.
+- Nei risultati del recall (`RecallResult`) il tipo del fatto è nella chiave `type`, non `fact_type`.
+- `GET /v1/default/operations` (senza bank) non esiste: usare `/banks/{bank_id}/operations`.
+- `RetainRequest` ha `items`, `async`, `document_tags`, `operation_id`.
