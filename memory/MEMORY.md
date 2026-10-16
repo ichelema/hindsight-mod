@@ -8,9 +8,9 @@ puntatori), `feedback_` (insidie e regole di lavoro). Fatto che cambia → aggio
 - [Struttura della cartella](reference_struttura-cartella.md) — cosa contiene `PLAYBOOK.md` (piano unico), `spec/`, `doc/`, `doc/api/`, `trinity-memory/`, `CLAUDE_FABLE.md`, `memory/`
 - [Stato e roadmap](project_stato-e-roadmap.md) — 2026-10-16: piano unico in `PLAYBOOK.md`, Linear M0–M6 con M0 corrente, ICH-171 Canceled, server 1.0.0 sulla VPS
 - [Decisioni prese](project_decisioni-prese.md) — opzione B (stessa logica, meccanismi nuovi, ADR), passaggio una funzione alla volta, clean room, legacy congelato; precisione prima della copertura; prompt EN, documenti IT; G2
-- [Benchmark ICH-170](reference_benchmark-ich170.md) — Haiku low + addendum 72,2% vs Luna 54,9% su 117 finestre; lezioni; strumenti temporanei in `~/.claude/tmp/haiku-bench`
+- [Benchmark ICH-170](reference_benchmark-ich170.md) — Haiku low + addendum 72,2% vs Luna 54,9% su 117 finestre; lezioni; gli strumenti del benchmark non esistono più e vanno ricostruiti
 - [API delle mod verificate](reference_api-mod-verificate.md) — `$.model.complete` senza schema JSON, `$.fs` senza delete e non atomico, `$.env.set` da verificare sugli hook, reload senza riavvio (`/reload-plugins`, `--plugin-dir`)
 - [Architettura Python attuale](project_architettura-python-attuale.md) — legacy congelato: retain dentro l'hook del recall (niente Stop hook né coda), server solo sulla VPS, 184 eventi di produzione, soglia Jev 0.47, file chiave
-- [Insidie dell'ambiente](feedback_insidie-ambiente.md) — Blast Radius su `rm -f`, D:/E: stesso disco, python mise + `PYTHONUTF8=1`, `bunx tsc`, Linear via skill `trinity:linear`, un commit per fix costruito nell'indice
+- [Insidie dell'ambiente](feedback_insidie-ambiente.md) — ovunque: Blast Radius su `rm -f`, `bunx tsc`, Linear via `$TRINITY_PLUGIN_DIR`, un commit per fix costruito nell'indice; PC: D:/E: stesso disco, python mise + `PYTHONUTF8=1`; VPS: PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola
 - [Regole di lavoro sulla mod](feedback_regole-porting.md) — opzione B, ADR per ogni scostamento, clean room, core puro, legacy funzionante fino al passaggio, una issue per sessione, tipi generati, G1; divieti
 - [Comandi](reference_comandi.md) — unittest Python da `hooks/hindsight` (252 test), task mise di Trinity e della mod, benchmark

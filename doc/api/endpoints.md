@@ -19,7 +19,7 @@
 ## Come rigenerare i tipi
 
 ```bash
-cd /d/Sviluppo/Progetti/hindsight-mod/doc/api
+cd doc/api   # dalla radice del repo; sul PC serve il tunnel attivo
 curl -s http://127.0.0.1:8888/openapi.json -o openapi-<versione>.local.json
 bunx openapi-typescript@7 openapi-<versione>.local.json --default-non-nullable false -o hindsight-api-<versione>.d.ts
 ```
@@ -42,8 +42,8 @@ Verificato con `tsc --strict`: body validi compilano; un campo inesistente (`lim
 
 URL: `bank.api_base` di `hindsight.config.json` (`http://127.0.0.1:8888/v1/default`) +
 `/banks/<nome>` da `bank_url()` (`hooks/hindsight/lib/hindsight_config.py`, nome
-percent-encodato) + endpoint. Il server gira solo sulla VPS e si raggiunge via tunnel SSH su
-`127.0.0.1:8888`. Nessuna autenticazione: il contratto prevede un parametro `authorization`
+percent-encodato) + endpoint. Il server gira solo sulla VPS su `127.0.0.1:8888`; dai PC ci si
+arriva con il tunnel SSH. Nessuna autenticazione: il contratto prevede un parametro `authorization`
 facoltativo, ma il server non lo richiede. Client: `urllib.request`, una richiesta costruita a mano
 in ogni file, nessun modulo client condiviso.
 

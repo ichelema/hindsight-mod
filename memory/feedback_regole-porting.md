@@ -16,9 +16,9 @@ di porting 1:1 del piano rev. 2, rimosso il 2026-10-16.
 2. **Ogni scostamento dalla logica del legacy richiede una ADR approvata** (`docs/adr/`). Un
    comportamento del legacy che sembra un bug si segnala e si decide in ADR, non si corregge in
    silenzio.
-3. **Clean room.** Chi scrive il TypeScript non legge il Python di
-   `E:\AI\Claude\Trinity\hooks\hindsight\` (regola `deny`): lavora da specifiche, ADR e casi
-   registrati. Prompt e costanti esatti stanno nelle specifiche.
+3. **Clean room.** Chi scrive il TypeScript non legge il Python di `hooks/hindsight/` di
+   Trinity (regola `deny` con i percorsi del PC e della VPS, `PLAYBOOK.md` §5): lavora da
+   specifiche, ADR e casi registrati. Prompt e costanti esatti stanno nelle specifiche.
 4. **Core puro, `$` solo ai bordi.** La logica riceve porte iniettate (`HttpPort`, `StorePort`,
    `ClockPort`, `EnvPort`, `FsPort`, `ModelPort`); solo `hooks/register.ts` e gli adapter
    conoscono `$`.

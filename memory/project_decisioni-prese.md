@@ -37,7 +37,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   e risposte all'utente in italiano.
 - **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate ai
   modelli Anthropic: solo `$.model.complete` dentro la mod.
-- **Progetto unico fuori da Trinity** (G2, 2026-10-10): `D:\Sviluppo\Progetti\hindsight-mod\`
-  contiene progettazione e codice della mod (`trinity-memory/`). L'utente vuole progettarla e
+- **Progetto unico fuori da Trinity** (G2, 2026-10-10): il repo `ichelema/hindsight-mod` (percorsi
+  in `CLAUDE.md`) contiene progettazione e codice della mod (`trinity-memory/`). L'utente vuole progettarla e
   svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal
   marketplace. Il Python e il cutover in `hooks.json` restano PR su Trinity.

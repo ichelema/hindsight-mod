@@ -1,23 +1,26 @@
 ---
 name: insidie-ambiente
-description: Blast Radius su rm -f, D:/E: stesso disco, python mise + PYTHONUTF8, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice
+description: insidie comuni (Blast Radius su rm -f, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (D:/E: stesso disco, python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola)
 metadata:
   type: feedback
 ---
 
 # Insidie dell'ambiente
 
-- **Blast Radius** (mod in `~/.claude/mods/blast-radius`) trattiene i comandi con `rm -f` e li
-  annulla dopo 5 minuti senza risposta. Evita le cancellazioni nei comandi composti, o chiedi
-  prima all'utente.
-- `D:\msys64\…` e `E:\msys64\…` sono la stessa cartella: Python può stampare `D:`.
-- Python: `/e/msys64/home/Sphynx/.local/share/mise/shims/python`, con `PYTHONUTF8=1`.
+Percorsi delle due macchine: tabella in `CLAUDE.md`.
+
+## Ovunque
+
+- **Blast Radius** (mod in `~/.claude/mods/blast-radius`, sul PC e sulla VPS) trattiene i comandi
+  con `rm -f` e li annulla dopo 5 minuti senza risposta. Evita le cancellazioni nei comandi
+  composti, o chiedi prima all'utente.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
 - Tipi OpenAPI: `bunx openapi-typescript@7 … --default-non-nullable false` (vedi `doc/api/endpoints.md`).
 - Linear: usa la skill `trinity:linear` (`/trinity:linear`), caricata in ogni progetto dal plugin
   Trinity: `SKILL.md` + `references/` (auth, query comuni, mutazioni, workflow git/PR). Script
-  `E:\AI\Claude\Trinity\skills\linear\scripts\linear.py` (team `ICH`). Tutte le issue della
-  migrazione vanno nel progetto `Hindsight-mod` (deciso dall'utente il 2026-10-09).
+  `$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py` (team `ICH`): legge la chiave anche dal
+  suo `.env` (`load_dotenv`), non solo dall'ambiente. Tutte le issue della migrazione vanno nel
+  progetto `Hindsight-mod` (deciso dall'utente il 2026-10-09).
   Ciclo di una issue nei command `commands/workflow/0_create-issue.md`, `2_work-issue.md`,
   `4_review-fix-loop.md`. I documenti Linear si collegano a una issue con `documentCreate` +
   `issueId`. Issue e spec Linear in inglese.
@@ -28,3 +31,25 @@ metadata:
   `git show HEAD:<path>`, si applicano i fix in ordine, poi `git hash-object -w --path=<path>`,
   `git update-index --cacheinfo 100644,<sha>,<path>` e `git commit`. L'ultimo commit è
   `git add` dello stato finale. Il worktree resta sempre allo stato finale.
+
+## Solo PC (Windows, MSYS2)
+
+- `D:\msys64\…` e `E:\msys64\…` sono la stessa cartella: Python può stampare `D:`.
+- Python: lo shim mise `~/.local/share/mise/shims/python` (`~` è `/e/msys64/home/Sphynx`), con
+  `PYTHONUTF8=1`.
+
+## Solo VPS (Arch Linux, verificato il 2026-10-16)
+
+- Dal PC: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
+  `zsh -lic` sporca l'output: meglio impostare il `PATH` a mano.
+- Negli script e nei servizi systemd il `PATH` non ha mise né `~/.local/bin`:
+  `export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"`. L'alias `claude` di zsh
+  (`--system-prompt-file`, `--disallowedTools`) negli script non vale: le opzioni vanno ripetute.
+- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY` e `LINEAR_API_KEY` esistono solo nella
+  shell di login zsh: i servizi systemd non li vedono. `TYPESAFE_API_KEY` sulla VPS non c'è.
+- Il proxy LiteLLM (`127.0.0.1:4000`) non gira: niente review GPT di `gpt-bridge`.
+- La home sta sulla partizione di sistema (20 GB, circa 9 liberi): dati e log vanno in `/Dati`,
+  collegamento a `/mnt/data` (246 GB).
+- `commands/workflow/1_create-worktree.md` di Trinity chiede il «percorso assoluto Windows»: sulla
+  VPS vale il percorso Linux.
+- Remote Control è spento (`disableRemoteControl`): `PushNotification` non arriva al telefono.

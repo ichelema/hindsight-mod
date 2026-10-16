@@ -1,14 +1,15 @@
 ---
 name: benchmark-ich170
-description: tabella delle varianti Haiku vs Luna su 117 finestre, lezioni, strumenti temporanei del benchmark
+description: tabella delle varianti Haiku vs Luna su 117 finestre, lezioni, strumenti del benchmark (non esistono più, da ricostruire)
 metadata:
   type: reference
 ---
 
 # Risultati del benchmark (ICH-170)
 
-Dataset: `E:\AI\Claude\Trinity\hooks\hindsight\benchmark\artifacts\jev\` (117 finestre
-confrontabili: 40 da salvare, 77 da scartare; nessuna memoria esistente; Jev spento).
+Dataset: `hooks/hindsight/benchmark/artifacts/jev/` di Trinity, fuori da git e solo sul PC (da
+salvare con ICH-185): 117 finestre confrontabili, 40 da salvare e 77 da scartare; nessuna memoria
+esistente; Jev spento.
 
 | Variante | Giuste | Sbagliate | Precisione | `uncertain` | p50 |
 |---|---|---|---|---|---|
@@ -32,7 +33,8 @@ Lezioni:
 - `covered_by`/`contradicted` non sono misurati: il dataset non ha memorie esistenti. Anche la
   sezione `## Command outcomes` non compare in nessuna finestra del dataset.
 
-Strumenti del benchmark (temporanei, da cancellare dopo ICH-171):
+Strumenti del benchmark: **non esistono più** (2026-10-16: assenti sul PC e sulla VPS). Per la
+controprova su `jev2` (ADR di ICH-192) vanno ricostruiti; com'erano fatti:
 
 - `~/.claude/tmp/haiku-bench/bench.py` — `prep <variante>` crea `cases.<variante>.json` con
   l'input di produzione (`evaluate_retain`); `score <file>` valida le risposte con

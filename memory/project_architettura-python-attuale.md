@@ -10,8 +10,8 @@ metadata:
 Stato al 2026-10-16, Trinity `master` @ `df0b7f6`. Il percorso hook resta com'è come riferimento
 fino al passaggio alla mod (`PLAYBOOK.md` §1). Dettagli con path:linea: `PLAYBOOK.md`, allegato A.
 
-- **Hook** (`hooks/hooks.json`): `SessionStart` → `hindsight-ensure-up.sh` (apre il tunnel SSH
-  verso la VPS e attende l'MCP) e, solo allo startup, `hindsight-mm-inject.sh` (knowledge page);
+- **Hook** (`hooks/hooks.json`): `SessionStart` → `hindsight-ensure-up.sh` (sui PC apre il tunnel
+  SSH verso la VPS, poi attende l'MCP) e, solo allo startup, `hindsight-mm-inject.sh` (knowledge page);
   `UserPromptSubmit` → `hindsight-recall.sh` e `hindsight-failcheck.sh`. Nessun hook `Stop` né
   `SessionEnd`.
 - **Retain** (dal commit `a0ed3ce`): gira dentro `hindsight-recall.sh`. A ogni prompt raccoglie
@@ -21,14 +21,14 @@ fino al passaggio alla mod (`PLAYBOOK.md` §1). Dettagli con path:linea: `PLAYBO
   soli `retain`, poi fa la POST asincrona oppure salva un pending con la domanda in chat. L'esito
   entra nel recall se è pronto entro 3 s. Niente coda, drain o sentinella: gli ultimi turni della
   sessione non si valutano mai.
-- **Server** (dal commit `ac5d887`): solo sulla VPS `infomaniak`, via tunnel su `127.0.0.1:8888`;
+- **Server** (dal commit `ac5d887`): solo sulla VPS `infomaniak`, su `127.0.0.1:8888` (dai PC via tunnel);
   nessun server né Postgres locale, nessun fallback.
 - **Interruttori:** `recall_enabled` e `retain_enabled` sono `false` dal commit `76c064d` (recall e
   retain si fanno a mano via MCP); torneranno con la mod. Restano attivi ensure-up, mm-inject,
   failcheck e la gestione dei pending ancora validi.
 - **Produzione 6–9 ottobre 2026** (184 eventi del gate, col flusso di allora basato sullo Stop
   hook): 45 `jev_rejected`, 38 `retain`, 22 `uncertain`, 26 `duplicate`. Evento `retain_gate` in
-  `E:\AI\Claude\Trinity\logs\hindsight-debug.log`.
+  `logs/hindsight-debug.log` di Trinity sul PC.
 - **Soglia Jev** `0.47`, calibrata sui verdetti di luna: da ricontrollare se cambia il modello del
   gate (ADR di ICH-192).
 - **File chiave:** `hooks/hindsight/hindsight-retain-worker.py` (1856 righe),

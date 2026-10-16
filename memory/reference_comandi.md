@@ -7,13 +7,13 @@ metadata:
 
 # Comandi
 
-Python, check e server nel repo Trinity (`E:\AI\Claude\Trinity`); i task della mod in questo repo
-(`D:\Sviluppo\Progetti\hindsight-mod`, G2). Verificato il 2026-10-16.
+Python, check e server nel repo Trinity (`$TRINITY_PLUGIN_DIR`); i task della mod in questo repo
+(G2). Percorsi delle due macchine in `CLAUDE.md`. Verificati sul PC il 2026-10-16.
 
 ## Test Python del legacy
 
 ```bash
-cd /e/AI/Claude/Trinity/hooks/hindsight && PYTHONUTF8=1 python -m unittest discover -s . -p 'test_*.py'
+cd "$TRINITY_PLUGIN_DIR/hooks/hindsight" && PYTHONUTF8=1 python -m unittest discover -s . -p 'test_*.py'
 ```
 
 - Si lancia da `hooks/hindsight`: i test importano `lib.*`. `python` è lo shim mise → 3.13
@@ -24,7 +24,7 @@ cd /e/AI/Claude/Trinity/hooks/hindsight && PYTHONUTF8=1 python -m unittest disco
 - Un file o un test: `PYTHONUTF8=1 python -m unittest <file senza .py>[.<Classe>.<test>]`.
 - Il test a tempo del recall può essere instabile sotto carico: se fallisce solo lui, rilanciarlo da
   solo prima di indagare.
-- Check live del setup (tunnel attivo), dalla root di Trinity:
+- Check live del setup, dalla root di Trinity (sul PC con il tunnel attivo, sulla VPS direttamente):
   `bash hooks/hindsight/tools/hindsight-check.sh`.
 
 ## Task mise

@@ -13,7 +13,7 @@ Il lavoro da fare sta su Linear, progetto «Hindsight-mod». I fatti verificati 
 
 ## Scopo e regola guida
 
-Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `E:\AI\Claude\Trinity\hooks\hindsight\`, come mod TypeScript nativa di Claude Code: `trinity-memory`.
+Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/hindsight/` di Trinity, come mod TypeScript nativa di Claude Code: `trinity-memory`.
 
 **Regola guida (opzione B).** Dal legacy si prende la **logica**: finestre, soglie, filtri, prompt del gate, payload verso Hindsight. Non si prendono né l'architettura né il codice: i **meccanismi** sono nuovi (tempi, consenso con interfaccia, stato, processi) e il codice si riscrive da zero. Ogni scostamento dalla logica del legacy richiede una ADR approvata.
 
@@ -23,7 +23,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `E:\AI\C
 
 | Decisione | Contenuto | Fonte |
 |---|---|---|
-| G2 | Progetto a sé: `D:\Sviluppo\Progetti\hindsight-mod` (repo `ichelema/hindsight-mod`), codice in `trinity-memory/` | 2026-10-10, `spec/00-macro.md` §6 |
+| G2 | Progetto a sé: repo `ichelema/hindsight-mod` (percorsi sul PC e sulla VPS in `CLAUDE.md`), codice in `trinity-memory/` | 2026-10-10, `spec/00-macro.md` §6 |
 | Opzione B | Regola guida qui sopra | 2026-10-16 |
 | Passaggio graduale | Una funzione alla volta con gli interruttori del legacy: knowledge page → failcheck → recall → retain; rollback = riaccendere l'interruttore | 2026-10-16 |
 | ICH-171 | Cancellata: il bridge via file tiene vivo il Python. Haiku nel gate diventa una ADR (ICH-192) | 2026-10-16 |
@@ -48,7 +48,7 @@ Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum co
 | Mod | `trinity-memory/` in questo repo. In sviluppo si carica con `claude --plugin-dir`. La junction in `~/.claude/mods/trinity-memory` si crea solo dallo shadow in poi: tutto ciò che sta in `~/.claude/mods` si carica in ogni sessione |
 | Progettazione | Questo repo: `PLAYBOOK.md`, `spec/`, `docs/adr/`, `doc/api/`, `memory/` |
 | Lavoro da fare | Linear, team ICH, progetto «Hindsight-mod» |
-| Server Hindsight | Solo sulla VPS `infomaniak`, raggiunto via tunnel SSH su `127.0.0.1:8888` (allegato C) |
+| Server Hindsight | Solo sulla VPS `infomaniak`, su `127.0.0.1:8888`: dai PC tramite tunnel SSH, sulla VPS in locale (allegato C) |
 | Copia completa dei dati | Server locale Arch Linux con ZFS |
 
 ## 3. Benefici attesi
@@ -85,7 +85,8 @@ CON LA MOD · dentro Claude Code
 - **Claude Code 2.1.301** (mod attive di default da 2.1.287). L'API delle mod è in EARLY ACCESS: i tipi generati in `.claude-plugin/types/` della build installata prevalgono su qualsiasi documentazione (allegato B).
 - **Niente build e niente Node/npm a runtime:** il motore carica il `.ts` direttamente. Typecheck: `bunx -p typescript@5 tsc --noEmit --strict`.
 - **Test:** `bun test` per il core (nessuna dipendenza nuova), `claude plugin test` per gli handler, `claude plugin validate` per manifest e struttura.
-- **Linear:** CLI `E:\AI\Claude\Trinity\skills\linear\scripts\linear.py` (skill `trinity:linear`).
+- **Linear:** CLI `$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py` (skill `trinity:linear`).
+- **Due macchine:** PC Windows e VPS `infomaniak`; percorsi e differenze in `CLAUDE.md`.
 - **Aggiornamenti:** durante le misure di M5 va bloccato l'aggiornamento automatico di Claude Code; dopo ogni aggiornamento si rilanciano `validate` e test.
 - **Niente infrastruttura nuova:** niente Redis, broker, database aggiuntivi o framework TUI esterni. Le chiamate HTTP verso Hindsight, OpenAI, TypeSafe e Voyage restano.
 
@@ -100,7 +101,7 @@ CON LA MOD · dentro Claude Code
 | Adversarial Reviewer | `/trinity:workflow:3_independent-review` (Fable, effort high) + `gpt-bridge:reviewer` (altra famiglia di modelli) |
 | Legacy Verifier | Script di confronto con la baseline (M5) |
 
-**Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `E:/AI/Claude/Trinity/hooks/hindsight/**`. È un paletto, non una sandbox. Il merge lo fa solo l'utente.
+**Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `hooks/hindsight/**` di Trinity, scritta con i percorsi di ogni macchina: `E:/AI/Claude/Trinity/…` sul PC, `/Dati/AI/Claude/Trinity/…` e `/mnt/data/AI/Claude/Trinity/…` sulla VPS (`/Dati` è un collegamento). È un paletto, non una sandbox. Il merge lo fa solo l'utente.
 
 **Strumenti per fase.**
 
@@ -269,7 +270,7 @@ hindsight-mod/                      # repo ichelema/hindsight-mod (G2)
 ├── docs/adr/                       # ADR
 ├── docs/agents/issue-tracker.md    # config delle skill di Matt (ICH-189)
 ├── doc/api/                        # contratto OpenAPI e tipi generati
-├── doc/claude-mod/, doc/claude-code-mods-documentazione/   # documentazione sulle mod
+├── doc/claude-mod/, doc/claude-code-mods-documentazione/   # documentazione sulle mod, fuori da git
 └── trinity-memory/                 # la mod
     ├── .claude-plugin/plugin.json  # manifest e userConfig (flag per funzione)
     ├── .claude-plugin/types/       # generati dal motore, ignorati da git
@@ -445,7 +446,7 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
 
 ## Allegato A — Legacy verificato sul codice
 
-Radice `E:/AI/Claude/Trinity/` a HEAD `df0b7f6`. Abbreviazioni: CFG = `hindsight.config.json`; HJ = `hooks/hooks.json`; MISE = `mise.toml`; REC = `hooks/hindsight/hindsight-recall.sh`; W = `hooks/hindsight/hindsight-retain-worker.py`; FC = `hooks/hindsight/hindsight-failcheck.sh`; MM = `hooks/hindsight/hindsight-mm-inject.sh`; EU = `hooks/hindsight/hindsight-ensure-up.sh`; G = `hooks/hindsight/lib/hindsight_retain_gate.py`; F = `hooks/hindsight/lib/hindsight_recall_filter.py`; MB = `hooks/hindsight/lib/hindsight_multibank.py`; RL = `hooks/hindsight/lib/hindsight_recall_lib.py`; C = `hooks/hindsight/lib/hindsight_config.py`; S = `hooks/hindsight/lib/hindsight_secrets.py`; RCD = `hooks/hindsight/lib/hindsight_recorder.py`.
+Radice: Trinity (`$TRINITY_PLUGIN_DIR`) a HEAD `df0b7f6`. Abbreviazioni: CFG = `hindsight.config.json`; HJ = `hooks/hooks.json`; MISE = `mise.toml`; REC = `hooks/hindsight/hindsight-recall.sh`; W = `hooks/hindsight/hindsight-retain-worker.py`; FC = `hooks/hindsight/hindsight-failcheck.sh`; MM = `hooks/hindsight/hindsight-mm-inject.sh`; EU = `hooks/hindsight/hindsight-ensure-up.sh`; G = `hooks/hindsight/lib/hindsight_retain_gate.py`; F = `hooks/hindsight/lib/hindsight_recall_filter.py`; MB = `hooks/hindsight/lib/hindsight_multibank.py`; RL = `hooks/hindsight/lib/hindsight_recall_lib.py`; C = `hooks/hindsight/lib/hindsight_config.py`; S = `hooks/hindsight/lib/hindsight_secrets.py`; RCD = `hooks/hindsight/lib/hindsight_recorder.py`.
 
 Nota: il commit `a0ed3ce` (16 ottobre) ha tolto lo Stop hook `hindsight-retain.sh` e la coda `hs-retain-queue/`: il retain gira dentro l'hook del recall.
 
@@ -548,7 +549,7 @@ Nota: il commit `a0ed3ce` (16 ottobre) ha tolto lo Stop hook `hindsight-retain.s
 
 ## Allegato B — API delle mod di Claude Code 2.1.301
 
-Abbreviazioni: T = `E:/msys64/home/Sphynx/.claude/mods/turn-inspector/.claude-plugin/types/claude-code/index.d.ts` (prima riga «Written by Claude Code 2.1.301», identico alle copie di blast-radius, gpt-bridge, jev-skill-suggestion, notify-sound, prismantis, statusline; la copia di `replay` è ferma a 2.1.295 perché `"replay@inline": false`); M = `E:/msys64/home/Sphynx/.claude/mods`; S = `E:/msys64/home/Sphynx/.claude/settings.json`; BIN = stringhe estratte da `claude.exe` (non API documentata).
+Abbreviazioni (verificate sul PC, dove `~` è `E:/msys64/home/Sphynx`): T = `~/.claude/mods/turn-inspector/.claude-plugin/types/claude-code/index.d.ts` (prima riga «Written by Claude Code 2.1.301», identico alle copie di blast-radius, gpt-bridge, jev-skill-suggestion, notify-sound, prismantis, statusline; la copia di `replay` è ferma a 2.1.295 perché `"replay@inline": false`); M = `~/.claude/mods`; S = `~/.claude/settings.json`; BIN = stringhe estratte da `claude.exe` (non API documentata).
 
 Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.session.identity`, `PromptSubmitCommand`, `UiViewResult`, `SkillFrontmatter*`, `ToolCheckDecider`, `EnvSetResult`; `Elements` è diventato un'interfaccia.
 
