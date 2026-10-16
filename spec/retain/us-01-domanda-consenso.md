@@ -1,6 +1,6 @@
 # US retain-01 — Domanda di consenso del retain fuori dal contesto
 
-Milestone: da decidere (vedi `00-macro.md` §7) · Area: retain · Stato: in discussione · Issue: —
+Milestone: M4 (UI del consenso; la logica del retain è in M3, `PLAYBOOK.md` §6) · Area: retain · Stato: in discussione · Issue: —
 
 Documento di lavoro. Qui raccogliamo le decisioni e le specifiche approvate.
 Alla fine Claude legge questo file e prepara il piano di implementazione.
@@ -81,7 +81,7 @@ Obiettivi:
 
 Punti aperti da decidere:
 
-- D2 va rivista alla luce di G1 (`00-macro.md` §6);
+- D2 è superata dall'opzione B (2026-10-16): la mod non legge i file del worker;
 - chi propone il context quando manca (gate, campo `Input` nella fascia);
 - comportamento senza mod attiva e nei run `-p` (fallback al canale attuale?);
 - scadenza del pending con la domanda aperta (TTL).
@@ -104,8 +104,8 @@ Punti aperti da decidere:
 
 ### D2 — La mod scopre il pending leggendo i file del worker
 
-- **Stato:** da rivedere. D2 presuppone un worker Python che scrive file;
-  D3 / G1 elimina il worker Python.
+- **Stato:** superata il 2026-10-16 dall'opzione B (`PLAYBOOK.md` §1): la mod ha
+  il proprio stato e non legge i file del worker. Resta qui come storico.
 - **Decisione:** la mod non riceve messaggi dal worker. La mod legge i file
   che il worker scrive già:
   - il pending del retain: `cache_dir()/hs-retain-pending/` (un file per

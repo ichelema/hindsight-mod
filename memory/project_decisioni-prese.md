@@ -1,21 +1,42 @@
 ---
 name: decisioni-prese
-description: gate su claude-haiku-5-5 effort low + addendum; precisione prima della copertura; prompt EN, documenti IT; solo $.model.complete; progetto unico fuori da Trinity (G2)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato) più quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
 
 # Decisioni prese
 
-- **Modello del retain gate:** `claude-haiku-5-5`, effort `low`, prompt di produzione
-  `GATE_PROMPT` **in inglese** + addendum alla regola 3 sul lavoro non concluso (testo esatto in
-  `spec/spec.md` §5.2).
+Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessioni.
+
+## 2026-10-16 (con l'utente)
+
+- **Opzione B:** la mod ha la stessa logica del Python (finestre, soglie, filtri, prompt del gate,
+  payload verso Hindsight); i meccanismi sono nuovi (tempi, consenso con UI, stato, processi) e il
+  codice si riscrive da zero. Ogni scostamento dalla logica richiede una ADR approvata.
+- **Passaggio una funzione alla volta** con gli interruttori del legacy: knowledge page →
+  failcheck → recall → retain; rollback = riaccendere l'interruttore.
+- **ICH-171 cancellata:** il bridge via file teneva vivo il Python.
+- **Clean room:** chi scrive il TypeScript non legge il Python (regola `deny`).
+- **G1 solo sul percorso hook:** gli strumenti manuali restano come sono.
+- **Tunnel SSH e shim MCP fuori dalla mod.**
+- **Baseline in 1–2 progetti pilota** con `HINDSIGHT_RECORD=1` (ICH-186).
+- **Legacy congelato:** il percorso hook non si semplifica; `Hindsight_semplificazione_plan.md`
+  è sospeso e cancellato.
+- **Piano unico:** `PLAYBOOK.md`; il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`).
+
+## Precedenti
+
+- **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
+  produzione `GATE_PROMPT` **in inglese** + addendum alla regola 3 sul lavoro non concluso (testo
+  esatto in `spec/spec.md` §5.2). Con l'opzione B è un cambiamento di logica: si decide nell'ADR
+  di ICH-192, con la controprova sulle 200 finestre di `jev2`.
 - **Priorità dell'utente:** una memoria sbagliata costa più di una memoria persa. A parità di
   condizioni vince la variante più precisa.
 - **Lingua:** prompt dei modelli in inglese; issue e spec Linear in inglese; documenti di lavoro
   e risposte all'utente in italiano.
-- **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate LLM:
-  solo `$.model.complete` dentro la mod.
+- **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate ai
+  modelli Anthropic: solo `$.model.complete` dentro la mod.
 - **Progetto unico fuori da Trinity** (G2, 2026-10-10): `D:\Sviluppo\Progetti\hindsight-mod\`
   contiene progettazione e codice della mod (`trinity-memory/`). L'utente vuole progettarla e
   svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal

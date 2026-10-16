@@ -1,23 +1,37 @@
 ---
 name: architettura-python-attuale
-description: flusso retain/drain degli hook Python di oggi, numeri di produzione, soglia Jev, file chiave
+description: come funzionano oggi gli hook Hindsight di Trinity (legacy congelato, dopo a0ed3ce e ac5d887): retain dentro l'hook del recall, niente Stop hook né coda, server solo sulla VPS; numeri di produzione, soglia Jev, file chiave
 metadata:
   type: project
 ---
 
-# Architettura Python attuale (da sostituire)
+# Architettura Python attuale (legacy congelato)
 
-- **Retain:** lo `Stop` accoda (`hindsight-retain.sh`) → al prompt dopo `hindsight-recall.sh` →
-  `retain_at_prompt` lancia un processo **detached** `hindsight-retain-worker.py --queued` →
-  `evaluate` → `evaluate_retain` (dedup: recall top-8 + completamento documenti, max 40; LLM;
-  validazione fail-closed; Jev su `retain`) → POST `/memories` oppure pending + domanda →
-  outbox `<session>.out.json`, raccolto dall'hook entro 6 s o al prompt dopo.
-- **Drain:** `hindsight-sentinel.sh` gira **dopo** la chiusura di Claude e valuta le code
-  rimaste (`--drain`). Una mod non può servirlo. Dal 2026-10-06: 14 finestre nel drain, 0 salvate.
-- **Produzione dal 2026-10-06 (184 eventi):** 45 `jev_rejected`, 38 `retain`, 22 `uncertain`,
-  26 `duplicate`. Log: `E:\AI\Claude\Trinity\logs\hindsight-debug.log`, evento `retain_gate`.
-- **Soglia Jev** `0.47`: calibrata sui verdetti di Luna; da ricontrollare con Haiku.
-- File chiave: `hooks/hindsight/hindsight-retain-worker.py` (2031 righe),
-  `lib/hindsight_retain_gate.py` (916; `GATE_PROMPT`, `GATE_SCHEMA`, `evaluate_retain`),
-  `lib/hindsight_recall_filter.py` (`api_json` verso OpenAI), `lib/hindsight_config.py`,
+Stato al 2026-10-16, Trinity `master` @ `df0b7f6`. Il percorso hook resta com'è come riferimento
+fino al passaggio alla mod (`PLAYBOOK.md` §1). Dettagli con path:linea: `PLAYBOOK.md`, allegato A.
+
+- **Hook** (`hooks/hooks.json`): `SessionStart` → `hindsight-ensure-up.sh` (apre il tunnel SSH
+  verso la VPS e attende l'MCP) e, solo allo startup, `hindsight-mm-inject.sh` (knowledge page);
+  `UserPromptSubmit` → `hindsight-recall.sh` e `hindsight-failcheck.sh`. Nessun hook `Stop` né
+  `SessionEnd`.
+- **Retain** (dal commit `a0ed3ce`): gira dentro `hindsight-recall.sh`. A ogni prompt raccoglie
+  l'esito del giro prima (outbox), gestisce consenso e ritiri in sospeso, poi lancia staccato
+  `hindsight-retain-worker.py --deferred <session>`. Ogni 3 prompt valutati il worker costruisce una
+  finestra di 4 turni (3 + 1 di overlap), chiama il gate (`gpt-5.6-luna`, schema strict) e Jev sui
+  soli `retain`, poi fa la POST asincrona oppure salva un pending con la domanda in chat. L'esito
+  entra nel recall se è pronto entro 3 s. Niente coda, drain o sentinella: gli ultimi turni della
+  sessione non si valutano mai.
+- **Server** (dal commit `ac5d887`): solo sulla VPS `infomaniak`, via tunnel su `127.0.0.1:8888`;
+  nessun server né Postgres locale, nessun fallback.
+- **Interruttori:** `recall_enabled` e `retain_enabled` sono `false` dal commit `76c064d` (recall e
+  retain si fanno a mano via MCP); torneranno con la mod. Restano attivi ensure-up, mm-inject,
+  failcheck e la gestione dei pending ancora validi.
+- **Produzione 6–9 ottobre 2026** (184 eventi del gate, col flusso di allora basato sullo Stop
+  hook): 45 `jev_rejected`, 38 `retain`, 22 `uncertain`, 26 `duplicate`. Evento `retain_gate` in
+  `E:\AI\Claude\Trinity\logs\hindsight-debug.log`.
+- **Soglia Jev** `0.47`, calibrata sui verdetti di luna: da ricontrollare se cambia il modello del
+  gate (ADR di ICH-192).
+- **File chiave:** `hooks/hindsight/hindsight-retain-worker.py` (1856 righe),
+  `lib/hindsight_retain_gate.py` (916: `GATE_PROMPT`, `GATE_SCHEMA`, `evaluate_retain`),
+  `lib/hindsight_config.py` (643), `lib/hindsight_recall_filter.py` (452, `api_json` verso OpenAI),
   `hindsight.config.json`.
