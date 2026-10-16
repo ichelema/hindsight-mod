@@ -146,7 +146,11 @@ Si possono fare da una sessione sul PC via SSH o da una sessione sulla VPS.
 2. Scrivere i file del §3. Controllo: `bash -n` e `shellcheck` su `loop/iterazione.sh`.
 3. Commit e push, poi `git pull --ff-only` sulla VPS.
 4. **Prova dei permessi:** una `claude -p` con `--settings loop/settings.json` che prova a leggere un file in `~/.pg0` deve essere rifiutata.
-5. **Prova delle opzioni:** `claude -p` con le opzioni del §3 e un prompt banale deve rispondere. Si verificano `--system-prompt-file` in modalità `-p`, i comandi di Trinity visibili e la chiave di Linear senza la shell di login.
+5. **Prova delle opzioni: fatta il 2026-10-16** sotto `systemd-run --user`, che dà lo stesso ambiente del timer (niente shell di login, niente chiavi nell'ambiente). Script di prova in `~/.claude/tmp/loop-test/` sulla VPS.
+   - `--system-prompt-file` in `-p` viene applicato: un system prompt di prova impone una parola segnale, che compare nella risposta.
+   - La CLI di Linear legge ICH-184 con la chiave del `.env` della skill.
+   - Una sessione completa con le opzioni del §3 (modello `sonnet`) carica la skill `trinity:linear`, usa `$TRINITY_PLUGIN_DIR` e legge ICH-184: 5 turni, 18 s, uscita 0.
+   - Claude Code risolve il collegamento: il progetto è `/mnt/data/AI/Claude/hindsight-mod`, con i transcript in `~/.claude/projects/-mnt-data-AI-Claude-hindsight-mod/`. Per questo le regole del §5 con percorsi vanno scritte anche con `/mnt/data/…`.
 6. **Prova della pausa:** con `loop/STOP` lo script esce senza lanciare Claude.
 7. `systemctl --user link` delle due unit, poi `systemctl --user daemon-reload`.
 8. **Prima iterazione a mano:** `systemctl --user start hindsight-mod-loop.service`, seguita con `journalctl --user -fu hindsight-mod-loop`. Deve partire da ICH-184.

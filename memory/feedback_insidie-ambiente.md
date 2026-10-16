@@ -53,3 +53,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - `commands/workflow/1_create-worktree.md` di Trinity chiede il «percorso assoluto Windows»: sulla
   VPS vale il percorso Linux.
 - Remote Control è spento (`disableRemoteControl`): `PushNotification` non arriva al telefono.
+- Claude Code risolve il collegamento `/Dati` → `/mnt/data`: per lui questo repo è
+  `/mnt/data/AI/Claude/hindsight-mod` (transcript in `~/.claude/projects/-mnt-data-AI-Claude-hindsight-mod/`),
+  quindi le regole dei permessi con percorsi vanno scritte anche con `/mnt/data/…`.
+- Il contesto del timer si prova con `systemd-run --user --pipe --wait --collect <script>`:
+  `claude -p`, `--system-prompt-file` e la CLI di Linear funzionano lì (2026-10-16).
