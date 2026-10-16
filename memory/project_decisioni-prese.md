@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: gate su claude-haiku-5-5 effort low + addendum; precisione prima della copertura; prompt EN, documenti IT; solo $.model.complete
+description: gate su claude-haiku-5-5 effort low + addendum; precisione prima della copertura; prompt EN, documenti IT; solo $.model.complete; progetto unico fuori da Trinity (G2)
 metadata:
   type: project
 ---
@@ -16,3 +16,7 @@ metadata:
   e risposte all'utente in italiano.
 - **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate LLM:
   solo `$.model.complete` dentro la mod.
+- **Progetto unico fuori da Trinity** (G2, 2026-10-10): `D:\Sviluppo\Progetti\hindsight-mod\`
+  contiene progettazione e codice della mod (`trinity-memory/`). L'utente vuole progettarla e
+  svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal
+  marketplace. Il Python e il cutover in `hooks.json` restano PR su Trinity.

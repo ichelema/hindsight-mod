@@ -97,12 +97,19 @@ Ogni area è una cartella con le sue user story.
   chiamata al modello. Le due direzioni vanno allineate prima di M4.
 - Origine: D3 di `retain/us-01-domanda-consenso.md`.
 
-### G2 — Il codice della mod vive nel repo Trinity
+### G2 — La mod si progetta e si sviluppa in un progetto a sé, fuori da Trinity
 
-- **Decisione:** `mods/trinity-memory/` nel repo Trinity, versionato.
-  Installazione con junction/symlink in `~/.claude/mods/trinity-memory`
-  (task mise `install-memory-mod`).
-- Origine: `spec.md` §4 (ICH-171).
+- **Decisione (2026-10-10):** un progetto unico,
+  `D:\Sviluppo\Progetti\hindsight-mod\` (repo `ichelema/hindsight-mod`), con
+  la progettazione (spec, piano, memorie, contratto API) e il codice della
+  mod, nella sottocartella `trinity-memory/`. Uso locale con junction/symlink
+  in `~/.claude/mods/trinity-memory` (task mise `install-memory-mod`).
+- **Conseguenza:** le modifiche al Python (bridge, recorder, cutover in
+  `hooks.json`) restano PR su Trinity, il codice TypeScript va in questo repo.
+  Una issue che tocca entrambi, come ICH-171, produce due PR.
+- **Distribuzione:** dentro Trinity o dal marketplace, da decidere (§7).
+- Sostituisce la decisione del 2026-10-09 (`mods/trinity-memory/` nel repo
+  Trinity, da `spec.md` §4 di ICH-171).
 
 ## 7. Punti aperti
 
@@ -116,3 +123,8 @@ Ogni area è una cartella con le sue user story.
   ovunque, o un minimo di funzioni senza mod?
 - Ordine delle milestone: la domanda di consenso (`retain/us-01`) richiede M4
   (gate nella mod), oppure può arrivare prima leggendo i file del worker?
+- Distribuzione della mod (G2): dentro Trinity (`mods/`) o come plugin dal
+  marketplace?
+- Config con la mod fuori da Trinity (ADR-003): il file base
+  `hindsight.config.json` oggi è nella root del plugin Trinity, non in quella
+  della mod. Da dove lo legge la mod finché il Python esiste?

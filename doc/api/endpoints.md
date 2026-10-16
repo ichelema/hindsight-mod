@@ -21,7 +21,7 @@
 ## Come rigenerare i tipi
 
 ```bash
-cd /c/Download/hindsight-mod/doc/api
+cd /d/Sviluppo/Progetti/hindsight-mod/doc/api
 curl -s http://127.0.0.1:8888/openapi.json -o openapi-<versione>.local.json
 bunx openapi-typescript@7 openapi-<versione>.local.json --default-non-nullable false -o hindsight-api-<versione>.d.ts
 ```

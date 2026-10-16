@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di C:/Download/hindsight-mod (spec, doc, doc/api, CLAUDE_FABLE.md)
+description: cosa contiene ogni file e cartella di D:/Sviluppo/Progetti/hindsight-mod (spec, doc, doc/api, trinity-memory, CLAUDE_FABLE.md)
 metadata:
   type: reference
 ---
@@ -20,3 +20,4 @@ metadata:
 | `spec/spec.md` | spec di **ICH-171** = milestone M1 (retain gate su Haiku via bridge). Copia identica del documento Linear. In inglese. |
 | `doc/` | documentazione esterna (PDF sull'architettura dei function hooks). |
 | `doc/api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-0.10.3.d.ts`), mappa degli endpoint usati. Vedi `doc/api/endpoints.md`. |
+| `trinity-memory/` | **codice della mod** (G2), da creare in M1: plugin, handler, `src/`, test, fixture golden, `PORTING.md`. Caricata da `~/.claude/mods/trinity-memory` tramite junction. |

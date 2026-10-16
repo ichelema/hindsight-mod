@@ -7,7 +7,8 @@ metadata:
 
 # Comandi e mappa dei file
 
-Tutto nel repo Trinity (`E:\AI\Claude\Trinity`). Verificato il 2026-10-09.
+Python, server e check nel repo Trinity (`E:\AI\Claude\Trinity`); i task della mod in questo repo
+(`D:\Sviluppo\Progetti\hindsight-mod`, G2). Verificato il 2026-10-09.
 
 ## Test Python (baseline da portare)
 
@@ -28,15 +29,16 @@ cd /e/AI/Claude/Trinity/hooks/hindsight && PYTHONUTF8=1 python -m unittest disco
 
 ## Task mise
 
-Forma: `mise -C E:/AI/Claude/Trinity run <task>` (funziona da Bash).
+Forma: `mise -C <repo> run <task>` (funziona da Bash): `E:/AI/Claude/Trinity` per Python e server,
+`D:/Sviluppo/Progetti/hindsight-mod` per la mod.
 
 | Task | Stato | Cosa fa |
 |---|---|---|
-| `install-hindsight`, `start-hindsight`, `stop-hindsight` | esistono | server Hindsight su `:8888` |
-| `embed-bench`, `rerank-bench` | esistono | bench di embedding e reranker; `rerank-bench` ferma e riavvia `:8888` più volte |
-| `install-memory-mod` | da creare in M1.1 | junction `~/.claude/mods/trinity-memory` |
-| `test-mod`, `test-mod-handlers`, `test-mod-live` | da creare in M4.1 | `vitest` unit + golden; `claude plugin test`; esito retain/recall su un bank di test |
-| `bench-mod`, `hindsight-check` | citati nel piano (Strategia di test), in nessun micro-step | — |
+| `install-hindsight`, `start-hindsight`, `stop-hindsight` | esistono (Trinity) | server Hindsight su `:8888` |
+| `embed-bench`, `rerank-bench` | esistono (Trinity) | bench di embedding e reranker; `rerank-bench` ferma e riavvia `:8888` più volte |
+| `install-memory-mod` | da creare in M1.1 (questo repo) | junction `~/.claude/mods/trinity-memory` |
+| `test-mod`, `test-mod-handlers`, `test-mod-live` | da creare in M4.1 (questo repo) | `vitest` unit + golden; `claude plugin test`; esito retain/recall su un bank di test |
+| `bench-mod` (questo repo), `hindsight-check` (Trinity) | citati nel piano (Strategia di test), in nessun micro-step | — |
 
 ## Benchmark Python
 
@@ -53,8 +55,8 @@ Strumenti temporanei di ICH-170: vedi `reference_benchmark-ich170`.
 
 ## Mappa `.py`/`.sh` → `.ts`
 
-Regola 1 di `feedback_regole-porting`: da `hooks/hindsight/` a `mods/trinity-memory/`, stesso nome
-in kebab-case.
+Regola 1 di `feedback_regole-porting`: da `hooks/hindsight/` di Trinity a `trinity-memory/` di questo repo,
+stesso nome in kebab-case.
 
 | Python / shell | TypeScript | Step |
 |---|---|---|
