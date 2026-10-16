@@ -4,6 +4,7 @@ Qui stanno spec, decisioni, contratti API, memorie e, da M2, il **codice** della
 Il piano unico è `PLAYBOOK.md` (decisioni, fasi, ciclo per issue); il lavoro da fare sta su Linear, progetto «Hindsight-mod».
 La conoscenza sta in `memory/`: leggi il file indicato dall'indice prima di decidere. Un fatto nuovo o cambiato → un file in `memory/` più una riga nell'indice.
 Dove siamo e cosa fare adesso: `RIPRESA.md`, importato qui sotto. Alla fine di ogni sessione riscrivilo seguendo le istruzioni in fondo al file.
+Sulla VPS è previsto un loop autonomo che lavora le issue e riscrive `RIPRESA.md` (`LOOP.md`): prima di lavorare su `master` fai `git pull`.
 
 ## PC e VPS
 

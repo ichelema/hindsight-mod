@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, spec, doc, doc/api, trinity-memory, CLAUDE_FABLE.md)
+description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, trinity-memory, CLAUDE_FABLE.md)
 metadata:
   type: reference
 ---
@@ -10,7 +10,10 @@ metadata:
 | Percorso | Contenuto |
 |---|---|
 | `PLAYBOOK.md` | **piano unico** del progetto: decisioni, fasi M0–M6, ciclo per issue, test, rilascio, allegati con i fatti verificati |
-| `CLAUDE.md` | scopo della cartella, rimando a `PLAYBOOK.md` e import di `memory/MEMORY.md` |
+| `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `RIPRESA.md` e `memory/MEMORY.md` |
+| `RIPRESA.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
+| `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
+| `loop/` | da creare: script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3) |
 | `CLAUDE_FABLE.md` | comportamento di Fable (copia di `CLAUDE_FABLE.md` di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity solo con Fable |
 | `memory/` | base di conoscenza indicizzata: `MEMORY.md` è l'indice (una riga per memoria), ogni file è una memoria con frontmatter |
 | `spec/00-macro.md` | **macro spec**: contesto, obiettivo, aree, convenzioni delle user story, decisioni globali G1-G2. Milestone e decisioni complete in `PLAYBOOK.md` |

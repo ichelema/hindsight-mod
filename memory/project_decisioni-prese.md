@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato) più quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS) più quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -24,6 +24,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Legacy congelato:** il percorso hook non si semplifica; `Hindsight_semplificazione_plan.md`
   è sospeso e cancellato.
 - **Piano unico:** `PLAYBOOK.md`; il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`).
+- **Loop autonomo sulla VPS** (`LOOP.md`): utente `ichelema` con regole `deny`, ogni 2 ore e al
+  massimo 8 al giorno, partenza da ICH-184 e ICH-189, mai merge. Il divieto di `claude -p` più
+  sotto vale per la mod, non per il loop.
 
 ## Precedenti
 

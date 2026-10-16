@@ -49,6 +49,7 @@ Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum co
 | Progettazione | Questo repo: `PLAYBOOK.md`, `spec/`, `docs/adr/`, `doc/api/`, `memory/` |
 | Lavoro da fare | Linear, team ICH, progetto «Hindsight-mod» |
 | Server Hindsight | Solo sulla VPS `infomaniak`, su `127.0.0.1:8888`: dai PC tramite tunnel SSH, sulla VPS in locale (allegato C) |
+| Loop autonomo | Sulla VPS, una sessione nuova ogni 2 ore: `LOOP.md` |
 | Copia completa dei dati | Server locale Arch Linux con ZFS |
 
 ## 3. Benefici attesi
@@ -265,6 +266,8 @@ Dettagli ai §11 e §12.
 hindsight-mod/                      # repo ichelema/hindsight-mod (G2)
 ├── PLAYBOOK.md                     # questo file
 ├── CLAUDE.md                       # regole brevi (§8) e puntatori
+├── LOOP.md                         # loop autonomo sulla VPS
+├── loop/                           # script, prompt, regole e unit systemd del loop
 ├── memory/                         # base di conoscenza indicizzata
 ├── spec/                           # specifiche per area (Gate C)
 ├── docs/adr/                       # ADR
