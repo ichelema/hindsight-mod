@@ -6,7 +6,7 @@ Questo è il **piano unico** del progetto. Sostituisce:
 
 - `C:\Download\PROJECT_PLAYBOOK_CLAUDE_MEMORY_MOD.md` (v1);
 - `C:\Download\PLAYBOOK_review_trinity-92.md` (revisione della v1: i suoi allegati sono in fondo a questo file);
-- il «Piano di migrazione memoria Hindsight da hook Python a mod TypeScript.md» (rev. 2) dove lo contraddice: bridge, porting 1:1, replay golden identico;
+- il «Piano di migrazione memoria Hindsight da hook Python a mod TypeScript.md» (rev. 2), rimosso dal repo il 2026-10-16: l'ultima versione è nel commit `502cfa2`, i fatti ancora utili sono nell'allegato E;
 - la parte di `C:\Download\Hindsight_semplificazione_plan.md` che riguarda il percorso degli hook.
 
 Il lavoro da fare sta su Linear, progetto «Hindsight-mod». I fatti verificati sul codice stanno negli allegati A–D.
@@ -432,7 +432,8 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
   - Il resto riguarda strumenti fuori dalla mod e si riprende, se serve, dopo il passaggio.
 - **Piano rev. 2:**
   - superato su bridge (M1–M3), regole di porting 1:1 e replay golden identico;
-  - restano validi porte e adapter, flag `off | shadow | live`, tipi generati dall'OpenAPI, il principio «una issue = una sessione».
+  - restano validi porte e adapter, flag `off | shadow | live`, tipi generati dall'OpenAPI, il principio «una issue = una sessione»;
+  - il file è stato rimosso il 2026-10-16 (ultima versione nel commit `502cfa2`); i fatti sull'API di Hindsight sono nell'allegato E.
 - **ICH-171:** cancellata.
 
 ## Primo incarico per una sessione nuova
@@ -659,3 +660,18 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 - Timeout di 30 s di `$.http.fetch`, hot reload e campo `multiple` di `userConfig`: letti dalle stringhe del binario, non da API documentata.
 - Comportamento di `$.store` con più sessioni, sopravvivenza delle chiamate a Esc, convivenza in `AbovePrompt`: oggetto di ICH-191.
 - Le skill di Matt Pocock riportate in Trinity non sono ancora state provate in una sessione nuova (servono riavvio e ICH-189).
+
+---
+
+## Allegato E — Fatti sull'API di Hindsight dal piano rev. 2
+
+Verificati sul contratto 0.10.3 (`doc/api/openapi-0.10.3.local.json`); da riverificare sulla 1.0.0 in ICH-187. Elenco degli endpoint e dei chiamanti: `doc/api/endpoints.md`.
+
+- URL = `bank.api_base` + `/banks/<nome percent-encodato>` + endpoint; nessuna autenticazione sul server.
+- `POST /memories/recall` ignora `limit`: con i tipi generati, `limit` è un errore di compilazione.
+- Nei risultati del recall il tipo del fatto sta in `type`, non in `fact_type`.
+- `RetainRequest` ha `items`, `async`, `document_tags`, `operation_id`. Con lo stesso `operation_id` il server restituisce l'operazione originale senza creare lavoro nuovo: i retry sono idempotenti.
+- Le operazioni si leggono solo per bank: `GET /banks/{bank_id}/operations`.
+- Clone di un bank: `POST /v1/default/banks/{bank_id}/clone?target_bank_id=<copia>&include_bank_config=false`. Senza `include_bank_config=false` la config clonata include i webhook, e la copia chiamerebbe gli stessi endpoint del bank reale. Il clone è asincrono: attendere `completed` su `GET .../operations/{operation_id}`. Altri parametri: `include_data`, `include_history`.
+- I webhook non servono: la mod non riceve HTTP in ingresso.
+- Confronto con i casi registrati: timestamp, UUID, `operation_id` e `query_timestamp` vanno sostituiti da segnaposto con una funzione di normalizzazione condivisa e testata.
