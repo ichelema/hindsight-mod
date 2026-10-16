@@ -1,6 +1,6 @@
 # Spec — Retain gate on Claude Haiku 5.5 through a Claude Code mod (LLM bridge)
 
-Status: ready for implementation · Follows: ICH-170 (exploration, done) · Related: ICH-165
+Status: **canceled on 2026-10-16** together with ICH-171 (option B in `PLAYBOOK.md` §1: same logic as the Python, new mechanisms inside the mod, no file bridge). Kept as history and for the exact text of the gate addendum (§5.2), an input for the gate-model ADR (ICH-192). · Follows: ICH-170 (exploration, done) · Related: ICH-165
 
 ## 1. Goal
 
