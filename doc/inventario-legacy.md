@@ -20,7 +20,28 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`): 221 righe, 216 VERIFIED (9 con righe nuove), 1 WRONG (A.12, incongruenza 1), 4 UNVERIFIED (file fuori dal repo) | fatta |
 | 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
 | 5b | copertura (`coverage`) e test: 271 test, 1 fallito per un limite della copia, 1 saltato; copertura 70-100% sui file Python che vanno nella mod; REC, FC e MM non misurabili | fatta |
-| 6 | rapporto con i punti che richiedono una decisione dell'utente | da fare |
+| 6 | rapporto con i punti che richiedono una decisione dell'utente: 13 punti, sezione «Rapporto» qui sotto | fatta |
+
+## Rapporto (parte 6): punti che richiedono una decisione dell'utente
+
+Sintesi delle parti 1-5. Ogni punto ha i fatti con le righe al tag e una proposta. Le proposte non
+sono decisioni: le approva l'utente (gate di uscita di M1); quelle che cambiano la logica servono un'ADR.
+
+| # | Punto | Fatti al tag | Proposta |
+|---|---|---|---|
+| 1 | legacy spento | CFG:10-11: `recall_enabled` e `retain_enabled` a `false` (Trinity `76c064d`, 2026-10-16); restano attivi ensure-up, mm-inject, failcheck, regole manuali (A.11) | la baseline di ICH-186 dice con quali flag misura; se serve il legacy acceso, accenderlo solo nella copia della baseline |
+| 2 | destino del recorder (RCD) | 26 funzioni, nessuna morta; parte solo con `HINDSIGHT_RECORD=1`, che nessun file del plugin imposta; usa monkeypatch di `urllib`, `subprocess`, `sys.exit` e `sys.stdout` | resta fuori, in Python, finché gira il legacy; la mod ha una sua registrazione (il monkeypatch non ha un equivalente in TypeScript) |
+| 3 | chiamate LLM con schema JSON strict | `api_json` (F:117-157) per filtro e gate, `ask_jev` (G:414-487) per Jev; `$.model.complete` non accetta uno schema | la mod chiama OpenAI e TypeSafe con `fetch` e le stesse chiavi (PRESERVE); usare `$.model.complete` è EVOLVE e serve un'ADR |
+| 4 | blocco outbox e processo staccato | 9 funzioni di W (`_spawn_deferred`, `run_deferred`, `_write_outbox`, `_read_outbox`, …) esistono solo per il processo `--deferred` (W:1388-1427, 1767-1797) | decisione di design di M1: se la mod valuta il gate senza processo staccato, il blocco passa a REMOVE (ADR sul meccanismo, logica invariata) |
+| 5 | benchmark che importano i moduli Python | `benchmark/hindsight_retain_gate_bench.py`:73-88, `retain_gate_jev_bench.py`:50, `hindsight_recall_result_filter_bench.py`:28 importano G, F e W | i file Python restano finché servono ai benchmark (destino «nella mod e resta fuori»); in alternativa i benchmark si ricostruiscono sulla mod |
+| 6 | `inject-core-behavior.sh` | legge i flag con una regex riga per riga (:24, 27-28, 43, 45); con un JSON rotto C ignora il file (C:350-354), lo script no | decidere in ICH-174: lo script resta fuori ma legge i flag con C, oppure la mod inietta le regole manuali |
+| 7 | `api_url` e variabili solo per i test | `api_url` non la imposta nessuna fonte in produzione; `HS_*_DIR`, `HS_CONFIG_FILE`, `HINDSIGHT_API_URL`, `API_URL` le impostano solo i test; `API_URL` (W:1161) ha un nome generico che dirotterebbe le scritture | la mod non porta né il ramo di compatibilità di `api_url` né le variabili dei test; i test della mod usano la sua config |
+| 8 | ramo irraggiungibile | `evaluate` si chiama sempre con `mode="deferred"` (W:1332, 1848): il ramo `mode != "deferred"` di `ask_invalidation` (W:825-827) non gira | non portarlo; nessun cambio di comportamento, quindi niente ADR |
+| 9 | chiavi senza effetto | `retain_max_files` e `retain_max_cmds` (W:694-695) contano solo con `retain_tool_calls` a true, e in CFG è false | portarle comunque (PRESERVE): costano poco e tengono la stessa logica |
+| 10 | copertura | 271 test; copertura 70-100% sui file Python che vanno nella mod; REC, FC e MM non misurabili (Python dallo stdin); nessuna registrazione golden (A.12) | le spec della mod descrivono REC, FC e MM dal codice; la parità si prova con le registrazioni di M1 |
+| 11 | correzioni all'allegato A di `PLAYBOOK.md` | una affermazione sbagliata (A.12, incongruenza 1) e imprecisioni minori nelle «Note» della parte 4b (A.1, A.4, A.8, A.9, A.10, A.12) | una PR a parte corregge l'allegato A con i dati di questo inventario |
+| 12 | stringa vecchia in Trinity | `commands/dream.md`:181 dice «reranker effettivo: voyage/rerank-2.5»; il server usa `voyage/rerank-3` (MISE:168) | correzione in Trinity, fuori da questo repo (il loop non cambia Trinity) |
+| 13 | percorso dell'inventario | il loop ha scelto `doc/inventario-legacy.md` | confermare o indicare un altro percorso |
 
 ## Regole delle colonne
 
