@@ -16,7 +16,8 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 2b | chiamanti veri, codice morto, destino e proposta per ogni funzione | da fare |
 | 3a | elenco grezzo delle chiavi di config (60) e delle variabili d'ambiente, con regole del caricamento | fatta |
 | 3b | chiamanti veri, destino e proposta per ogni chiave e variabile | da fare |
-| 4 | comportamenti: allegato A riverificato al tag, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`) | da fare |
+| 4a | allegato A riverificato al tag sui file cambiati dopo `df0b7f6` (EU, MM, HJ, `inject-core-behavior.sh`) | fatta |
+| 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`) | da fare |
 | 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
 | 5b | copertura (`coverage`) e test | da fare |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente | da fare |
@@ -520,3 +521,21 @@ dentro gli `.sh`: quasi tutte le segnalazioni sono funzioni usate dall'heredoc d
 Restano da fare nella parte 5b: i chiamanti per funzione della parte 2b e la copertura con
 `coverage`, che non misura il codice nei subprocess. La suite dei test non è stata lanciata:
 sulla VPS i test possono scrivere nella cache di Trinity usata dalle sessioni vive (da controllare).
+
+## Comportamenti (parte 4a: allegato A sui file cambiati dopo `df0b7f6`)
+
+Citazioni dell'allegato A su EU, MM, HJ, `inject-core-behavior.sh` e `core-behavior.md`, rilette al tag.
+Le citazioni sugli altri file passano nella parte 4b.
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| A.8, EU:2-6 | nessun avvio locale del server | EU:4-6 | VERIFIED |
+| A.10, EU:11-44 | sonda MCP `127.0.0.1:8888/mcp/trinity-project/` per 40 s; con `HINDSIGHT_SSH_TUNNEL` apre `ssh -N -L 8888 -L 9999` | URL EU:11; 40 s EU:13; sonda `initialize` con timeout 2 s EU:25-33; tunnel EU:39-51 (`ssh` EU:45-48) | VERIFIED con righe nuove: EU:11-62 |
+| nessuna (comportamento nuovo) | se 15 s dopo l'avvio del tunnel la porta è ancora chiusa, EU smette di aspettare e avvisa | EU:14-19, 58-61 | VERIFIED |
+| nessuna (comportamento nuovo) | EU esce sempre con 0; se il server non risponde stampa un avviso | EU:7, 64-65 | VERIFIED |
+| A.10, MM:31-149 | inietta `user-profile` e `project-conventions` dal core con GET `?detail=content`, tetto 9500 caratteri | interruttore MM:36-37; bersagli MM:42-56; id da `mental_models_inject_ids` (CFG:67-70); GET MM:72; timeout 2 s, 3 s per la prima richiesta (MM:66, 94); tetto MM:128; output MM:150 | VERIFIED con righe nuove: MM:36-150 |
+| A.10 e A.11, `hooks/bin/inject-core-behavior.sh`:19-44 | regole manuali RECALL/RETAIN iniettate con i flag a false | lettura dei flag :19-46; scelta dei blocchi :48-56 | VERIFIED con righe nuove: :19-56 |
+| nessuna (comportamento nuovo) | `inject-core-behavior.sh` legge i flag riga per riga, non come JSON: con un file JSON rotto C ignora il file intero (C:350-354), lo script bash no | :24 (commento `ponytail:`) | VERIFIED; punto per il rapporto della parte 6 |
+| A.10, `core-behavior.md`:149-198 | blocchi manuali e formato del retain | `RECALL:manual` 149-164; `RETAIN:manual` 166-184; formato di `mcp__hindsight__retain` 186-198 | VERIFIED (file uguale a `df0b7f6`) |
+| A.8, HJ:8, 26, 52, 57 | timeout degli hook: ensure-up 50, mm-inject 25, recall 60, failcheck 30 s | stesse righe | VERIFIED |
+| A.10, HJ:22-26 | mm-inject solo con il matcher `startup` | HJ:22-26 | VERIFIED |
