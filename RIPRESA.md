@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: **M0 — Evidence**
+Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0624 · Milestone corrente: **M0 — Evidence**
 
 ## Dove siamo
 
@@ -12,16 +12,24 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 - **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
 - **Fatto:**
   - struttura Linear M0–M6; ICH-187 (tipi API 1.0.0) e ICH-188 (base di conoscenza) Done; ICH-171 Canceled;
+  - tag `legacy-baseline` su Trinity `2e58aaf`, pushato (solo il tag);
   - skill di Matt Pocock riportate in Trinity (`5fd4174`), non ancora provate;
   - repo, documenti sulle mod e dataset grezzi (con chiavi finte) sulla VPS.
+- **ICH-184 in corso** (In Progress), nessuna PR:
+  - worktree `.claude/worktrees/improvments+ICH-184-opus`, branch `improvments/ICH-184-opus`, pushato;
+  - file `doc/inventario-legacy.md`: la tabella «Stato del lavoro» in testa dice cosa è fatto e cosa manca;
+  - fatte le parti 1, 2a, 3a, 4a, 5a e quasi tutta A.6 della 4b.
+- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Il 2026-10-17 alle 06:24 era vuoto.
 - **Loop autonomo:** implementato secondo `LOOP.md` (ogni ora dalle 07 alle 14, ora italiana). Avvisi sul telefono con ntfy.
-- **Legacy:** `hooks/hindsight/` di Trinity è cambiato dopo `df0b7f6` con 3 commit di velocità (`4e2b067`, `8fbd96f`, `90e8d84`). Il tag `legacy-baseline` va sull'ultimo commit di `master` di Trinity all'avvio di ICH-184; dopo il tag il codice Python non cambia, salvo bug che bloccano la baseline.
 
 ## Prossimo passo
 
-1. **ICH-184 — inventario.**
-   - Per prima cosa crea il tag `legacy-baseline` sul `master` attuale di Trinity e fai push del solo tag.
-   - Poi usa come prompt il «Primo incarico» in fondo a `PLAYBOOK.md`.
+1. **ICH-184: riprendi nel worktree esistente**, senza crearne un altro, in quest'ordine:
+   - 4b: resto di A.6 (classificatore F:25-75 e 189-239, rerank del server MISE:165-186, trailer dell'iniezione); poi A.1–A.5, A.7–A.9, A.11, A.12 e i comportamenti elencati nella issue;
+   - 2b e 3b: chiamanti veri, destino e proposta per funzioni e chiavi;
+   - 5b: copertura con `coverage` sulla copia del tag, con `HOME` e `XDG_CACHE_HOME` temporanei: i test non devono scrivere nella cache di Trinity usata dalle sessioni vive;
+   - 6: rapporto con le decisioni per l'utente; poi PR con `Fixes ICH-184` e review con `trinity:reviewer`.
+   - Strumenti sulla VPS: copia del tag in `~/.claude/tmp/ich184/tag`; `~/.claude/tmp/ich184/bin/funzioni.py` e `config.py` rigenerano le parti 2a e 3a; registro `~/.claude/tmp/issue-cycle/20261017-0625-ICH-184.md`.
 2. **ICH-189**, configurazione delle skill di Matt per Linear. In `docs/agents/issue-tracker.md` il CLI va scritto come `$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py`, valido su tutte e due le macchine. Va fatta prima di ICH-193.
 3. **Dopo, senza dipendenze tra loro:**
    - **ICH-185**, dataset etichettati in `fixtures/`. Sulla VPS i dataset grezzi hanno chiavi finte (`FAKE`) al posto di quelle vere (`LOOP.md` §7); restano da togliere i dati personali. Il repo `ichelema/hindsight-mod` è privato.
@@ -30,6 +38,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 ## In attesa dell'utente
 
 - **ICH-186:** scegliere 1–2 progetti pilota per la baseline.
+- **ICH-184:** il loop ha scelto `doc/inventario-legacy.md` come percorso dell'inventario; se non va bene, dillo in un commento su Linear.
 - **GitHub:**
   - cancellare i branch remoti delle PR #1 e #2, già mergiati;
   - attivare «Automatically delete head branches».
@@ -39,10 +48,9 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 
 - **Ciclo di ogni issue:**
   - branch: a mano quello proposto da Linear (`miboscol/ich-NNN-…`), con i workflow di Trinity e con il loop `improvments/ICH-NNN-<modello>`; Linear aggancia la PR in tutti e due i casi;
-  - PR con `Fixes ICH-NNN`;
-  - merge solo dell'utente;
-  - dopo il merge `git pull` e `git branch -d`.
+  - PR con `Fixes ICH-NNN`; merge solo dell'utente; dopo il merge `git pull` e `git branch -d`.
 - **Loop:** dalle 07 alle 15 anche il loop riscrive questo file. Dal PC prima `git pull`; per lavori lunghi su `master` in quelle ore, pausa con `loop/STOP` (`LOOP.md` §6). I commenti del loop su Linear e GitHub cominciano con `[loop …]`.
+- **zsh:** una variabile con spazi (`L="python …linear.py"`) non si divide in parole: per il CLI Linear usa una funzione o il comando intero.
 - **Prototipi e spike:** fuori da `~/.claude/mods`, perché lì tutto si carica in ogni sessione. Si caricano con `claude --plugin-dir <cartella>`.
 - **Cancellazioni:** Blast Radius rifiuta `rm -r` e `rm -f` e li mette in coda per l'utente. Non aggirarlo.
 - **Worktree:** mai `git worktree prune`. Sul PC `E:` è un subst di `D:`, quindi i worktree si creano con `git worktree add` e path assoluti.
@@ -50,11 +58,12 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 - **Hindsight** su `127.0.0.1:8888`: sul PC serve il tunnel attivo, sulla VPS è locale. Dal PC alla VPS: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
 - **Lingue:** commit e documenti in italiano; issue, spec Linear e prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-17, trinity-92)
+## Ultima sessione (2026-10-17, loop-20261017-0624)
 
-- Playbook v2 (`710a462`); PR #1 (ICH-188) e #2 (ICH-187) mergiate; istruzioni valide sul PC e sulla VPS (`be734dd`).
-- Decisioni del loop prese con l'utente e scritte in `LOOP.md` §1; loop implementato in `loop/`.
-- Dataset grezzi copiati sulla VPS con le chiavi sostituite; script `~/.local/bin/avviso` (ntfy) sulla VPS.
+- Tag `legacy-baseline` (oggetto `26a9965`, commit `2e58aaf`) creato e pushato su Trinity; ICH-184 portata a In Progress.
+- 8 commit su `improvments/ICH-184-opus` (`880f845` … `6bef82f`): parti 1, 2a, 3a, 4a, 5a e A.6 dell'inventario.
+- Correzione all'allegato A: REC carica W come modulo con `importlib` (REC:124-131), non come subprocess.
+- Commento su ICH-184 con decisioni prese in autonomia e questioni aperte (recorder, parser dei flag, benchmark).
 
 ---
 
