@@ -43,7 +43,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1400 · Milestone co
   - confermare la cartella `spike/` nella radice del repo.
 - **ICH-174** (Backlog, nota senza spec su `inject-core-behavior.sh`): non è in «Prossimo passo», quindi il loop non la prende. L'inventario della PR #3 cita `inject-core-behavior` in 18 righe: dire se basta e la issue si può chiudere.
 - **GitHub:** cancellare i branch remoti delle PR #1 e #2, già mergiati; attivare «Automatically delete head branches».
-- **Chiavi:** cambiare la chiave TypeSafe (stampata per errore nella sessione trinity-92) e la chiave OpenRouter (era nei dataset grezzi).
+- **Chiavi:** TypeSafe e OpenRouter sono ruotate il 2026-10-17 sul PC e sulla VPS e funzionano; resta da revocare le chiavi vecchie sui siti dei due fornitori e poi cancellare i backup `.bak` che le contengono.
 
 ## Attenzione
 

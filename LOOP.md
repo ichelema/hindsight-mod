@@ -139,7 +139,7 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 |---|---|---|
 | `doc/claude-mod/`, `doc/claude-code-mods-documentazione/` (523 file, circa 21 MB, fuori da git) | API delle mod, da M1 | **copiati** il 2026-10-16, contenuto verificato file per file |
 | Dataset grezzi `jev`, `jev2` e `ich149` in `hooks/hindsight/benchmark/artifacts/` di Trinity, fuori da git | ICH-185, ADR di ICH-192 (controprova su `jev2`), M5 | **copiati** il 2026-10-17 con le chiavi sostituite da valori finti che contengono `FAKE`: 5 sostituzioni, tutte in `jev2/pool.jsonl` (tra queste la chiave OpenRouter attuale). Pattern: `SECRET_PATTERNS` del legacy più i prefissi dei fornitori e i valori esatti delle chiavi del PC. Gli altri 92 file sono identici agli originali; SHA-256 controllato su tutti i 93 file. `ich84` e `ich89` c'erano già e sono identici al PC. Gli originali con le chiavi vere restano solo sul PC |
-| `TYPESAFE_API_KEY` | benchmark del gate con JEV (ADR di ICH-192) | **manca** sulla VPS |
+| `TYPESAFE_API_KEY` | benchmark del gate con JEV (ADR di ICH-192) | c'è in `~/.config/zsh/api-keys.zsh`, cioè solo nella shell di login, come le altre chiavi (riga sotto). Ruotata il 2026-10-17 |
 | Chiavi OpenAI, Voyage e Gemini nell'ambiente del loop | benchmark | esistono solo nella shell di login: lo script dovrà caricarle quando serviranno |
 | Proxy LiteLLM su `127.0.0.1:4000` | review GPT del §10 (`gpt-bridge:reviewer`, modalità `loop` di `issue-cycle`) | **non gira** sulla VPS: senza, la review la fa solo Fable |
 | Strumenti del benchmark ICH-170 (`~/.claude/tmp/haiku-bench`, mod `haiku-gate-test`) | controprova su `jev2` | non esistono più, nemmeno sul PC: vanno ricostruiti |

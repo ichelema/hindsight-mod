@@ -52,8 +52,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Negli script e nei servizi systemd il `PATH` non ha mise né `~/.local/bin`:
   `export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"`. L'alias `claude` di zsh
   (`--system-prompt-file`, `--disallowedTools`) negli script non vale: le opzioni vanno ripetute.
-- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY` e `LINEAR_API_KEY` esistono solo nella
-  shell di login zsh: i servizi systemd non li vedono. `TYPESAFE_API_KEY` sulla VPS non c'è.
+- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY`, `LINEAR_API_KEY`, `TYPESAFE_API_KEY` e
+  `OPENROUTER_API_KEY` esistono solo nella shell di login zsh, da `~/.config/zsh/api-keys.zsh`
+  (cifrato con age nei dotfiles): i servizi systemd non li vedono. In uno script:
+  `source ~/.config/zsh/api-keys.zsh`.
+- Sulla VPS `chezmoi diff` passa da `delta` (colori): per filtrarlo serve
+  `chezmoi diff --use-builtin-diff --no-pager`. Sul PC `jq -r` scrive `\r\n`: per le impronte
+  togli anche `\r`.
 - Il proxy LiteLLM (`127.0.0.1:4000`) non gira: niente review GPT di `gpt-bridge`.
 - La home sta sulla partizione di sistema (20 GB, circa 9 liberi): dati e log vanno in `/Dati`,
   collegamento a `/mnt/data` (246 GB).
