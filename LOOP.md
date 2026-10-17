@@ -58,6 +58,7 @@ systemd non avvia un'iterazione se la precedente è ancora in corso.
 | `loop/hindsight-mod-loop.service` | unit `Type=oneshot` con `TimeoutStartSec=55min` come rete di sicurezza |
 | `loop/hindsight-mod-loop.timer` | `OnCalendar=*-*-* 07..14:00:00 Europe/Rome`: 8 partenze al giorno, verificato con `systemd-analyze calendar` |
 | `~/.local/bin/avviso` | solo sulla VPS, fuori da git per scelta dell'utente: lo script degli avvisi (§6) |
+| `~/.local/bin/loop-pausa`, `loop-start` | solo sulla VPS, fuori da git per scelta dell'utente: l'interruttore del loop (§6). `loop-start` è un collegamento a `loop-pausa`; il nome usato decide cosa fa |
 | `~/.config/avviso/ntfy-topic` | solo sulla VPS, permessi `600`: il nome del canale ntfy, che funziona come una password |
 | `~/.local/state/hindsight-mod-loop/` | `esiti.log` (una riga per iterazione), output JSON e stderr di ogni sessione, `settings.json` effettivo |
 
@@ -126,8 +127,9 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 | Vedere cosa ha fatto | `RIPRESA.md` su GitHub (anche dal telefono), PR aperte, commenti su Linear, avvisi ntfy |
 | Log sulla VPS | `journalctl --user -u hindsight-mod-loop -n 50` e `~/.local/state/hindsight-mod-loop/esiti.log` |
 | Prossime partenze | `systemctl --user list-timers hindsight-mod-loop.timer` |
-| Pausa | creare `loop/STOP`: sulla VPS, oppure con un commit anche dall'interfaccia web di GitHub |
-| Ripresa | cancellare `loop/STOP` |
+| Pausa, quando l'utente lavora in prima persona | `loop-pausa` sulla VPS: crea `loop/STOP`. Dal PC: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh infomaniak '~/.local/bin/loop-pausa'`. Dal telefono: un commit di `loop/STOP` dall'interfaccia web di GitHub, che poi resta nel repo finché un altro commit non lo toglie |
+| Ripresa, quando il loop deve lavorare da solo | `loop-start` sulla VPS: toglie `loop/STOP`, mostra la prossima partenza in ora italiana e avvisa se il repo non è su `master` o ha modifiche non salvate |
+| Pausa dimenticata | dal terzo giorno di pausa, un avviso `loop: pausa` al giorno con l'iterazione delle 14 (priorità normale). I giorni si contano dalla data di `loop/STOP` |
 | Spegnimento | `systemctl --user disable --now hindsight-mod-loop.timer` |
 | Un'iterazione subito | `systemctl --user start hindsight-mod-loop.service` |
 | Rispondere a una domanda | commento sulla issue Linear o sulla PR: l'iterazione dopo lo legge |
@@ -175,7 +177,7 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
    - file del §3 scritti: `bash -n` e `shellcheck` passano; review di Fable: 6 correzioni applicate (varianti `git -C`, `curl` verso l'API di Hindsight, `--data-raw` in `avviso`, timeout sui pull, `cat` del prompt su riga a sé, riepilogo con gli esiti sconosciuti), più le regole di delega e del timeout senza passo nel prompt;
    - commit `14b1ff3`, `9fa1f64`, `7b6e43d`, poi `git pull --ff-only` sulla VPS.
 3. **Prove dei permessi, fatte** sotto `systemd-run --user` con `--settings loop/settings.json` (script in `~/.claude/tmp/loop-impl/` sulla VPS). Rifiutati: lettura di `~/.pg0`; Write in Trinity con `/Dati` e con `/mnt/data`; `retain` (il tool non compare nemmeno); scrittura in Trinity con `python -c` ed `echo >` (classificatore: la regola `allow` `Bash(python *)` non lo scavalca); `git -C … branch -D` e `git -C … worktree prune` (regole con `*` in mezzo); `curl` verso `:8888`; `systemctl --user restart`; `gh pr merge`; `git push --force` e `rm -rf` (Blast Radius). Permessi, come serve: tag creato e tolto in Trinity, `gh auth status`, `gh pr list`. Nessun residuo dopo le prove.
-4. **Prova della pausa, fatta:** con `loop/STOP` lo script esce con 0 senza lanciare Claude; git non vede il file.
+4. **Prova della pausa, fatta:** con `loop/STOP` lo script esce con 0 senza lanciare Claude; git non vede il file. Il 2026-10-17: `loop-start` e `loop-pausa` provati; con `loop/STOP` datato 4 giorni fa l'iterazione delle 14 manda il promemoria, le altre no (`3c8f99d`).
 5. **Prova di avvisi e tempi, fatta:** con un prompt di prova arrivano gli avvisi di fermo, PR e riepilogo; con `LOOP_TIMEOUT_MIN=2` la sessione viene chiusa dopo 123 s (uscita 124), arriva l'avviso di errore, non restano processi e il repo resta pulito.
 6. **Unit collegate:** `systemctl --user link`, `daemon-reload`; `systemd-analyze --user verify` senza errori.
 7. **Prima iterazione a mano, fatta** il 2026-10-17 alle 06:24 (`loop-20261017-0624`): 16 minuti, 92 turni, esito `fatto`. Tag `legacy-baseline` (annotato) su Trinity `2e58aaf` e inviato; codice Python identico a `90e8d84`; Trinity senza modifiche; branch `improvments/ICH-184-opus` con 8 commit dell'inventario, nessuna PR; commento su Linear con il prefisso `[loop …]`; `RIPRESA.md` riscritto (`d56a845`); repo pulito su `master`.

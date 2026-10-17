@@ -10,7 +10,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
 - **Fatto:** ICH-187 e ICH-188 Done; ICH-171 Canceled; tag `legacy-baseline` su Trinity `2e58aaf` (codice Python identico a `90e8d84`).
-- **Loop autonomo IN PAUSA:** l'utente lavora al progetto in prima persona, e il 2026-10-17 alle 18:43 ha chiesto di fermare il loop. Sulla VPS c'è `loop/STOP` (fuori da git): il timer resta acceso, ma ogni iterazione esce subito senza avviare Claude. Il loop (`LOOP.md`) gira ogni ora dalle 07 alle 14, ora italiana, con avvisi ntfy. Il primo giorno ha aperto 4 PR e dalle 11 era fermo in attesa dei merge.
+- **Loop autonomo IN PAUSA:** l'utente lavora al progetto in prima persona, e il 2026-10-17 alle 18:43 ha chiesto di fermare il loop. Sulla VPS c'è `loop/STOP` (fuori da git): il timer resta acceso, ma ogni iterazione esce subito senza avviare Claude. Interruttore: `loop-pausa` quando l'utente lavora, `loop-start` quando il loop deve lavorare da solo (`LOOP.md` §6). Il loop (`LOOP.md`) gira ogni ora dalle 07 alle 14, ora italiana, con avvisi ntfy. Il primo giorno ha aperto 4 PR e dalle 11 era fermo in attesa dei merge.
 - **PR aperte**, ognuna con review di Fable e finding corretti. Il merge lo fa solo l'utente:
   - **#3** ICH-184, inventario del legacy (`doc/inventario-legacy.md`): è la base di tutto il resto;
   - **#4** ICH-189, skill di Matt per Linear: sblocca ICH-193;
@@ -22,14 +22,14 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 
 Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le chiavi stanno nella shell di login, niente SSH.
 
-1. **Avvio:** `git pull`. Il loop è già in pausa: controlla che `/Dati/AI/Claude/hindsight-mod/loop/STOP` esista, e se manca crealo con `touch`. Non toglierlo finché l'utente lavora.
+1. **Avvio:** `git pull`. Il loop è già in pausa: controlla che `/Dati/AI/Claude/hindsight-mod/loop/STOP` esista, e se manca lancia `loop-pausa`. Non toglierlo finché l'utente lavora.
 2. **PR una alla volta, nell'ordine #3, #4, #5, #6.** Per ciascuna: mostra all'utente il riassunto e le domande aperte (sotto), raccogli le risposte e applica le correzioni sul branch della PR. Il merge lo fa l'utente. Dopo il merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con `$TRINITY_PLUGIN_DIR/commands/workflow/5_remove-worktree.md`.
    - **#3 ICH-184:** il rapporto in testa a `doc/inventario-legacy.md` ha 13 punti da leggere. ICH-174: dire se le 18 righe su `inject-core-behavior` bastano e la issue si chiude.
    - **#4 ICH-189:** confermare `docs/agents/issue-tracker.md` in inglese e stato e priorità di default per i ticket nuovi. Nessuna pubblicazione reale è stata provata.
    - **#5 ICH-185:** leggere le finestre per i dati personali, che nel testo libero non hanno una regola automatica. Decidere se redigere anche datore di lavoro, CA aziendale, proxy e IP privati. Confermare `fixtures/` nella radice e non in `trinity-memory/fixtures/` (`PLAYBOOK.md` §7).
    - **#6 ICH-191:** confermare la cartella `spike/` nella radice. La domanda 2 (Esc, `doc/spike-ich191.md` §2) e la 3 (fascia `AbovePrompt`) richiedono un terminale vero: si possono fare in questa sessione. La domanda 4, la latenza del recall via tunnel, va misurata dal PC.
 3. **ICH-186:** l'utente sceglie 1–2 progetti pilota per la baseline e i flag con cui misurare.
-4. **Fine della sessione:** aggiorna «Prossimo passo» per il loop: ICH-193 dopo la #4, ICH-192 (ADR) dopo la #6, ICH-186 se i pilota sono scelti. Riscrivi questo file, fai commit e push. Solo dopo, e solo se l'utente lo conferma, togli la pausa con `rm /Dati/AI/Claude/hindsight-mod/loop/STOP` e scrivi qui che il loop è di nuovo attivo.
+4. **Fine della sessione:** aggiorna «Prossimo passo» per il loop: ICH-193 dopo la #4, ICH-192 (ADR) dopo la #6, ICH-186 se i pilota sono scelti. Riscrivi questo file, fai commit e push. Solo dopo, e solo se l'utente lo conferma, togli la pausa con `loop-start`, riferisci all'utente i suoi avvisi, e scrivi qui che il loop è di nuovo attivo.
 
 ## In attesa dell'utente, fuori dalle PR
 
@@ -42,7 +42,7 @@ Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le
 ## Attenzione
 
 - **Ciclo di ogni issue:** branch a mano `miboscol/ich-NNN-…`, con il loop `improvments/ICH-NNN-<modello>`; PR con `Fixes ICH-NNN` (con `Part of` se la issue resta aperta); merge solo dell'utente; dopo il merge `git pull` e `git branch -d`.
-- **Loop:** dalle 07 alle 15 anche il loop riscrive questo file e lavora su `master`; per lavori lunghi in quelle ore, `loop/STOP`. I commenti del loop su Linear e GitHub cominciano con `[loop …]`. Log: `~/.local/state/hindsight-mod-loop/esiti.log` e `journalctl --user -u hindsight-mod-loop`.
+- **Loop:** dalle 07 alle 15 anche il loop riscrive questo file e lavora su `master`; quando l'utente lavora, `loop-pausa`. I commenti del loop su Linear e GitHub cominciano con `[loop …]`. Log: `~/.local/state/hindsight-mod-loop/esiti.log` e `journalctl --user -u hindsight-mod-loop`.
 - **Linear:** body lunghi con `--variables @file.json`; nelle mutation l'`id` UUID; le operazioni irreversibili chiedono `--force`. Dopo il merge della PR #4 vale `docs/agents/issue-tracker.md`.
 - **zsh:** una variabile con spazi (`L="python …linear.py"`) non si divide in parole: per il CLI Linear usa una funzione o il comando intero.
 - **Prototipi e spike:** fuori da `~/.claude/mods`; si caricano con `claude --plugin-dir <cartella>`. Store dello spike: `~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json` (gate spento).
@@ -55,7 +55,7 @@ Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le
 ## Ultima sessione (2026-10-17, trinity-92)
 
 - Decisioni del loop prese con l'utente (`LOOP.md` §1); loop implementato e provato (`14b1ff3`, `7b6e43d`, `3673503`, `8f922a2`), acceso alle 06:43; 9 iterazioni, PR #3–#6.
-- Dataset grezzi sulla VPS con chiavi finte; script `~/.local/bin/avviso` (ntfy) solo sulla VPS.
+- Dataset grezzi sulla VPS con chiavi finte; script `~/.local/bin/avviso` (ntfy) e interruttore `loop-pausa`/`loop-start` solo sulla VPS, fuori da git.
 - Dotfiles: eccezione `.review-tmp/` in Blast Radius (`e25c82c`), chiavi ruotate in `api-keys.zsh` cifrato (`d35d99e`). Documenti allineati in `24eb212`.
 
 ---
