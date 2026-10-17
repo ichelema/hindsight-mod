@@ -39,9 +39,8 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1400 · Milestone co
 - **ICH-191**, PR #6:
   - domanda 2 in un terminale vero, con la procedura di `doc/spike-ich191.md` §2;
   - domanda 3: lo spike non disegna ancora una fascia `AbovePrompt`;
-  - domanda 4: latenza reale del recall via tunnel dal PC; i permessi del loop negano `curl` a `127.0.0.1:8888`: confermare se il divieto è voluto;
+  - domanda 4: latenza reale del recall via tunnel dal PC. Dal 2026-10-17 il loop può leggere l'API di Hindsight con `curl`: il divieto vale solo per le scritture (`LOOP.md` §5);
   - confermare la cartella `spike/` nella radice del repo.
-- **Review nel loop:** scelta tra R1, R2 e R3 (`LOOP.md` §8). Basta chiedere al revisore di non creare file: nelle sessioni 0700, 0800 e 0900 ha rimosso da sé il suo worktree.
 - **ICH-174** (Backlog, nota senza spec su `inject-core-behavior.sh`): non è in «Prossimo passo», quindi il loop non la prende. L'inventario della PR #3 cita `inject-core-behavior` in 18 righe: dire se basta e la issue si può chiudere.
 - **GitHub:** cancellare i branch remoti delle PR #1 e #2, già mergiati; attivare «Automatically delete head branches».
 - **Chiavi:** cambiare la chiave TypeSafe (stampata per errore nella sessione trinity-92) e la chiave OpenRouter (era nei dataset grezzi).
@@ -53,7 +52,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1400 · Milestone co
 - **Loop:** dalle 07 alle 15 anche il loop riscrive questo file. Dal PC prima `git pull`; per lavori lunghi su `master` in quelle ore, pausa con `loop/STOP` (`LOOP.md` §6). I commenti del loop su Linear e GitHub cominciano con `[loop …]`.
 - **zsh:** una variabile con spazi (`L="python …linear.py"`) non si divide in parole: per il CLI Linear usa una funzione o il comando intero.
 - **Prototipi e spike:** fuori da `~/.claude/mods`, perché lì tutto si carica in ogni sessione. Si caricano con `claude --plugin-dir <cartella>`. Lo store dello spike è `~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json` (circa 0,7 MB, gate spento: `gate-armed` a `false`).
-- **Cancellazioni:** Blast Radius rifiuta `rm -r` e `rm -f` e li mette in coda per l'utente. Non aggirarlo.
+- **Cancellazioni:** Blast Radius rifiuta `rm -r` e `rm -f` e li mette in coda per l'utente; lascia passare solo `~/.claude/tmp/…` e, dal 2026-10-17, `.review-tmp/` dentro `.claude/worktrees/review+…/` con il percorso assoluto. Non aggirarlo.
 - **Worktree:** mai `git worktree prune`. Sul PC `E:` è un subst di `D:`, quindi i worktree si creano con `git worktree add` e path assoluti.
 - **File da non committare:** `*.bak`, i documenti sulle mod, `.claude/worktrees/` e `loop/STOP` sono in `.gitignore`; sul PC restano non tracciati `CLAUDE_OPUS.md` e `CLAUDE_SONNET.md`, che non sono nostri.
 - **Hindsight** su `127.0.0.1:8888`: sul PC serve il tunnel attivo, sulla VPS è locale. Dal PC alla VPS: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
