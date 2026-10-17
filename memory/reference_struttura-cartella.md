@@ -22,5 +22,6 @@ metadata:
 | `spec/spec.md` | spec di **ICH-171** (retain gate su Haiku via bridge), **cancellata** il 2026-10-16: resta come storico e per il testo dell'addendum del gate (§5.2). In inglese |
 | `doc/` | documentazione esterna: PDF sull'architettura dei function hooks; `doc/claude-mod/` e `doc/claude-code-mods-documentazione/` sono basi di conoscenza sulle mod, fuori da git (`.gitignore`): si copiano a mano, sulla VPS ci sono dal 2026-10-16 |
 | `doc/api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-<versione>.d.ts`), mappa degli endpoint usati. Vedi `doc/api/endpoints.md` |
-| `docs/adr/`, `docs/agents/` | da creare: ADR (ICH-192) e config delle skill di Matt per Linear (ICH-189) |
+| `docs/agents/issue-tracker.md` | config delle skill di Matt per Linear (ICH-189): CLI, ID di team, progetto e label, relazioni `blocks`, label di triage; in inglese. Il rimando sta in `CLAUDE.md`, sezione «Agent skills» |
+| `docs/adr/` | da creare: ADR (ICH-192) |
 | `trinity-memory/` | **codice della mod** (G2), da creare in M2; struttura in `PLAYBOOK.md` §7 |

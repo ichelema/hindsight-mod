@@ -18,5 +18,11 @@ Il repo si usa da due macchine. Nei comandi usa `$TRINITY_PLUGIN_DIR` per Trinit
 
 Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
 
+## Agent skills
+
+### Issue tracker
+
+Le skill di Matt Pocock (`/trinity:to-spec`, `/trinity:to-tickets`, `/trinity:code-review`, `/trinity:triage`) pubblicano su Linear, team ICH, progetto «Hindsight-mod», con la label `ready-for-agent`. Comandi, ID e label di triage: `docs/agents/issue-tracker.md`.
+
 @RIPRESA.md
 @memory/MEMORY.md
