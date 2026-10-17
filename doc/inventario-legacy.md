@@ -17,7 +17,8 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 3a | elenco grezzo delle chiavi di config (60) e delle variabili d'ambiente, con regole del caricamento | fatta |
 | 3b | chiamanti veri, destino e proposta per ogni chiave e variabile | da fare |
 | 4 | comportamenti: allegato A riverificato al tag, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`) | da fare |
-| 5 | test, codice morto (`vulture`) e copertura (`coverage`) | da fare |
+| 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
+| 5b | copertura (`coverage`) e test | da fare |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente | da fare |
 
 ## Regole delle colonne
@@ -74,7 +75,7 @@ HJ non ha hook Hindsight su Stop, SessionEnd, PreToolUse o PostToolUse (VERIFIED
 | Elemento | Righe | Chiamanti reali | Destino | Proposta | Prova | Stato |
 |---|---|---|---|---|---|---|
 | `hindsight-recall.sh` | 423 | HJ (UserPromptSubmit) | nella mod | REDESIGN | HJ:51 | VERIFIED |
-| `hindsight-retain-worker.py` | 1856 | REC, che lo lancia per path come subprocess | nella mod | REDESIGN | REC:127; caricato per path anche da `benchmark/hindsight_retain_gate_bench.py:88` (benchmark, non conta) | VERIFIED |
+| `hindsight-retain-worker.py` | 1856 | REC, che lo carica per path come modulo (`importlib`) e chiama `retain_at_prompt`; W poi rilancia sé stesso come processo staccato `--deferred <session_id>` | nella mod | REDESIGN | REC:124-131; `_spawn_deferred` in W:1388; caricato per path anche da `benchmark/hindsight_retain_gate_bench.py:88` (benchmark, non conta) | VERIFIED |
 | `hindsight-failcheck.sh` | 356 | HJ (UserPromptSubmit) | nella mod | REDESIGN | HJ:56 | VERIFIED |
 | `hindsight-mm-inject.sh` | 153 | HJ (SessionStart `startup`); `tools/hindsight-check.sh` (manuale) | nella mod | REDESIGN | HJ:25; `tools/hindsight-check.sh:371` | VERIFIED |
 | `hindsight-ensure-up.sh` | 65 | HJ (SessionStart) | resta fuori | PRESERVE | HJ:7 | VERIFIED |
@@ -494,3 +495,28 @@ costruito a runtime (`HS_CFG_<CHIAVE>`, sopra). Stato: UNVERIFIED fino alla part
 | `VOYAGE_API_KEY` | FC:302, MB:11, MB:123, MB:125, RCD:46 |
 | `HS_PLUGIN_ROOT` | hs-python.sh:28, hs-python.sh:29, hs-python.sh:30, hs-python.sh:45 |
 | `HS_CACHE_DIR` | FC:33, MM:23, REC:22, hs-python.sh:14, hs-python.sh:18, hs-python.sh:19 |
+
+## Codice morto (parte 5a: `vulture`)
+
+Comando, sulla copia del tag estratta con `git archive`:
+`mise x pipx:vulture -- vulture hooks/hindsight --min-confidence 60 --exclude '*/test_*.py,*/benchmark/*'`
+(vulture 2.16). Test e benchmark sono esclusi perché un uso solo nei test non conta.
+
+Esito: 17 segnalazioni, nessun codice morto confermato. `vulture` non legge gli heredoc Python
+dentro gli `.sh`: quasi tutte le segnalazioni sono funzioni usate dall'heredoc di REC.
+
+| Segnalazione | Chiamante trovato | Esito |
+|---|---|---|
+| `multi_recall` (MB:158) | REC:46 (import), REC:297 | usata |
+| `route_results` (F:160) | REC:52 (import), REC:337 | usata |
+| `consent_decision` (F:288) | REC:48 (import), REC:246 | usata |
+| `discard_pending_if_present` (F:426) | REC:50 (import), REC:182, REC:258 | usata |
+| `build_recall_payload` (RL:84) | REC:55 (import), REC:277 | usata |
+| `retain_at_prompt` (W:1675) | REC:131, dopo il caricamento per path di W (REC:124-130) | usata |
+| `gate_output` (W:1469) | REC:153, REC:172, REC:174 | usata |
+| attributi `consent_output`, `saved`, `stop_here` (W:1450-1453, 1739-1742, 1762-1765) | letti da REC:112-115, REC:179-186 | usati |
+| attributo `whitespace_split` (W:561) | opzione di `shlex.shlex`, letta dalla libreria standard | falso positivo |
+
+Restano da fare nella parte 5b: i chiamanti per funzione della parte 2b e la copertura con
+`coverage`, che non misura il codice nei subprocess. La suite dei test non è stata lanciata:
+sulla VPS i test possono scrivere nella cache di Trinity usata dalle sessioni vive (da controllare).
