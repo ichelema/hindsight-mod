@@ -9,6 +9,9 @@ metadata:
 
 Stato al 2026-10-16, Trinity `master` @ `df0b7f6`. Il percorso hook resta com'è come riferimento
 fino al passaggio alla mod (`PLAYBOOK.md` §1). Dettagli con path:linea: `PLAYBOOK.md`, allegato A.
+Dal 2026-10-17 il riferimento è il tag `legacy-baseline` (`2e58aaf`): tra `df0b7f6` e il tag
+cambiano solo EU, MM, `hooks/hooks.json`, `inject-core-behavior.sh` e tre test; inventario in
+`doc/inventario-legacy.md`.
 
 - **Hook** (`hooks/hooks.json`): `SessionStart` → `hindsight-ensure-up.sh` (sui PC apre il tunnel
   SSH verso la VPS, poi attende l'MCP) e, solo allo startup, `hindsight-mm-inject.sh` (knowledge page);

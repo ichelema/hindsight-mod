@@ -44,7 +44,7 @@ Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum co
 
 | Cosa | Dove |
 |---|---|
-| Legacy (riferimento, congelato) | Trinity: `hooks/hindsight/`, `hindsight.config.json`, `hooks/hooks.json`. Tag `legacy-baseline` sul commit di riferimento, da creare all'inizio di M0 |
+| Legacy (riferimento, congelato) | Trinity: `hooks/hindsight/`, `hindsight.config.json`, `hooks/hooks.json`. Tag `legacy-baseline` sul commit di riferimento `2e58aaf`, creato il 2026-10-17 (ICH-184) |
 | Mod | `trinity-memory/` in questo repo. In sviluppo si carica con `claude --plugin-dir`. La junction in `~/.claude/mods/trinity-memory` si crea solo dallo shadow in poi: tutto ciò che sta in `~/.claude/mods` si carica in ogni sessione |
 | Progettazione | Questo repo: `PLAYBOOK.md`, `spec/`, `docs/adr/`, `doc/api/`, `memory/` |
 | Lavoro da fare | Linear, team ICH, progetto «Hindsight-mod» |
