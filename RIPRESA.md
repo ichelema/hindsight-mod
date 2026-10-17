@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1200 · Milestone corrente: **M0 — Evidence** (ICH-191 è di M1)
+Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1300 · Milestone corrente: **M0 — Evidence** (ICH-191 è di M1)
 
 ## Dove siamo
 
@@ -25,7 +25,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1200 · Milestone co
 1. **PR #3, #4, #5 e #6:** aspettano il merge dell'utente; il loop non ci lavora. Dopo ogni merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con il workflow di Trinity.
 2. **ICH-191:** la parte headless è nella PR #6; restano all'utente le domande 2 (Esc, procedura in `doc/spike-ich191.md` §2), 3 e la latenza reale del recall via tunnel (domanda 4, dal PC).
 3. **ICH-193** è bloccata da ICH-189: parte solo dopo il merge della PR #4. **ICH-192** (ADR) è bloccata da ICH-191.
-4. Senza merge né risposte, il loop non ha altri passi: le issue di M0 rimaste aspettano l'utente. Le sessioni loop-20261017-1100 e loop-20261017-1200 si sono fermate per questo motivo.
+4. Senza merge né risposte, il loop non ha altri passi: le issue di M0 rimaste aspettano l'utente. Le sessioni loop-20261017-1100, 1200 e 1300 si sono fermate per questo motivo.
 
 ## In attesa dell'utente
 
@@ -59,10 +59,10 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1200 · Milestone co
 - **Hindsight** su `127.0.0.1:8888`: sul PC serve il tunnel attivo, sulla VPS è locale. Dal PC alla VPS: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
 - **Lingue:** commit e documenti in italiano; issue, spec Linear e prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-17, loop-20261017-1200)
+## Ultima sessione (2026-10-17, loop-20261017-1300)
 
-- Esito `fermo`, come alle 11:00: nessun passo senza l'utente. Nessun commit oltre a questo file, nessuna PR nuova.
-- PR #3–#6 ancora aperte e non mergiate; nessun commento nuovo di `ichelema` (senza `[loop`) sulle PR.
+- Esito `fermo`, come alle 11:00 e alle 12:00: nessun passo senza l'utente. Nessun commit oltre a questo file, nessuna PR nuova.
+- PR #3–#6 ancora aperte e non mergiate; nessun commento né review nuovi dopo le 10:30 sulle PR.
 - Linear: nessun commento e nessuna issue del progetto aggiornata dopo le 10:30.
 - Il legacy non è stato letto. Il registro più recente resta `~/.claude/tmp/issue-cycle/20261017-1003-ICH-191.md`.
 
