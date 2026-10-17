@@ -1,0 +1,11 @@
+# Loop autonomo di hindsight-mod (LOOP.md §1): una partenza ogni ora dalle 07 alle 14, ora italiana.
+# Collegamento: systemctl --user link /Dati/AI/Claude/hindsight-mod/loop/hindsight-mod-loop.timer
+# Accensione:   systemctl --user enable --now hindsight-mod-loop.timer
+[Unit]
+Description=hindsight-mod: loop autonomo ogni ora dalle 07 alle 14
+
+[Timer]
+OnCalendar=*-*-* 07..14:00:00 Europe/Rome
+
+[Install]
+WantedBy=timers.target

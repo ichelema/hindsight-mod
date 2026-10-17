@@ -1,0 +1,11 @@
+# Un'iterazione del loop autonomo di hindsight-mod (LOOP.md). La avvia hindsight-mod-loop.timer.
+# Collegamento: systemctl --user link /Dati/AI/Claude/hindsight-mod/loop/hindsight-mod-loop.service
+[Unit]
+Description=hindsight-mod: un'iterazione del loop autonomo
+
+[Service]
+Type=oneshot
+WorkingDirectory=/Dati/AI/Claude/hindsight-mod
+ExecStart=/Dati/AI/Claude/hindsight-mod/loop/iterazione.sh
+# rete di sicurezza: lo script chiude Claude a 50 minuti, più 2 per il kill
+TimeoutStartSec=55min

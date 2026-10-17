@@ -24,9 +24,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Legacy congelato:** il percorso hook non si semplifica; `Hindsight_semplificazione_plan.md`
   è sospeso e cancellato.
 - **Piano unico:** `PLAYBOOK.md`; il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`).
-- **Loop autonomo sulla VPS** (`LOOP.md`): utente `ichelema` con regole `deny`, ogni 2 ore e al
-  massimo 8 al giorno, partenza da ICH-184 e ICH-189, mai merge. Il divieto di `claude -p` più
-  sotto vale per la mod, non per il loop.
+- **Loop autonomo sulla VPS** (`LOOP.md` §1, deciso il 2026-10-17): utente `ichelema` con regole
+  `deny`; ogni ora dalle 07 alle 14 ora italiana (l'utente lavora dalle 18 alle 7 e controlla alle
+  15), chiusura a +40 min e timeout a +50; Opus 5.5 `xhigh` con Fable per review e analisi; niente
+  Edit/Write su Trinity e niente retain in Hindsight; avvisi ntfy; partenza da ICH-184 e ICH-189,
+  mai merge. Il divieto di `claude -p` più sotto vale per la mod, non per il loop.
 
 ## Precedenti
 

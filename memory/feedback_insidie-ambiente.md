@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius su rm -f, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (D:/E: stesso disco, python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (D:/E: stesso disco, python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola)
 metadata:
   type: feedback
 ---
@@ -11,9 +11,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 
 ## Ovunque
 
-- **Blast Radius** (mod in `~/.claude/mods/blast-radius`, sul PC e sulla VPS) trattiene i comandi
-  con `rm -f` e li annulla dopo 5 minuti senza risposta. Evita le cancellazioni nei comandi
-  composti, o chiedi prima all'utente.
+- **Blast Radius** (mod in `~/.claude/mods/blast-radius`, sul PC e sulla VPS) rifiuta subito
+  l'intero comando Bash che contiene `rm -r`, `rm -f`, `git reset --hard`, `git clean` o
+  `git push --force`, anche dentro un comando composto o via SSH, e lo mette in coda per l'utente
+  (verificato il 2026-10-17). Evita le cancellazioni nei comandi composti, o chiedi all'utente.
+- Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
+  Il tool Write scrive i file con fine riga LF.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
 - Tipi OpenAPI: `bunx openapi-typescript@7 … --default-non-nullable false` (vedi `doc/api/endpoints.md`).
 - Linear: usa la skill `trinity:linear` (`/trinity:linear`), caricata in ogni progetto dal plugin
@@ -53,8 +56,14 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - `commands/workflow/1_create-worktree.md` di Trinity chiede il «percorso assoluto Windows»: sulla
   VPS vale il percorso Linux.
 - Remote Control è spento (`disableRemoteControl`): `PushNotification` non arriva al telefono.
+  Gli avvisi passano da `~/.local/bin/avviso <fonte> <evento> <testo> [url]` (ntfy, solo VPS,
+  fuori da git; canale in `~/.config/avviso/ntfy-topic`): `LOOP.md` §6.
 - Claude Code risolve il collegamento `/Dati` → `/mnt/data`: per lui questo repo è
   `/mnt/data/AI/Claude/hindsight-mod` (transcript in `~/.claude/projects/-mnt-data-AI-Claude-hindsight-mod/`),
-  quindi le regole dei permessi con percorsi vanno scritte anche con `/mnt/data/…`.
+  quindi le regole dei permessi con percorsi vanno scritte anche con `/mnt/data/…`. Nelle regole
+  un percorso assoluto comincia con `//` (`Edit(//Dati/…)`); con una sola `/` è relativo al file
+  delle impostazioni.
+- Il `settings.json` della VPS ha regole `allow` larghe, tra cui `Bash(python *)`, `Bash(ruby *)`
+  e `Read`.
 - Il contesto del timer si prova con `systemd-run --user --pipe --wait --collect <script>`:
   `claude -p`, `--system-prompt-file` e la CLI di Linear funzionano lì (2026-10-16).

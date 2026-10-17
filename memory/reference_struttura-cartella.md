@@ -13,7 +13,7 @@ metadata:
 | `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `RIPRESA.md` e `memory/MEMORY.md` |
 | `RIPRESA.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
-| `loop/` | da creare: script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3) |
+| `loop/` | script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3); `loop/STOP` mette in pausa il loop ed è fuori da git |
 | `CLAUDE_FABLE.md` | comportamento di Fable (copia di `CLAUDE_FABLE.md` di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity solo con Fable |
 | `memory/` | base di conoscenza indicizzata: `MEMORY.md` è l'indice (una riga per memoria), ogni file è una memoria con frontmatter |
 | `spec/00-macro.md` | **macro spec**: contesto, obiettivo, aree, convenzioni delle user story, decisioni globali G1-G2. Milestone e decisioni complete in `PLAYBOOK.md` |
