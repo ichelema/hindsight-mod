@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1000 · Milestone corrente: **M0 — Evidence** (ICH-191 è di M1)
+Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1100 · Milestone corrente: **M0 — Evidence** (ICH-191 è di M1)
 
 ## Dove siamo
 
@@ -25,7 +25,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1000 · Milestone co
 1. **PR #3, #4, #5 e #6:** aspettano il merge dell'utente; il loop non ci lavora. Dopo ogni merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con il workflow di Trinity.
 2. **ICH-191:** la parte headless è nella PR #6; restano all'utente le domande 2 (Esc, procedura in `doc/spike-ich191.md` §2), 3 e la latenza reale del recall via tunnel (domanda 4, dal PC).
 3. **ICH-193** è bloccata da ICH-189: parte solo dopo il merge della PR #4. **ICH-192** (ADR) è bloccata da ICH-191.
-4. Senza merge né risposte, il loop non ha altri passi: le issue di M0 rimaste aspettano l'utente.
+4. Senza merge né risposte, il loop non ha altri passi: le issue di M0 rimaste aspettano l'utente. La sessione loop-20261017-1100 si è fermata per questo motivo.
 
 ## In attesa dell'utente
 
@@ -42,6 +42,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1000 · Milestone co
   - domanda 4: latenza reale del recall via tunnel dal PC; i permessi del loop negano `curl` a `127.0.0.1:8888`: confermare se il divieto è voluto;
   - confermare la cartella `spike/` nella radice del repo.
 - **Review nel loop:** scelta tra R1, R2 e R3 (`LOOP.md` §8). Basta chiedere al revisore di non creare file: nelle sessioni 0700, 0800 e 0900 ha rimosso da sé il suo worktree.
+- **ICH-174** (Backlog, nota senza spec su `inject-core-behavior.sh`): non è in «Prossimo passo», quindi il loop non la prende. L'inventario della PR #3 cita `inject-core-behavior` in 18 righe: dire se basta e la issue si può chiudere.
 - **GitHub:** cancellare i branch remoti delle PR #1 e #2, già mergiati; attivare «Automatically delete head branches».
 - **Chiavi:** cambiare la chiave TypeSafe (stampata per errore nella sessione trinity-92) e la chiave OpenRouter (era nei dataset grezzi).
 
@@ -58,11 +59,12 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1000 · Milestone co
 - **Hindsight** su `127.0.0.1:8888`: sul PC serve il tunnel attivo, sulla VPS è locale. Dal PC alla VPS: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
 - **Lingue:** commit e documenti in italiano; issue, spec Linear e prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-17, loop-20261017-1000)
+## Ultima sessione (2026-10-17, loop-20261017-1100)
 
-- ICH-191: commit `bc2af8c` (mod di spike e `doc/spike-ich191.md`), `60d1db9` (memoria), `44501c5` (fix della review) su `improvments/ICH-191-opus`; PR #6 con `Part of ICH-191`; issue in In Progress.
-- Review `trinity:reviewer`, 1 round: APPROVABILE CON RISERVE; 3 LOW fixati in `44501c5` (gate spento nello store dello spike, tempi del race come deduzione, versioni del codice tra le sessioni).
-- Commenti su Linear e sulla PR #6. Registro `~/.claude/tmp/issue-cycle/20261017-1003-ICH-191.md`.
+- Esito `fermo`: nessun passo senza l'utente. Nessun commit oltre a questo file, nessuna PR nuova.
+- Nessun commento nuovo di `ichelema` (senza `[loop`) sulle PR #3–#6 né sulle issue di Linear aggiornate nelle ultime 24 ore (ICH-184, ICH-185, ICH-189, ICH-191).
+- Controllate le issue aperte di M0 e M1: ICH-190, ICH-192 e ICH-193 sono bloccate; ICH-186 aspetta la scelta dei progetti pilota; ICH-174 è fuori da «Prossimo passo».
+- Il legacy non è stato letto. Il registro più recente resta `~/.claude/tmp/issue-cycle/20261017-1003-ICH-191.md`.
 
 ---
 
