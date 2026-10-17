@@ -17,7 +17,7 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 3a | elenco grezzo delle chiavi di config (60) e delle variabili d'ambiente, con regole del caricamento | fatta |
 | 3b | chiamanti veri, destino e proposta per ogni chiave e variabile: 60 chiavi e 19 variabili VERIFIED; nessuna chiave senza lettori; 9 chiavi solo fuori dagli hook; `api_url` «da decidere» | fatta |
 | 4a | allegato A riverificato al tag sui file cambiati dopo `df0b7f6` (EU, MM, HJ, `inject-core-behavior.sh`) | fatta |
-| 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`): 221 righe, 216 VERIFIED (9 con righe nuove), 1 WRONG (A.12, incongruenza 1), 4 UNVERIFIED (file fuori dal repo) | fatta |
+| 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`): 221 righe, 216 VERIFIED (9 con righe nuove; 2 solo in parte: un'inferenza in A.1 e il lato server del bank creato al primo retain), 1 WRONG (A.12, incongruenza 1), 4 UNVERIFIED (file fuori dal repo) | fatta |
 | 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
 | 5b | copertura (`coverage`) e test: 271 test, 1 fallito per un limite della copia, 1 saltato; copertura 70-100% sui file Python che vanno nella mod; REC, FC e MM non misurabili | fatta |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente: 13 punti, sezione «Rapporto» qui sotto | fatta |
@@ -157,23 +157,27 @@ Nessun test ha un chiamante automatico: si lanciano a mano con `unittest discove
 Clean room: chi scrive il TypeScript non legge questi file; i comportamenti che fissano passano
 nelle spec.
 
-| Elemento | Righe | Metodi `test_` | Cosa controlla | Destino | Proposta | Stato |
-|---|---|---|---|---|---|---|
-| `test_hindsight_retain_gate.py` | 3629 | 153 | G, Jev, consenso, config del gate, W, invalidazione, contenuto della finestra (classi `GateModuleTests` … `WindowContentTests`) | si toglie al passaggio del retain | REMOVE | VERIFIED |
-| `test_hindsight_recall_hook.py` | 929 | 20 | REC end-to-end con un backend HTTP finto (`HookE2ETests`) | si toglie al passaggio del recall | REMOVE | VERIFIED |
-| `test_hindsight_recall_filter.py` | 294 | 16 | F | si toglie al passaggio del recall | REMOVE | VERIFIED |
-| `test_hindsight_recorder.py` | 397 | 9 | RCD | segue il destino di RCD | — | VERIFIED |
-| `test_hindsight_check_migrated.py` | 653 | 34 | sezioni migrate da `tools/hindsight-check.sh` (ICH-99) | da dividere nella parte 5: una parte segue gli hook, una parte segue `tools/` | — | VERIFIED |
-| `test_hindsight_retain_gate_bench.py` | 455 | 20 | `benchmark/hindsight_retain_gate_bench.py` | segue il destino del benchmark | — | VERIFIED |
-| `test_hindsight_ensure_up.py` | 129 | 2 | EU | resta fuori, con EU | PRESERVE | VERIFIED |
-| `test_hindsight_mm_inject.py` | 133 | 5 | MM | si toglie al passaggio delle knowledge pages | REMOVE | VERIFIED |
-| `test_inject_core_behavior.py` | 148 | 12 | `hooks/bin/inject-core-behavior.sh` | segue ICH-174 | — | VERIFIED |
+Chiamanti reali di ogni test: nessuno, lancio manuale. Prova per tutte le righe: comando in
+`skills/hindsight/README.md`:166-169; nessun task di test in MISE; `git grep` al tag di
+`test_hindsight` e `unittest discover` fuori dai test trova solo `README.md` e `skills/hindsight/README.md`.
+
+| Elemento | Righe | Metodi `test_` | Cosa controlla | Chiamanti reali | Destino | Proposta | Prova | Stato |
+|---|---|---|---|---|---|---|---|---|
+| `test_hindsight_retain_gate.py` | 3629 | 153 | G, Jev, consenso, config del gate, W, invalidazione, contenuto della finestra (classi `GateModuleTests` … `WindowContentTests`) | nessuno | si toglie al passaggio del retain | REMOVE | vedi sopra | VERIFIED |
+| `test_hindsight_recall_hook.py` | 929 | 20 | REC end-to-end con un backend HTTP finto (`HookE2ETests`) | nessuno | si toglie al passaggio del recall | REMOVE | vedi sopra | VERIFIED |
+| `test_hindsight_recall_filter.py` | 294 | 16 | F | nessuno | si toglie al passaggio del recall | REMOVE | vedi sopra | VERIFIED |
+| `test_hindsight_recorder.py` | 397 | 9 | RCD | nessuno | segue il destino di RCD | — | vedi sopra | VERIFIED |
+| `test_hindsight_check_migrated.py` | 653 | 34 | sezioni migrate da `tools/hindsight-check.sh` (ICH-99) | nessuno | da dividere nella parte 5: una parte segue gli hook, una parte segue `tools/` | — | vedi sopra | VERIFIED |
+| `test_hindsight_retain_gate_bench.py` | 455 | 20 | `benchmark/hindsight_retain_gate_bench.py` | nessuno | segue il destino del benchmark | — | vedi sopra | VERIFIED |
+| `test_hindsight_ensure_up.py` | 129 | 2 | EU | nessuno | resta fuori, con EU | PRESERVE | vedi sopra | VERIFIED |
+| `test_hindsight_mm_inject.py` | 133 | 5 | MM | nessuno | si toglie al passaggio delle knowledge pages | REMOVE | vedi sopra | VERIFIED |
+| `test_inject_core_behavior.py` | 148 | 12 | `hooks/bin/inject-core-behavior.sh` | nessuno | segue ICH-174 | — | vedi sopra | VERIFIED |
 
 ### Documentazione
 
-| Elemento | Righe | Chiamanti reali | Destino | Proposta | Stato |
-|---|---|---|---|---|---|
-| `README.md` | 144 | nessuno | si toglie o si riscrive al passaggio, insieme agli hook | REMOVE | VERIFIED |
+| Elemento | Righe | Chiamanti reali | Destino | Proposta | Prova | Stato |
+|---|---|---|---|---|---|---|
+| `README.md` | 144 | nessuno | si toglie o si riscrive al passaggio, insieme agli hook | REMOVE | `git grep` al tag di `hooks/hindsight/README`: nessun file lo cita | VERIFIED |
 
 ## Funzioni (parti 2a e 2b)
 
@@ -662,7 +666,7 @@ PR = `ops/hindsight-promote.py`, FL = `lib/hindsight_file_lock.py` (tutti sotto 
 | CFG:38; W:1007-1009 | la finestra copre 3+1 = 4 turni (`retain_overlap_turns`) | `retain_overlap_turns` CFG:38 = 1; `window_turns` = every_n + overlap W:1007-1009 | VERIFIED |
 | W:460-469 | finestre consecutive condividono 1 turno | commento sull'overlap W:464-466; calcolo reale 3+1 in W:1007-1009 | VERIFIED |
 | W:21 | l'ultimo turno di una sessione non viene mai valutato | docstring: «L'ultimo turno di una sessione non ha un prompt dopo: non viene valutato» W:21 | VERIFIED |
-| HJ | non c'è hook Stop né SessionEnd; fino a 3 turni dopo l'ultimo multiplo di 3 si perdono | eventi in HJ:3, 39, 48, 69, 77 (`SessionStart`, `SubagentStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`); il «3» è un'inferenza da W:411-415 e W:21 | VERIFIED |
+| HJ | non c'è hook Stop né SessionEnd; fino a 3 turni dopo l'ultimo multiplo di 3 si perdono | eventi in HJ:3, 39, 48, 69, 77 (`SessionStart`, `SubagentStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`); il «3» è un'inferenza da W:411-415 e W:21 | VERIFIED per HJ; il «3» è un'inferenza |
 | W:483-511 | un turno inizia con `user` di testo umano, non vuoto dopo `strip_memory_block` e non iniziante con «<» | `_human_user_text` W:483-492; confini in `slice_last_turns_by_user_boundary` W:495-511 | VERIFIED |
 | W:317-336 | `drop_unanswered_tail` toglie il prompt appena inviato | toglie i `user` dopo l'ultimo `assistant` W:317-336 | VERIFIED |
 | W:997-1000 | al primo prompt l'esito è `no_transcript` | senza `assistant` `drop_unanswered_tail` ritorna `[]` W:330-331; skip `no_transcript` W:997-1000 | VERIFIED |
