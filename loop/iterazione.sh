@@ -29,7 +29,17 @@ errore() {
   avviso loop errore "$1" "$RIPRESA_URL"
   exit 1
 }
-pausa() { log "pausa: c'è loop/STOP"; exit 0; }
+PAUSA_GIORNI=3   # da quanti giorni di pausa parte il promemoria
+pausa() {
+  local giorni
+  giorni=$(( ($(date +%s) - $(stat -c %Y loop/STOP)) / 86400 ))
+  log "pausa: c'è loop/STOP da $giorni giorni"
+  # un promemoria al giorno, con l'iterazione delle 14
+  if [ "$giorni" -ge "$PAUSA_GIORNI" ] && [ "$ora_inizio" = "$ULTIMA_ORA" ]; then
+    avviso loop pausa "in pausa da $giorni giorni: loop-start per riattivarlo" "$RIPRESA_URL"
+  fi
+  exit 0
+}
 trap 'errore "iterazione.sh fallito alla riga $LINENO"' ERR
 
 # --- controlli prima di avviare Claude ---
