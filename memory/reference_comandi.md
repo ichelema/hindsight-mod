@@ -21,6 +21,14 @@ cd "$TRINITY_PLUGIN_DIR/hooks/hindsight" && PYTHONUTF8=1 python -m unittest disc
 - 252 test: `test_hindsight_retain_gate.py` 153, `test_hindsight_check_migrated.py` 34,
   `test_hindsight_recall_hook.py` 20, `test_hindsight_retain_gate_bench.py` 20,
   `test_hindsight_recall_filter.py` 16, `test_hindsight_recorder.py` 9.
+- Al tag `legacy-baseline` i test sono 271: i tre file nuovi (`test_hindsight_ensure_up.py`,
+  `test_hindsight_mm_inject.py`, `test_inject_core_behavior.py`) aggiungono 19 metodi.
+- Sulla VPS, dove girano sessioni vive, la suite va isolata (verificato il 2026-10-17, ICH-184):
+  copia del tag con `git archive`, poi `unshare -rn` (namespace di rete senza uscita; dentro serve
+  `ip link set lo up` per i mock), `env -i` senza chiavi, `HOME` e `XDG_CACHE_HOME` temporanei.
+  Così i test non scrivono nella cache di Trinity e non raggiungono il server su `127.0.0.1:8888`.
+  Script e config di `coverage` in `~/.claude/tmp/ich184/5b/`. Con `git archive` fallisce
+  `test_plugin_identity_from_canonical_remote`, che vuole un clone git con `origin`.
 - Un file o un test: `PYTHONUTF8=1 python -m unittest <file senza .py>[.<Classe>.<test>]`.
 - Il test a tempo del recall può essere instabile sotto carico: se fallisce solo lui, rilanciarlo da
   solo prima di indagare.

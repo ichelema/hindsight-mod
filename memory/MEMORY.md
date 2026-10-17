@@ -13,4 +13,4 @@ puntatori), `feedback_` (insidie e regole di lavoro). Fatto che cambia → aggio
 - [Architettura Python attuale](project_architettura-python-attuale.md) — legacy congelato: retain dentro l'hook del recall (niente Stop hook né coda), server solo sulla VPS, 184 eventi di produzione, soglia Jev 0.47, file chiave
 - [Insidie dell'ambiente](feedback_insidie-ambiente.md) — ovunque: Blast Radius rifiuta `rm -r` e `rm -f`, `bunx tsc`, Linear via `$TRINITY_PLUGIN_DIR`, un commit per fix costruito nell'indice; PC: D:/E: stesso disco, python mise + `PYTHONUTF8=1`; VPS: PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola
 - [Regole di lavoro sulla mod](feedback_regole-porting.md) — opzione B, ADR per ogni scostamento, clean room, core puro, legacy funzionante fino al passaggio, una issue per sessione, tipi generati, G1; divieti
-- [Comandi](reference_comandi.md) — unittest Python da `hooks/hindsight` (252 test), task mise di Trinity e della mod, benchmark
+- [Comandi](reference_comandi.md) — unittest Python da `hooks/hindsight` (271 test al tag; sulla VPS isolati con `unshare -rn`), task mise di Trinity e della mod, benchmark
