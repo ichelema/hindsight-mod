@@ -15,11 +15,11 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 2a | elenco grezzo delle funzioni dei file che vanno nella mod (158), con righe e riferimenti per nome | fatta |
 | 2b | chiamanti veri, codice morto, destino e proposta per ogni funzione: 158 VERIFIED; nessuna funzione morta; 72 PRESERVE, 77 REDESIGN, 8 REPLACE, 1 REMOVE (?); 26 di RCD «da decidere» | fatta |
 | 3a | elenco grezzo delle chiavi di config (60) e delle variabili d'ambiente, con regole del caricamento | fatta |
-| 3b | chiamanti veri, destino e proposta per ogni chiave e variabile | da fare |
+| 3b | chiamanti veri, destino e proposta per ogni chiave e variabile: 60 chiavi e 19 variabili VERIFIED; nessuna chiave senza lettori; 9 chiavi solo fuori dagli hook; `api_url` «da decidere» | fatta |
 | 4a | allegato A riverificato al tag sui file cambiati dopo `df0b7f6` (EU, MM, HJ, `inject-core-behavior.sh`) | fatta |
 | 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`): 221 righe, 216 VERIFIED (9 con righe nuove), 1 WRONG (A.12, incongruenza 1), 4 UNVERIFIED (file fuori dal repo) | fatta |
 | 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
-| 5b | copertura (`coverage`) e test | da fare |
+| 5b | copertura (`coverage`) e test: 271 test, 1 fallito per un limite della copia, 1 saltato; copertura 70-100% sui file Python che vanno nella mod; REC, FC e MM non misurabili | fatta |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente | da fare |
 
 ## Regole delle colonne
@@ -429,7 +429,7 @@ MB, RL, S, RCD:
 - MB: `fetch_bank_results` ha anche un chiamante fuori da MB (G:380, dedup dei candidati del gate), quindi nella mod serve a recall e retain. `fan_out_recall` è PRESERVE (?) perché nella mod i thread con `join(timeout + 1)` diventano richieste parallele con timeout: stessa logica, meccanismo diverso (potrebbe essere REDESIGN).
 - RL: `strip_memory_block` è usata dal retain (W) e da `tools/hindsight-check.sh:404` (fuori dagli hook, tramite il modulo W); il recall non la usa. `_iter_transcript_tail` e `last_assistant_text` leggono il transcript dal file: se la mod riceve i messaggi dalla piattaforma, diventano REPLACE.
 
-## Chiavi di config (parte 3a: elenco grezzo)
+## Chiavi di config (parti 3a e 3b)
 
 Fonti: `hindsight.config.json` al tag (CFG, chiavi di primo livello) e il dizionario `DEFAULTS` di C.
 Generato al tag con `json` e `ast` di Python. 60 chiavi: 52 in CFG, 57 in `DEFAULTS`.
@@ -443,99 +443,109 @@ Regole del caricamento, VERIFIED su C al tag:
 - Variabili d'ambiente: `HS_CFG_<CHIAVE>` per ogni chiave di `DEFAULTS` (C:606-616), più i nomi legacy `HINDSIGHT_API_URL` e `HS_RETAIN_EVERY_N` (C:236-239, 598-605). Un valore non valido si ignora (C:601-603, 609-611).
 - Se nessuna fonte imposta `api_url`, C lo deriva dal blocco `bank` con il `core_bank` (C:624-626).
 
-Colonne: «Riferimenti nel codice» = `git grep -w` sul nome della chiave in `hooks/` al tag, esclusi
-test, benchmark, `.md`, commenti e la riga di `DEFAULTS`. Il match è per nome, quindi lo stato è
-UNVERIFIED. Destino e proposta si compilano nella parte 3b.
+Colonne: «Lettori reali» = chi legge davvero la chiave al tag (parte 3b). Un subagente in sola
+lettura ha aperto ogni riferimento della parte 3a (`git grep -w` sul nome in `hooks/`) e ha
+scartato omonimi, stringhe e commenti. Destino e proposta seguono le regole della parte 2b; le
+chiavi lette solo da strumenti fuori dagli hook (`ops/`, `tools/`) restano fuori.
 
-| Chiave | CFG | Valore in CFG | DEFAULTS (C) | Default | Note | Riferimenti nel codice | Destino | Proposta | Stato |
+| Chiave | CFG | Valore in CFG | DEFAULTS (C) | Default | Note | Lettori reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|---|---|---|---|
-| `bank` | CFG:2 | `{"api_base": "http://127.0.0.1:8888/v1/d…` | C:74 | `{"api_base": "http://127.0.0.1:8888/v1/d…` | CFG diverso dal default; bloccata nella config di progetto (C:307); `HS_CFG_BANK` | dream/dream_report_lint.py:11, dream/dream_report_lint.py:113, dream/dream_report_lint.py:114, dream/test_dream_report_lint.py:39, dream/test_dream_report_lint.py:46, dream/test_dream_report_lint.py:107 … (+200) | | | UNVERIFIED |
-| `recall_enabled` | CFG:10 | `false` | C:83 | `true` | CFG diverso dal default; `HS_CFG_RECALL_ENABLED` | bin/inject-core-behavior.sh:19, bin/inject-core-behavior.sh:28, bin/inject-core-behavior.sh:54, FC:11, REC:190, W:1714 … (+2) | | | UNVERIFIED |
-| `retain_enabled` | CFG:11 | `false` | C:84 | `true` | CFG diverso dal default; `HS_CFG_RETAIN_ENABLED` | bin/inject-core-behavior.sh:19, bin/inject-core-behavior.sh:27, bin/inject-core-behavior.sh:49, FC:54, W:987, W:1027 … (+7) | | | UNVERIFIED |
-| `recall_budget` | CFG:13 | `"mid"` | C:95 | `"low"` | CFG diverso dal default; `HS_CFG_RECALL_BUDGET` | RL:93 | | | UNVERIFIED |
-| `recall_max_tokens` | CFG:14 | `2048` | C:96 | `800` | CFG diverso dal default; `HS_CFG_RECALL_MAX_TOKENS` | RL:94 | | | UNVERIFIED |
-| `recall_max_results` | CFG:15 | `3` | C:97 | `8` | CFG diverso dal default; `HS_CFG_RECALL_MAX_RESULTS` | REC:330, REC:332, C:99, C:102, MB:166 | | | UNVERIFIED |
-| `recall_max_results_multibank` | CFG:16 | `5` | C:100 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MAX_RESULTS_MULTIBANK` | REC:330, MB:166 | | | UNVERIFIED |
-| `recall_per_bank_candidates` | CFG:17 | `6` | C:103 | `5` | CFG diverso dal default; `HS_CFG_RECALL_PER_BANK_CANDIDATES` | MB:6, MB:165 | | | UNVERIFIED |
-| `recall_min_rerank_score` | CFG:18 | `0.6` | C:109 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MIN_RERANK_SCORE` | C:115, MB:12, MB:167 | | | UNVERIFIED |
-| `recall_min_semantic` | CFG:19 | `null` | C:117 | `null` | `HS_CFG_RECALL_MIN_SEMANTIC` | RL:114 | | | UNVERIFIED |
-| `recall_min_keyword` | CFG:20 | `null` | C:118 | `null` | `HS_CFG_RECALL_MIN_KEYWORD` | RL:115 | | | UNVERIFIED |
-| `recall_min_reranker` | CFG:21 | `0.45` | C:119 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MIN_RERANKER` | C:108, RL:116 | | | UNVERIFIED |
-| `recall_min_final` | CFG:22 | `null` | C:120 | `null` | `HS_CFG_RECALL_MIN_FINAL` | RL:117 | | | UNVERIFIED |
-| `recall_types` | CFG:23 | `["observation", "world", "experience"]` | C:123 | `[]` | CFG diverso dal default; `HS_CFG_RECALL_TYPES` | RL:87, RL:99 | | | UNVERIFIED |
-| `recall_include_entities` | CFG:24 | `false` | C:128 | `false` | `HS_CFG_RECALL_INCLUDE_ENTITIES` | RL:106, RL:109 | | | UNVERIFIED |
-| `recall_min_prompt_chars` | CFG:25 | `24` | C:129 | `20` | CFG diverso dal default; `HS_CFG_RECALL_MIN_PROMPT_CHARS` | REC:266 | | | UNVERIFIED |
-| `recall_max_prompt_chars` | CFG:26 | `1500` | C:135 | `1500` | `HS_CFG_RECALL_MAX_PROMPT_CHARS` | REC:271, G:356 | | | UNVERIFIED |
-| `recall_tags` | CFG:27 | `["claude-code"]` | C:136 | `["claude-code"]` | `HS_CFG_RECALL_TAGS` | RL:95, hindsight/ops/hindsight-reflect.sh:28 | | | UNVERIFIED |
-| `recall_tags_match` | CFG:28 | `"any"` | C:137 | `"any"` | `HS_CFG_RECALL_TAGS_MATCH` | RL:96, hindsight/ops/hindsight-reflect.sh:29 | | | UNVERIFIED |
-| `recall_result_filter_enabled` | CFG:29 | `true` | C:140 | `true` | `HS_CFG_RECALL_RESULT_FILTER_ENABLED` | REC:336, C:324 | | | UNVERIFIED |
-| `recall_result_filter_model` | CFG:30 | `"gpt-5.6-luna"` | C:141 | `"gpt-5.6-luna"` | `HS_CFG_RECALL_RESULT_FILTER_MODEL` | REC:255, REC:340, REC:351, C:326 | | | UNVERIFIED |
-| `recall_result_filter_timeout` | CFG:31 | `10` | C:142 | `10` | `HS_CFG_RECALL_RESULT_FILTER_TIMEOUT` | REC:342, C:312 | | | UNVERIFIED |
-| `recall_result_filter_threshold` | CFG:32 | `0.8` | C:143 | `0.8` | `HS_CFG_RECALL_RESULT_FILTER_THRESHOLD` | REC:341, C:318 | | | UNVERIFIED |
-| `recall_pending_ttl` | CFG:33 | `900` | C:147 | `900` | `HS_CFG_RECALL_PENDING_TTL` | REC:75, C:312, F:322 | | | UNVERIFIED |
-| `recall_timeout` | CFG:34 | `10` | C:148 | `6` | CFG diverso dal default; `HS_CFG_RECALL_TIMEOUT` | REC:287, REC:288, REC:289, C:150, C:152, C:312 … (+1) | | | UNVERIFIED |
-| `recall_rerank_timeout` | CFG:35 | `6` | C:156 | `6` | `HS_CFG_RECALL_RERANK_TIMEOUT` | C:151, C:312, MB:164 | | | UNVERIFIED |
-| `recall_debug_in_context` | CFG:36 | `false` | C:231 | `false` | `HS_CFG_RECALL_DEBUG_IN_CONTEXT` | REC:204, REC:211, REC:237, C:184, C:324 | | | UNVERIFIED |
-| `retain_overlap_turns` | CFG:38 | `1` | C:160 | `1` | `HS_CFG_RETAIN_OVERLAP_TURNS` | W:465, W:1008 | | | UNVERIFIED |
-| `retain_tool_calls` | CFG:39 | `false` | C:161 | `false` | `HS_CFG_RETAIN_TOOL_CALLS` | W:623, W:657, W:662 | | | UNVERIFIED |
-| `retain_every_n_turns` | CFG:40 | `3` | C:162 | `3` | `HS_CFG_RETAIN_EVERY_N_TURNS` | W:388, W:395, W:464, W:1007, C:238 | | | UNVERIFIED |
-| `retain_max_files` | CFG:41 | `15` | C:163 | `15` | `HS_CFG_RETAIN_MAX_FILES` | W:694 | | | UNVERIFIED |
-| `retain_max_cmds` | CFG:42 | `10` | C:164 | `10` | `HS_CFG_RETAIN_MAX_CMDS` | W:695 | | | UNVERIFIED |
-| `retain_gate_model` | CFG:43 | `"gpt-5.6-luna"` | C:174 | `"gpt-5.6-luna"` | `HS_CFG_RETAIN_GATE_MODEL` | W:768, C:326, G:506 | | | UNVERIFIED |
-| `retain_gate_timeout` | CFG:44 | `20` | C:175 | `15` | CFG diverso dal default; `HS_CFG_RETAIN_GATE_TIMEOUT` | C:312, G:505 | | | UNVERIFIED |
-| `retain_jev_enabled` | CFG:45 | `true` | C:179 | `true` | `HS_CFG_RETAIN_JEV_ENABLED` | C:324, G:609 | | | UNVERIFIED |
-| `retain_jev_threshold` | CFG:46 | `0.47` | C:180 | `0.47` | `HS_CFG_RETAIN_JEV_THRESHOLD` | W:772, C:318, G:17, G:625 | | | UNVERIFIED |
-| `retain_jev_timeout` | CFG:47 | `5` | C:181 | `5.0` | `HS_CFG_RETAIN_JEV_TIMEOUT` | C:312, G:615 | | | UNVERIFIED |
-| `retain_debug_in_context` | CFG:48 | `false` | C:185 | `false` | `HS_CFG_RETAIN_DEBUG_IN_CONTEXT` | W:762, W:1072, W:1085, W:1261, W:1318, C:324 | | | UNVERIFIED |
-| `promote_model` | CFG:50 | `"gpt-5.6-luna"` | C:191 | `"gpt-5.6-luna"` | `HS_CFG_PROMOTE_MODEL` | hindsight/ops/hindsight-promote.py:9, hindsight/ops/hindsight-promote.py:203 | | | UNVERIFIED |
-| `reflect_budget` | CFG:52 | `"high"` | C:192 | `"mid"` | CFG diverso dal default; `HS_CFG_REFLECT_BUDGET` | hindsight/ops/hindsight-reflect.sh:26 | | | UNVERIFIED |
-| `reflect_max_tokens` | CFG:53 | `4096` | C:193 | `2000` | CFG diverso dal default; `HS_CFG_REFLECT_MAX_TOKENS` | hindsight/ops/hindsight-reflect.sh:27 | | | UNVERIFIED |
-| `retain_mission` | CFG:55 | `"Le conversazioni di questo progetto son…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | hindsight/ops/hindsight-set-mission.sh:2, hindsight/ops/hindsight-set-mission.sh:7, hindsight/ops/hindsight-set-mission.sh:11, hindsight/ops/hindsight-set-mission.sh:33, hindsight/tools/hindsight-check.sh:256, hindsight/tools/hindsight-check.sh:259 | | | UNVERIFIED |
-| `reflect_mission` | CFG:57 | `"Fornisci memoria a lungo termine per Cl…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | hindsight/ops/hindsight-set-mission.sh:2, hindsight/ops/hindsight-set-mission.sh:8, hindsight/ops/hindsight-set-mission.sh:12, hindsight/ops/hindsight-set-mission.sh:33, hindsight/tools/hindsight-check.sh:256, hindsight/tools/hindsight-check.sh:259 | | | UNVERIFIED |
-| `observations_mission` | CFG:59 | `"IMPORTANTE: scrivi OGNI observation in …` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | hindsight/ops/hindsight-set-mission.sh:3, hindsight/ops/hindsight-set-mission.sh:8, hindsight/ops/hindsight-set-mission.sh:13, hindsight/ops/hindsight-set-mission.sh:33 | | | UNVERIFIED |
-| `debug_log_enabled` | CFG:61 | `true` | C:227 | `false` | CFG diverso dal default; `HS_CFG_DEBUG_LOG_ENABLED` | hindsight/lib/hindsight_debug.py:3, hindsight/lib/hindsight_debug.py:27, hindsight/tools/hindsight-check.sh:437, hindsight/tools/hindsight-check.sh:441, hindsight/tools/hindsight-check.sh:443 | | | UNVERIFIED |
-| `debug_log_file` | CFG:62 | `""` | C:228 | `""` | bloccata nella config di progetto (C:307); `HS_CFG_DEBUG_LOG_FILE` | C:226, C:307, hindsight/lib/hindsight_debug.py:31, hindsight/lib/hindsight_debug.py:34 | | | UNVERIFIED |
-| `mental_model_max_tokens` | CFG:64 | `1024` | C:194 | `1024` | `HS_CFG_MENTAL_MODEL_MAX_TOKENS` | hindsight/ops/hindsight-mental-models.sh:112 | | | UNVERIFIED |
-| `mental_models_inject_max_chars` | CFG:65 | `9500` | C:217 | `9500` | `HS_CFG_MENTAL_MODELS_INJECT_MAX_CHARS` | MM:128, hindsight/tools/hindsight-check.sh:366 | | | UNVERIFIED |
-| `mental_models_inject_on_start` | CFG:66 | `true` | C:195 | `false` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS_INJECT_ON_START` | MM:6, MM:34, MM:36 | | | UNVERIFIED |
-| `mental_models_inject_ids` | CFG:67 | `["user-profile", "project-conventions"]` | C:196 | `["user-profile", "project-conventions"]` | `HS_CFG_MENTAL_MODELS_INJECT_IDS` | MM:43, MM:50 | | | UNVERIFIED |
-| `mental_models` | CFG:71 | `[{"id": "user-profile", "name": "Profilo…` | C:218 | `[]` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS` | hindsight/ops/hindsight-mental-models.sh:5, hindsight/ops/hindsight-mental-models.sh:97, hindsight/tools/hindsight-check.sh:283, hindsight/tools/hindsight-check.sh:292, hindsight/tools/hs-db-lib.sh:36 | | | UNVERIFIED |
-| `knowledge_pages` | CFG:92 | `[{"name": "Feature Work", "source_query"…` | C:224 | `[]` | CFG diverso dal default; `HS_CFG_KNOWLEDGE_PAGES` | hindsight/ops/hindsight-mental-models.sh:144, hindsight/ops/hindsight-mental-models.sh:155, hindsight/ops/hindsight-mental-models.sh:157 | | | UNVERIFIED |
-| `api_url` | — | — | C:60 | `"http://127.0.0.1:8888/v1/default/banks/…` | bloccata nella config di progetto (C:307); `HS_CFG_API_URL` | MM:39, MM:43, W:1161, W:1180, W:1263, W:1283 … (+43) | | | UNVERIFIED |
-| `failcheck_enabled` | — | — | C:89 | `true` | `HS_CFG_FAILCHECK_ENABLED` | FC:55 | | | UNVERIFIED |
-| `failcheck_window_hours` | — | — | C:90 | `24` | `HS_CFG_FAILCHECK_WINDOW_HOURS` | FC:81, C:87 | | | UNVERIFIED |
-| `failcheck_timeout` | — | — | C:91 | `3` | `HS_CFG_FAILCHECK_TIMEOUT` | FC:83 | | | UNVERIFIED |
-| `failcheck_page_limit` | — | — | C:94 | `100` | `HS_CFG_FAILCHECK_PAGE_LIMIT` | FC:101 | | | UNVERIFIED |
-| `recall_pending_dir` | — | — | C:146 | `"cache_dir() + \"/hs-recall-pending\""` | bloccata nella config di progetto (C:307); `HS_CFG_RECALL_PENDING_DIR` | REC:74, C:307, RCD:112, RCD:118 | | | UNVERIFIED |
-| `retain_window_max_chars` | — | — | C:167 | `10000` | `HS_CFG_RETAIN_WINDOW_MAX_CHARS` | W:707, W:713, C:314, C:332, C:334, C:336 … (+2) | | | UNVERIFIED |
-| `mental_model_inject_banks` | — | — | C:223 | `["auto", "core"]` | bloccata nella config di progetto (C:307); `HS_CFG_MENTAL_MODEL_INJECT_BANKS` | MM:46, C:301, C:307, hindsight/tools/hindsight-check.sh:295, hindsight/tools/hindsight-check.sh:302, hindsight/tools/hindsight-check.sh:307 … (+1) | | | UNVERIFIED |
+| `bank` | CFG:2 | `{"api_base": "http://127.0.0.1:8888/v1/d…` | C:74 | `{"api_base": "http://127.0.0.1:8888/v1/d…` | CFG diverso dal default; bloccata nella config di progetto (C:307); `HS_CFG_BANK` | `resolve_bank` C:496, `bank_url` C:550, `retain_bank_url` C:559, `recall_bank_urls` C:569 (chiamate da REC:276, FC:74, W:1036, W:1161); MM:45; W:1094-1095; fuori dagli hook: `ops/hindsight-reflect.sh:34`, `ops/hindsight-mental-models.sh:45`, `ops/hindsight-promote.py:122,266`, shim MCP `mcp/hindsight-mcp-shim.sh:69` (le altre ~200 occorrenze sono omonimi: `dream/`, test, testo) | nella mod e resta fuori | PRESERVE | VERIFIED |
+| `recall_enabled` | CFG:10 | `false` | C:83 | `true` | CFG diverso dal default; `HS_CFG_RECALL_ENABLED` | REC:190; `hooks/bin/inject-core-behavior.sh:28,45` (SessionStart, legge il JSON con una regex) | nella mod | PRESERVE | VERIFIED |
+| `retain_enabled` | CFG:11 | `false` | C:84 | `true` | CFG diverso dal default; `HS_CFG_RETAIN_ENABLED` | W:987, W:1774; `hooks/bin/inject-core-behavior.sh:27,43` (SessionStart, regex sul JSON) | nella mod | PRESERVE | VERIFIED |
+| `recall_budget` | CFG:13 | `"mid"` | C:95 | `"low"` | CFG diverso dal default; `HS_CFG_RECALL_BUDGET` | RL:93 (`build_recall_payload`, chiamata da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_max_tokens` | CFG:14 | `2048` | C:96 | `800` | CFG diverso dal default; `HS_CFG_RECALL_MAX_TOKENS` | RL:94 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_max_results` | CFG:15 | `3` | C:97 | `8` | CFG diverso dal default; `HS_CFG_RECALL_MAX_RESULTS` | REC:330, REC:332, MB:166 | nella mod | PRESERVE | VERIFIED |
+| `recall_max_results_multibank` | CFG:16 | `5` | C:100 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MAX_RESULTS_MULTIBANK` | REC:330, MB:166 | nella mod | PRESERVE | VERIFIED |
+| `recall_per_bank_candidates` | CFG:17 | `6` | C:103 | `5` | CFG diverso dal default; `HS_CFG_RECALL_PER_BANK_CANDIDATES` | MB:165 (`multi_recall`, da REC:297) | nella mod | PRESERVE | VERIFIED |
+| `recall_min_rerank_score` | CFG:18 | `0.6` | C:109 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MIN_RERANK_SCORE` | MB:167 (`multi_recall`, da REC:297; solo con 2 o più bank) | nella mod | PRESERVE | VERIFIED |
+| `recall_min_semantic` | CFG:19 | `null` | C:117 | `null` | `HS_CFG_RECALL_MIN_SEMANTIC` | RL:114 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_min_keyword` | CFG:20 | `null` | C:118 | `null` | `HS_CFG_RECALL_MIN_KEYWORD` | RL:115 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_min_reranker` | CFG:21 | `0.45` | C:119 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MIN_RERANKER` | RL:116 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_min_final` | CFG:22 | `null` | C:120 | `null` | `HS_CFG_RECALL_MIN_FINAL` | RL:117 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_types` | CFG:23 | `["observation", "world", "experience"]` | C:123 | `[]` | CFG diverso dal default; `HS_CFG_RECALL_TYPES` | RL:99 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_include_entities` | CFG:24 | `false` | C:128 | `false` | `HS_CFG_RECALL_INCLUDE_ENTITIES` | RL:109 (`build_recall_payload`, da REC:277) | nella mod | PRESERVE | VERIFIED |
+| `recall_min_prompt_chars` | CFG:25 | `24` | C:129 | `20` | CFG diverso dal default; `HS_CFG_RECALL_MIN_PROMPT_CHARS` | REC:266 | nella mod | PRESERVE | VERIFIED |
+| `recall_max_prompt_chars` | CFG:26 | `1500` | C:135 | `1500` | `HS_CFG_RECALL_MAX_PROMPT_CHARS` | REC:271 | nella mod | PRESERVE | VERIFIED |
+| `recall_tags` | CFG:27 | `["claude-code"]` | C:136 | `["claude-code"]` | `HS_CFG_RECALL_TAGS` | RL:95 (da REC:277); fuori dagli hook: `ops/hindsight-reflect.sh:28` | nella mod e resta fuori | PRESERVE | VERIFIED |
+| `recall_tags_match` | CFG:28 | `"any"` | C:137 | `"any"` | `HS_CFG_RECALL_TAGS_MATCH` | RL:96 (da REC:277); fuori dagli hook: `ops/hindsight-reflect.sh:29` | nella mod e resta fuori | PRESERVE | VERIFIED |
+| `recall_result_filter_enabled` | CFG:29 | `true` | C:140 | `true` | `HS_CFG_RECALL_RESULT_FILTER_ENABLED` | REC:336 | nella mod | PRESERVE | VERIFIED |
+| `recall_result_filter_model` | CFG:30 | `"gpt-5.6-luna"` | C:141 | `"gpt-5.6-luna"` | `HS_CFG_RECALL_RESULT_FILTER_MODEL` | REC:255, REC:340, REC:351 | nella mod | PRESERVE (modello soggetto ad ADR) | VERIFIED |
+| `recall_result_filter_timeout` | CFG:31 | `10` | C:142 | `10` | `HS_CFG_RECALL_RESULT_FILTER_TIMEOUT` | REC:342 | nella mod | PRESERVE | VERIFIED |
+| `recall_result_filter_threshold` | CFG:32 | `0.8` | C:143 | `0.8` | `HS_CFG_RECALL_RESULT_FILTER_THRESHOLD` | REC:341 | nella mod | PRESERVE | VERIFIED |
+| `recall_pending_ttl` | CFG:33 | `900` | C:147 | `900` | `HS_CFG_RECALL_PENDING_TTL` | REC:75 (passato a `consume_pending` e `discard_pending_if_present` di F) | nella mod | REDESIGN (?) | VERIFIED |
+| `recall_timeout` | CFG:34 | `10` | C:148 | `6` | CFG diverso dal default; `HS_CFG_RECALL_TIMEOUT` | REC:287-289 (POST singolo bank), MB:163 | nella mod | PRESERVE | VERIFIED |
+| `recall_rerank_timeout` | CFG:35 | `6` | C:156 | `6` | `HS_CFG_RECALL_RERANK_TIMEOUT` | MB:164 (`multi_recall`, da REC:297) | nella mod | PRESERVE | VERIFIED |
+| `recall_debug_in_context` | CFG:36 | `false` | C:231 | `false` | `HS_CFG_RECALL_DEBUG_IN_CONTEXT` | REC:204, REC:211, REC:237 | nella mod | REPLACE: pannello di debug della mod | VERIFIED |
+| `retain_overlap_turns` | CFG:38 | `1` | C:160 | `1` | `HS_CFG_RETAIN_OVERLAP_TURNS` | W:1008 | nella mod | PRESERVE | VERIFIED |
+| `retain_tool_calls` | CFG:39 | `false` | C:161 | `false` | `HS_CFG_RETAIN_TOOL_CALLS` | W:662 (con `false` non entra nessun file né comando nella finestra) | nella mod | PRESERVE | VERIFIED |
+| `retain_every_n_turns` | CFG:40 | `3` | C:162 | `3` | `HS_CFG_RETAIN_EVERY_N_TURNS` | W:395, W:1007; nome legacy `HS_RETAIN_EVERY_N` in C:238 | nella mod | PRESERVE | VERIFIED |
+| `retain_max_files` | CFG:41 | `15` | C:163 | `15` | `HS_CFG_RETAIN_MAX_FILES` | W:694 (agisce solo con `retain_tool_calls` true) | nella mod | PRESERVE | VERIFIED |
+| `retain_max_cmds` | CFG:42 | `10` | C:164 | `10` | `HS_CFG_RETAIN_MAX_CMDS` | W:695 (agisce solo con `retain_tool_calls` true) | nella mod | PRESERVE | VERIFIED |
+| `retain_gate_model` | CFG:43 | `"gpt-5.6-luna"` | C:174 | `"gpt-5.6-luna"` | `HS_CFG_RETAIN_GATE_MODEL` | G:506; W:768 (solo testo del debug) | nella mod | PRESERVE (modello soggetto ad ADR) | VERIFIED |
+| `retain_gate_timeout` | CFG:44 | `20` | C:175 | `15` | CFG diverso dal default; `HS_CFG_RETAIN_GATE_TIMEOUT` | G:505 | nella mod | PRESERVE | VERIFIED |
+| `retain_jev_enabled` | CFG:45 | `true` | C:179 | `true` | `HS_CFG_RETAIN_JEV_ENABLED` | G:609 | nella mod | PRESERVE | VERIFIED |
+| `retain_jev_threshold` | CFG:46 | `0.47` | C:180 | `0.47` | `HS_CFG_RETAIN_JEV_THRESHOLD` | G:625; W:772 (solo testo del debug) | nella mod | PRESERVE | VERIFIED |
+| `retain_jev_timeout` | CFG:47 | `5` | C:181 | `5.0` | `HS_CFG_RETAIN_JEV_TIMEOUT` | G:615 | nella mod | PRESERVE | VERIFIED |
+| `retain_debug_in_context` | CFG:48 | `false` | C:185 | `false` | `HS_CFG_RETAIN_DEBUG_IN_CONTEXT` | W:1072, W:1085, W:1261, W:1318 | nella mod | REPLACE: pannello di debug della mod | VERIFIED |
+| `promote_model` | CFG:50 | `"gpt-5.6-luna"` | C:191 | `"gpt-5.6-luna"` | `HS_CFG_PROMOTE_MODEL` | fuori dagli hook: `ops/hindsight-promote.py:203` | resta fuori | PRESERVE | VERIFIED |
+| `reflect_budget` | CFG:52 | `"high"` | C:192 | `"mid"` | CFG diverso dal default; `HS_CFG_REFLECT_BUDGET` | fuori dagli hook: `ops/hindsight-reflect.sh:26` | resta fuori | PRESERVE | VERIFIED |
+| `reflect_max_tokens` | CFG:53 | `4096` | C:193 | `2000` | CFG diverso dal default; `HS_CFG_REFLECT_MAX_TOKENS` | fuori dagli hook: `ops/hindsight-reflect.sh:27` | resta fuori | PRESERVE | VERIFIED |
+| `retain_mission` | CFG:55 | `"Le conversazioni di questo progetto son…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33` (legge il JSON, non `load_config`); `tools/hindsight-check.sh:259` | resta fuori | PRESERVE | VERIFIED |
+| `reflect_mission` | CFG:57 | `"Fornisci memoria a lungo termine per Cl…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33`; `tools/hindsight-check.sh:259` | resta fuori | PRESERVE | VERIFIED |
+| `observations_mission` | CFG:59 | `"IMPORTANTE: scrivi OGNI observation in …` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33` | resta fuori | PRESERVE | VERIFIED |
+| `debug_log_enabled` | CFG:61 | `true` | C:227 | `false` | CFG diverso dal default; `HS_CFG_DEBUG_LOG_ENABLED` | DBG:27 (`debug_enabled`, usata da `debug_log` in REC, FC, W); `tools/hindsight-check.sh:437` (solo controllo del default) | nella mod | REDESIGN (?) | VERIFIED |
+| `debug_log_file` | CFG:62 | `""` | C:228 | `""` | bloccata nella config di progetto (C:307); `HS_CFG_DEBUG_LOG_FILE` | DBG:34 (`_log_path`) | nella mod | REDESIGN (?) | VERIFIED |
+| `mental_model_max_tokens` | CFG:64 | `1024` | C:194 | `1024` | `HS_CFG_MENTAL_MODEL_MAX_TOKENS` | fuori dagli hook: `ops/hindsight-mental-models.sh:112` | resta fuori | PRESERVE | VERIFIED |
+| `mental_models_inject_max_chars` | CFG:65 | `9500` | C:217 | `9500` | `HS_CFG_MENTAL_MODELS_INJECT_MAX_CHARS` | MM:128 | nella mod | PRESERVE | VERIFIED |
+| `mental_models_inject_on_start` | CFG:66 | `true` | C:195 | `false` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS_INJECT_ON_START` | MM:36 | nella mod | PRESERVE | VERIFIED |
+| `mental_models_inject_ids` | CFG:67 | `["user-profile", "project-conventions"]` | C:196 | `["user-profile", "project-conventions"]` | `HS_CFG_MENTAL_MODELS_INJECT_IDS` | MM:43, MM:50 | nella mod | PRESERVE | VERIFIED |
+| `mental_models` | CFG:71 | `[{"id": "user-profile", "name": "Profilo…` | C:218 | `[]` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS` | fuori dagli hook: `ops/hindsight-mental-models.sh:97`; `tools/hindsight-check.sh:283` | resta fuori | PRESERVE | VERIFIED |
+| `knowledge_pages` | CFG:92 | `[{"name": "Feature Work", "source_query"…` | C:224 | `[]` | CFG diverso dal default; `HS_CFG_KNOWLEDGE_PAGES` | fuori dagli hook: `ops/hindsight-mental-models.sh:155` (MM non la legge: inietta gli id di `mental_models_inject_ids`) | resta fuori | PRESERVE | VERIFIED |
+| `api_url` | — | — | C:60 | `"http://127.0.0.1:8888/v1/default/banks/…` | bloccata nella config di progetto (C:307); `HS_CFG_API_URL` | ramo legacy: `retain_bank_url` C:558 e `recall_bank_urls` C:568,577 (da REC:276, FC:74, W:1036, W:1161); MM:43; fuori dagli hook: `tools/hindsight_export.py:139`, `tools/hindsight_import.py:127`, `tools/hindsight-check.sh:14` | da decidere | REMOVE (?) | VERIFIED |
+| `failcheck_enabled` | — | — | C:89 | `true` | `HS_CFG_FAILCHECK_ENABLED` | FC:55 | nella mod | PRESERVE | VERIFIED |
+| `failcheck_window_hours` | — | — | C:90 | `24` | `HS_CFG_FAILCHECK_WINDOW_HOURS` | FC:81 | nella mod | PRESERVE | VERIFIED |
+| `failcheck_timeout` | — | — | C:91 | `3` | `HS_CFG_FAILCHECK_TIMEOUT` | FC:83 | nella mod | PRESERVE | VERIFIED |
+| `failcheck_page_limit` | — | — | C:94 | `100` | `HS_CFG_FAILCHECK_PAGE_LIMIT` | FC:101 | nella mod | PRESERVE | VERIFIED |
+| `recall_pending_dir` | — | — | C:146 | `"cache_dir() + \"/hs-recall-pending\""` | bloccata nella config di progetto (C:307); `HS_CFG_RECALL_PENDING_DIR` | REC:74; RCD:118 (solo con `HINDSIGHT_RECORD=1`) | nella mod | REDESIGN | VERIFIED |
+| `retain_window_max_chars` | — | — | C:167 | `10000` | `HS_CFG_RETAIN_WINDOW_MAX_CHARS` | W:713 (`window_max_chars`), G:512; validata in C:314,332-336 | nella mod | PRESERVE | VERIFIED |
+| `mental_model_inject_banks` | — | — | C:223 | `["auto", "core"]` | bloccata nella config di progetto (C:307); `HS_CFG_MENTAL_MODEL_INJECT_BANKS` | MM:46; fuori dagli hook: `tools/hindsight-check.sh:302` (controlla solo la forma) | nella mod | PRESERVE | VERIFIED |
 
-### Variabili d'ambiente lette dai file che vanno nella mod (parte 3a)
+### Variabili d'ambiente lette dai file che vanno nella mod (parti 3a e 3b)
 
-Elenco grezzo: nomi trovati nei file di hook e di `lib/`, righe da `git grep -w` al tag, senza i
-commenti, al massimo 6 per riga. Mancano le variabili interne della shell e quelle lette con un nome
-costruito a runtime (`HS_CFG_<CHIAVE>`, sopra). Stato: UNVERIFIED fino alla parte 3b.
+Nomi trovati nei file di hook e di `lib/`, righe da `git grep -w` al tag, senza i commenti, al
+massimo 6 per riga (parte 3a). Mancano le variabili interne della shell e quelle lette con un nome
+costruito a runtime (`HS_CFG_<CHIAVE>`, sopra). Parte 3b: «Chi la imposta» al tag, destino e proposta.
 
-| Variabile | Righe |
-|---|---|
-| `HINDSIGHT_API_URL` | C:237 |
-| `HS_RETAIN_EVERY_N` | C:238 |
-| `HS_CONFIG_FILE` | C:10, C:586 |
-| `CLAUDE_PROJECT_DIR` | C:7, C:285, C:286, C:501 |
-| `XDG_CACHE_HOME` | C:36, C:48, hs-python.sh:14 |
-| `HINDSIGHT_RECORD` | FC:46, MM:27, REC:33, W:57, RCD:3 |
-| `HOOK_INPUT` | FC:27, FC:28, FC:60, FC:67, REC:17, REC:18 |
-| `HS_INVALIDATE_PENDING_DIR` | RCD:120, G:838, G:839 |
-| `HS_RETAIN_PENDING_DIR` | RCD:119, G:669, G:670 |
-| `HS_RETAIN_OUTBOX_DIR` | W:260, W:262, RCD:117 |
-| `HS_RETAIN_STATE_DIR` | W:245, W:246, RCD:122 |
-| `HS_RETAIN_FORCE` | W:391, W:424, W:1020 |
-| `HS_OPENAI_URL` | W:1404, F:23 |
-| `OPENAI_API_KEY` | F:125, F:127, RCD:46 |
-| `TYPESAFE_API_KEY` | RCD:46, G:19, G:461, G:463 |
-| `VOYAGE_API_KEY` | FC:302, MB:11, MB:123, MB:125, RCD:46 |
-| `HS_PLUGIN_ROOT` | hs-python.sh:28, hs-python.sh:29, hs-python.sh:30, hs-python.sh:45 |
-| `HS_CACHE_DIR` | FC:33, MM:23, REC:22, hs-python.sh:14, hs-python.sh:18, hs-python.sh:19 |
+| Variabile | Righe | Chi la imposta | Destino | Proposta | Stato |
+|---|---|---|---|---|---|
+| `HINDSIGHT_API_URL` | C:237 | nessuno in produzione (né HJ, né `mise.toml`, né unit systemd); solo i test (`test_hindsight_recall_hook.py:196`, `test_hindsight_mm_inject.py:84`) o l'utente a mano; `ops/hindsight-set-mission.sh:21` la legge per conto suo (fuori dagli hook) | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `HS_RETAIN_EVERY_N` | C:238 | solo i test (`test_hindsight_check_migrated.py:204`) | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `HS_CONFIG_FILE` | C:10, C:586 | solo i test (`test_hindsight_check_migrated.py`, `test_inject_core_behavior.py`); letta anche da `hooks/bin/inject-core-behavior.sh:37-38` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `CLAUDE_PROJECT_DIR` | C:7, C:285, C:286, C:501 | Claude Code (la passa agli hook); letta anche da `hooks/bin/inject-core-behavior.sh:41` e `tools/hindsight-check.sh:10` | nella mod | REPLACE: cwd dell'evento hook (?) | VERIFIED |
+| `XDG_CACHE_HOME` | C:36, C:48, hs-python.sh:14 | sistema o shell dell'utente (standard XDG); i test la puntano a una cartella temporanea; `hs-python.sh:14` e `tools/hindsight-check.sh:180` la leggono (fuori dagli hook) | resta fuori | REPLACE: `$.store` della mod (?) | VERIFIED |
+| `HINDSIGHT_RECORD` | FC:46, MM:27, REC:33, W:57, RCD:3 | l'utente nella shell, solo per registrare i golden del porting (ICH-173); i test | da decidere (segue il recorder) | REDESIGN (?) | VERIFIED |
+| `HOOK_INPUT` | FC:27, FC:28, FC:60, FC:67, REC:17, REC:18 | l'hook stesso: REC:17 e FC:27 leggono lo stdin e lo esportano; W lo eredita nel processo `--deferred`; `tools/hindsight-check.sh:240` per le prove manuali | da rimuovere | REPLACE: evento dell'hook della mod | VERIFIED |
+| `HS_INVALIDATE_PENDING_DIR` | RCD:120, G:838, G:839 | solo i test (`test_hindsight_retain_gate.py:1529`); in produzione vale `cache_dir()/hs-invalidate-pending` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `HS_RETAIN_PENDING_DIR` | RCD:119, G:669, G:670 | solo i test (`test_hindsight_recall_hook.py:204`, `test_hindsight_retain_gate.py`); in produzione vale `cache_dir()/hs-retain-pending` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `HS_RETAIN_OUTBOX_DIR` | W:260, W:262, RCD:117 | solo i test (`test_hindsight_recall_hook.py:214`, `test_hindsight_recorder.py:371`); in produzione vale `cache_dir()/hs-retain-outbox` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `HS_RETAIN_STATE_DIR` | W:245, W:246, RCD:122 | solo i test (`test_hindsight_recall_hook.py:215`, `test_hindsight_check_migrated.py:127`, `test_hindsight_recorder.py:372`); in produzione vale `cache_dir()` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `HS_RETAIN_FORCE` | W:391, W:424, W:1020 | i test (`test_hindsight_recall_hook.py:216`) e `tools/hindsight-check.sh:240` (diagnostica manuale, per saltare il throttle ogni N turni); in produzione mai impostata | da rimuovere (solo test e check) | REMOVE (?) | VERIFIED |
+| `HS_OPENAI_URL` | W:1404, F:23 | i test (`test_hindsight_recall_hook.py:197`) e `tools/hindsight-check.sh:242` (stub locale del modello); in produzione mai impostata | da rimuovere (solo per i test) | REMOVE (?) | VERIFIED |
+| `OPENAI_API_KEY` | F:125, F:127, RCD:46 | shell di login dell'utente (sulla VPS non la vedono i servizi systemd); i test usano un valore finto; `mise.toml:55` la passa al server, `ops/hindsight-promote.py:170` la legge (fuori dagli hook) | nella mod e resta fuori | REPLACE: `$.model.complete` se l'ADR lo approva (?) | VERIFIED |
+| `TYPESAFE_API_KEY` | RCD:46, G:19, G:461, G:463 | shell dell'utente sul PC (sulla VPS non c'è); la mod la riceverà da `userConfig` sensitive o dall'ambiente (PLAYBOOK §13) | nella mod | REDESIGN (?) | VERIFIED |
+| `VOYAGE_API_KEY` | FC:302, MB:11, MB:123, MB:125, RCD:46 | shell di login dell'utente; `mise.toml:169` la passa al server (fuori dagli hook); FC:302 la nomina solo in un avviso | nella mod | REDESIGN (?) | VERIFIED |
+| `HS_PLUGIN_ROOT` | hs-python.sh:28, hs-python.sh:29, hs-python.sh:30, hs-python.sh:45 | `hs-python.sh` la calcola da sé (`BASH_SOURCE`) | resta fuori | PRESERVE | VERIFIED |
+| `HS_CACHE_DIR` | FC:33, MM:23, REC:22, hs-python.sh:14, hs-python.sh:18, hs-python.sh:19 | `hs-python.sh:14,21` la esporta (da `XDG_CACHE_HOME` o `~/.cache`); REC:22, FC:33, MM:23 la usano solo per il file di stderr dell'heredoc Python | resta fuori | PRESERVE (nella mod non serve) | VERIFIED |
+| `API_URL` | W:1161 (bank di scrittura: vince su `retain_bank_url`) | solo i test (`test_hindsight_recall_hook.py`:217); `ops/hindsight-set-mission.sh`:40 la legge per conto suo | da rimuovere (solo test) | REMOVE (?): nome generico, una `API_URL` nella shell dell'utente dirotterebbe le scritture | VERIFIED |
+
+### Note della parte 3b
+
+- Nessuna chiave è senza lettori. Nove chiavi sono lette solo fuori dagli hook: `mental_models`, `knowledge_pages`, `mental_model_max_tokens`, `promote_model`, `reflect_budget`, `reflect_max_tokens` e le tre mission (non nei `DEFAULTS`).
+- `retain_max_files` e `retain_max_cmds` (W:694-695) contano solo con `retain_tool_calls` a true; in CFG è false, quindi oggi non hanno effetto.
+- `api_url`: nessuna fonte la imposta in produzione (non è in CFG; `HINDSIGHT_API_URL` la impostano solo i test). Resta il ramo di compatibilità `_api_url_explicit`, usato da MM e da `tools/`. Destino «da decidere».
+- Variabili impostate solo dai test: le `HS_*_DIR` dei pending, dell'outbox e dello stato, `HS_CONFIG_FILE`, `HS_RETAIN_EVERY_N`, `HINDSIGHT_API_URL`, `API_URL`. `HS_RETAIN_FORCE` e `HS_OPENAI_URL` le imposta anche `tools/hindsight-check.sh` (righe 240, 242).
+- `bank` ha una sotto-chiave fuori dai `DEFAULTS`, `promote_exclude_banks`, letta da `ops/hindsight-promote.py`:125. `inject-core-behavior.sh` (27-28, 43, 45) rilegge `recall_enabled` e `retain_enabled` con una regex, fuori da C (destino legato a ICH-174).
 
 ## Codice morto (parte 5a: `vulture`)
 
@@ -561,6 +571,41 @@ dentro gli `.sh`: quasi tutte le segnalazioni sono funzioni usate dall'heredoc d
 Restano da fare nella parte 5b: i chiamanti per funzione della parte 2b e la copertura con
 `coverage`, che non misura il codice nei subprocess. La suite dei test non è stata lanciata:
 sulla VPS i test possono scrivere nella cache di Trinity usata dalle sessioni vive (da controllare).
+
+## Copertura e test (parte 5b)
+
+Esecuzione sulla VPS, 2026-10-17, sulla copia del tag estratta con `git archive legacy-baseline`
+in `~/.claude/tmp/ich184/5b/src`. Isolamento: namespace di rete senza uscita (`unshare -rn`, solo
+`lo`), ambiente pulito (`env -i`), `HOME` e `XDG_CACHE_HOME` temporanei, nessuna chiave API.
+Strumento: `coverage` 7.16.2 in un venv temporaneo, con rami e `patch = subprocess`. Script:
+`~/.claude/tmp/ich184/5b/run.sh`; log: `~/.claude/tmp/ich184/5b/run.log`.
+
+- **Esito:** 271 test in 57 s; 1 fallito, 1 saltato.
+  - Fallito `test_plugin_identity_from_canonical_remote` (`test_hindsight_check_migrated.py`:399): vuole che la radice del plugin sia un clone git con `origin`, e la copia di `git archive` non lo è. È un limite della copia, non del legacy. Prossima prova: copia con `git clone` locale al tag.
+  - Saltato: il test solo Windows di `test_hindsight_recorder.py`:349.
+- **Isolamento:** i test hanno scritto solo nella cache temporanea (`~/.claude/tmp/ich184/5b/home/.cache/trinity`); dal namespace il server su `127.0.0.1:8888` non era raggiungibile.
+
+Copertura dei file che vanno nella mod (processo dei test più sottoprocessi Python):
+
+| File | Istruzioni | Mancanti | Rami | Rami parziali | Copertura |
+|---|---|---|---|---|---|
+| W | 777 | 68 | 298 | 40 | 89% |
+| C | 229 | 34 | 104 | 8 | 84% |
+| G | 338 | 10 | 112 | 5 | 97% |
+| F | 231 | 27 | 64 | 5 | 89% |
+| MB | 103 | 26 | 36 | 3 | 73% |
+| RL | 57 | 8 | 26 | 5 | 84% |
+| S | 4 | 0 | 0 | 0 | 100% |
+| RCD | 261 | 21 | 56 | 5 | 91% |
+| DBG | 32 | 8 | 6 | 2 | 74% |
+| LCK | 53 | 15 | 8 | 3 | 70% |
+
+Fuori dalla mod, toccati dai test: `benchmark/hindsight_retain_gate_bench.py` 59%, `benchmark/retain_gate_jev_bench.py` 17%, `ops/hindsight-promote.py` 31%.
+
+Limiti:
+
+- REC, FC e MM passano il loro Python dallo stdin (`"$HS_PY" <<'PY'`, REC:22, FC:33, MM:23): `coverage` non lo collega a un file, quindi la copertura dei tre hook non è misurata. I test li eseguono comunque.
+- Le righe mancanti per file si leggono con `coverage report -m` sui dati in `~/.claude/tmp/ich184/5b/cov/`, fuori dal repo.
 
 ## Comportamenti (parte 4a: allegato A sui file cambiati dopo `df0b7f6`)
 
