@@ -39,6 +39,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0624 · Milestone co
 
 - **ICH-186:** scegliere 1–2 progetti pilota per la baseline.
 - **ICH-184:** il loop ha scelto `doc/inventario-legacy.md` come percorso dell'inventario; se non va bene, dillo in un commento su Linear.
+- **Review nel loop:** il revisore di Trinity non può cancellare la sua cartella `.review-tmp/` (Blast Radius e divieti), quindi il worktree di review resta e la review successiva si ferma (`LOOP.md` §8). Scelta dell'utente tra R1 (il loop cancella solo quella cartella), R2 (workflow di Trinity con i file di prova fuori dal worktree) e R3 (nessun cambiamento). Fino alla scelta: se una review lascia il worktree `review+…`, il loop si ferma con «fermo».
 - **GitHub:**
   - cancellare i branch remoti delle PR #1 e #2, già mergiati;
   - attivare «Automatically delete head branches».
