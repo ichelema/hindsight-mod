@@ -542,7 +542,7 @@ Le citazioni sugli altri file passano nella parte 4b.
 
 ## Comportamenti (parte 4b, in corso: allegato A sugli altri file)
 
-### A.6 Recall (prime righe)
+### A.6 Recall (quasi completa)
 
 | Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
 |---|---|---|---|
@@ -553,9 +553,15 @@ Le citazioni sugli altri file passano nella parte 4b.
 | C:517-526 | nel repo Trinity `auto` = core, quindi 1 bank | `auto` vale il core quando l'identità git del cwd è quella del plugin (C:517-526) | VERIFIED |
 | REC:329-334 | taglio a 3 risultati, 5 con più bank, prima del filtro | REC:329-334 (`recall_max_results`, `recall_max_results_multibank`) | VERIFIED |
 | RL:84-122; CFG:13-28 | payload: `budget` mid, `max_tokens` 2048, tag `claude-code` any, `types`, `entities` null, `min_scores.reranker` 0.45 | `budget` RL:93; `max_tokens` RL:94; tag RL:95-96; `types` RL:99-101; `entities` null RL:109-110; `min_scores.reranker` RL:116-121 | VERIFIED |
-| MB:52-88 | più bank: al massimo 6 risultati per bank, dedup sul testo | taglio per bank MB:52-61 (`recall_per_bank_candidates`, CFG:17 = 6); dedup MB:74-85 | VERIFIED; «in parallelo» da rileggere nella parte 4b |
-| MB:31 | rerank del client con Voyage REST | URL MB:31 | VERIFIED; modello, soglia e fallback (MB:114, 194, 201-210) da rileggere |
+| MB:52-88 | più bank in parallelo, al massimo 6 risultati per bank, dedup sul testo | un thread per bank MB:60-70; taglio per bank MB:61 (`recall_per_bank_candidates`, CFG:17 = 6); dedup MB:74-85 | VERIFIED |
+| MB:31, 114, 194; CFG:18, 35 | rerank del client solo con più bank: Voyage REST, modello `rerank-2.5`, soglia 0.6, timeout 6 s | URL MB:31; modello e timeout di default MB:114-115; chiamata MB:194-195; CFG:18 = 0.6; CFG:35 = 6 | VERIFIED |
+| MB:203-208 | se il rerank fallisce con la soglia attiva: zero risultati; senza soglia: alternanza dei bank | MB:201-208 (`rerank-failed-min-score`, lista vuota); MB:209-210 (`interleave-fallback`) | VERIFIED |
+| F:240-252 | filtro rotto: inietta tutto | F:240-252: tutti i risultati in `automatic` con `route` `fail_open` e `confidence` high | VERIFIED |
+| REC:388-397 | con almeno un high (o un bypass) entra solo quello; i medium cadono senza domanda | REC:388-397 (`emit_context` e poi `finish()`; commento della decisione in REC:389) | VERIFIED |
+| REC:399-412 | solo medium: pending e domanda «Ho delle memorie che potrebbero essere utili…» | `save_pending` REC:400; testo della domanda REC:405; output REC:407 | VERIFIED |
+| REC:195-239 | iniezione: «## Hindsight persistent memory (advisory, source: fresh)» con righe «- (type) testo» | righe REC:207; intestazione REC:225 | VERIFIED; trailer da rileggere |
+| REC:302-327 | marker del reranker degradato | REC:302-325: rerank multi-bank fallito o risultati senza `scores.reranker` (fallback RRF) → righe in `hs-reranker-degraded.log` | VERIFIED |
 | F:172-177 | bypass del filtro se `scores.reranker` ≥ 0.8 | F:172-177 (soglia `recall_result_filter_threshold`, CFG:32) | VERIFIED |
 
-Da fare nella parte 4b: il resto di A.6 (parallelismo e rerank di MB, classificatore e fallback di F, iniezione
-REC:195-239, marker REC:302-327), poi A.1-A.5, A.7-A.9, A.11, A.12 e i comportamenti della issue.
+Da fare nella parte 4b: il resto di A.6 (classificatore di F, F:25-75 e 189-239; rerank del server, MISE:165-186;
+trailer dell'iniezione), poi A.1-A.5, A.7-A.9, A.11, A.12 e i comportamenti della issue.
