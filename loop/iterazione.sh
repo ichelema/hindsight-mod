@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Un'iterazione del loop autonomo di hindsight-mod (LOOP.md §2).
 # La avvia hindsight-mod-loop.service; a mano: systemctl --user start hindsight-mod-loop.service
-# Solo per le prove: LOOP_CHIUSURA_MIN, LOOP_TIMEOUT_MIN, LOOP_PROMPT_FILE, LOOP_STATO.
+# Solo per le prove: LOOP_CHIUSURA_MIN, LOOP_TIMEOUT_MIN, LOOP_PROMPT_FILE, LOOP_STATO, LOOP_ULTIMA_ORA.
 set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 export TZ=Europe/Rome
@@ -14,7 +14,7 @@ TIMEOUT_MIN=${LOOP_TIMEOUT_MIN:-50}
 PROMPT_FILE=${LOOP_PROMPT_FILE:-$REPO/loop/prompt.md}
 STATO=${LOOP_STATO:-$HOME/.local/state/hindsight-mod-loop}
 ESITI="$STATO/esiti.log"
-ULTIMA_ORA=14   # dopo l'iterazione che parte a quest'ora arriva il riepilogo del giorno
+ULTIMA_ORA=${LOOP_ULTIMA_ORA:-14}   # dopo l'iterazione che parte a quest'ora arriva il riepilogo del giorno
 
 ora_inizio=$(date +%H)
 nome="loop-$(date +%Y%m%d-%H%M)"
