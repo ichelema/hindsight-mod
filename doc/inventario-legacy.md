@@ -542,7 +542,7 @@ Le citazioni sugli altri file passano nella parte 4b.
 
 ## Comportamenti (parte 4b, in corso: allegato A sugli altri file)
 
-### A.6 Recall (quasi completa)
+### A.6 Recall
 
 | Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
 |---|---|---|---|
@@ -559,9 +559,13 @@ Le citazioni sugli altri file passano nella parte 4b.
 | F:240-252 | filtro rotto: inietta tutto | F:240-252: tutti i risultati in `automatic` con `route` `fail_open` e `confidence` high | VERIFIED |
 | REC:388-397 | con almeno un high (o un bypass) entra solo quello; i medium cadono senza domanda | REC:388-397 (`emit_context` e poi `finish()`; commento della decisione in REC:389) | VERIFIED |
 | REC:399-412 | solo medium: pending e domanda «Ho delle memorie che potrebbero essere utili…» | `save_pending` REC:400; testo della domanda REC:405; output REC:407 | VERIFIED |
-| REC:195-239 | iniezione: «## Hindsight persistent memory (advisory, source: fresh)» con righe «- (type) testo» | righe REC:207; intestazione REC:225 | VERIFIED; trailer da rileggere |
+| REC:195-239 | iniezione: «## Hindsight persistent memory (advisory, source: fresh)» con righe «- (type) testo» + trailer | righe REC:207, con `[entities: …]` se il risultato ha entità (REC:203-207); intestazione REC:225; trailer «Use as consultative context. Verify mutable facts against the repo.» REC:227 | VERIFIED |
+| nessuna (dettaglio) | con `recall_debug_in_context` cambia l'intestazione e lo stesso blocco va anche in `systemMessage` | «## Hindsight recall debug» con modello, rotte e latenza REC:211-222; righe con `[route]` REC:205; `systemMessage` REC:237-238 | VERIFIED |
 | REC:302-327 | marker del reranker degradato | REC:302-325: rerank multi-bank fallito o risultati senza `scores.reranker` (fallback RRF) → righe in `hs-reranker-degraded.log` | VERIFIED |
 | F:172-177 | bypass del filtro se `scores.reranker` ≥ 0.8 | F:172-177 (soglia `recall_result_filter_threshold`, CFG:32) | VERIFIED |
+| CFG:29-32 | filtro LLM acceso, modello `gpt-5.6-luna`, timeout 10 s | `recall_result_filter_enabled` CFG:29; modello CFG:30; timeout CFG:31; soglia del bypass CFG:32 | VERIFIED |
+| F:25-75 | classificatore high/medium/low | motivi `CLASSIFIER_REASONS` F:25-34; schema strict `CLASSIFIER_SCHEMA` F:36-61 (`confidence` e `reason` a enum); `CLASSIFIER_PROMPT` F:63-75 | VERIFIED |
+| F:189-239 | una chiamata per i candidati non bypassati; high entra, medium va al consenso, low cade | chiamata F:190-197; indici o campi non validi → eccezione, quindi ramo F:240 (F:198-219); high in `automatic`, medium in `optional`, low in `discarded` (F:226-231) | VERIFIED |
+| MISE:165-186 | rerank del server: `litellm-sdk`, `voyage/rerank-3`, timeout 8 s, failover `rrf` | provider MISE:165; modello MISE:168; timeout MISE:174; failover MISE:186 | VERIFIED |
 
-Da fare nella parte 4b: il resto di A.6 (classificatore di F, F:25-75 e 189-239; rerank del server, MISE:165-186;
-trailer dell'iniezione), poi A.1-A.5, A.7-A.9, A.11, A.12 e i comportamenti della issue.
+Da fare nella parte 4b: i comportamenti elencati nella issue.
