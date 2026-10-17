@@ -552,6 +552,10 @@ Le citazioni sugli altri file passano nella parte 4b.
 | REC:279-295; CFG:34 | POST `/memories/recall`, timeout 10 s | un bank: REC:279-295 (`recall_timeout` in REC:287-289); più bank: `multi_recall` in REC:297 | VERIFIED |
 | C:517-526 | nel repo Trinity `auto` = core, quindi 1 bank | `auto` vale il core quando l'identità git del cwd è quella del plugin (C:517-526) | VERIFIED |
 | REC:329-334 | taglio a 3 risultati, 5 con più bank, prima del filtro | REC:329-334 (`recall_max_results`, `recall_max_results_multibank`) | VERIFIED |
+| RL:84-122; CFG:13-28 | payload: `budget` mid, `max_tokens` 2048, tag `claude-code` any, `types`, `entities` null, `min_scores.reranker` 0.45 | `budget` RL:93; `max_tokens` RL:94; tag RL:95-96; `types` RL:99-101; `entities` null RL:109-110; `min_scores.reranker` RL:116-121 | VERIFIED |
+| MB:52-88 | più bank: al massimo 6 risultati per bank, dedup sul testo | taglio per bank MB:52-61 (`recall_per_bank_candidates`, CFG:17 = 6); dedup MB:74-85 | VERIFIED; «in parallelo» da rileggere nella parte 4b |
+| MB:31 | rerank del client con Voyage REST | URL MB:31 | VERIFIED; modello, soglia e fallback (MB:114, 194, 201-210) da rileggere |
+| F:172-177 | bypass del filtro se `scores.reranker` ≥ 0.8 | F:172-177 (soglia `recall_result_filter_threshold`, CFG:32) | VERIFIED |
 
-Da fare nella parte 4b: il resto di A.6 (payload RL:84-122, MB, rerank, filtro F, iniezione
+Da fare nella parte 4b: il resto di A.6 (parallelismo e rerank di MB, classificatore e fallback di F, iniezione
 REC:195-239, marker REC:302-327), poi A.1-A.5, A.7-A.9, A.11, A.12 e i comportamenti della issue.
