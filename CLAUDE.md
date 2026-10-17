@@ -22,7 +22,7 @@ Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
 
 ### Issue tracker
 
-Le skill di Matt Pocock (`/trinity:to-spec`, `/trinity:to-tickets`, `/trinity:code-review`, `/trinity:triage`) pubblicano su Linear, team ICH, progetto «Hindsight-mod», con la label `ready-for-agent`. Comandi, ID e label di triage: `docs/agents/issue-tracker.md`.
+Le skill di Matt Pocock (`/trinity:to-spec`, `/trinity:to-tickets`, `/trinity:code-review`, `/trinity:triage`) usano Linear, team ICH, progetto «Hindsight-mod»; `to-spec` e `to-tickets` pubblicano con la label `ready-for-agent`. Comandi, ID e label di triage: `docs/agents/issue-tracker.md`.
 
 @RIPRESA.md
 @memory/MEMORY.md

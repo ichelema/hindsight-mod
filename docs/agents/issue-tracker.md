@@ -25,18 +25,19 @@ words.
 | project Hindsight-mod   | `c9f36579-3c05-414d-9219-080c5d36f82b` |
 | label `ready-for-agent` | `ba027ec8-8bc0-4d25-a8e2-af45ad65eb9e` |
 
-Every issue argument accepts the identifier (`ICH-189`) as well as the UUID.
+Queries accept the identifier (`ICH-189`) or the UUID. In mutation inputs pass the issue UUID (`id`):
+select `id` whenever you create or read an issue.
 
 ## Conventions
 
 - **Create an issue**: `issueCreate` with `teamId`, `projectId`, `title`, `description` (markdown)
   and `labelIds`.
   ```graphql
-  mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { identifier url } } }
+  mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier url } } }
   ```
 - **Read an issue**: select the relations explicitly, otherwise a blocked issue looks free.
   ```graphql
-  query($id: String!) { issue(id: $id) { identifier title description state { name type }
+  query($id: String!) { issue(id: $id) { id identifier title description state { name type }
     labels { nodes { name } } relations { nodes { type relatedIssue { identifier } } }
     inverseRelations { nodes { type issue { identifier } } }
     comments { nodes { body user { name } createdAt } } } }
@@ -44,21 +45,23 @@ Every issue argument accepts the identifier (`ICH-189`) as well as the UUID.
 - **List issues**: `issues(filter: { project: { id: { eq: "<project-id>" } } })`, adding
   `state: { type: { nin: ["completed", "canceled"] } }` or `labels: { name: { eq: "ready-for-agent" } }`
   when needed.
-- **Comment on an issue**: `commentCreate(input: { issueId: "ICH-NNN", body: "..." })`.
-- **Apply / remove labels**: `issueAddLabel(id: "ICH-NNN", labelId: "<label-id>")` /
+- **Comment on an issue**: `mutation($input: CommentCreateInput!) { commentCreate(input: $input) { success } }`
+  with `{"input": {"issueId": "<issue-uuid>", "body": "..."}}`.
+- **Apply / remove labels**: `issueAddLabel(id: "<issue-uuid>", labelId: "<label-id>")` /
   `issueRemoveLabel(...)`.
 - **Close**: never by hand. Merging the PR with `Fixes ICH-NNN` moves the issue to Done through the
   GitHub → Linear integration.
 
 ## Blocking edges
 
-Use Linear's native relation. Publish blockers first, so every edge points at a real identifier:
+Use Linear's native relation. Publish blockers first, so every edge points at a real issue:
 
 ```graphql
 mutation($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input) { success } }
 ```
 
-with `{"input": {"type": "blocks", "issueId": "<blocker>", "relatedIssueId": "<blocked>"}}`.
+with `{"input": {"type": "blocks", "issueId": "<blocker-uuid>", "relatedIssueId": "<blocked-uuid>"}}`,
+the `id` values that `issueCreate` returned.
 Linear adds the inverse "blocked by" relation itself. In the `## Blocked by` section of each body
 write the identifiers that `issueCreate` returned for its blockers. If `issueRelationCreate` fails,
 do not delete the issue: tell the user which edge is missing. When the source is an existing issue, name it
