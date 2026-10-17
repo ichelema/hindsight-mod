@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0900 · Milestone corrente: **M0 — Evidence**
+Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-1000 · Milestone corrente: **M0 — Evidence** (ICH-191 è di M1)
 
 ## Dove siamo
 
@@ -14,16 +14,18 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0900 · Milestone co
 - **PR in attesa del merge dell'utente**, ognuna con review fatta e finding fixati:
   - ICH-184, inventario: PR #3, worktree `.claude/worktrees/improvments+ICH-184-opus`;
   - ICH-189, skill di Matt per Linear: PR #4, worktree `improvments+ICH-189-opus`;
-  - ICH-185, dataset redatti in `fixtures/`: PR #5 (https://github.com/ichelema/hindsight-mod/pull/5), worktree `improvments+ICH-185-opus`.
-- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Il 2026-10-17 alle 09:01 l'output era vuoto.
+  - ICH-185, dataset redatti in `fixtures/`: PR #5, worktree `improvments+ICH-185-opus`;
+  - ICH-191, spike del Gate B: PR #6 (https://github.com/ichelema/hindsight-mod/pull/6), worktree `improvments+ICH-191-opus`, con `Part of ICH-191`: il merge non chiude la issue.
+- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Il 2026-10-17 alle 09:01 l'output era vuoto (questa sessione non ha letto il legacy).
 - **Legacy spento al tag:** `hindsight.config.json`:10-11 ha `recall_enabled` e `retain_enabled` a `false` (Trinity `76c064d`).
 - **Loop autonomo:** attivo secondo `LOOP.md` (ogni ora dalle 07 alle 14, ora italiana), avvisi con ntfy.
 
 ## Prossimo passo
 
-1. **PR #3, #4 e #5:** aspettano il merge dell'utente; il loop non ci lavora. Dopo ogni merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con il workflow di Trinity.
-2. **ICH-191**, spike sulle sei incognite delle mod: il loop fa le domande che non richiedono un terminale vero; le domande 2 e 3 restano all'utente.
-3. **ICH-193** è bloccata da ICH-189: parte solo dopo il merge della PR #4.
+1. **PR #3, #4, #5 e #6:** aspettano il merge dell'utente; il loop non ci lavora. Dopo ogni merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con il workflow di Trinity.
+2. **ICH-191:** la parte headless è nella PR #6; restano all'utente le domande 2 (Esc, procedura in `doc/spike-ich191.md` §2), 3 e la latenza reale del recall via tunnel (domanda 4, dal PC).
+3. **ICH-193** è bloccata da ICH-189: parte solo dopo il merge della PR #4. **ICH-192** (ADR) è bloccata da ICH-191.
+4. Senza merge né risposte, il loop non ha altri passi: le issue di M0 rimaste aspettano l'utente.
 
 ## In attesa dell'utente
 
@@ -34,28 +36,33 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0900 · Milestone co
   - leggere le finestre: i dati personali nel testo libero non hanno una regola automatica;
   - decidere se redigere anche il nome del datore di lavoro, la sua CA, il proxy e gli IP privati di lavoro;
   - confermare `fixtures/` nella radice e non in `trinity-memory/fixtures/` (`PLAYBOOK.md` §7).
+- **ICH-191**, PR #6:
+  - domanda 2 in un terminale vero, con la procedura di `doc/spike-ich191.md` §2;
+  - domanda 3: lo spike non disegna ancora una fascia `AbovePrompt`;
+  - domanda 4: latenza reale del recall via tunnel dal PC; i permessi del loop negano `curl` a `127.0.0.1:8888`: confermare se il divieto è voluto;
+  - confermare la cartella `spike/` nella radice del repo.
 - **Review nel loop:** scelta tra R1, R2 e R3 (`LOOP.md` §8). Basta chiedere al revisore di non creare file: nelle sessioni 0700, 0800 e 0900 ha rimosso da sé il suo worktree.
 - **GitHub:** cancellare i branch remoti delle PR #1 e #2, già mergiati; attivare «Automatically delete head branches».
 - **Chiavi:** cambiare la chiave TypeSafe (stampata per errore nella sessione trinity-92) e la chiave OpenRouter (era nei dataset grezzi).
 
 ## Attenzione
 
-- **Ciclo di ogni issue:** branch a mano `miboscol/ich-NNN-…` (proposto da Linear), con il loop `improvments/ICH-NNN-<modello>`; PR con `Fixes ICH-NNN`; merge solo dell'utente; dopo il merge `git pull` e `git branch -d`.
+- **Ciclo di ogni issue:** branch a mano `miboscol/ich-NNN-…` (proposto da Linear), con il loop `improvments/ICH-NNN-<modello>`; PR con `Fixes ICH-NNN` (con `Part of` se la issue resta aperta); merge solo dell'utente; dopo il merge `git pull` e `git branch -d`.
 - **Linear:** body lunghi con `--variables @file.json`; nelle mutation l'`id` UUID. Dopo il merge della PR #4 vale `docs/agents/issue-tracker.md`.
 - **Loop:** dalle 07 alle 15 anche il loop riscrive questo file. Dal PC prima `git pull`; per lavori lunghi su `master` in quelle ore, pausa con `loop/STOP` (`LOOP.md` §6). I commenti del loop su Linear e GitHub cominciano con `[loop …]`.
 - **zsh:** una variabile con spazi (`L="python …linear.py"`) non si divide in parole: per il CLI Linear usa una funzione o il comando intero.
-- **Prototipi e spike:** fuori da `~/.claude/mods`, perché lì tutto si carica in ogni sessione. Si caricano con `claude --plugin-dir <cartella>`.
+- **Prototipi e spike:** fuori da `~/.claude/mods`, perché lì tutto si carica in ogni sessione. Si caricano con `claude --plugin-dir <cartella>`. Lo store dello spike è `~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json` (circa 0,7 MB, gate spento: `gate-armed` a `false`).
 - **Cancellazioni:** Blast Radius rifiuta `rm -r` e `rm -f` e li mette in coda per l'utente. Non aggirarlo.
 - **Worktree:** mai `git worktree prune`. Sul PC `E:` è un subst di `D:`, quindi i worktree si creano con `git worktree add` e path assoluti.
 - **File da non committare:** `*.bak`, i documenti sulle mod, `.claude/worktrees/` e `loop/STOP` sono in `.gitignore`; sul PC restano non tracciati `CLAUDE_OPUS.md` e `CLAUDE_SONNET.md`, che non sono nostri.
 - **Hindsight** su `127.0.0.1:8888`: sul PC serve il tunnel attivo, sulla VPS è locale. Dal PC alla VPS: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
 - **Lingue:** commit e documenti in italiano; issue, spec Linear e prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-17, loop-20261017-0900)
+## Ultima sessione (2026-10-17, loop-20261017-1000)
 
-- ICH-185: commit `72270ea` (fixture e `redact.py`), `0c791b0` (memoria), `79b0cea` (fix della review) su `improvments/ICH-185-opus`; PR #5 con `Fixes ICH-185`; issue in In Progress.
-- Review `trinity:reviewer`, 1 round: APPROVABILE CON RISERVE; fixati 1 MEDIUM (password Postgres in forma JSON) e 2 LOW (ID aziendale troncato, dominio e workstation di lavoro); il LOW su `dump()` con i JSON indentati è dichiarato nel README.
-- Commenti su Linear e sulla PR #5. Registro `~/.claude/tmp/issue-cycle/20261017-0901-ICH-185.md`.
+- ICH-191: commit `bc2af8c` (mod di spike e `doc/spike-ich191.md`), `60d1db9` (memoria), `44501c5` (fix della review) su `improvments/ICH-191-opus`; PR #6 con `Part of ICH-191`; issue in In Progress.
+- Review `trinity:reviewer`, 1 round: APPROVABILE CON RISERVE; 3 LOW fixati in `44501c5` (gate spento nello store dello spike, tempi del race come deduzione, versioni del codice tra le sessioni).
+- Commenti su Linear e sulla PR #6. Registro `~/.claude/tmp/issue-cycle/20261017-1003-ICH-191.md`.
 
 ---
 
