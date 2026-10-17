@@ -12,7 +12,8 @@ python "$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py" query '<graphql>' -
 python "$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py" mutation '<graphql>' --variables '<json>'
 ```
 
-Pass bodies through `--variables` (`@file.json` for long ones), never inside the GraphQL string.
+Pass bodies through `--variables @file.json` (`{"input": {...}}`, file under `$HOME/.claude/tmp/`),
+never inside the GraphQL string: inline JSON breaks on the `\n` of markdown bodies.
 In zsh, call the full command or a shell function: a variable holding the command is not split into
 words.
 
@@ -58,7 +59,9 @@ mutation($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input)
 ```
 
 with `{"input": {"type": "blocks", "issueId": "<blocker>", "relatedIssueId": "<blocked>"}}`.
-Linear adds the inverse "blocked by" relation itself. When the source is an existing issue, name it
+Linear adds the inverse "blocked by" relation itself. In the `## Blocked by` section of each body
+write the identifiers that `issueCreate` returned for its blockers. If `issueRelationCreate` fails,
+do not delete the issue: tell the user which edge is missing. When the source is an existing issue, name it
 in the `## Parent` section of the body; set `parentId` only when the user asks for sub-issues.
 
 ## Triage labels
