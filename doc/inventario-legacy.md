@@ -17,7 +17,7 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 3a | elenco grezzo delle chiavi di config (60) e delle variabili d'ambiente, con regole del caricamento | fatta |
 | 3b | chiamanti veri, destino e proposta per ogni chiave e variabile | da fare |
 | 4a | allegato A riverificato al tag sui file cambiati dopo `df0b7f6` (EU, MM, HJ, `inject-core-behavior.sh`) | fatta |
-| 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`) | da fare |
+| 4b | comportamenti: allegato A riverificato al tag sugli altri file, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`): 221 righe, 216 VERIFIED (9 con righe nuove), 1 WRONG (A.12, incongruenza 1), 4 UNVERIFIED (file fuori dal repo) | fatta |
 | 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
 | 5b | copertura (`coverage`) e test | da fare |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente | da fare |
@@ -540,7 +540,123 @@ Le citazioni sugli altri file passano nella parte 4b.
 | A.8, HJ:8, 26, 52, 57 | timeout degli hook: ensure-up 50, mm-inject 25, recall 60, failcheck 30 s | stesse righe | VERIFIED |
 | A.10, HJ:22-26 | mm-inject solo con il matcher `startup` | HJ:22-26 | VERIFIED |
 
-## Comportamenti (parte 4b, in corso: allegato A sugli altri file)
+## Comportamenti (parte 4b: allegato A sugli altri file e comportamenti della issue)
+
+Righe rilette al tag. A.6 e i comportamenti della issue li ha controllati l'orchestratore; le altre
+sezioni cinque subagenti in sola lettura, con controlli a campione dell'orchestratore. Sigle in più
+in A.7 e A.8: HD = `lib/hindsight_debug.py`, TC = `tools/hindsight-check.sh`, HP = `lib/hs-python.sh`,
+PR = `ops/hindsight-promote.py`, FL = `lib/hindsight_file_lock.py` (tutti sotto `hooks/hindsight/`).
+
+### A.1 Finestre e turni
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| W:385-415; CFG:40 | il retain scatta ogni 3 prompt valutati | `retain_every_n_turns` CFG:40 = 3; `should_retain_now` incrementa `stop_count` e ritorna `cnt % every_n == 0` W:411-415 | VERIFIED |
+| (senza righe) | `HS_RETAIN_FORCE` salta il throttling senza far avanzare il contatore | `force` ritorna True prima dell'incremento W:391-392, 396-397; lettura env W:1020-1021 | VERIFIED con righe nuove |
+| CFG:38; W:1007-1009 | la finestra copre 3+1 = 4 turni (`retain_overlap_turns`) | `retain_overlap_turns` CFG:38 = 1; `window_turns` = every_n + overlap W:1007-1009 | VERIFIED |
+| W:460-469 | finestre consecutive condividono 1 turno | commento sull'overlap W:464-466; calcolo reale 3+1 in W:1007-1009 | VERIFIED |
+| W:21 | l'ultimo turno di una sessione non viene mai valutato | docstring: «L'ultimo turno di una sessione non ha un prompt dopo: non viene valutato» W:21 | VERIFIED |
+| HJ | non c'è hook Stop né SessionEnd; fino a 3 turni dopo l'ultimo multiplo di 3 si perdono | eventi in HJ:3, 39, 48, 69, 77 (`SessionStart`, `SubagentStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`); il «3» è un'inferenza da W:411-415 e W:21 | VERIFIED |
+| W:483-511 | un turno inizia con `user` di testo umano, non vuoto dopo `strip_memory_block` e non iniziante con «<» | `_human_user_text` W:483-492; confini in `slice_last_turns_by_user_boundary` W:495-511 | VERIFIED |
+| W:317-336 | `drop_unanswered_tail` toglie il prompt appena inviato | toglie i `user` dopo l'ultimo `assistant` W:317-336 | VERIFIED |
+| W:997-1000 | al primo prompt l'esito è `no_transcript` | senza `assistant` `drop_unanswered_tail` ritorna `[]` W:330-331; skip `no_transcript` W:997-1000 | VERIFIED |
+| W:223-239 | si leggono solo le ultime 200 righe del transcript | `load_transcript(..., max_lines: int = 200)` W:223; `readlines()[-max_lines:]` W:229 | VERIFIED |
+| C:167; W:700-757 | budget 10.000 caratteri, priorità all'ultimo prompt e all'ultima risposta | `retain_window_max_chars` 10000 C:167 (assente in CFG); priorità in `build_content_chunk` W:707-710, 726, 733-748 | VERIFIED |
+| CFG:39 | tool call escluse | `retain_tool_calls` false CFG:39; ramo `tool_use` attivo solo se vero W:661-663 | VERIFIED |
+| W:620-697 | esiti dei Bash falliti e righe dei test entrano sempre | `command_outcome` fuori dal ramo `retain_tool_calls` W:640-644, 679-682; ma tetto W:686-691 e scartati se manca spazio W:734-737 | VERIFIED |
+| W:128, 339-357 | `turn_incomplete`: ultimo `assistant` con `tool_use` oppure rifiuto/interruzione dell'utente | `USER_STOP_PREFIXES` W:128; funzione W:339-357 | VERIFIED |
+| W:1001-1005 | il turno si salta prima del throttling e rientra nella finestra dopo | skip prima di `should_retain_now` (W:1003-1005 contro W:1021); rientro nella finestra successiva: docstring W:340-343 | VERIFIED |
+
+### A.2 Gate del retain
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| G:128-154 | una chiamata LLM con `GATE_PROMPT` | `GATE_PROMPT` G:128-154; una sola `api_call` G:509-516 | VERIFIED |
+| G:392-403 | input = finestra + memorie esistenti | `gate_input`: «Session window» più «Existing memories» G:392-403 | VERIFIED |
+| G:94-124 | schema strict `GATE_SCHEMA` con 8 campi; `durable_claims` max 5 | 8 chiavi G:100-112; `maxItems: 5` G:103; `required` G:114-123; `strict` True in F:139 | VERIFIED |
+| CFG:43-44 | modello `gpt-5.6-luna`, timeout 20 s | `retain_gate_model` CFG:43; `retain_gate_timeout` CFG:44 = 20 (default di C:175 è 15) | VERIFIED |
+| F:23, 117-157 | chiamata `urllib` POST a `api.openai.com/v1/chat/completions`, Bearer `OPENAI_API_KEY`, `response_format` `json_schema` strict | URL F:23; chiave F:125-127; body F:128-142; Bearer F:147; `urlopen` F:154 | VERIFIED |
+| F:23 | URL sovrascrivibile con `HS_OPENAI_URL` | `os.environ.get("HS_OPENAI_URL", ...)` F:23; solo da env F:21-22 | VERIFIED |
+| G:509-516 | chiamata del gate | `api_call(model, GATE_PROMPT, gate_input(...), ..., GATE_SCHEMA, timeout)` G:509-516; `api_call` = `api_json` G:495 | VERIFIED |
+| (senza righe) | niente LiteLLM | nessuna occorrenza di `litellm` in F e G (ricerca testuale) | VERIFIED |
+| G:186-389 | candidati di dedup: recall sui `recall_banks`, solo `world`/`experience`, top-8 | `DEDUP_CANDIDATE_TYPES` G:194; `max_candidates` = 8 G:349; payload G:371-376; banche da `recall_bank_urls` W:1036, C:563-569 | VERIFIED |
+| G:186-389 | completamento per documento con GET `/memories/list?document_id&state=valid`, fino a 40 | GET con `document_id` e `state=valid` G:264-267; `DEDUP_MAX_TOTAL_CANDIDATES` = 40 G:241; tetto 20 fatti per documento G:240 | VERIFIED |
+| W:1149 | estrazione sul server asincrona (`async:true`) | `payload = {"items": [item], "async": True}` W:1149 | VERIFIED |
+| MISE:84-86; CFG:55 | server: `gpt-5.6-luna`, provider `openai-responses`, con `retain_mission` | `RETAIN_LLM_PROVIDER` MISE:84, `RETAIN_LLM_MODEL` MISE:85; `retain_mission` CFG:55 | VERIFIED |
+| G:637-646; W:1135-1136 | il client mette claims e preview in testa alla finestra | `claims_content` G:637-639; `guided_content` G:642-646; uso W:1135-1136 | VERIFIED |
+| G:602-608; W:1052-1081 | errore tecnico o schema violato → nessun salvataggio | `except` ritorna `skip`/`gate_error` G:602-608; ramo `gate.error` ritorna senza POST W:1052-1081 | VERIFIED |
+
+Note
+
+- A.1, esiti Bash (W:620-697): «entrano sempre» vale solo rispetto a `retain_tool_calls`; sono limitati da `OUTCOMES_MAX_CHARS` (W:686-691) e tolti se i turni protetti non hanno spazio (W:734-737).
+- A.1, «fino a 3 turni si perdono»: nessuna riga lo dice; è dedotto da W:21 e W:411-415 (al più 2 valutazioni non multiple di 3 più l'ultimo turno).
+- A.2: il server ignora `limit` e il top-8 lo applica il client con il ciclo G:379-388 (docstring G:365-366); in più, su errore tecnico del gate il contatore torna indietro di 1 (W:419-439, 1031-1033), fatto non citato nell'allegato.
+- Nel PLAYBOOK la citazione «C:167» punta a `retain_window_max_chars`, presente solo nei default di `hindsight_config.py`, non in `hindsight.config.json`.
+
+### A.3 JEV
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| G:414-415 | POST `https://api.typesafe.ai/v1/systemone`, modello `jev-latest` | URL G:414; modello G:415; metodo POST G:474 | VERIFIED |
+| G:461-463 | Chiave `TYPESAFE_API_KEY` | `os.environ.get("TYPESAFE_API_KEY")` G:461; `RuntimeError` se assente G:462-463 | VERIFIED |
+| G:417-487 | 10 domande `"noul"` sulla finestra | 10 chiavi in `QUESTIONS` G:423-434; `"type": "noul"` G:468 | VERIFIED |
+| G:417-487 | Ogni risposta è una probabilità 0–1 | validazione `0 <= p <= 1` con `ValueError` G:483-485 | VERIFIED |
+| G:439-446 | F1 = max(radice, scartato, vincolo) × (1−effimero) × (1−recuperabile dal repo) | `jev_score` G:439-446, formula identica | VERIFIED |
+| CFG:46; G:625 | Soglia 0.47 | `retain_jev_threshold` 0.47 CFG:46; default 0.47 e confronto `<` G:625 | VERIFIED |
+| CFG:47 | Timeout 5 s | `retain_jev_timeout` 5 CFG:47; default 5 G:615 | VERIFIED |
+| G:73-91 | Ternario del gate `retain`/`skip`/`uncertain` | `GATE_ACTIONS` G:73; `REASONS_BY_ACTION` G:75-91 | VERIFIED |
+| G:609-610 | Jev solo sui `retain` | ritorno anticipato se `action != "retain"` o Jev spento G:609-610 | VERIFIED |
+| G:625-626 | Sotto soglia → `skip` `jev_rejected` | G:625-626 | VERIFIED |
+| G:617-624 | Errore, timeout o chiave assente → `skip` `gate_error` | `except Exception` G:618-624; la chiave assente solleva in G:463 | VERIFIED |
+
+### A.4 `uncertain` e consenso
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| W:1177-1185 | `uncertain` o context vuoto → `save_retain_pending`; senza pending non si chiede e non si salva | `needs_context` W:1177; condizione W:1178; salvataggio e uscita W:1179-1185 | VERIFIED |
+| G:728-739 | `save_retain_pending` salva la POST pronta in `hs-retain-pending` | G:728-739; directory G:667-670 | VERIFIED |
+| F:300-304, 348-391 | File `<sha256(session\0cwd)>.json` | `_pending_path` F:300-304 (digest troncato a 32 caratteri hex, F:303); `save_pending` F:348-391 | VERIFIED |
+| W:1189-1260 | Canale `systemMessage` visibile («Hindsight: Vuoi che salvi questa memoria? — … (sì/no)») | `visible` W:1239-1240; `systemMessage` W:1254; testo domanda W:1190 | VERIFIED |
+| W:1189-1260 | Canale `additionalContext`: Claude chiude la risposta con la domanda | `instruction` W:1191-1197; `additionalContext` W:1257; "very last thing" W:1193 | VERIFIED |
+| W:1199-1230 | Con context vuoto: «Salvo questa memoria con context «<PROPOSTA>»? (sì / no / context: …)» | testo per `retain` W:1206; per `uncertain` senza context il testo è diverso, W:1219-1222 | VERIFIED |
+| REC:98-105 | Esito da outbox fuso nel JSON se pronto entro 3 s | `RETAIN_PICKUP_BUDGET_S = 3.0` REC:105; commento REC:98-104 | VERIFIED |
+| REC:147-167 | `emit` fonde `systemMessage` e `additionalContext` dell'esito nel JSON del recall | `emit` REC:147-167; `gate_output(T0 + RETAIN_PICKUP_BUDGET_S)` REC:153 | VERIFIED |
+| W:1469-1540 | Se l'outbox non è pronto, l'esito va al prompt dopo | `gate_output` con polling fino alla deadline e `carried_over` W:1509-1516 | VERIFIED |
+| W:1696-1713 | Pickup al prompt successivo dell'esito non arrivato | `_read_outbox` W:1701; `picked_up` W:1707-1713 | VERIFIED |
+| W:1714-1743 | Risposta al prompt successivo, sincrona | `handle_retain_consent` chiamato in linea W:1721-1724; esito W:1738-1743 | VERIFIED |
+| G:742-826 | `handle_retain_consent` gestisce la risposta | G:742-826 | VERIFIED |
+| F:261-285; G:673-683 | Sì: sì, ok, va bene, certo, procedi, yes, perfetto | `standalone_positive` F:270-271 (include anche `si`, `okay`, `vai`, `d accordo`, `si grazie`) | VERIFIED |
+| F:261-285; G:673-683 | Anche «salvala» | `explicit_positive` con `salvala` G:678 | VERIFIED |
+| G:661-664 | Anche `context: <testo>` | `RETAIN_CONTEXT_REPLY_RE` G:661-664; `retain_consent_context` G:686-692 | VERIFIED |
+| G:771-797 | Dopo un sì: POST, timeout 10 s | `urlopen(..., timeout=10)` G:789; POST G:783-788 | VERIFIED |
+| G:698-725, 771-797 | Context in ordine esplicito → gate → proposta nel transcript → repo/branch | G:771-781; funzioni `retain_context_from_transcript` G:698-708, `fallback_context` G:711-725 | VERIFIED |
+| G:798-817 | POST fallita → pending ripristinato | `save_retain_pending` nell'`except` G:805-811; `restored` G:816 | VERIFIED |
+| W:1607-1623 | Qualsiasi altro prompt scarta il pending con avviso | avviso solo su `reason == "new_prompt"` W:1614-1623; con «no» silenzioso W:1607 | VERIFIED |
+| G:649, 746 | TTL retain `RETAIN_PENDING_TTL = 900.0`, non configurabile | costante G:649; default parametro G:746; nessuna chiave in CFG | VERIFIED |
+| CFG:33 | `recall_pending_ttl` = 900 | CFG:33 | VERIFIED |
+| REC:75, 248, 258 | `recall_pending_ttl` vale solo per i medium del recall | letto REC:75; `consume_pending` REC:248; `discard_pending_if_present` REC:258 | VERIFIED |
+
+### A.5 Contraddizioni e invalidazione
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| G:105-108, 138-142, 548-571 | `contradicted` + `contradiction_reason` nella stessa chiamata del gate | schema G:105-108; prompt G:141-142; validazione G:548-571 | VERIFIED |
+| W:817-879 | Domanda «Ritiro la memoria contraddetta? — «…» (bank X) Motivo: … (sì/no)» | composizione W:856-861; testo di testa nei marker W:1550-1551 | VERIFIED |
+| W:817-879 | Mai automatica: serve un pending e la domanda | `ask_invalidation` agisce solo in `deferred` W:825-827; istruzione W:866-867 | VERIFIED |
+| G:837-853 | Pending in `hs-invalidate-pending` | directory G:839; `save_invalidate_pending` G:842-853 | VERIFIED |
+| G:856-916 | PATCH solo dopo un sì | `invalidate_memory` PATCH G:868-877; chiamato solo se `decision == "positive"` G:892-901 | VERIFIED |
+| W:1637 | Ritiro reversibile | «Per ripristinarla: invalidate_memory con restore=true» W:1637 | VERIFIED |
+| W:882-956, 1273-1276 | Con la domanda del retain già posta, il ritiro va al primo turno libero | `defer_invalidation` W:889-917; `ask_deferred_invalidation` W:920-956; chiamata W:1273-1276 | VERIFIED |
+| MISE:225-226 | Sul server recency decay esponenziale a 60 giorni | `RECENCY_DECAY_FUNCTION = "exponential"` MISE:225; `HALFLIFE_DAYS = "60"` MISE:226 | VERIFIED |
+| (assenza di codice) | Nessuna logica di obsolescenza nel client | grep di `recency`, `decay`, `halflife`, `obsolesc` in `hooks/` e CFG: nessuna occorrenza utile | VERIFIED |
+
+Note
+
+- Nessuna affermazione WRONG nelle tre sezioni.
+- A.4, W:1199-1230: con context vuoto il `systemMessage` è diverso da quello classico (W:1242-1246, «il gate propone di salvare — …»); la domanda «Salvo questa memoria…» è solo in `additionalContext`.
+- A.4: per `uncertain` senza context la domanda è «Vuoi che salvi… Context proposto: «<PROPOSTA>» (sì / no / context: …)» (W:1219-1222), non «Salvo…».
+- A.4: `handle_invalidate_consent` usa lo stesso `RETAIN_PENDING_TTL` (G:881) e i ritiri rinviati scadono dopo lo stesso TTL (W:933).
+- A.4: il file pending usa solo i primi 32 caratteri esadecimali dello sha256 (F:303).
 
 ### A.6 Recall
 
@@ -568,4 +684,186 @@ Le citazioni sugli altri file passano nella parte 4b.
 | F:189-239 | una chiamata per i candidati non bypassati; high entra, medium va al consenso, low cade | chiamata F:190-197; indici o campi non validi → eccezione, quindi ramo F:240 (F:198-219); high in `automatic`, medium in `optional`, low in `discarded` (F:226-231) | VERIFIED |
 | MISE:165-186 | rerank del server: `litellm-sdk`, `voyage/rerank-3`, timeout 8 s, failover `rrf` | provider MISE:165; modello MISE:168; timeout MISE:174; failover MISE:186 | VERIFIED |
 
-Da fare nella parte 4b: i comportamenti elencati nella issue.
+### A.7 Redazione dei segreti
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| W:575-613; S:25-59 | in produzione si redigono solo gli esiti dei Bash nella finestra del retain, prima di gate, Jev e POST | `command_outcome` W:575-613 (filtro righe W:580, comando W:596); chiamata da `summarize_window` W:642; gate W:1035 dopo `summarize_window` W:1010; pattern `OUTCOME_SECRET_PATTERNS` S:25-59; unici usi nel worker W:580, 596 | VERIFIED |
+| S:23-24 | il dialogo non viene filtrato per scelta (fuori perimetro) | commento S:23-24 «il dialogo no (filtrarlo e' fuori perimetro)» | VERIFIED |
+| (senza citazione) | il prompt del recall va in chiaro a Hindsight, Voyage e OpenAI | Hindsight `"query": prompt` RL:92; Voyage `global_rerank(prompt, …)` MB:194-196 con `query` nel body MB:129-131; OpenAI `classifier_input(prompt, …)` F:90-91, `OPENAI_URL` F:23; nessuna redazione in REC | VERIFIED |
+| `hindsight_debug.py`:43-62 | il debug log non è redatto | `debug_log` scrive `rec.update(fields)` senza filtro, HD:43-62 | VERIFIED |
+| REC:361-386 | il debug log del recall registra il prompt in chiaro | `debug_log(cfg, "recall", query=prompt, …)` REC:361-386 | VERIFIED |
+| W:1279-1292 | il debug log del retain registra prompt e assistant (300 caratteri) | `debug_log(… "retain", prompt=log_prompt[:300], assistant=log_assistant[:300], cmds=…)` W:1279-1292 | VERIFIED |
+| (senza citazione) | `hs-retain.log` non è redatto | è stdout+stderr del figlio `--deferred` W:1414-1420 (apertura W:1782); nessun filtro oltre W:580, 596; stampa `[retain] OK … body[:200]` W:1304 | VERIFIED |
+| RCD:44-54, 389-447 | il recorder redige tutto prima di scrivere | costanti `REDACTED`, `KEY_ENV`, `SECRET_NAME` RCD:44-54; `_scrub` su round trip JSON RCD:389-436; `_write` RCD:439-447 | VERIFIED |
+| CFG:55 | sul server solo l'istruzione «NON estrarre segreti» nella mission | `retain_mission` CFG:55 contiene «NON estrarre: segreti/token/API key/password» | VERIFIED |
+
+### A.8 Cache, timeout, fallback, asincronia, concorrenza
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| `tools/hindsight-check.sh`:108-114 | nessuna cache sui risultati del recall né sulle classificazioni | sezione «6. Recall sempre fresco»: grep di `recall_cache_dir` e `recall_cache_ttl` e `HINDSIGHT_CACHE_*` TC:108-114 (è un controllo di assenza, non una prova) | VERIFIED |
+| C:383-485 | slug git per cwd, TTL 24 h | `_REPO_CACHE_TTL = 86400` C:387; commento da C:383; `_git_root_and_slug` C:417-485 con cache su file C:435-481; cache di processo C:378-380 | VERIFIED |
+| `lib/hs-python.sh`:40-101 | cache del path dell'interprete Python | `_hs_mise_python` con `hs-python-real.path` HP:40-50; `hs-python-final.path` HP:57-59, 100 | VERIFIED |
+| `ops/hindsight-promote.py`:19-22 | verdetti del triage di promote cachati | docstring: stato in `logs/promote-state.json`, chiave `triage` PR:19-22 | VERIFIED |
+| (senza citazione) | `~/.cache/trinity/hs-recall-cache` è un residuo | `git grep hs-recall-cache` sul tag: zero occorrenze; presenza su disco non verificabile al tag | VERIFIED |
+| CFG | timeout chiamate: recall 10, Voyage 6, filtro 10, gate 20, Jev 5 s | `recall_timeout` CFG:34; `recall_rerank_timeout` CFG:35; `recall_result_filter_timeout` CFG:31; `retain_gate_timeout` CFG:44; `retain_jev_timeout` CFG:47 | VERIFIED |
+| W:1302; G:789, 868 | POST e PATCH 10 s | POST `timeout=10` W:1302; POST del sì G:789; PATCH `invalidate_memory(… timeout: float = 10)` G:868 | VERIFIED |
+| REC:105 | outbox 3 s | `RETAIN_PICKUP_BUDGET_S = 3.0` REC:105; usato REC:174 | VERIFIED |
+| (senza citazione) | fallback: filtro → inietta comunque | eccezione del classificatore → tutto `fail_open` F:240-245; senza consenso sicuro `fail_open` REC:413-420 | VERIFIED |
+| MB:201-210 | rerank multi-bank: zero risultati con soglia attiva, altrimenti alternanza | `except` MB:201; `min_score` attivo → `[]` e `rerank-failed-min-score` MB:203-208; altrimenti `interleave` MB:209-210 | VERIFIED |
+| (senza citazione) | fallback: server → RRF | il failover RRF del server è solo rilevato (manca `scores.reranker`) e segnalato come degrado REC:302-311; il codice non lo esegue | VERIFIED |
+| W:418-444 | gate/Jev → nessun salvataggio, un avviso per sessione, contatore indietro di uno | `note_gate_error`: `stop_count` meno 1 W:439, `gate_error_notified` W:440-441, ritorna `first`; commento fail-closed W:1030-1034 | VERIFIED |
+| W:959-974; FC:143-195 | POST non arrivata → riga in `hs-retain-failed.log`, segnalata dal failcheck | `note_post_failure` W:959-974, chiamata W:1315; lettura locale FC:143-195 | VERIFIED |
+| W:1388-1427, 1767-1797 | a ogni prompt `worker --deferred <session>` staccato, niente coda | `_spawn_deferred` detached W:1388-1427; lancio in `retain_at_prompt` W:1780-1785 | VERIFIED |
+| W:285-298, 1812-1826 | outbox scritto in modo atomico solo se c'è qualcosa da mostrare | `_write_outbox` tmp + `os.replace` W:285-298; `if out:` in `run_deferred` W:1825-1826 | VERIFIED |
+| W:1149 | POST `async:true` | `payload = {"items": [item], "async": True}` W:1149 | VERIFIED |
+| FC:104-141 | i fallimenti lato server li vede solo il failcheck | fan-out su `/operations?status=failed` per bank FC:104-141 | VERIFIED |
+| W:1509-1516, 1696-1713 | sessioni interrotte: esito del gate raccolto al prompt dopo | `carried_over` a fine budget W:1509-1516; `picked_up` dell'outbox rimasto W:1696-1713 | VERIFIED |
+| W:418-444; W:1771 | finestra rivista dopo un errore del gate; pending ripristinato dopo un sì fallito | rollback contatore W:439; `result._busy` se `restored` W:1771 (commento W:1690-1693) | VERIFIED |
+| F:321-345 | lo sweep di 24 h tocca solo i pending; outbox orfani mai puliti | `_sweep_stale` F:327-345, `_SWEEP_AGE = 86400` F:324, su dir `hs-recall-pending` C:146; toglie anche `.tmp` e `.lock` orfani; outbox in `hs-retain-outbox` W:262 senza sweep | VERIFIED |
+| W:1120-1130 | `document_id` = `session-sha256[:12]` del contenuto → upsert | `digest = sha256(content)[:12]`, `doc_id = f"{session_id}-{digest}"` W:1126-1128, calcolato prima di `guided_content` W:1136 | VERIFIED |
+| G:572-586 | `covered_by` → `skip duplicate` | `duplicate_of = covered_by if action == "skip"` G:581; `reason = "duplicate"` G:582-583 | VERIFIED |
+| FC:238-263, 342-355 | failcheck dedup in `hs-failcheck-seen.json` | lettura `notified` FC:253-259, `fresh` FC:261; aggiornamento e potatura FC:342-355 | VERIFIED |
+| F:394-423 | pending consumato una volta sotto lock | `consume_pending`: `file_lock` F:407, `path.unlink()` F:419-422 | VERIFIED |
+| REC:179-182; W:1744-1750 | lo stesso sì non vale per due domande | `discard_pending_if_present` se `RETAIN.saved` REC:179-182; pending di ritiro scartato W:1744-1750 | VERIFIED |
+| `lib/hindsight_file_lock.py`; W:402, 430 | lock best-effort flock/msvcrt su pending e `hs-retain-state.json` | `file_lock` flock/msvcrt, non solleva mai, `acquired` FL:10-22; usato W:402, 430 (timeout 5 s) e F:407 | VERIFIED |
+| W:360-382 | scritture atomiche | `_write_retain_state` tmp + `os.replace` con 5 retry W:360-382 | VERIFIED |
+| FC:148-172 | race sul log dei fallimenti risolta con rename in `.reading` | commento anti-race FC:148-155; `os.replace(local_file, local_reading)` FC:170; `.reading` orfano FC:162-168 | VERIFIED |
+| FC:253-259, 350-355 | `hs-failcheck-seen.json` non protetto | lettura senza lock FC:253-259; scrittura diretta senza lock né rename FC:350-355 | VERIFIED |
+| W:1414, 1782 | `hs-retain.log` condiviso e azzerato a ogni lancio | `open(log_path, "w")` W:1414; path unico `hs-retain.log` W:1782 | VERIFIED |
+| W:1780-1785 | due `--deferred` della stessa sessione sovrapposti, non protetti | lancio senza guardia né lock W:1780-1785; outbox per sessione W:282 | VERIFIED |
+
+Note
+- Nessun item WRONG. Le sigle nuove usate nelle celle: HD = `lib/hindsight_debug.py`, TC = `tools/hindsight-check.sh`, HP = `lib/hs-python.sh`, PR = `ops/hindsight-promote.py`, FL = `lib/hindsight_file_lock.py`.
+- Il tag è `2e58aaf` (non `df0b7f6`): tutte le righe citate coincidono, nessuna è slittata.
+- Imprecisione minore: «lo sweep tocca solo i pending» (F:327-345) vale per i `.json` ma lo sweep elimina anche `.tmp` e `.lock` orfani della stessa cartella.
+- TC:108-114 non prova l'assenza di cache: fa un grep di due nomi di chiave in REC e C.
+- «server → RRF»: il codice al tag non esegue RRF, rileva solo il degrado del server (REC:302-311).
+
+### A.9 Operazioni distruttive su Hindsight
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| G:868-877 | unica operazione distruttiva degli hook: PATCH `state: invalidated` con `reason` su `{bank}/memories/{id}` | `invalidate_memory` G:868-877; chiamata G:901; nessun altro PATCH/DELETE in `hooks/hindsight/` fuori da ops/tools | VERIFIED |
+| G:868-877 | l'invalidazione avviene dopo un sì | `handle_invalidate_consent` G:880-901, ramo non positivo G:892-897 scarta | VERIFIED con righe nuove (G:880-901) |
+| G:194 | le candidate di dedup sono solo `world` ed `experience` | `DEDUP_CANDIDATE_TYPES` G:194, usato nel payload G:374 | VERIFIED |
+| G:302-303 | ogni candidata porta il bank di provenienza `_bank_url` | `r.setdefault("_bank_url", url)` G:302-303 | VERIFIED |
+| W:845-851 | scope = id delle candidate smentite sul loro bank | `_contradicted_memories` W:845-851 (`id`, `text`, `bank_url`) | VERIFIED |
+| W:1126-1130 | sovrascrittura implicita: `document_id` = `session-sha256[:12]` del contenuto, upsert | W:1126-1130, assegnato all'item W:1147 | VERIFIED |
+| G:783-789 | upsert per `document_id` nel retain da consenso (POST `/memories`) | POST G:783-789; commento sul `document_id` stabile G:802 | VERIFIED con righe nuove (G:798-803) |
+| righe 242-301 | `--move`: POST sincrona sul core con `document_id` `promoted:{bank}:{doc}` | `async: False` promote:270-271; `document_id` promote:264 | VERIFIED |
+| righe 242-301 | poi DELETE `{bank}/documents/{doc_id}` sul bank di progetto | DELETE promote:291-293 | VERIFIED |
+| righe 242-301 | annullata se `content_hash` è cambiato | hash promote:246, confronto promote:281-290, `return 1` senza delete | VERIFIED |
+| CFG:7; righe 119-128 | esclusioni `promote_exclude_banks` | CFG:7 `["obsidian"]`; `list_project_banks` promote:119-128 | VERIFIED |
+| righe 21, 39-44 | `hindsight-set-mission.sh`: PATCH `/config` | `API_URL` set-mission:21; `urllib.request.Request` PATCH `/config` set-mission:39-44 | VERIFIED |
+| righe 1-17 | `hs-db-restore.sh`: restore integrale, solo VPS | intestazione restore:2-5 (fotografia integrale), restore:10 (SOLO sulla VPS), sequenza restore:10-17 | VERIFIED |
+| (nessuna riga) | `hs-db-dump.sh`: tiene gli ultimi 5 dump | `KEEP` default 5 dump:17; rotazione dump:59-63 | VERIFIED con righe nuove (dump:17, 59-63) |
+| righe 7-10 | `hindsight_import.py`: solo POST; wipe manuale | POST import:68 (unico `method=`); wipe come passo 2 import:8 | VERIFIED |
+| MISE:249-259 | allowlist MCP con `invalidate_memory`, `update_memory`, `delete_document` | `HINDSIGHT_API_MCP_ENABLED_TOOLS` MISE:259; commento MISE:249-258 | VERIFIED |
+| `commands/dream.md`:290-294 | `/trinity:dream apply`: PATCH invalidate | `hs-invalidate` dream:290 | VERIFIED |
+| `commands/dream.md`:290-294 | PATCH text | `hs-update` dream:292 | VERIFIED |
+| `commands/dream.md`:290-294 | DELETE documents | `hs-delete-doc` dream:291; `hs-correct-doc` dream:293 | VERIFIED |
+
+### A.10 Altre funzionalità (resto)
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| mcp/hindsight-mcp-shim.sh (intestazione) | lo shim è registrato a scope user (definizione unica del server) | mcp/hindsight-mcp-shim.sh:2-8 | VERIFIED con righe nuove |
+| mcp/hindsight-mcp-shim.sh:58-92 | bank per progetto: `resolve_bank` con `retain_bank`, percent-encoding, fallback `trinity-project` | mcp/hindsight-mcp-shim.sh:58-73 | VERIFIED |
+| mcp/hindsight-mcp-shim.sh:58-92 | attesa readiness (`initialize`, al massimo 20 s) poi `exec` di `mcp-remote` con `--allow-http` | mcp/hindsight-mcp-shim.sh:75-92; ricerca di `proxy.js` alle righe 40-56 | VERIFIED |
+| ops/hindsight-promote.py + commands/promote.md | promote: `--scan`, `--triage`, `--move`, `--reject`, `--status`, richiamato dal comando | ops/hindsight-promote.py:8-17; commands/promote.md:18,25,42,83 | VERIFIED |
+| ops/hindsight-reflect.sh + commands/reflect.md:48 | `reflect.md` richiama lo script come fallback del tool MCP `reflect` | commands/reflect.md:43-49; ops/hindsight-reflect.sh:1-25 | VERIFIED |
+| ops/hindsight-set-mission.sh, testi CFG:55-59 | mission: `retain_mission`, `reflect_mission`, `observations_mission` in CFG, applicate via PATCH `/config` | CFG:55,57,59; ops/hindsight-set-mission.sh:2-9,21 | VERIFIED |
+| ops/hindsight-mental-models.sh | sottocomandi `seed`, `seed-kp`, `list`, `show`, `refresh` | ops/hindsight-mental-models.sh:73,83,94,124,141; uso a riga 190 | VERIFIED |
+| CFG:71+ | definizioni dei mental model in `mental_models` (`user-profile`, `project-conventions`, `recurring-learnings`) | CFG:71-90 | VERIFIED |
+| CFG:92+ | definizioni in `knowledge_pages` (5 pagine), lette da `seed-kp` | CFG:92-118; ops/hindsight-mental-models.sh:155 | VERIFIED |
+| lib/hindsight_recorder.py, `HINDSIGHT_RECORD=1` | il recorder si importa solo con `HINDSIGHT_RECORD=1` | lib/hindsight_recorder.py:1-14; REC:31-33; W:57 | VERIFIED |
+| hooks/hindsight/README.md:64-94 | sezione «Recorder dei golden», dal titolo ai limiti | hooks/hindsight/README.md:64-94 | VERIFIED |
+| lib/hindsight_debug.py, CFG:61 | log JSONL attivo con `debug_log_enabled` (true in CFG) | lib/hindsight_debug.py:1-14,26-27,43-61; CFG:61 | VERIFIED |
+| `logs/hindsight-debug.log`, rotazione 5 MB | percorso predefinito `logs/hindsight-debug.log`, rotazione a `.1` oltre 5 000 000 byte | lib/hindsight_debug.py:23,40,55-56 | VERIFIED |
+| REC:204-238 | `recall_debug_in_context`: righe con route, blocco «recall debug», `systemMessage` | REC:204,211-222,237-238 | VERIFIED |
+| W:760-806 | `retain_debug_in_context`: blocco «retain debug» in `systemMessage` e `additionalContext` | `gate_debug_context` W:760-794, `gate_debug_output` W:797-806; flag letto a W:1072,1085,1261,1318 | VERIFIED con righe nuove |
+| RL:14-29 | anti-loop: `strip_memory_block` toglie `<hindsight_memories>` e i blocchi «## Hindsight …» | `_MEMORY_BLOCK_RE` RL:20-24; funzione RL:26-29 | VERIFIED |
+| RL:14-29 | trailer: il blocco finisce con «Verify mutable facts against the repo.» | RL:22; emesso da REC:221,227 e W:793 | VERIFIED |
+| W:189-220 | `build_tags`: solo `claude-code` e `repo:<nome>`, tag ad alta cardinalità esclusi | W:189-220 (tag a 215-219) | VERIFIED |
+| W:1090-1097 | `observation_scopes`: `[["claude-code"]]` sul core, altrimenti `[tags]` | W:1090-1097; usato nel payload a W:1142 | VERIFIED |
+| MISE:47-259 | blocco `[env]` del runtime server (LLM, embedding, reranker, audit, MCP) | MISE:47-259 (ultima riga 259 `HINDSIGHT_API_MCP_ENABLED_TOOLS`) | VERIFIED |
+| MISE:47-259 | embedding `gemini-embedding-001` a 1536 dimensioni | MISE:120,126-127 | VERIFIED |
+| MISE:47-259 | audit log attivo, retention 30 giorni | MISE:228-238 | VERIFIED |
+| MISE:47-259 | `FAIL_ON_EXTRACTION_ERRORS` = true | MISE:240-247 | VERIFIED |
+| MISE:47-259 | Control Plane | task `control-plane` a MISE:291-304; solo menzioni nei commenti a 5,13,20-21,232 | VERIFIED con righe nuove |
+| `lib/tls-compat/` | contiene solo un `.pyc` | nessun file tracciato in `tls-compat` al tag; `.gitignore:3-4` ignora `__pycache__/` e `*.pyc` | UNVERIFIED |
+| cache `hs-recall-cache` | presente in cache | fuori dal repo | UNVERIFIED |
+| cache `hs-retain-drain.log` | presente in cache | fuori dal repo | UNVERIFIED |
+
+Note
+- `lib/tls-compat/` non esiste nell'albero tracciato al tag: il `.pyc` può essere solo un residuo non tracciato (ignorato da `.gitignore`), quindi la frase va riformulata come «residuo locale non versionato».
+- CFG:92+ non sono mental model veri ma `knowledge_pages`: la frase «mental model … definizioni CFG:71+ e 92+» accorpa due chiavi diverse (`mental_models` 71-90, `knowledge_pages` 92-118, lette da `seed-kp`).
+- Il Control Plane non è configurato in MISE:47-259: il task sta a MISE:291-304.
+
+### A.11 Cosa resta attivo con `recall_enabled` e `retain_enabled` a false
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| (nessuna riga) | `ensure-up` a ogni SessionStart | HJ:3-9; nessun riferimento ai flag in `hindsight-ensure-up.sh` | VERIFIED |
+| (nessuna riga) | `mm-inject` allo startup | HJ:21-27 (matcher `startup`); dipende solo da `mental_models_inject_on_start` | VERIFIED |
+| (nessuna riga) | `inject-core-behavior` con le regole manuali | HJ:10-14; legge i flag per scegliere il testo, `inject-core-behavior.sh`:19-28 | VERIFIED |
+| (nessuna riga) | `hindsight-recall.sh` a ogni prompt | HJ:48-53 (UserPromptSubmit senza matcher) | VERIFIED |
+| (nessuna riga) | raccoglie l'outbox | `_read_outbox` W:1701-1706 | VERIFIED |
+| (nessuna riga) | gestisce consenso e invalidazione dei pending ancora validi | consenso W:1714-1725 (anche con recall spento); ritiro W:1744-1750 | VERIFIED |
+| W:1774-1777 | non lancia il worker con `retain_enabled` false | `retain_skip disabled` e `return result` W:1774-1777 | VERIFIED |
+| REC:190-192 | esce con `recall_skip disabled` | `if not cfg.get("recall_enabled", True)` REC:190-192, poi `finish()` | VERIFIED |
+| (nessuna riga) | `failcheck` a ogni prompt, indipendente dai flag | HJ:54-58; FC:11 e FC:54 (non dipende da recall/retain_enabled) | VERIFIED |
+| (nessuna riga) | shim MCP resta attivo | `git grep` di `recall_enabled` e `retain_enabled` sotto `hooks/hindsight/mcp/`: vuoto; lo shim si registra a mano, scope user (citato solo da `README.md` e `skills/hindsight/SKILL.md`, non da file del plugin) | VERIFIED |
+
+### A.12 Test e fixture
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| `skills/hindsight/README.md`:174-177 | comando `cd … && PYTHONUTF8=1 python -m unittest discover -s . -p 'test_*.py'` | comando in README:166-169, con `cd "$TRINITY_PLUGIN_DIR/hooks/hindsight"` invece di `/e/AI/Claude/Trinity`; 174-177 parla di `hindsight-check.sh` | VERIFIED con righe nuove (README:166-169) |
+| (nessuna riga) | nessun task mise di test | task mise.toml:261-342 (`install-hindsight`, `db-dump`, `db-restore`, `control-plane`, `embed-bench`, `nb-check`, `yt-check`, excalidraw, `release`), nessuno di test | VERIFIED |
+| MISE:19 | Python 3.13 | `python = "3.13"` MISE:19 | VERIFIED |
+| (nessuna riga) | servono `bash` nel PATH | `shutil.which("bash")` in `test_hindsight_recall_hook.py`:46, `test_hindsight_recorder.py`:29, ecc. | VERIFIED |
+| (nessuna riga) | mock HTTP e `HS_OPENAI_URL`, `ask_jev` patchato | `HS_OPENAI_URL` `test_hindsight_recall_hook.py`:197; patch `ask_jev` `test_hindsight_retain_gate.py`:81 | VERIFIED |
+| (conteggio) | `test_hindsight_retain_gate.py` 153 | `git grep -c 'def test_'` = 153 | VERIFIED |
+| (conteggio) | `test_hindsight_check_migrated.py` 34 | `git grep -c` = 34 | VERIFIED |
+| (conteggio) | `test_hindsight_recall_hook.py` 20 | `git grep -c` = 20 | VERIFIED |
+| (conteggio) | `test_hindsight_retain_gate_bench.py` 20 | `git grep -c` = 20 | VERIFIED |
+| (conteggio) | `test_hindsight_recall_filter.py` 16 | `git grep -c` = 16 | VERIFIED |
+| (conteggio) | `test_hindsight_recorder.py` 9 | `git grep -c` = 9 | VERIFIED |
+| (conteggio) | 33 `subTest` in totale | righe con `subTest`: recall_filter 4, recall_hook 2, recorder 1, retain_gate 26 = 33 | VERIFIED |
+| (nessuna riga) | un test solo su Windows | non è un `subTest`: è un metodo con `skipUnless(sys.platform == "win32")`, `test_hindsight_recorder.py`:349; un ramo gira solo fuori da Windows, `test_hindsight_recall_filter.py`:243 | VERIFIED con righe nuove |
+| (nessuna riga) | versionati `benchmark/gold_questions.json`, `benchmark/bench_corpus_*.json` | `ls-tree`: `gold_questions.json`, `bench_corpus_embed_hard.json`, `bench_corpus_rerank.json` | VERIFIED |
+| `.gitignore:10` | gitignorato `benchmark/artifacts/` | `.gitignore:10` `hooks/hindsight/benchmark/artifacts/` | VERIFIED |
+| `.gitignore:10` | contenuto di `artifacts/` (`jev2/`, 200 finestre, `batch01..06`, `jev/` 120, `ich84/`, `ich89/`, `ich149/`) | file ignorati, assenti dal tag | UNVERIFIED |
+| Incongruenza 1 | il README dice `rerank-2.5` anche per il server, che usa `voyage/rerank-3` (MISE:166-168) | `skills/hindsight/README.md`:256 dice già `voyage/rerank-3` per il server e `rerank-2.5` solo per il merge multi-bank, come `README.md`:641; la stringa vecchia «reranker effettivo: voyage/rerank-2.5» sta in `commands/dream.md`:181 | WRONG per i README; incongruenza reale in `commands/dream.md`:181 |
+| Incongruenza 2 | un commento in `mise.toml` dà `recall_min_reranker` 0.40 | MISE:164 | VERIFIED |
+| Incongruenza 2 | la config dà `recall_min_reranker` 0.45 | `hindsight.config.json`:21 | VERIFIED |
+
+Note
+- A.12 Incongruenza 1 è falsa al tag: `skills/hindsight/README.md`:256 distingue già server (`voyage/rerank-3` dal 2026-10-04) e merge client-side multibank (`rerank-2.5`, `hindsight_multibank.py`:8, 114). L'incongruenza reale sta in `commands/dream.md`:181.
+- A.12 comando: `skills/hindsight/README.md`:166-169 usa `$TRINITY_PLUGIN_DIR`, non `/e/AI/Claude/Trinity`; le righe 174-177 non contengono il comando.
+- A.9 `hindsight_retain_gate.py`:194 è il filtro dei tipi, non l'id; l'id delle candidate smentite passa da G:302-303 e W:845-851 (e G:901).
+- Nel tag `hindsight.config.json`:11 ha `retain_enabled: false`, quindi il caso di A.11 è la config reale.
+
+### Comportamenti elencati nella issue
+
+Ogni comportamento ha le sue righe al tag. Quando un'altra tabella lo copre già, la colonna «Dove» la indica.
+
+| Comportamento | Dove | Righe al tag | Esito |
+|---|---|---|---|
+| knowledge pages e mental model a SessionStart | parte 4a (MM); A.10 resto | MM:36-150 solo con il matcher `startup` (HJ:22-26); definizioni `mental_models` CFG:71-90 e `knowledge_pages` CFG:92-118 | VERIFIED |
+| multi-bank: default e risoluzione dei bank | qui | default `bank` C:74-79 (`retain_bank` `auto`, `recall_banks` [`auto`, `core`]); `resolve_bank` C:488-533 (`auto` = slug del repo; core fuori da git e nel repo del plugin, per identità di `origin`); URL percent-encodati C:536-551; bank di lettura deduplicati C:563-577 | VERIFIED |
+| multi-bank: confine di fiducia | qui | `PROJECT_BLOCKED_KEYS` C:293-307: la config di progetto non cambia `api_url`, `bank`, `recall_pending_dir`, `debug_log_file`, `mental_model_inject_banks`; config di progetto caricata con `trusted=False` C:591-593 | VERIFIED |
+| multi-bank: bank creato al primo retain | qui | nessun provisioning nel client; lo dicono il commento W:1160 e `README.md`:638 | VERIFIED sul client; lato server non controllato |
+| multi-bank: config a strati | qui | `DEFAULTS`, poi `HS_CONFIG_FILE` oppure plugin → progetto (C:580-593), poi env con nomi legacy e `HS_CFG_<CHIAVE>` (C:595-617); CLI `--get` C:633, `--banks` C:636 | VERIFIED |
+| multi-bank: recall in parallelo, rerank del client | A.6 | MB:52-88, 194-210 | VERIFIED |
+| limite noto del multi-bank | qui | due repo con lo stesso nome condividono il bank (commento C:527-532) | VERIFIED |
+| failcheck | qui; A.8 per log e dedup | interruttore C:89 (default true) e FC:55; finestra 24 h C:90, FC:81-82; GET `/operations?status=failed` paginata su ogni bank FC:101-118; marker `hs-retain-failed.log` FC:156; marker `hs-reranker-degraded.log` FC:204, avviso FC:295-303; output `additionalContext` FC:308-313 | VERIFIED |
+| consenso ai medium del recall | A.6 | REC:242-264, 399-412 | VERIFIED |
+| risposta `context: …` | qui; A.4 | l'intero prompt è `context: <testo>` su una riga, anche dopo «sì,» (G:655-664, `retain_consent_context` G:686-692); proposta di Claude letta nel transcript (G:651-653, 698+) | VERIFIED |
+| ritiro della memoria contraddetta e rinvio | A.5 | domanda W:817-879; rinvio al primo turno libero W:889-956, chiamata W:1273-1276 | VERIFIED |
+| `turn_incomplete` | A.1 | W:128, 339-357; turno saltato prima del throttling W:1001-1005 | VERIFIED |
+| `document_id` stabile | A.8 | `session-sha256[:12]` del contenuto, upsert W:1120-1130 | VERIFIED |
+| regole manuali di `inject-core-behavior.sh` | parte 4a | `hooks/bin/inject-core-behavior.sh`:19-56; `core-behavior.md`:149-198 | VERIFIED |
