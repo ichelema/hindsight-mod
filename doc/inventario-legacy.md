@@ -14,7 +14,8 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 1 | una riga per ogni file di `hooks/hindsight/` e per ogni hook Hindsight di HJ, con i chiamanti reali | fatta |
 | 2a | elenco grezzo delle funzioni dei file che vanno nella mod (158), con righe e riferimenti per nome | fatta |
 | 2b | chiamanti veri, codice morto, destino e proposta per ogni funzione | da fare |
-| 3 | chiavi di `hindsight.config.json` e variabili d'ambiente (`HS_*`, `HINDSIGHT_*`) | da fare |
+| 3a | elenco grezzo delle chiavi di config (60) e delle variabili d'ambiente, con regole del caricamento | fatta |
+| 3b | chiamanti veri, destino e proposta per ogni chiave e variabile | da fare |
 | 4 | comportamenti: allegato A riverificato al tag, più quelli elencati nella issue (knowledge pages, multi-bank, failcheck, consenso ai medium, risposta `context: …`, ritiro, `turn_incomplete`, `document_id` stabile, regole manuali di `inject-core-behavior.sh`) | da fare |
 | 5 | test, codice morto (`vulture`) e copertura (`coverage`) | da fare |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente | da fare |
@@ -385,3 +386,111 @@ metodi delle classi. S non definisce funzioni: contiene solo pattern.
 | `unlock` | 35-36 | LCK:48, LCK:63 | | | UNVERIFIED |
 | `acquire` | 44-46 | LCK:15, LCK:32, LCK:61 | | | UNVERIFIED |
 | `unlock` | 48-50 | LCK:35, LCK:63 | | | UNVERIFIED |
+
+## Chiavi di config (parte 3a: elenco grezzo)
+
+Fonti: `hindsight.config.json` al tag (CFG, chiavi di primo livello) e il dizionario `DEFAULTS` di C.
+Generato al tag con `json` e `ast` di Python. 60 chiavi: 52 in CFG, 57 in `DEFAULTS`.
+
+Regole del caricamento, VERIFIED su C al tag:
+
+- Precedenza: `DEFAULTS` → CFG del plugin → config del progetto → variabili d'ambiente; `HS_CONFIG_FILE` sostituisce i due file (C:581-593 per i file, C:598-616 per l'ambiente).
+- Una chiave entra solo se è in `DEFAULTS` e il valore non è `null` (C:359). Un `null` nel file lascia il default.
+- La config del progetto non può cambiare le chiavi in `PROJECT_BLOCKED_KEYS`: `api_url`, `recall_pending_dir`, `debug_log_file`, `bank`, `mental_model_inject_banks` (C:307, 360-361).
+- I valori dict (come `bank`) fanno merge a un livello (C:364-365).
+- Variabili d'ambiente: `HS_CFG_<CHIAVE>` per ogni chiave di `DEFAULTS` (C:606-616), più i nomi legacy `HINDSIGHT_API_URL` e `HS_RETAIN_EVERY_N` (C:236-239, 598-605). Un valore non valido si ignora (C:601-603, 609-611).
+- Se nessuna fonte imposta `api_url`, C lo deriva dal blocco `bank` con il `core_bank` (C:624-626).
+
+Colonne: «Riferimenti nel codice» = `git grep -w` sul nome della chiave in `hooks/` al tag, esclusi
+test, benchmark, `.md`, commenti e la riga di `DEFAULTS`. Il match è per nome, quindi lo stato è
+UNVERIFIED. Destino e proposta si compilano nella parte 3b.
+
+| Chiave | CFG | Valore in CFG | DEFAULTS (C) | Default | Note | Riferimenti nel codice | Destino | Proposta | Stato |
+|---|---|---|---|---|---|---|---|---|---|
+| `bank` | CFG:2 | `{"api_base": "http://127.0.0.1:8888/v1/d…` | C:74 | `{"api_base": "http://127.0.0.1:8888/v1/d…` | CFG diverso dal default; bloccata nella config di progetto (C:307); `HS_CFG_BANK` | dream/dream_report_lint.py:11, dream/dream_report_lint.py:113, dream/dream_report_lint.py:114, dream/test_dream_report_lint.py:39, dream/test_dream_report_lint.py:46, dream/test_dream_report_lint.py:107 … (+200) | | | UNVERIFIED |
+| `recall_enabled` | CFG:10 | `false` | C:83 | `true` | CFG diverso dal default; `HS_CFG_RECALL_ENABLED` | bin/inject-core-behavior.sh:19, bin/inject-core-behavior.sh:28, bin/inject-core-behavior.sh:54, FC:11, REC:190, W:1714 … (+2) | | | UNVERIFIED |
+| `retain_enabled` | CFG:11 | `false` | C:84 | `true` | CFG diverso dal default; `HS_CFG_RETAIN_ENABLED` | bin/inject-core-behavior.sh:19, bin/inject-core-behavior.sh:27, bin/inject-core-behavior.sh:49, FC:54, W:987, W:1027 … (+7) | | | UNVERIFIED |
+| `recall_budget` | CFG:13 | `"mid"` | C:95 | `"low"` | CFG diverso dal default; `HS_CFG_RECALL_BUDGET` | RL:93 | | | UNVERIFIED |
+| `recall_max_tokens` | CFG:14 | `2048` | C:96 | `800` | CFG diverso dal default; `HS_CFG_RECALL_MAX_TOKENS` | RL:94 | | | UNVERIFIED |
+| `recall_max_results` | CFG:15 | `3` | C:97 | `8` | CFG diverso dal default; `HS_CFG_RECALL_MAX_RESULTS` | REC:330, REC:332, C:99, C:102, MB:166 | | | UNVERIFIED |
+| `recall_max_results_multibank` | CFG:16 | `5` | C:100 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MAX_RESULTS_MULTIBANK` | REC:330, MB:166 | | | UNVERIFIED |
+| `recall_per_bank_candidates` | CFG:17 | `6` | C:103 | `5` | CFG diverso dal default; `HS_CFG_RECALL_PER_BANK_CANDIDATES` | MB:6, MB:165 | | | UNVERIFIED |
+| `recall_min_rerank_score` | CFG:18 | `0.6` | C:109 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MIN_RERANK_SCORE` | C:115, MB:12, MB:167 | | | UNVERIFIED |
+| `recall_min_semantic` | CFG:19 | `null` | C:117 | `null` | `HS_CFG_RECALL_MIN_SEMANTIC` | RL:114 | | | UNVERIFIED |
+| `recall_min_keyword` | CFG:20 | `null` | C:118 | `null` | `HS_CFG_RECALL_MIN_KEYWORD` | RL:115 | | | UNVERIFIED |
+| `recall_min_reranker` | CFG:21 | `0.45` | C:119 | `null` | CFG diverso dal default; `HS_CFG_RECALL_MIN_RERANKER` | C:108, RL:116 | | | UNVERIFIED |
+| `recall_min_final` | CFG:22 | `null` | C:120 | `null` | `HS_CFG_RECALL_MIN_FINAL` | RL:117 | | | UNVERIFIED |
+| `recall_types` | CFG:23 | `["observation", "world", "experience"]` | C:123 | `[]` | CFG diverso dal default; `HS_CFG_RECALL_TYPES` | RL:87, RL:99 | | | UNVERIFIED |
+| `recall_include_entities` | CFG:24 | `false` | C:128 | `false` | `HS_CFG_RECALL_INCLUDE_ENTITIES` | RL:106, RL:109 | | | UNVERIFIED |
+| `recall_min_prompt_chars` | CFG:25 | `24` | C:129 | `20` | CFG diverso dal default; `HS_CFG_RECALL_MIN_PROMPT_CHARS` | REC:266 | | | UNVERIFIED |
+| `recall_max_prompt_chars` | CFG:26 | `1500` | C:135 | `1500` | `HS_CFG_RECALL_MAX_PROMPT_CHARS` | REC:271, G:356 | | | UNVERIFIED |
+| `recall_tags` | CFG:27 | `["claude-code"]` | C:136 | `["claude-code"]` | `HS_CFG_RECALL_TAGS` | RL:95, hindsight/ops/hindsight-reflect.sh:28 | | | UNVERIFIED |
+| `recall_tags_match` | CFG:28 | `"any"` | C:137 | `"any"` | `HS_CFG_RECALL_TAGS_MATCH` | RL:96, hindsight/ops/hindsight-reflect.sh:29 | | | UNVERIFIED |
+| `recall_result_filter_enabled` | CFG:29 | `true` | C:140 | `true` | `HS_CFG_RECALL_RESULT_FILTER_ENABLED` | REC:336, C:324 | | | UNVERIFIED |
+| `recall_result_filter_model` | CFG:30 | `"gpt-5.6-luna"` | C:141 | `"gpt-5.6-luna"` | `HS_CFG_RECALL_RESULT_FILTER_MODEL` | REC:255, REC:340, REC:351, C:326 | | | UNVERIFIED |
+| `recall_result_filter_timeout` | CFG:31 | `10` | C:142 | `10` | `HS_CFG_RECALL_RESULT_FILTER_TIMEOUT` | REC:342, C:312 | | | UNVERIFIED |
+| `recall_result_filter_threshold` | CFG:32 | `0.8` | C:143 | `0.8` | `HS_CFG_RECALL_RESULT_FILTER_THRESHOLD` | REC:341, C:318 | | | UNVERIFIED |
+| `recall_pending_ttl` | CFG:33 | `900` | C:147 | `900` | `HS_CFG_RECALL_PENDING_TTL` | REC:75, C:312, F:322 | | | UNVERIFIED |
+| `recall_timeout` | CFG:34 | `10` | C:148 | `6` | CFG diverso dal default; `HS_CFG_RECALL_TIMEOUT` | REC:287, REC:288, REC:289, C:150, C:152, C:312 … (+1) | | | UNVERIFIED |
+| `recall_rerank_timeout` | CFG:35 | `6` | C:156 | `6` | `HS_CFG_RECALL_RERANK_TIMEOUT` | C:151, C:312, MB:164 | | | UNVERIFIED |
+| `recall_debug_in_context` | CFG:36 | `false` | C:231 | `false` | `HS_CFG_RECALL_DEBUG_IN_CONTEXT` | REC:204, REC:211, REC:237, C:184, C:324 | | | UNVERIFIED |
+| `retain_overlap_turns` | CFG:38 | `1` | C:160 | `1` | `HS_CFG_RETAIN_OVERLAP_TURNS` | W:465, W:1008 | | | UNVERIFIED |
+| `retain_tool_calls` | CFG:39 | `false` | C:161 | `false` | `HS_CFG_RETAIN_TOOL_CALLS` | W:623, W:657, W:662 | | | UNVERIFIED |
+| `retain_every_n_turns` | CFG:40 | `3` | C:162 | `3` | `HS_CFG_RETAIN_EVERY_N_TURNS` | W:388, W:395, W:464, W:1007, C:238 | | | UNVERIFIED |
+| `retain_max_files` | CFG:41 | `15` | C:163 | `15` | `HS_CFG_RETAIN_MAX_FILES` | W:694 | | | UNVERIFIED |
+| `retain_max_cmds` | CFG:42 | `10` | C:164 | `10` | `HS_CFG_RETAIN_MAX_CMDS` | W:695 | | | UNVERIFIED |
+| `retain_gate_model` | CFG:43 | `"gpt-5.6-luna"` | C:174 | `"gpt-5.6-luna"` | `HS_CFG_RETAIN_GATE_MODEL` | W:768, C:326, G:506 | | | UNVERIFIED |
+| `retain_gate_timeout` | CFG:44 | `20` | C:175 | `15` | CFG diverso dal default; `HS_CFG_RETAIN_GATE_TIMEOUT` | C:312, G:505 | | | UNVERIFIED |
+| `retain_jev_enabled` | CFG:45 | `true` | C:179 | `true` | `HS_CFG_RETAIN_JEV_ENABLED` | C:324, G:609 | | | UNVERIFIED |
+| `retain_jev_threshold` | CFG:46 | `0.47` | C:180 | `0.47` | `HS_CFG_RETAIN_JEV_THRESHOLD` | W:772, C:318, G:17, G:625 | | | UNVERIFIED |
+| `retain_jev_timeout` | CFG:47 | `5` | C:181 | `5.0` | `HS_CFG_RETAIN_JEV_TIMEOUT` | C:312, G:615 | | | UNVERIFIED |
+| `retain_debug_in_context` | CFG:48 | `false` | C:185 | `false` | `HS_CFG_RETAIN_DEBUG_IN_CONTEXT` | W:762, W:1072, W:1085, W:1261, W:1318, C:324 | | | UNVERIFIED |
+| `promote_model` | CFG:50 | `"gpt-5.6-luna"` | C:191 | `"gpt-5.6-luna"` | `HS_CFG_PROMOTE_MODEL` | hindsight/ops/hindsight-promote.py:9, hindsight/ops/hindsight-promote.py:203 | | | UNVERIFIED |
+| `reflect_budget` | CFG:52 | `"high"` | C:192 | `"mid"` | CFG diverso dal default; `HS_CFG_REFLECT_BUDGET` | hindsight/ops/hindsight-reflect.sh:26 | | | UNVERIFIED |
+| `reflect_max_tokens` | CFG:53 | `4096` | C:193 | `2000` | CFG diverso dal default; `HS_CFG_REFLECT_MAX_TOKENS` | hindsight/ops/hindsight-reflect.sh:27 | | | UNVERIFIED |
+| `retain_mission` | CFG:55 | `"Le conversazioni di questo progetto son…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | hindsight/ops/hindsight-set-mission.sh:2, hindsight/ops/hindsight-set-mission.sh:7, hindsight/ops/hindsight-set-mission.sh:11, hindsight/ops/hindsight-set-mission.sh:33, hindsight/tools/hindsight-check.sh:256, hindsight/tools/hindsight-check.sh:259 | | | UNVERIFIED |
+| `reflect_mission` | CFG:57 | `"Fornisci memoria a lungo termine per Cl…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | hindsight/ops/hindsight-set-mission.sh:2, hindsight/ops/hindsight-set-mission.sh:8, hindsight/ops/hindsight-set-mission.sh:12, hindsight/ops/hindsight-set-mission.sh:33, hindsight/tools/hindsight-check.sh:256, hindsight/tools/hindsight-check.sh:259 | | | UNVERIFIED |
+| `observations_mission` | CFG:59 | `"IMPORTANTE: scrivi OGNI observation in …` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | hindsight/ops/hindsight-set-mission.sh:3, hindsight/ops/hindsight-set-mission.sh:8, hindsight/ops/hindsight-set-mission.sh:13, hindsight/ops/hindsight-set-mission.sh:33 | | | UNVERIFIED |
+| `debug_log_enabled` | CFG:61 | `true` | C:227 | `false` | CFG diverso dal default; `HS_CFG_DEBUG_LOG_ENABLED` | hindsight/lib/hindsight_debug.py:3, hindsight/lib/hindsight_debug.py:27, hindsight/tools/hindsight-check.sh:437, hindsight/tools/hindsight-check.sh:441, hindsight/tools/hindsight-check.sh:443 | | | UNVERIFIED |
+| `debug_log_file` | CFG:62 | `""` | C:228 | `""` | bloccata nella config di progetto (C:307); `HS_CFG_DEBUG_LOG_FILE` | C:226, C:307, hindsight/lib/hindsight_debug.py:31, hindsight/lib/hindsight_debug.py:34 | | | UNVERIFIED |
+| `mental_model_max_tokens` | CFG:64 | `1024` | C:194 | `1024` | `HS_CFG_MENTAL_MODEL_MAX_TOKENS` | hindsight/ops/hindsight-mental-models.sh:112 | | | UNVERIFIED |
+| `mental_models_inject_max_chars` | CFG:65 | `9500` | C:217 | `9500` | `HS_CFG_MENTAL_MODELS_INJECT_MAX_CHARS` | MM:128, hindsight/tools/hindsight-check.sh:366 | | | UNVERIFIED |
+| `mental_models_inject_on_start` | CFG:66 | `true` | C:195 | `false` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS_INJECT_ON_START` | MM:6, MM:34, MM:36 | | | UNVERIFIED |
+| `mental_models_inject_ids` | CFG:67 | `["user-profile", "project-conventions"]` | C:196 | `["user-profile", "project-conventions"]` | `HS_CFG_MENTAL_MODELS_INJECT_IDS` | MM:43, MM:50 | | | UNVERIFIED |
+| `mental_models` | CFG:71 | `[{"id": "user-profile", "name": "Profilo…` | C:218 | `[]` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS` | hindsight/ops/hindsight-mental-models.sh:5, hindsight/ops/hindsight-mental-models.sh:97, hindsight/tools/hindsight-check.sh:283, hindsight/tools/hindsight-check.sh:292, hindsight/tools/hs-db-lib.sh:36 | | | UNVERIFIED |
+| `knowledge_pages` | CFG:92 | `[{"name": "Feature Work", "source_query"…` | C:224 | `[]` | CFG diverso dal default; `HS_CFG_KNOWLEDGE_PAGES` | hindsight/ops/hindsight-mental-models.sh:144, hindsight/ops/hindsight-mental-models.sh:155, hindsight/ops/hindsight-mental-models.sh:157 | | | UNVERIFIED |
+| `api_url` | — | — | C:60 | `"http://127.0.0.1:8888/v1/default/banks/…` | bloccata nella config di progetto (C:307); `HS_CFG_API_URL` | MM:39, MM:43, W:1161, W:1180, W:1263, W:1283 … (+43) | | | UNVERIFIED |
+| `failcheck_enabled` | — | — | C:89 | `true` | `HS_CFG_FAILCHECK_ENABLED` | FC:55 | | | UNVERIFIED |
+| `failcheck_window_hours` | — | — | C:90 | `24` | `HS_CFG_FAILCHECK_WINDOW_HOURS` | FC:81, C:87 | | | UNVERIFIED |
+| `failcheck_timeout` | — | — | C:91 | `3` | `HS_CFG_FAILCHECK_TIMEOUT` | FC:83 | | | UNVERIFIED |
+| `failcheck_page_limit` | — | — | C:94 | `100` | `HS_CFG_FAILCHECK_PAGE_LIMIT` | FC:101 | | | UNVERIFIED |
+| `recall_pending_dir` | — | — | C:146 | `"cache_dir() + \"/hs-recall-pending\""` | bloccata nella config di progetto (C:307); `HS_CFG_RECALL_PENDING_DIR` | REC:74, C:307, RCD:112, RCD:118 | | | UNVERIFIED |
+| `retain_window_max_chars` | — | — | C:167 | `10000` | `HS_CFG_RETAIN_WINDOW_MAX_CHARS` | W:707, W:713, C:314, C:332, C:334, C:336 … (+2) | | | UNVERIFIED |
+| `mental_model_inject_banks` | — | — | C:223 | `["auto", "core"]` | bloccata nella config di progetto (C:307); `HS_CFG_MENTAL_MODEL_INJECT_BANKS` | MM:46, C:301, C:307, hindsight/tools/hindsight-check.sh:295, hindsight/tools/hindsight-check.sh:302, hindsight/tools/hindsight-check.sh:307 … (+1) | | | UNVERIFIED |
+
+### Variabili d'ambiente lette dai file che vanno nella mod (parte 3a)
+
+Elenco grezzo: nomi trovati nei file di hook e di `lib/`, righe da `git grep -w` al tag, senza i
+commenti, al massimo 6 per riga. Mancano le variabili interne della shell e quelle lette con un nome
+costruito a runtime (`HS_CFG_<CHIAVE>`, sopra). Stato: UNVERIFIED fino alla parte 3b.
+
+| Variabile | Righe |
+|---|---|
+| `HINDSIGHT_API_URL` | C:237 |
+| `HS_RETAIN_EVERY_N` | C:238 |
+| `HS_CONFIG_FILE` | C:10, C:586 |
+| `CLAUDE_PROJECT_DIR` | C:7, C:285, C:286, C:501 |
+| `XDG_CACHE_HOME` | C:36, C:48, hs-python.sh:14 |
+| `HINDSIGHT_RECORD` | FC:46, MM:27, REC:33, W:57, RCD:3 |
+| `HOOK_INPUT` | FC:27, FC:28, FC:60, FC:67, REC:17, REC:18 |
+| `HS_INVALIDATE_PENDING_DIR` | RCD:120, G:838, G:839 |
+| `HS_RETAIN_PENDING_DIR` | RCD:119, G:669, G:670 |
+| `HS_RETAIN_OUTBOX_DIR` | W:260, W:262, RCD:117 |
+| `HS_RETAIN_STATE_DIR` | W:245, W:246, RCD:122 |
+| `HS_RETAIN_FORCE` | W:391, W:424, W:1020 |
+| `HS_OPENAI_URL` | W:1404, F:23 |
+| `OPENAI_API_KEY` | F:125, F:127, RCD:46 |
+| `TYPESAFE_API_KEY` | RCD:46, G:19, G:461, G:463 |
+| `VOYAGE_API_KEY` | FC:302, MB:11, MB:123, MB:125, RCD:46 |
+| `HS_PLUGIN_ROOT` | hs-python.sh:28, hs-python.sh:29, hs-python.sh:30, hs-python.sh:45 |
+| `HS_CACHE_DIR` | FC:33, MM:23, REC:22, hs-python.sh:14, hs-python.sh:18, hs-python.sh:19 |
