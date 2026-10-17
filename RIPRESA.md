@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0624 · Milestone corrente: **M0 — Evidence**
+Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0700 · Milestone corrente: **M0 — Evidence**
 
 ## Dove siamo
 
@@ -15,21 +15,18 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0624 · Milestone co
   - tag `legacy-baseline` su Trinity `2e58aaf`, pushato (solo il tag);
   - skill di Matt Pocock riportate in Trinity (`5fd4174`), non ancora provate;
   - repo, documenti sulle mod e dataset grezzi (con chiavi finte) sulla VPS.
-- **ICH-184 in corso** (In Progress), nessuna PR:
+- **ICH-184: inventario completo**, PR #3 (https://github.com/ichelema/hindsight-mod/pull/3) con `Fixes ICH-184`:
   - worktree `.claude/worktrees/improvments+ICH-184-opus`, branch `improvments/ICH-184-opus`, pushato;
-  - file `doc/inventario-legacy.md`: la tabella «Stato del lavoro» in testa dice cosa è fatto e cosa manca;
-  - fatte le parti 1, 2a, 3a, 4a, 5a e quasi tutta A.6 della 4b.
-- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Il 2026-10-17 alle 06:24 era vuoto.
+  - file `doc/inventario-legacy.md`: parti 1-6 fatte; il rapporto con 13 punti da decidere sta in testa;
+  - review con `trinity:reviewer` fatta (1 round, APPROVABILE CON RISERVE), i due finding LOW fixati; worktree di review rimosso.
+- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Il 2026-10-17 alle 07:00 era vuoto.
+- **Legacy spento al tag:** `hindsight.config.json`:10-11 ha `recall_enabled` e `retain_enabled` a `false` (Trinity `76c064d`, 2026-10-16).
 - **Loop autonomo:** implementato secondo `LOOP.md` (ogni ora dalle 07 alle 14, ora italiana). Avvisi sul telefono con ntfy.
 
 ## Prossimo passo
 
-1. **ICH-184: riprendi nel worktree esistente**, senza crearne un altro, in quest'ordine:
-   - 4b: resto di A.6 (classificatore F:25-75 e 189-239, rerank del server MISE:165-186, trailer dell'iniezione); poi A.1–A.5, A.7–A.9, A.11, A.12 e i comportamenti elencati nella issue;
-   - 2b e 3b: chiamanti veri, destino e proposta per funzioni e chiavi;
-   - 5b: copertura con `coverage` sulla copia del tag, con `HOME` e `XDG_CACHE_HOME` temporanei: i test non devono scrivere nella cache di Trinity usata dalle sessioni vive;
-   - 6: rapporto con le decisioni per l'utente; poi PR con `Fixes ICH-184` e review con `trinity:reviewer`.
-   - Strumenti sulla VPS: copia del tag in `~/.claude/tmp/ich184/tag`; `~/.claude/tmp/ich184/bin/funzioni.py` e `config.py` rigenerano le parti 2a e 3a; registro `~/.claude/tmp/issue-cycle/20261017-0625-ICH-184.md`.
+1. **ICH-184:** PR #3 aspetta il merge dell'utente; il loop non ci lavora. Dopo il merge: `git pull`, `git branch -d improvments/ICH-184-opus` e rimozione del worktree con il workflow di Trinity.
+   - Strumenti sulla VPS: copia del tag in `~/.claude/tmp/ich184/tag`; suite e `coverage` con `~/.claude/tmp/ich184/5b/run.sh` (da lanciare con `unshare -rn`); risultati grezzi dei subagenti in `~/.claude/tmp/ich184/4b/` e `2b/`; registro `~/.claude/tmp/issue-cycle/20261017-0625-ICH-184.md`.
 2. **ICH-189**, configurazione delle skill di Matt per Linear. In `docs/agents/issue-tracker.md` il CLI va scritto come `$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py`, valido su tutte e due le macchine. Va fatta prima di ICH-193.
 3. **Dopo, senza dipendenze tra loro:**
    - **ICH-185**, dataset etichettati in `fixtures/`. Sulla VPS i dataset grezzi hanno chiavi finte (`FAKE`) al posto di quelle vere (`LOOP.md` §7); restano da togliere i dati personali. Il repo `ichelema/hindsight-mod` è privato.
@@ -37,9 +34,9 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0624 · Milestone co
 
 ## In attesa dell'utente
 
-- **ICH-186:** scegliere 1–2 progetti pilota per la baseline.
-- **ICH-184:** il loop ha scelto `doc/inventario-legacy.md` come percorso dell'inventario; se non va bene, dillo in un commento su Linear.
-- **Review nel loop:** il revisore di Trinity non può cancellare la sua cartella `.review-tmp/` (Blast Radius e divieti), quindi il worktree di review resta e la review successiva si ferma (`LOOP.md` §8). Scelta dell'utente tra R1 (il loop cancella solo quella cartella), R2 (workflow di Trinity con i file di prova fuori dal worktree) e R3 (nessun cambiamento). Fino alla scelta: se una review lascia il worktree `review+…`, il loop si ferma con «fermo».
+- **ICH-186:** scegliere 1–2 progetti pilota per la baseline. Al tag recall e retain automatici sono spenti (vedi «Dove siamo»): la baseline deve dire con quali flag si misura.
+- **ICH-184:** leggere il rapporto in testa a `doc/inventario-legacy.md` (13 punti: recorder, chiamate LLM con schema, outbox, benchmark, allegato A da correggere, percorso dell'inventario…), rispondere su Linear e fare il merge della PR #3.
+- **Review nel loop:** il revisore di Trinity non può cancellare la sua cartella `.review-tmp/` (Blast Radius e divieti), quindi il worktree di review resta e la review successiva si ferma (`LOOP.md` §8). Scelta dell'utente tra R1 (il loop cancella solo quella cartella), R2 (workflow di Trinity con i file di prova fuori dal worktree) e R3 (nessun cambiamento). Fino alla scelta: se una review lascia il worktree `review+…`, il loop si ferma con «fermo». Nella sessione loop-20261017-0700 il revisore ha lavorato senza creare file e ha rimosso il suo worktree: per le review di soli documenti basta chiederglielo.
 - **GitHub:**
   - cancellare i branch remoti delle PR #1 e #2, già mergiati;
   - attivare «Automatically delete head branches».
@@ -59,12 +56,12 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: loop-20261017-0624 · Milestone co
 - **Hindsight** su `127.0.0.1:8888`: sul PC serve il tunnel attivo, sulla VPS è locale. Dal PC alla VPS: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
 - **Lingue:** commit e documenti in italiano; issue, spec Linear e prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-17, loop-20261017-0624)
+## Ultima sessione (2026-10-17, loop-20261017-0700)
 
-- Tag `legacy-baseline` (oggetto `26a9965`, commit `2e58aaf`) creato e pushato su Trinity; ICH-184 portata a In Progress.
-- 8 commit su `improvments/ICH-184-opus` (`880f845` … `6bef82f`): parti 1, 2a, 3a, 4a, 5a e A.6 dell'inventario.
-- Correzione all'allegato A: REC carica W come modulo con `importlib` (REC:124-131), non come subprocess.
-- Commento su ICH-184 con decisioni prese in autonomia e questioni aperte (recorder, parser dei flag, benchmark).
+- Parti 4b, 2b, 3b, 5b e 6 dell'inventario: commit `b7d3bb6`, `4ae979f`, `dd8ba96`, `efa0c8b`, `3827c90` su `improvments/ICH-184-opus`; PR #3.
+- Lettura divisa tra 10 subagenti Sonnet in sola lettura, con controlli a campione.
+- Suite del tag in un namespace di rete isolato (`unshare -rn`, `HOME` temporanea): 271 test, 1 fallito perché la copia non è un clone git.
+- Review: APPROVABILE CON RISERVE, 2 finding LOW fixati in `60806b3`; memoria sulla suite isolata in `6205dd3`. Commento su Linear e sulla PR.
 
 ---
 
