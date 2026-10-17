@@ -10,7 +10,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
 - **Fatto:** ICH-187 e ICH-188 Done; ICH-171 Canceled; tag `legacy-baseline` su Trinity `2e58aaf` (codice Python identico a `90e8d84`).
-- **Loop autonomo acceso** (`LOOP.md`): ogni ora dalle 07 alle 14, ora italiana; avvisi ntfy. Il primo giorno ha aperto 4 PR e dalle 11 è fermo: aspetta i merge.
+- **Loop autonomo IN PAUSA:** l'utente lavora al progetto in prima persona, e il 2026-10-17 alle 18:43 ha chiesto di fermare il loop. Sulla VPS c'è `loop/STOP` (fuori da git): il timer resta acceso, ma ogni iterazione esce subito senza avviare Claude. Il loop (`LOOP.md`) gira ogni ora dalle 07 alle 14, ora italiana, con avvisi ntfy. Il primo giorno ha aperto 4 PR e dalle 11 era fermo in attesa dei merge.
 - **PR aperte**, ognuna con review di Fable e finding corretti. Il merge lo fa solo l'utente:
   - **#3** ICH-184, inventario del legacy (`doc/inventario-legacy.md`): è la base di tutto il resto;
   - **#4** ICH-189, skill di Matt per Linear: sblocca ICH-193;
@@ -22,14 +22,14 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
 
 Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le chiavi stanno nella shell di login, niente SSH.
 
-1. **Avvio:** `git pull`. Se la sessione va oltre le 07:00, metti in pausa il loop con `touch loop/STOP` e toglilo alla fine.
+1. **Avvio:** `git pull`. Il loop è già in pausa: controlla che `/Dati/AI/Claude/hindsight-mod/loop/STOP` esista, e se manca crealo con `touch`. Non toglierlo finché l'utente lavora.
 2. **PR una alla volta, nell'ordine #3, #4, #5, #6.** Per ciascuna: mostra all'utente il riassunto e le domande aperte (sotto), raccogli le risposte e applica le correzioni sul branch della PR. Il merge lo fa l'utente. Dopo il merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con `$TRINITY_PLUGIN_DIR/commands/workflow/5_remove-worktree.md`.
    - **#3 ICH-184:** il rapporto in testa a `doc/inventario-legacy.md` ha 13 punti da leggere. ICH-174: dire se le 18 righe su `inject-core-behavior` bastano e la issue si chiude.
    - **#4 ICH-189:** confermare `docs/agents/issue-tracker.md` in inglese e stato e priorità di default per i ticket nuovi. Nessuna pubblicazione reale è stata provata.
    - **#5 ICH-185:** leggere le finestre per i dati personali, che nel testo libero non hanno una regola automatica. Decidere se redigere anche datore di lavoro, CA aziendale, proxy e IP privati. Confermare `fixtures/` nella radice e non in `trinity-memory/fixtures/` (`PLAYBOOK.md` §7).
    - **#6 ICH-191:** confermare la cartella `spike/` nella radice. La domanda 2 (Esc, `doc/spike-ich191.md` §2) e la 3 (fascia `AbovePrompt`) richiedono un terminale vero: si possono fare in questa sessione. La domanda 4, la latenza del recall via tunnel, va misurata dal PC.
 3. **ICH-186:** l'utente sceglie 1–2 progetti pilota per la baseline e i flag con cui misurare.
-4. **Dopo i merge:** aggiorna «Prossimo passo» per il loop: ICH-193 dopo la #4, ICH-192 (ADR) dopo la #6, ICH-186 se i pilota sono scelti. Togli `loop/STOP`.
+4. **Fine della sessione:** aggiorna «Prossimo passo» per il loop: ICH-193 dopo la #4, ICH-192 (ADR) dopo la #6, ICH-186 se i pilota sono scelti. Riscrivi questo file, fai commit e push. Solo dopo, e solo se l'utente lo conferma, togli la pausa con `rm /Dati/AI/Claude/hindsight-mod/loop/STOP` e scrivi qui che il loop è di nuovo attivo.
 
 ## In attesa dell'utente, fuori dalle PR
 
