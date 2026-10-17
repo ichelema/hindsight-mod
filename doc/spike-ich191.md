@@ -7,6 +7,12 @@ La mod di prova sta in `spike/ich-191/`, fuori da `~/.claude/mods`. Ogni prova �
 scrive solo nel proprio `$.store` e non chiama mai Hindsight. Il file dello store è
 `~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json` (permessi `0600`).
 
+Il codice è cambiato durante le prove: il campo `at` di `turn-<sid>` e `end-<sid>` esiste solo
+nelle sessioni da `537ca819` in poi (`537ca819`, `e4a22098` e quella che ha spento il gate). Le
+nove sessioni precedenti hanno girato la versione senza `at`; le metriche usate qui non dipendono
+da quel campo. Dopo le prove il gate
+della domanda 2 è spento (`gate-armed: false`): se lo riaccendi, spegnilo con `SPIKE-GATE off`.
+
 `claude plugin validate spike/ich-191`: **PASS** (hook `session.start`, `prompt.submit`,
 `turn.complete`, `session.end`). `claude plugin test spike/ich-191`: **1 pass, 0 fail**.
 
@@ -82,10 +88,13 @@ Prova: il prompt `SPIKE-RACE <porta muta> <porta chiusa>` esegue in `prompt.subm
 
 - `HttpInit` ha solo `method`, `headers`, `body`, `auth` e `socketPath`: niente `signal`, niente
   timeout. Il limite interno del fetch è 30000 ms (domanda 2).
-- Il fetch che perde il race resta in volo. In `-p` la sessione è durata 30,8 s contro circa 5 s
-  delle sessioni senza race: l'uscita aspetta il fetch.
+- In `-p` la sessione con il race è durata 30,8 s contro circa 5 s delle sessioni senza race:
+  `session.end` è arrivato 25,5 s dopo la fine del turno. La causa probabile è il fetch che perde
+  il race e resta in volo, ma i tempi non coincidono: `session.end` arriva almeno 1,4 s prima dei
+  30 s del fetch. Lo spike non registra l'ora di `prompt.submit`, quindi la causa resta da provare.
 - `next.budget.ms` in `prompt.submit` vale 10000 ms.
-- Anomalia: `next.budget.remainingMs` letto dopo il race valeva ancora 10000. Non è spiegata.
+- Anomalia: `next.budget.remainingMs` letto dopo il race valeva ancora 10000 e 9999 nelle due
+  prove. Non è spiegata.
 - Hindsight spento: se nessun processo ascolta sulla porta, la connessione fallisce subito come
   per la porta chiusa. Questa è una deduzione: lo spike non ha fermato Hindsight. Il race serve
   per un server che accetta e non risponde, per esempio un tunnel appeso.
