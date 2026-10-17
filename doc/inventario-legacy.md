@@ -539,3 +539,19 @@ Le citazioni sugli altri file passano nella parte 4b.
 | A.10, `core-behavior.md`:149-198 | blocchi manuali e formato del retain | `RECALL:manual` 149-164; `RETAIN:manual` 166-184; formato di `mcp__hindsight__retain` 186-198 | VERIFIED (file uguale a `df0b7f6`) |
 | A.8, HJ:8, 26, 52, 57 | timeout degli hook: ensure-up 50, mm-inject 25, recall 60, failcheck 30 s | stesse righe | VERIFIED |
 | A.10, HJ:22-26 | mm-inject solo con il matcher `startup` | HJ:22-26 | VERIFIED |
+
+## Comportamenti (parte 4b, in corso: allegato A sugli altri file)
+
+### A.6 Recall (prime righe)
+
+| Citazione nell'allegato A | Affermazione | Righe al tag | Esito |
+|---|---|---|---|
+| CFG:25; REC:266-268; C:129 | soglia `len(prompt.strip()) < 24`; default nel codice 20 | `strip()` in REC:71; confronto in REC:266-267; CFG:25 = 24; C:129 = 20 | VERIFIED |
+| REC:270-274 | troncamento a 1500 caratteri | REC:270-274 (`recall_max_prompt_chars`, CFG:26) | VERIFIED |
+| REC:242-264 | il consenso ai medium si gestisce prima della soglia | `consent_decision` in REC:246, esiti in REC:247-264, soglia dopo (REC:266) | VERIFIED |
+| REC:279-295; CFG:34 | POST `/memories/recall`, timeout 10 s | un bank: REC:279-295 (`recall_timeout` in REC:287-289); più bank: `multi_recall` in REC:297 | VERIFIED |
+| C:517-526 | nel repo Trinity `auto` = core, quindi 1 bank | `auto` vale il core quando l'identità git del cwd è quella del plugin (C:517-526) | VERIFIED |
+| REC:329-334 | taglio a 3 risultati, 5 con più bank, prima del filtro | REC:329-334 (`recall_max_results`, `recall_max_results_multibank`) | VERIFIED |
+
+Da fare nella parte 4b: il resto di A.6 (payload RL:84-122, MB, rerank, filtro F, iniezione
+REC:195-239, marker REC:302-327), poi A.1-A.5, A.7-A.9, A.11, A.12 e i comportamenti della issue.
