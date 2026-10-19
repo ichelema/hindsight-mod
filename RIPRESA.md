@@ -16,7 +16,7 @@ Ultimo aggiornamento: 2026-10-17 · Sessione: trinity-92 · Milestone corrente: 
   - **#4** ICH-189, skill di Matt per Linear: sblocca ICH-193;
   - **#5** ICH-185, dataset redatti in `fixtures/`;
   - **#6** ICH-191, spike headless del Gate B, con `Part of ICH-191`: il merge non chiude la issue; sblocca ICH-192.
-- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve essere vuoto. Al tag recall e retain automatici sono spenti (`hindsight.config.json`:10-11).
+- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef` (percorso `E:` → `D:`, una riga per file, nessun cambio di logica). Al tag recall e retain automatici sono spenti (`hindsight.config.json`:10-11).
 
 ## Prossimo passo: sessione interattiva sulla VPS, con l'utente
 
@@ -25,7 +25,7 @@ Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le
 1. **Avvio:** `git pull`. Il loop è già in pausa: controlla che `/Dati/AI/Claude/hindsight-mod/loop/STOP` esista, e se manca lancia `loop-pausa`. Non toglierlo finché l'utente lavora.
 2. **PR una alla volta, nell'ordine #3, #4, #5, #6.** Per ciascuna: mostra all'utente il riassunto e le domande aperte (sotto), raccogli le risposte e applica le correzioni sul branch della PR. Il merge lo fa l'utente. Dopo il merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con `$TRINITY_PLUGIN_DIR/commands/workflow/5_remove-worktree.md`.
    - **#3 ICH-184:** il rapporto in testa a `doc/inventario-legacy.md` ha 13 punti da leggere. ICH-174: dire se le 18 righe su `inject-core-behavior` bastano e la issue si chiude.
-   - **#4 ICH-189:** confermare `docs/agents/issue-tracker.md` in inglese e stato e priorità di default per i ticket nuovi. Nessuna pubblicazione reale è stata provata.
+   - **#4 ICH-189:** confermare `docs/agents/issue-tracker.md` in inglese e stato e priorità di default per i ticket nuovi. Nessuna pubblicazione reale è stata provata. Dopo il suo merge: il PC non ha più il subst `E:` (Trinity `75c67ef`), quindi correggi i riferimenti a `E:` in `CLAUDE.md`:16, `memory/feedback_insidie-ambiente.md`:44, `PLAYBOOK.md`:105 e 555 e nella riga «Worktree» di «Attenzione».
    - **#5 ICH-185:** leggere le finestre per i dati personali, che nel testo libero non hanno una regola automatica. Decidere se redigere anche datore di lavoro, CA aziendale, proxy e IP privati. Confermare `fixtures/` nella radice e non in `trinity-memory/fixtures/` (`PLAYBOOK.md` §7).
    - **#6 ICH-191:** confermare la cartella `spike/` nella radice. La domanda 2 (Esc, `doc/spike-ich191.md` §2) e la 3 (fascia `AbovePrompt`) richiedono un terminale vero: si possono fare in questa sessione. La domanda 4, la latenza del recall via tunnel, va misurata dal PC.
 3. **ICH-186:** l'utente sceglie 1–2 progetti pilota per la baseline e i flag con cui misurare.
