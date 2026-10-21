@@ -25,11 +25,8 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 
 ## In attesa dell'utente, fuori dalle PR
 
-- **Chiavi:** TypeSafe e OpenRouter ruotate il 2026-10-17 e provate. Restano da fare:
-  - revocare le chiavi vecchie sui siti dei fornitori;
-  - poi cancellare i backup: sulla VPS `~/.claude/settings.json.bak`, `~/.config/zsh/api-keys.zsh.bak` (ha anche le altre chiavi, ancora valide) e `~/.config/litellm/providers.env.bak`; sul PC `~/.claude/settings.json.bak`.
-- **GitHub:** attivare «Automatically delete head branches» (i branch delle PR #1–#7 sono già cancellati).
-- **Trinity:** correggere `commands/dream.md`:181 (`voyage/rerank-2.5` → `voyage/rerank-3`).
+- **Chiavi:** le chiavi vecchie di TypeSafe e OpenRouter sono revocate e i backup sulla VPS non ci sono più. Resta da cancellare sul PC `~/.claude/settings.json.bak`.
+- **GitHub:** attivare «Automatically delete head branches»: Settings → General → «Pull Requests», oppure `gh api -X PATCH repos/ichelema/hindsight-mod -F delete_branch_on_merge=true` (i branch delle PR #1–#7 sono già cancellati).
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures. I vecchi commit della #5 (`72270ea`, `79b0cea`, `8408747`) restano raggiungibili per SHA su GitHub (repo privato).
 - **Dopo il loop** (`LOOP.md` §10): `OnFailure=` con `avviso` per `hindsight.service` e il backup; porte 3389 e 5355 aperte sulla VPS con il firewall spento.
 
@@ -53,7 +50,7 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 
 - Gate A con l'utente, in QA sui comportamenti: PR #7 unita (`70fc8e0` nome della mod, `2ee6990` matrice, merge `a55513f`); ICH-190 Done.
 - Review avversaria con `gpt-bridge:reviewer`, solo con Read/Grep/Glob perché il classificatore negava i Bash: 4 rilievi su 5 corretti prima del merge.
-- Pulizia: branch remoti delle PR #1–#7 cancellati; memorie su classificatore e LiteLLM (`87e5a36`).
+- Pulizia: branch remoti delle PR #1–#7 cancellati; memorie su classificatore e LiteLLM (`87e5a36`); Trinity `75d8118` (`commands/dream.md`:181 corretto dall'utente) portato sulla VPS.
 
 ---
 
