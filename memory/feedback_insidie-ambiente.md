@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f, Bash dei subagenti negati senza classificatore dell'auto mode, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM attivo, home piccola)
 metadata:
   type: feedback
 ---
@@ -19,6 +19,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `.claude/worktrees/review+<nome>/` (commit `e25c82c` dei dotfiles, dove chezmoi gestisce la mod).
   La mod divide il comando su `|`, `;` e `&&` anche dentro le virgolette: un `grep 'a\|rm -rf'`
   finisce in coda come un `rm`. Per cercare testo così usa il tool Grep.
+- **Classificatore dell'auto mode non disponibile** (2026-10-21, ICH-190): la modalità auto nega
+  ogni Bash dei subagenti, anche `printf test` («auto mode classifier gave no verdict»; nella UI
+  «bash denied by auto mode · Classifier unavailable»). Read, Grep e Glob funzionano. Rimedio:
+  l'agente principale salva in file gli output che servono (diff, `git show` al tag, conteggi) e il
+  subagente lavora con i tool di sola lettura. I file di Trinity su disco sono uguali al tag
+  `legacy-baseline`, tranne le righe cambiate da `75c67ef` (due benchmark e due descrizioni di
+  `mise.toml`).
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
   Il tool Write scrive i file con fine riga LF.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
@@ -61,7 +68,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Sulla VPS `chezmoi diff` passa da `delta` (colori): per filtrarlo serve
   `chezmoi diff --use-builtin-diff --no-pager`. Sul PC `jq -r` scrive `\r\n`: per le impronte
   togli anche `\r`.
-- Il proxy LiteLLM (`127.0.0.1:4000`) non gira: niente review GPT di `gpt-bridge`.
+- Il proxy LiteLLM (`127.0.0.1:4000`, servizio utente `litellm`) gira (verificato il 2026-10-21):
+  `gpt-bridge:reviewer` funziona, come nella review di ICH-190.
 - La home sta sulla partizione di sistema (20 GB, circa 9 liberi): dati e log vanno in `/Dati`,
   collegamento a `/mnt/data` (246 GB).
 - `commands/workflow/1_create-worktree.md` di Trinity chiede il «percorso assoluto Windows»: sulla
