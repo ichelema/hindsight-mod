@@ -2,14 +2,14 @@
  "version": 1,
  "script": "hindsight-recall",
  "argv": [],
- "pid": 14089,
- "ppid": 14088,
+ "pid": 38832,
+ "ppid": 38831,
  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
  "platform": "linux",
- "started_at": "2026-10-21T20:29:55.690884+00:00",
- "session_id": "08df63e2-afdc-40dd-ad17-eff9cfbb103f",
+ "started_at": "2026-10-21T20:58:45.973697+00:00",
+ "session_id": "55176ec2-76b9-4222-b093-1ebdf8031201",
  "stdin": {
-  "session_id": "08df63e2-afdc-40dd-ad17-eff9cfbb103f",
+  "session_id": "55176ec2-76b9-4222-b093-1ebdf8031201",
   "transcript_path": "",
   "cwd": "/mnt/data/AI/Claude/hindsight-mod",
   "hook_event_name": "UserPromptSubmit",
@@ -61,7 +61,7 @@
   "recall_result_filter_model": "gpt-5.6-luna",
   "recall_result_filter_timeout": 10,
   "recall_result_filter_threshold": 0.8,
-  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
   "recall_pending_ttl": 900,
   "recall_timeout": 10,
   "recall_rerank_timeout": 6,
@@ -155,7 +155,7 @@
    }
   ],
   "debug_log_enabled": true,
-  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
   "recall_debug_in_context": false,
   "_api_url_explicit": false
  },
@@ -165,134 +165,9 @@
   "VOYAGE_API_KEY": true
  },
  "state_before": {
-  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
-   "size": 1666,
-   "mtime": 1792614493.4229364,
-   "content": {
-    "created_at": 1792614493.422693,
-    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
-      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
-      "type": "world",
-      "entities": null,
-      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
-      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
-      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
-      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
-      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
-      "metadata": {},
-      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
-      "tags": [
-       "claude-code",
-       "knowledge:component",
-       "knowledge:concept"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7316378890835848,
-       "reranker": 0.6796875,
-       "semantic": 0.7257316218134694,
-       "keyword": 1.0
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
-   "size": 1511,
-   "mtime": 1792614522.2224393,
-   "content": {
-    "created_at": 1792614522.222341,
-    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
-      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
-      "type": "world",
-      "entities": null,
-      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
-      "occurred_start": "2026-08-10T00:00:00+00:00",
-      "occurred_end": "2026-08-10T23:59:59+00:00",
-      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
-      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
-      "metadata": {},
-      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7023184426505301,
-       "reranker": 0.712145209312439,
-       "semantic": 0.6364728402040258,
-       "keyword": 0.800000011920929
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
-   "size": 1858,
-   "mtime": 1792614482.9214852,
-   "content": {
-    "created_at": 1792614482.921272,
-    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
-      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
-      "type": "world",
-      "entities": null,
-      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
-      "occurred_start": null,
-      "occurred_end": null,
-      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
-      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
-      "metadata": {
-       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
-       "repo": "Trinity",
-       "branch": "master",
-       "commit": "76711cbc195b",
-       "source": "claude-code-hook",
-       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
-      },
-      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.5007533561085648,
-       "reranker": 0.5046748518943787,
-       "semantic": 0.6147457727638359,
-       "keyword": null
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
   "hs-repo-cache/2218720d6c0d7b25.json": {
    "size": 91,
-   "mtime": 1792614550.1400025,
+   "mtime": 1792616280.1374457,
    "content": [
     "/mnt/data/AI/Claude/hindsight-mod",
     "hindsight-mod",
@@ -301,7 +176,7 @@
   },
   "hs-repo-cache/d876a3eb8bec677b.json": {
    "size": 73,
-   "mtime": 1792614255.880007,
+   "mtime": 1792616280.141022,
    "content": [
     "/mnt/data/AI/Claude/Trinity",
     "Trinity",
@@ -310,7 +185,7 @@
   }
  },
  "exit_code": 0,
- "duration_ms": 3609,
+ "duration_ms": 3576,
  "http": [
   {
    "t_ms": 19,
@@ -326,7 +201,7 @@
      "claude-code"
     ],
     "tags_match": "any",
-    "query_timestamp": "2026-10-21T20:29:55.708713+00:00",
+    "query_timestamp": "2026-10-21T20:58:45.991769+00:00",
     "types": [
      "observation",
      "world",
@@ -341,7 +216,7 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 481,
+   "elapsed_ms": 488,
    "response_body": {
     "results": [],
     "trace": null,
@@ -365,7 +240,7 @@
      "claude-code"
     ],
     "tags_match": "any",
-    "query_timestamp": "2026-10-21T20:29:55.708713+00:00",
+    "query_timestamp": "2026-10-21T20:58:45.991769+00:00",
     "types": [
      "observation",
      "world",
@@ -380,7 +255,7 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 887,
+   "elapsed_ms": 834,
    "response_body": {
     "results": [
      {
@@ -401,8 +276,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7661710905348778,
-       "reranker": 0.8059196472167969,
+       "final": 0.7649902799746152,
+       "reranker": 0.8046875,
        "semantic": 0.6632121801376343,
        "keyword": 0.5
       },
@@ -426,8 +301,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7513590840204603,
-       "reranker": 0.7848986983299255,
+       "final": 0.7515963616257048,
+       "reranker": 0.78515625,
        "semantic": 0.6830998659133911,
        "keyword": 0.30000001192092896
       },
@@ -451,8 +326,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7111171176654817,
-       "reranker": 0.7480095028877258,
+       "final": 0.7092871042988539,
+       "reranker": 0.74609375,
        "semantic": 0.6703094244003296,
        "keyword": 0.6000000238418579
       },
@@ -476,10 +351,35 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6479099157450326,
-       "reranker": 0.6815231442451477,
+       "final": 0.6498703835662037,
+       "reranker": 0.68359375,
        "semantic": 0.6900615096092224,
        "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "c47144d2-237c-495e-9142-6af5aeade32b",
+      "text": "La mappa generale dei file di Hindsight è documentata in [[reference-hindsight-file-map]] e la gestione diretta del DB Postgres è descritta in [[reference-hindsight-db-admin]]. | Per facilitare la gestione e manutenzione del progetto Trinity tramite Hindsight.",
+      "type": "world",
+      "entities": null,
+      "context": "Hindsight: cancellazione mirata delete_document vs clear_memories",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.949509+00:00",
+      "document_id": "9d58b68d-e92d-43b8-8124-f62355b7788d",
+      "metadata": null,
+      "chunk_id": "trinity-project_9d58b68d-e92d-43b8-8124-f62355b7788d_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6424432935140865,
+       "reranker": 0.67578125,
+       "semantic": null,
+       "keyword": null
       },
       "attachments": null
      },
@@ -506,34 +406,34 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6424736869400912,
-       "reranker": 0.6775280833244324,
+       "final": 0.6408112335754523,
+       "reranker": 0.67578125,
        "semantic": 0.6399219632148743,
        "keyword": 0.699999988079071
       },
       "attachments": null
      },
      {
-      "id": "c47144d2-237c-495e-9142-6af5aeade32b",
-      "text": "La mappa generale dei file di Hindsight è documentata in [[reference-hindsight-file-map]] e la gestione diretta del DB Postgres è descritta in [[reference-hindsight-db-admin]]. | Per facilitare la gestione e manutenzione del progetto Trinity tramite Hindsight.",
-      "type": "world",
+      "id": "f07926c5-c502-40f4-bcb1-fb3769fd8820",
+      "text": "Il comando `DELETE /memories` cancella sia memorie che documenti, mentre il cambio reranker non richiede wipe totale. | Involving: utente | distinzione importante per procedure di aggiornamento dati",
+      "type": "experience",
       "entities": null,
-      "context": "Hindsight: cancellazione mirata delete_document vs clear_memories",
+      "context": "Hindsight: tooling export/import bank per backup e cambio modello embedding",
       "occurred_start": null,
       "occurred_end": null,
-      "mentioned_at": "2026-06-25T00:31:53.949509+00:00",
-      "document_id": "9d58b68d-e92d-43b8-8124-f62355b7788d",
-      "metadata": null,
-      "chunk_id": "trinity-project_9d58b68d-e92d-43b8-8124-f62355b7788d_0",
+      "mentioned_at": "2026-06-25T00:31:54.040572+00:00",
+      "document_id": "2b5068ad-bd58-46b6-9da1-58018d357b9e",
+      "metadata": {},
+      "chunk_id": "trinity-project_2b5068ad-bd58-46b6-9da1-58018d357b9e_0",
       "tags": [
        "claude-code",
        "repo:Trinity"
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6414263180069425,
-       "reranker": 0.6747031807899475,
-       "semantic": null,
+       "final": 0.6313026587761199,
+       "reranker": 0.6640625,
+       "semantic": 0.7304254770278931,
        "keyword": null
       },
       "attachments": null
@@ -557,34 +457,34 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6313328196051531,
-       "reranker": 0.5749653577804565,
+       "final": 0.6304867115008977,
+       "reranker": 0.57421875,
        "semantic": 0.5733943327304334,
        "keyword": 0.6000000238418579
       },
       "attachments": null
      },
      {
-      "id": "f07926c5-c502-40f4-bcb1-fb3769fd8820",
-      "text": "Il comando `DELETE /memories` cancella sia memorie che documenti, mentre il cambio reranker non richiede wipe totale. | Involving: utente | distinzione importante per procedure di aggiornamento dati",
-      "type": "experience",
+      "id": "2414a4a5-f483-4830-bb1e-c6af7e8ab74d",
+      "text": "Nel progetto Trinity, gli endpoint utili per operazioni sul database hindsight sono: POST .../consolidation/recover per resettare i fatti con consolidation_failed_at, POST .../consolidate per triggerare la consolidazione, e DELETE .../memories/<id>/observations per cancellazioni chirurgiche, essenziali per la gestione della consistenza e pulizia dei dati nel bank.",
+      "type": "observation",
       "entities": null,
-      "context": "Hindsight: tooling export/import bank per backup e cambio modello embedding",
+      "context": "",
       "occurred_start": null,
       "occurred_end": null,
-      "mentioned_at": "2026-06-25T00:31:54.040572+00:00",
-      "document_id": "2b5068ad-bd58-46b6-9da1-58018d357b9e",
+      "mentioned_at": "2026-06-25T00:32:39.313047+00:00",
+      "document_id": null,
       "metadata": {},
-      "chunk_id": "trinity-project_2b5068ad-bd58-46b6-9da1-58018d357b9e_0",
+      "chunk_id": null,
       "tags": [
        "claude-code",
        "repo:Trinity"
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6307499713989558,
-       "reranker": 0.6634729504585266,
-       "semantic": 0.7304254770278931,
+       "final": 0.6127351312011976,
+       "reranker": 0.64453125,
+       "semantic": 0.6408919095993042,
        "keyword": null
       },
       "attachments": null
@@ -607,34 +507,9 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.613843545346033,
-       "reranker": 0.6456894278526306,
+       "final": 0.6127349335179988,
+       "reranker": 0.64453125,
        "semantic": 0.7228706213390138,
-       "keyword": null
-      },
-      "attachments": null
-     },
-     {
-      "id": "2414a4a5-f483-4830-bb1e-c6af7e8ab74d",
-      "text": "Nel progetto Trinity, gli endpoint utili per operazioni sul database hindsight sono: POST .../consolidation/recover per resettare i fatti con consolidation_failed_at, POST .../consolidate per triggerare la consolidazione, e DELETE .../memories/<id>/observations per cancellazioni chirurgiche, essenziali per la gestione della consistenza e pulizia dei dati nel bank.",
-      "type": "observation",
-      "entities": null,
-      "context": "",
-      "occurred_start": null,
-      "occurred_end": null,
-      "mentioned_at": "2026-06-25T00:32:39.313047+00:00",
-      "document_id": null,
-      "metadata": {},
-      "chunk_id": null,
-      "tags": [
-       "claude-code",
-       "repo:Trinity"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.6122175736227569,
-       "reranker": 0.6439788937568665,
-       "semantic": 0.6408919095993042,
        "keyword": null
       },
       "attachments": null
@@ -662,8 +537,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5809338640817182,
-       "reranker": 0.6193609833717346,
+       "final": 0.5825536708847118,
+       "reranker": 0.62109375,
        "semantic": 0.5776632083855158,
        "keyword": 0.6000000238418579
       },
@@ -687,8 +562,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5805719441264917,
-       "reranker": 0.5839149951934814,
+       "final": 0.5786862906763826,
+       "reranker": 0.58203125,
        "semantic": 0.6084238290786743,
        "keyword": null
       },
@@ -714,8 +589,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5784423980009497,
-       "reranker": 0.5741559863090515,
+       "final": 0.5784913553236337,
+       "reranker": 0.57421875,
        "semantic": 0.6517910957336426,
        "keyword": null
       },
@@ -748,8 +623,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5771719429785641,
-       "reranker": 0.5384994745254517,
+       "final": 0.5777539768991669,
+       "reranker": 0.5390625,
        "semantic": 0.6573798656463623,
        "keyword": 0.10000000149011612
       },
@@ -773,8 +648,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5586202679282706,
-       "reranker": 0.5876010060310364,
+       "final": 0.5570319374556342,
+       "reranker": 0.5859375,
        "semantic": 0.646246075630188,
        "keyword": null
       },
@@ -799,8 +674,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5557890014933726,
-       "reranker": 0.5061663389205933,
+       "final": 0.5532842572981993,
+       "reranker": 0.50390625,
        "semantic": 0.5976238428838209,
        "keyword": 0.5
       },
@@ -824,8 +699,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5465105866889145,
-       "reranker": 0.583145797252655,
+       "final": 0.5491218660911162,
+       "reranker": 0.5859375,
        "semantic": 0.6466564361266616,
        "keyword": 0.10000000149011612
       },
@@ -850,8 +725,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5230132664530649,
-       "reranker": 0.4763169288635254,
+       "final": 0.5232610805455838,
+       "reranker": 0.4765625,
        "semantic": 0.594476675658029,
        "keyword": 0.5
       },
@@ -883,8 +758,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5162245676116803,
-       "reranker": 0.48163577914237976,
+       "final": 0.517047942983742,
+       "reranker": 0.482421875,
        "semantic": 0.6503961682319641,
        "keyword": null
       },
@@ -916,8 +791,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5062420698607485,
-       "reranker": 0.47181615233421326,
+       "final": 0.507124553303751,
+       "reranker": 0.47265625,
        "semantic": 0.6604640483856201,
        "keyword": null
       },
@@ -941,8 +816,8 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.4828845686212025,
-       "reranker": 0.5159870982170105,
+       "final": 0.482541424704592,
+       "reranker": 0.515625,
        "semantic": 0.6406990885734558,
        "keyword": 0.10000000149011612
       },
@@ -957,7 +832,7 @@
    }
   },
   {
-   "t_ms": 907,
+   "t_ms": 854,
    "thread": "MainThread",
    "method": "POST",
    "url": "https://api.voyageai.com/v1/rerank",
@@ -970,39 +845,39 @@
      "In Hindsight (tool MCP), la funzione delete_document(document_id) rimuove un singolo documento e le memorie associate linkate, garantendo cancellazioni mirate senza residui. Questa è la via sicura per cancellazioni granulare nel progetto Trinity, coerente con la necessità di rigenerare i mental model manualmente o automaticamente per riflettere le modifiche nel bank.",
      "La funzione clear_memories(type?) in Hindsight azzera tutte le memorie del bank senza eliminare il bank stesso; senza argomenti cancella tutto e non va usata per rimuovere singoli fatti per evitare di distruggere l'intero bank trinity-project. | Per evitare la perdita totale dei dati nel bank trinity-project.",
      "Non esiste una funzione delete_memory per singolo id in Hindsight; la cancellazione granulare si effettua tramite document_id, mentre per fatti orfani senza document_id e non linkati l'unica via mirata è l'accesso diretto al DB Postgres. | Per gestire correttamente la cancellazione di memorie orfane nel progetto Trinity.",
-     "Nel progetto Trinity, la bonifica dei tag opachi nel bank Hindsight 'trinity-project' è stata eseguita il 31 maggio 2026 da Sphynx e Claude Code intervenendo direttamente in SQL su PostgreSQL embedded, poiché l'API MCP di Hindsight non supporta la rimozione chirurgica di singoli tag o cancellazioni granulari senza eliminare interi documenti o azzerare tutto per tipo. Di conseguenza, non esiste una funzione delete_memory per singolo id; la cancellazione granulare si effettua tramite document_id, mentre per memorie orfane senza document_id e non linkate l'unica via mirata è l'accesso diretto al DB Postgres.",
-     "La mappa generale dei file di Hindsight è documentata in [[reference-hindsight-file-map]] e la gestione diretta del DB Postgres è descritta in [[reference-hindsight-db-admin]]. | Per facilitare la gestione e manutenzione del progetto Trinity tramite Hindsight."
+     "La mappa generale dei file di Hindsight è documentata in [[reference-hindsight-file-map]] e la gestione diretta del DB Postgres è descritta in [[reference-hindsight-db-admin]]. | Per facilitare la gestione e manutenzione del progetto Trinity tramite Hindsight.",
+     "Nel progetto Trinity, la bonifica dei tag opachi nel bank Hindsight 'trinity-project' è stata eseguita il 31 maggio 2026 da Sphynx e Claude Code intervenendo direttamente in SQL su PostgreSQL embedded, poiché l'API MCP di Hindsight non supporta la rimozione chirurgica di singoli tag o cancellazioni granulari senza eliminare interi documenti o azzerare tutto per tipo. Di conseguenza, non esiste una funzione delete_memory per singolo id; la cancellazione granulare si effettua tramite document_id, mentre per memorie orfane senza document_id e non linkate l'unica via mirata è l'accesso diretto al DB Postgres."
     ]
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 276,
+   "elapsed_ms": 200,
    "response_body": {
     "object": "list",
     "data": [
      {
-      "relevance_score": 0.828125,
-      "index": 0
-     },
-     {
-      "relevance_score": 0.828125,
+      "relevance_score": 0.8296827673912048,
       "index": 1
      },
      {
-      "relevance_score": 0.703125,
+      "relevance_score": 0.8273922204971313,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.7055103182792664,
       "index": 2
      },
      {
-      "relevance_score": 0.671875,
-      "index": 4
+      "relevance_score": 0.6728665232658386,
+      "index": 5
      },
      {
-      "relevance_score": 0.62109375,
+      "relevance_score": 0.6231195330619812,
       "index": 3
      },
      {
-      "relevance_score": 0.30078125,
-      "index": 5
+      "relevance_score": 0.2992757260799408,
+      "index": 4
      }
     ],
     "model": "rerank-2.5",
@@ -1012,7 +887,7 @@
    }
   },
   {
-   "t_ms": 1184,
+   "t_ms": 1054,
    "thread": "MainThread",
    "method": "POST",
    "url": "https://api.openai.com/v1/chat/completions",
@@ -1026,7 +901,7 @@
      },
      {
       "role": "user",
-      "content": "## Prompt corrente\nPer eliminare in modo mirato un singolo insieme di ricordi senza svuotare l'intero archivio, quale operazione si usa?\n\n## Memorie da classificare\n[1] (observation) In Hindsight (tool MCP), la funzione delete_document(document_id) rimuove un singolo documento e le memorie associate linkate, garantendo cancellazioni mirate senza residui. Questa è la via sicura per cancellazioni granulare nel progetto Trinity, coerente con la necessità di rigenerare i mental model manualmente o automaticamente per riflettere le modifiche nel bank.\n[2] (world) La funzione clear_memories(type?) in Hindsight azzera tutte le memorie del bank senza eliminare il bank stesso; senza argomenti cancella tutto e non va usata per rimuovere singoli fatti per evitare di distruggere l'intero bank trinity-project. | Per evitare la perdita totale dei dati nel bank trinity-project.\n[3] (observation) Nel progetto Trinity, la bonifica dei tag opachi nel bank Hindsight 'trinity-project' è stata eseguita il 31 maggio 2026 da Sphynx e Claude Code intervenendo direttamente in SQL su PostgreSQL embedded, poiché l'API MCP di Hindsight non supporta la rimozione chirurgica di singoli tag o cancellazioni granulari senza eliminare interi documenti o azzerare tutto per tipo. Di conseguenza, non esiste una funzione delete_memory per singolo id; la cancellazione granulare si effettua tramite document_id, mentre per memorie orfane senza document_id e non linkate l'unica via mirata è l'accesso diretto al DB Postgres.\n[4] (world) Non esiste una funzione delete_memory per singolo id in Hindsight; la cancellazione granulare si effettua tramite document_id, mentre per fatti orfani senza document_id e non linkati l'unica via mirata è l'accesso diretto al DB Postgres. | Per gestire correttamente la cancellazione di memorie orfane nel progetto Trinity."
+      "content": "## Prompt corrente\nPer eliminare in modo mirato un singolo insieme di ricordi senza svuotare l'intero archivio, quale operazione si usa?\n\n## Memorie da classificare\n[0] (observation) In Hindsight (tool MCP), la funzione delete_document(document_id) rimuove un singolo documento e le memorie associate linkate, garantendo cancellazioni mirate senza residui. Questa è la via sicura per cancellazioni granulare nel progetto Trinity, coerente con la necessità di rigenerare i mental model manualmente o automaticamente per riflettere le modifiche nel bank.\n[2] (world) La funzione clear_memories(type?) in Hindsight azzera tutte le memorie del bank senza eliminare il bank stesso; senza argomenti cancella tutto e non va usata per rimuovere singoli fatti per evitare di distruggere l'intero bank trinity-project. | Per evitare la perdita totale dei dati nel bank trinity-project.\n[3] (observation) Nel progetto Trinity, la bonifica dei tag opachi nel bank Hindsight 'trinity-project' è stata eseguita il 31 maggio 2026 da Sphynx e Claude Code intervenendo direttamente in SQL su PostgreSQL embedded, poiché l'API MCP di Hindsight non supporta la rimozione chirurgica di singoli tag o cancellazioni granulari senza eliminare interi documenti o azzerare tutto per tipo. Di conseguenza, non esiste una funzione delete_memory per singolo id; la cancellazione granulare si effettua tramite document_id, mentre per memorie orfane senza document_id e non linkate l'unica via mirata è l'accesso diretto al DB Postgres.\n[4] (world) Non esiste una funzione delete_memory per singolo id in Hindsight; la cancellazione granulare si effettua tramite document_id, mentre per fatti orfani senza document_id e non linkati l'unica via mirata è l'accesso diretto al DB Postgres. | Per gestire correttamente la cancellazione di memorie orfane nel progetto Trinity."
      }
     ],
     "response_format": {
@@ -1086,18 +961,18 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 2424,
+   "elapsed_ms": 2521,
    "response_body": {
-    "id": "chatcmpl-EbXEblJFgtfsnuuYKZ6pwhnWTUARR",
+    "id": "chatcmpl-EbXgV3dQCw8Px7xAEXbOSUhdVk6Pl",
     "object": "chat.completion",
-    "created": 1792614597,
+    "created": 1792616327,
     "model": "gpt-5.6-luna",
     "choices": [
      {
       "index": 0,
       "message": {
        "role": "assistant",
-       "content": "{\"classifications\":[{\"index\":1,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_constraint\"},{\"index\":3,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":4,\"confidence\":\"high\",\"reason\":\"directly_actionable\"}]}",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_constraint\"},{\"index\":3,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":4,\"confidence\":\"high\",\"reason\":\"directly_actionable\"}]}",
        "refusal": null,
        "annotations": []
       },
@@ -1106,15 +981,15 @@
     ],
     "usage": {
      "prompt_tokens": 808,
-     "completion_tokens": 189,
-     "total_tokens": 997,
+     "completion_tokens": 175,
+     "total_tokens": 983,
      "prompt_tokens_details": {
       "cached_tokens": 0,
       "cache_write_tokens": 0,
       "audio_tokens": 0
      },
      "completion_tokens_details": {
-      "reasoning_tokens": 109,
+      "reasoning_tokens": 95,
       "audio_tokens": 0,
       "accepted_prediction_tokens": 0,
       "rejected_prediction_tokens": 0
@@ -1129,134 +1004,9 @@
  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (world) In Hindsight (tool MCP) la funzione delete_document(document_id) rimuove un singolo document e le memorie linkate, garantendo cancellazioni mirate senza residui. | When: 2026-05-25 | È la via sicura per cancellazioni mirate nel progetto Trinity.\\n- (observation) In Hindsight (tool MCP), la funzione delete_document(document_id) rimuove un singolo documento e le memorie associate linkate, garantendo cancellazioni mirate senza residui. Questa è la via sicura per cancellazioni granulare nel progetto Trinity, coerente con la necessità di rigenerare i mental model manualmente o automaticamente per riflettere le modifiche nel bank.\\n- (world) La funzione clear_memories(type?) in Hindsight azzera tutte le memorie del bank senza eliminare il bank stesso; senza argomenti cancella tutto e non va usata per rimuovere singoli fatti per evitare di distruggere l'intero bank trinity-project. | Per evitare la perdita totale dei dati nel bank trinity-project.\\n- (observation) Nel progetto Trinity, la bonifica dei tag opachi nel bank Hindsight 'trinity-project' è stata eseguita il 31 maggio 2026 da Sphynx e Claude Code intervenendo direttamente in SQL su PostgreSQL embedded, poiché l'API MCP di Hindsight non supporta la rimozione chirurgica di singoli tag o cancellazioni granulari senza eliminare interi documenti o azzerare tutto per tipo. Di conseguenza, non esiste una funzione delete_memory per singolo id; la cancellazione granulare si effettua tramite document_id, mentre per memorie orfane senza document_id e non linkate l'unica via mirata è l'accesso diretto al DB Postgres.\\n- (world) Non esiste una funzione delete_memory per singolo id in Hindsight; la cancellazione granulare si effettua tramite document_id, mentre per fatti orfani senza document_id e non linkati l'unica via mirata è l'accesso diretto al DB Postgres. | Per gestire correttamente la cancellazione di memorie orfane nel progetto Trinity.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
  "exception": null,
  "state_after": {
-  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
-   "size": 1666,
-   "mtime": 1792614493.4229364,
-   "content": {
-    "created_at": 1792614493.422693,
-    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
-      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
-      "type": "world",
-      "entities": null,
-      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
-      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
-      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
-      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
-      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
-      "metadata": {},
-      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
-      "tags": [
-       "claude-code",
-       "knowledge:component",
-       "knowledge:concept"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7316378890835848,
-       "reranker": 0.6796875,
-       "semantic": 0.7257316218134694,
-       "keyword": 1.0
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
-   "size": 1511,
-   "mtime": 1792614522.2224393,
-   "content": {
-    "created_at": 1792614522.222341,
-    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
-      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
-      "type": "world",
-      "entities": null,
-      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
-      "occurred_start": "2026-08-10T00:00:00+00:00",
-      "occurred_end": "2026-08-10T23:59:59+00:00",
-      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
-      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
-      "metadata": {},
-      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7023184426505301,
-       "reranker": 0.712145209312439,
-       "semantic": 0.6364728402040258,
-       "keyword": 0.800000011920929
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
-   "size": 1858,
-   "mtime": 1792614482.9214852,
-   "content": {
-    "created_at": 1792614482.921272,
-    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
-      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
-      "type": "world",
-      "entities": null,
-      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
-      "occurred_start": null,
-      "occurred_end": null,
-      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
-      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
-      "metadata": {
-       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
-       "repo": "Trinity",
-       "branch": "master",
-       "commit": "76711cbc195b",
-       "source": "claude-code-hook",
-       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
-      },
-      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.5007533561085648,
-       "reranker": 0.5046748518943787,
-       "semantic": 0.6147457727638359,
-       "keyword": null
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
   "hs-repo-cache/2218720d6c0d7b25.json": {
    "size": 91,
-   "mtime": 1792614550.1400025,
+   "mtime": 1792616280.1374457,
    "content": [
     "/mnt/data/AI/Claude/hindsight-mod",
     "hindsight-mod",
@@ -1265,7 +1015,7 @@
   },
   "hs-repo-cache/d876a3eb8bec677b.json": {
    "size": 73,
-   "mtime": 1792614255.880007,
+   "mtime": 1792616280.141022,
    "content": [
     "/mnt/data/AI/Claude/Trinity",
     "Trinity",

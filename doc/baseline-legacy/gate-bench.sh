@@ -10,7 +10,7 @@ OUT="$BASE/out-gate"
 RUNS="${1:-3}"
 PY="$(mise -C "$TRINITY_PLUGIN_DIR" which python)"
 
-echo "[avvio] $(date -u +%FT%TZ) giri=$RUNS python=$("$PY" --version 2>&1) tag=$(git -C "$TRINITY_PLUGIN_DIR" rev-parse --short legacy-baseline)"
+echo "[avvio] $(date -u +%FT%TZ) giri=$RUNS python=$("$PY" --version 2>&1) tag=$(git -C "$TRINITY_PLUGIN_DIR" rev-parse --short 'legacy-baseline^{commit}')"
 for k in OPENAI_API_KEY TYPESAFE_API_KEY; do
   [ -n "${!k:-}" ] || { echo "[errore] $k assente: FAIL"; exit 1; }
 done

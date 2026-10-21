@@ -16,7 +16,7 @@ redatte in `fixtures/hs-golden/`. Misure del 2026-10-21 sulla VPS, server 1.0.0,
   circa 130 finestre con precisione del 44% circa; Jev ne toglie circa 86, di cui 23–24 da salvare.
   Latenza di luna p50 5,5 s, p95 8,4 s. È il riferimento del legacy per l'ADR di ICH-192.
 - **Recall** sulla VPS, prompt reali, un bank: hook p50 2820 ms, p95 4218 ms; recall di Hindsight
-  p50 769 ms, p95 1521 ms; il filtro OpenAI pesa circa due terzi. Costo fisso dell'hook 80 ms, il
+  p50 769 ms, p95 1521 ms; il filtro OpenAI pesa circa due terzi. Costo fisso dell'hook 76 ms, il
   recorder aggiunge 5 ms. È il riferimento della domanda 4 di ICH-191.
 - **Due bank:** il rerank Voyage con soglia 0.6 toglie tutti i risultati in 7 domande gold su 18;
   con un bank vale la soglia del server (0.45).
@@ -36,6 +36,7 @@ Insidie trovate:
 - L'hook del recall va lanciato dal checkout di Trinity con `.git`: senza il remote `origin` il bank
   `auto` non riconosce Trinity e cerca un bank `Trinity` che non esiste.
 - Il recorder copia nel record i file di stato della cache per intero (pending di altre sessioni,
-  log fino a 5 MB): per un rilancio serve una `XDG_CACHE_HOME` temporanea.
+  log fino a 5 MB): per un rilancio serve una `XDG_CACHE_HOME` temporanea, e una per gruppo di
+  casi. Con una sola cache i record gold portavano in git i pending dei prompt reali eseguiti prima.
 - Sulla VPS alcune sessioni giravano senza `TYPESAFE_API_KEY` nell'ambiente degli hook: 11 errori
   del gate, tutti di Jev.

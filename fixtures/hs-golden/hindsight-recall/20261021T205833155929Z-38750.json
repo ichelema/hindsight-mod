@@ -2,14 +2,14 @@
  "version": 1,
  "script": "hindsight-recall",
  "argv": [],
- "pid": 14006,
- "ppid": 14005,
+ "pid": 38750,
+ "ppid": 38749,
  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
  "platform": "linux",
- "started_at": "2026-10-21T20:29:41.063378+00:00",
- "session_id": "63ed8d48-ec3c-4c7f-881b-663103a171c2",
+ "started_at": "2026-10-21T20:58:33.155929+00:00",
+ "session_id": "dd20da9f-9079-4935-bd83-99709a9b4261",
  "stdin": {
-  "session_id": "63ed8d48-ec3c-4c7f-881b-663103a171c2",
+  "session_id": "dd20da9f-9079-4935-bd83-99709a9b4261",
   "transcript_path": "",
   "cwd": "/mnt/data/AI/Claude/hindsight-mod",
   "hook_event_name": "UserPromptSubmit",
@@ -61,7 +61,7 @@
   "recall_result_filter_model": "gpt-5.6-luna",
   "recall_result_filter_timeout": 10,
   "recall_result_filter_threshold": 0.8,
-  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
   "recall_pending_ttl": 900,
   "recall_timeout": 10,
   "recall_rerank_timeout": 6,
@@ -155,7 +155,7 @@
    }
   ],
   "debug_log_enabled": true,
-  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
   "recall_debug_in_context": false,
   "_api_url_explicit": false
  },
@@ -165,134 +165,9 @@
   "VOYAGE_API_KEY": true
  },
  "state_before": {
-  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
-   "size": 1666,
-   "mtime": 1792614493.4229364,
-   "content": {
-    "created_at": 1792614493.422693,
-    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
-      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
-      "type": "world",
-      "entities": null,
-      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
-      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
-      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
-      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
-      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
-      "metadata": {},
-      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
-      "tags": [
-       "claude-code",
-       "knowledge:component",
-       "knowledge:concept"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7316378890835848,
-       "reranker": 0.6796875,
-       "semantic": 0.7257316218134694,
-       "keyword": 1.0
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
-   "size": 1511,
-   "mtime": 1792614522.2224393,
-   "content": {
-    "created_at": 1792614522.222341,
-    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
-      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
-      "type": "world",
-      "entities": null,
-      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
-      "occurred_start": "2026-08-10T00:00:00+00:00",
-      "occurred_end": "2026-08-10T23:59:59+00:00",
-      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
-      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
-      "metadata": {},
-      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7023184426505301,
-       "reranker": 0.712145209312439,
-       "semantic": 0.6364728402040258,
-       "keyword": 0.800000011920929
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
-   "size": 1858,
-   "mtime": 1792614482.9214852,
-   "content": {
-    "created_at": 1792614482.921272,
-    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
-      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
-      "type": "world",
-      "entities": null,
-      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
-      "occurred_start": null,
-      "occurred_end": null,
-      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
-      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
-      "metadata": {
-       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
-       "repo": "Trinity",
-       "branch": "master",
-       "commit": "76711cbc195b",
-       "source": "claude-code-hook",
-       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
-      },
-      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.5007533561085648,
-       "reranker": 0.5046748518943787,
-       "semantic": 0.6147457727638359,
-       "keyword": null
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
   "hs-repo-cache/2218720d6c0d7b25.json": {
    "size": 91,
-   "mtime": 1792614550.1400025,
+   "mtime": 1792616280.1374457,
    "content": [
     "/mnt/data/AI/Claude/hindsight-mod",
     "hindsight-mod",
@@ -301,7 +176,7 @@
   },
   "hs-repo-cache/d876a3eb8bec677b.json": {
    "size": 73,
-   "mtime": 1792614255.880007,
+   "mtime": 1792616280.141022,
    "content": [
     "/mnt/data/AI/Claude/Trinity",
     "Trinity",
@@ -310,10 +185,10 @@
   }
  },
  "exit_code": 0,
- "duration_ms": 4679,
+ "duration_ms": 3417,
  "http": [
   {
-   "t_ms": 17,
+   "t_ms": 19,
    "thread": "Thread-1 (_work)",
    "method": "POST",
    "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
@@ -326,7 +201,7 @@
      "claude-code"
     ],
     "tags_match": "any",
-    "query_timestamp": "2026-10-21T20:29:41.079434+00:00",
+    "query_timestamp": "2026-10-21T20:58:33.173786+00:00",
     "types": [
      "observation",
      "world",
@@ -341,7 +216,7 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 477,
+   "elapsed_ms": 507,
    "response_body": {
     "results": [],
     "trace": null,
@@ -352,7 +227,7 @@
    }
   },
   {
-   "t_ms": 18,
+   "t_ms": 20,
    "thread": "Thread-2 (_work)",
    "method": "POST",
    "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
@@ -365,7 +240,7 @@
      "claude-code"
     ],
     "tags_match": "any",
-    "query_timestamp": "2026-10-21T20:29:41.079434+00:00",
+    "query_timestamp": "2026-10-21T20:58:33.173786+00:00",
     "types": [
      "observation",
      "world",
@@ -380,7 +255,7 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 703,
+   "elapsed_ms": 868,
    "response_body": {
     "results": [
      {
@@ -400,7 +275,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.8279428192572308,
+       "final": 0.8279120848716927,
        "reranker": 0.7724676132202148,
        "semantic": 0.6761263214387396,
        "keyword": 0.20000000298023224
@@ -425,7 +300,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7963956579305527,
+       "final": 0.7963886757024156,
        "reranker": 0.8513821363449097,
        "semantic": 0.6819522584066471,
        "keyword": 0.4000000059604645
@@ -456,7 +331,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.78397307191938,
+       "final": 0.7839590997702531,
        "reranker": 0.7985056042671204,
        "semantic": 0.6897487845942019,
        "keyword": 0.30000001192092896
@@ -481,7 +356,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7804512611467231,
+       "final": 0.7804376423326295,
        "reranker": 0.8018226623535156,
        "semantic": 0.6704975170193622,
        "keyword": 0.5
@@ -506,7 +381,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7779007630373567,
+       "final": 0.7778871887292576,
        "reranker": 0.7992023229598999,
        "semantic": 0.7007413715345079,
        "keyword": 0.4000000059604645
@@ -531,7 +406,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.770178001771506,
+       "final": 0.7701712494010468,
        "reranker": 0.8233543038368225,
        "semantic": 0.6526458457900839,
        "keyword": 0.4000000059604645
@@ -561,7 +436,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7651702233295558,
+       "final": 0.7651568742941456,
        "reranker": 0.7692363262176514,
        "semantic": 0.6546774105631537,
        "keyword": 0.4000000059604645
@@ -589,7 +464,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.739972072664002,
+       "final": 0.7399564201441071,
        "reranker": 0.7470877170562744,
        "semantic": 0.6628511149540879,
        "keyword": 0.4000000059604645
@@ -614,7 +489,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.7075345484696669,
+       "final": 0.7075219386255565,
        "reranker": 0.7256453037261963,
        "semantic": 0.6517007531763033,
        "keyword": 0.20000000298023224
@@ -645,7 +520,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6822387028199648,
+       "final": 0.6822323668391335,
        "reranker": 0.7276418805122375,
        "semantic": 0.6575885210984064,
        "keyword": null
@@ -670,7 +545,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6688764569422887,
+       "final": 0.6688647878322835,
        "reranker": 0.6872056722640991,
        "semantic": 0.6276062914015741,
        "keyword": 0.5
@@ -695,7 +570,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6528944336948075,
+       "final": 0.6528825470630386,
        "reranker": 0.6684041619300842,
        "semantic": 0.6611350971798631,
        "keyword": 0.5
@@ -720,7 +595,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.6521577022125146,
+       "final": 0.652146322111065,
        "reranker": 0.6700159907341003,
        "semantic": 0.6166095321360093,
        "keyword": 0.6000000238418579
@@ -745,7 +620,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5642864807208129,
+       "final": 0.5642766339653802,
        "reranker": 0.5797385573387146,
        "semantic": 0.6505683854391693,
        "keyword": 0.20000000298023224
@@ -770,7 +645,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5179205937922796,
+       "final": 0.5179142002035224,
        "reranker": 0.5447897911071777,
        "semantic": 0.6671076417363565,
        "keyword": 0.6000000238418579
@@ -795,7 +670,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.5177447539392909,
+       "final": 0.5177402147231955,
        "reranker": 0.5447250008583069,
        "semantic": 0.639721493729311,
        "keyword": 0.4000000059604645
@@ -820,7 +695,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.47155536892642624,
+       "final": 0.471549547740889,
        "reranker": 0.4960193634033203,
        "semantic": 0.6313313433924721,
        "keyword": 0.5
@@ -845,7 +720,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.4710667088142257,
+       "final": 0.4710584887366111,
        "reranker": 0.4839661121368408,
        "semantic": 0.591774421685172,
        "keyword": 0.4000000059604645
@@ -870,7 +745,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.4646562920866342,
+       "final": 0.46464818387030543,
        "reranker": 0.4773801565170288,
        "semantic": 0.5988256096139913,
        "keyword": 0.6000000238418579
@@ -895,7 +770,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.46147260220748487,
+       "final": 0.4614680315616385,
        "reranker": 0.490816593170166,
        "semantic": 0.6142265247500138,
        "keyword": 0.20000000298023224
@@ -920,7 +795,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.45481202635429224,
+       "final": 0.4548040899195894,
        "reranker": 0.467266321182251,
        "semantic": 0.6211625892963343,
        "keyword": 0.20000000298023224
@@ -944,7 +819,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.45480042283448174,
+       "final": 0.454790802508316,
        "reranker": 0.4591738283634186,
        "semantic": 0.5963429986340704,
        "keyword": 0.20000000298023224
@@ -969,7 +844,7 @@
       ],
       "source_fact_ids": null,
       "scores": {
-       "final": 0.4428236350113066,
+       "final": 0.4428159077731347,
        "reranker": 0.45494964718818665,
        "semantic": 0.5777739710279138,
        "keyword": null
@@ -985,7 +860,7 @@
    }
   },
   {
-   "t_ms": 722,
+   "t_ms": 888,
    "thread": "MainThread",
    "method": "POST",
    "url": "https://api.voyageai.com/v1/rerank",
@@ -1004,32 +879,32 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 272,
+   "elapsed_ms": 276,
    "response_body": {
     "object": "list",
     "data": [
      {
-      "relevance_score": 0.6953125,
+      "relevance_score": 0.6957324147224426,
       "index": 1
      },
      {
-      "relevance_score": 0.65234375,
+      "relevance_score": 0.6537802219390869,
       "index": 4
      },
      {
-      "relevance_score": 0.63671875,
+      "relevance_score": 0.6354548931121826,
       "index": 3
      },
      {
-      "relevance_score": 0.625,
+      "relevance_score": 0.6254947185516357,
       "index": 2
      },
      {
-      "relevance_score": 0.609375,
+      "relevance_score": 0.6114107966423035,
       "index": 5
      },
      {
-      "relevance_score": 0.57421875,
+      "relevance_score": 0.5734143257141113,
       "index": 0
      }
     ],
@@ -1040,7 +915,7 @@
    }
   },
   {
-   "t_ms": 994,
+   "t_ms": 1164,
    "thread": "MainThread",
    "method": "POST",
    "url": "https://api.openai.com/v1/chat/completions",
@@ -1114,11 +989,11 @@
    },
    "status": 200,
    "error": null,
-   "elapsed_ms": 3684,
+   "elapsed_ms": 2251,
    "response_body": {
-    "id": "chatcmpl-EbXEM3ec0J08nGHRNQX8IBUB4b6Yh",
+    "id": "chatcmpl-EbXgI0PHjXbB32t8IpVJpQohnO87J",
     "object": "chat.completion",
-    "created": 1792614582,
+    "created": 1792616314,
     "model": "gpt-5.6-luna",
     "choices": [
      {
@@ -1134,15 +1009,15 @@
     ],
     "usage": {
      "prompt_tokens": 541,
-     "completion_tokens": 352,
-     "total_tokens": 893,
+     "completion_tokens": 178,
+     "total_tokens": 719,
      "prompt_tokens_details": {
       "cached_tokens": 0,
       "cache_write_tokens": 0,
       "audio_tokens": 0
      },
      "completion_tokens_details": {
-      "reasoning_tokens": 299,
+      "reasoning_tokens": 125,
       "audio_tokens": 0,
       "accepted_prediction_tokens": 0,
       "rejected_prediction_tokens": 0
@@ -1157,134 +1032,9 @@
  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Il tentativo del 25 maggio 2026 di cambiare modello embedding a gemini-embedding-2 con wipe, switch e import è fallito a causa di problemi di batching; si è tornati a usare gemini-embedding-001 (dimensione 1536) ripristinando il bank via export/import con hindsight_export.py e hindsight_import.py per stabilità.\\n- (world) Per il plugin Trinity di Hindsight è stato scelto il modello di embedding gemini-embedding-001 a 1536 dimensioni del provider Google, sostituendo zembed-1 di ZeroEntropy. | When: 2026-07-27 | Involving: user | gemini-embedding-001 pareggia le prestazioni di zembed-1 al massimo con meno dimensioni\\n- (experience) Il 25 maggio 2026 è stato tentato un cambio a `gemini-embedding-2` con wipe, switch e import, ma è stato revertito a `gemini-embedding-001` (dimensione 1536) ripristinando il bank via export/import con `hindsight_export.py` e `hindsight_import.py`. | When: 2026-05-25 | Involving: utente del progetto Trinity | Il cambio a `gemini-embedding-2` ha causato problemi di batching e quindi è stato necessario tornare a `gemini-embedding-001` per stabilità.\\n- (observation) Per il plugin Trinity di Hindsight è stato scelto il modello di embedding gemini-embedding-001 a 1536 dimensioni di Google, sostituendo zembed-1 di ZeroEntropy, in quanto gemini-embedding-001 pareggia o migliora le prestazioni con dimensioni inferiori.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
  "exception": null,
  "state_after": {
-  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
-   "size": 1666,
-   "mtime": 1792614493.4229364,
-   "content": {
-    "created_at": 1792614493.422693,
-    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
-      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
-      "type": "world",
-      "entities": null,
-      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
-      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
-      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
-      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
-      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
-      "metadata": {},
-      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
-      "tags": [
-       "claude-code",
-       "knowledge:component",
-       "knowledge:concept"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7316378890835848,
-       "reranker": 0.6796875,
-       "semantic": 0.7257316218134694,
-       "keyword": 1.0
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
-   "size": 1511,
-   "mtime": 1792614522.2224393,
-   "content": {
-    "created_at": 1792614522.222341,
-    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
-      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
-      "type": "world",
-      "entities": null,
-      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
-      "occurred_start": "2026-08-10T00:00:00+00:00",
-      "occurred_end": "2026-08-10T23:59:59+00:00",
-      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
-      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
-      "metadata": {},
-      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.7023184426505301,
-       "reranker": 0.712145209312439,
-       "semantic": 0.6364728402040258,
-       "keyword": 0.800000011920929
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
-  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
-   "size": 1858,
-   "mtime": 1792614482.9214852,
-   "content": {
-    "created_at": 1792614482.921272,
-    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
-    "cwd": "/mnt/data/AI/Claude/Trinity",
-    "memories": [
-     {
-      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
-      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
-      "type": "world",
-      "entities": null,
-      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
-      "occurred_start": null,
-      "occurred_end": null,
-      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
-      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
-      "metadata": {
-       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
-       "repo": "Trinity",
-       "branch": "master",
-       "commit": "76711cbc195b",
-       "source": "claude-code-hook",
-       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
-      },
-      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
-      "tags": [
-       "repo:Trinity",
-       "claude-code"
-      ],
-      "source_fact_ids": null,
-      "scores": {
-       "final": 0.5007533561085648,
-       "reranker": 0.5046748518943787,
-       "semantic": 0.6147457727638359,
-       "keyword": null
-      },
-      "attachments": null,
-      "route": "classifier_medium",
-      "confidence": "medium",
-      "classifier_reason": "plausible_but_uncertain"
-     }
-    ]
-   }
-  },
   "hs-repo-cache/2218720d6c0d7b25.json": {
    "size": 91,
-   "mtime": 1792614550.1400025,
+   "mtime": 1792616280.1374457,
    "content": [
     "/mnt/data/AI/Claude/hindsight-mod",
     "hindsight-mod",
@@ -1293,7 +1043,7 @@
   },
   "hs-repo-cache/d876a3eb8bec677b.json": {
    "size": 73,
-   "mtime": 1792614255.880007,
+   "mtime": 1792616280.141022,
    "content": [
     "/mnt/data/AI/Claude/Trinity",
     "Trinity",

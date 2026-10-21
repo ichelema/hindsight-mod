@@ -34,7 +34,7 @@ for (let i = 0; i < PAIRS; i++) {
   const [a, b] = i % 2 === 0 ? [await run(true), await run(false)] : [await run(false), await run(true)].reverse();
   withRec.push(a); without.push(b); diff.push(a - b);
 }
-const med = xs => [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)];
+const med = xs => [...xs].sort((x, y) => x - y)[Math.ceil(xs.length / 2) - 1]; // nearest-rank, come analizza-*.mjs
 const res = { coppie: PAIRS, con_recorder_ms_mediana: Math.round(med(withRec)), senza_recorder_ms_mediana: Math.round(med(without)), differenza_ms_mediana: Math.round(med(diff)) };
 appendFileSync(`${OUT}/misura.json`, JSON.stringify(res) + "\n");
 console.log(JSON.stringify(res));

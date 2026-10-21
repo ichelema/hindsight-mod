@@ -1,6 +1,6 @@
 # Baseline del legacy (ICH-186)
 
-Misure del 2026-10-21, tra le 20:09 e le 20:31 UTC, sulla VPS `infomaniak` (Arch Linux), con il server
+Misure del 2026-10-21, tra le 20:09 e le 21:00 UTC, sulla VPS `infomaniak` (Arch Linux), con il server
 Hindsight locale su `127.0.0.1:8888` (`api_version` 1.0.0) e Python 3.13.15 di mise.
 Legacy: tag `legacy-baseline` (commit `2e58aaf`). Il benchmark del gate gira da una copia del tag
 (`git archive`). L'hook del recall gira dal checkout di Trinity `75d8118`: in `hooks/hindsight/`
@@ -11,18 +11,19 @@ Script: `doc/baseline-legacy/`. Nessuna config è cambiata e nessun bank ha rice
 |---|---|
 | Gate su `jev2` (200 finestre), mediana di 3 giri | precisione `retain` 76,7%, copertura 49,3% |
 | Durata dell'hook del recall sulla VPS, prompt reali, un bank | p50 2820 ms, p95 4218 ms |
-| Durata dell'hook del recall sulla VPS, domande gold, due bank | p50 2911 ms, p95 5414 ms |
+| Durata dell'hook del recall sulla VPS, domande gold, due bank | p50 3088 ms, p95 4557 ms |
 | Uso reale dal 2026-08-10 al 2026-10-15 | 680 recall, 193 verdetti del gate, 48 domande di consenso |
 
 ## 1. Uso reale: log di debug di Trinity
 
-Fonte: `/Dati/AI/Claude/Trinity/logs/hindsight-debug.log`, JSONL, 6054 righe il 2026-10-21. Periodo:
+Fonte: `/Dati/AI/Claude/Trinity/logs/hindsight-debug.log`, JSONL, 6056 righe al momento dell'analisi (2026-10-21). Periodo:
 dal 2026-08-10 al 2026-10-15, giorni UTC.
 
 **Due macchine nello stesso file.** La cartella Trinity della VPS è una copia di quella del PC: per
 `stat %w` `.git`, `logs/` e il log nascono il 2026-09-28 tra le 23:46:29 e le 23:46:47 UTC. Le righe
 precedenti vengono dal PC, dove il recall passava dal tunnel SSH; le successive dalla VPS. Gli errori
-di connessione lo confermano: `WinError 10061` fino al 2026-09-26, `Errno 111` dal 2026-10-11.
+di connessione lo confermano: `WinError 10061` di Windows (nell'uso reale fino al 2026-08-15, nei
+test eseguiti sul PC fino al 2026-09-26) e `Errno 111` di Linux dal 2026-10-11.
 
 **Eventi esclusi:** 813 dei 5352 del periodo. Li hanno scritti i test unitari del legacy, che usano
 il log vero, e le sonde di `tools/hindsight-check.sh`. Regole in `analizza-log.mjs`:
@@ -97,8 +98,11 @@ serie, come chiede il protocollo dello script.
 | 1 | 69,6% (32/46) | 47,8% | 14 | 19 | 87 | 5,5 / 8,4 s |
 | 2 | 77,3% (34/44) | 50,7% | 10 | 17 | 83 | 5,5 / 8,5 s |
 | 3 | 76,7% (33/43) | 49,3% | 10 | 20 | 86 | 5,5 / 8,4 s |
-| Mediana | 76,7% | 49,3% | 10 | 19 | 86 | 5,5 / 8,4 s |
+| Mediana per colonna | 76,7% | 49,3% | 10 | 19 | 86 | 5,5 / 8,4 s |
 
+- Precisione: finestre `retain` giuste su tutte le finestre decise `retain`. Le `uncertain` (17–20
+  per giro, di cui 15–18 attese `skip`) restano fuori dalla precisione e nella copertura contano come
+  mancate; in produzione diventano una domanda di consenso. ICH-170 usa le stesse definizioni.
 - Prima di Jev `gpt-5.6-luna` dà `retain` su 127–133 finestre: precisione 42,1–44,9%, copertura
   83,6–85,1%. Jev ne respinge 83–87: 60–63 da scartare e 23–24 da salvare.
 - 157 finestre su 200 hanno lo stesso verdetto nei tre giri; 22 finiscono in `retain` solo in
@@ -119,8 +123,11 @@ cartella del processo uguali al `cwd`. L'isolamento dall'uso reale:
 
 - `HS_CFG_RECALL_ENABLED=true` e `HS_CFG_DEBUG_LOG_FILE` su un file a parte valgono solo nel
   processo; `retain_enabled` resta `false`;
-- `XDG_CACHE_HOME` temporanea: pending, outbox, cache e registrazioni restano isolati. Serve anche
-  perché il recorder copia nel record i file di stato della cache per intero;
+- `XDG_CACHE_HOME` temporanea: pending, outbox, cache e registrazioni restano isolati dall'uso reale.
+  Serve anche perché il recorder copia nel record i file di stato della cache per intero. Per lo
+  stesso motivo le 18 domande con due bank sono rilanciate alle 20:58 in una cache propria: nel giro
+  completo i loro record contenevano i pending lasciati da 3 prompt reali (memorie scelte e motivo
+  del filtro);
 - prima del rilancio: lettura del codice e un caso di prova. Con una sessione nuova e la cache vuota
   `retain_at_prompt` non trova pending né outbox, e con il retain spento non lancia il worker;
 - lo script si ferma se un record contiene una chiamata diversa dalle POST al recall di Hindsight,
@@ -134,7 +141,7 @@ Casi, 114 esecuzioni in serie, 96 registrate:
 - 60 prompt reali del log (recall su `trinity-project`), estratti con il seed 186 tra 651 prompt
   distinti, in Trinity;
 - le 18 domande gold nel `cwd` di questo repo: due bank, `hindsight-mod` e `trinity-project`, con il
-  rerank Voyage del client.
+  rerank Voyage del client; i numeri vengono dal rilancio a parte.
 
 Durate a cache calda, solo esecuzioni che arrivano al recall:
 
@@ -143,14 +150,14 @@ Durate a cache calda, solo esecuzioni che arrivano al recall:
 | Prompt reali, un bank | 57 | 2820 / 4218 ms | 769 / 1521 ms | 1982 / 3272 ms (52) | — | 52 iniezioni, 3 domande di consenso, 2 niente |
 | Gold, un bank, con recorder | 17 | 3455 / 5690 ms | 817 / 1400 ms | 2464 / 4762 ms | — | 17 iniezioni |
 | Gold, un bank, senza recorder | 18 | 3032 / 5764 ms | — | — | — | 16 iniezioni, 2 niente |
-| Gold, due bank | 17 | 2911 / 5414 ms | 800 / 1570 ms | 1823 / 3684 ms (10) | 272 / 852 ms | 9 iniezioni, 8 niente |
+| Gold, due bank | 17 | 3088 / 4557 ms | 814 / 1497 ms | 2251 / 3502 ms (10) | 250 / 775 ms | 9 iniezioni, 8 niente |
 
 - **Riferimento per la domanda 4 di ICH-191:** hook intero p50 2820 ms e p95 4218 ms; il solo recall
   di Hindsight p50 769 ms e p95 1521 ms (prompt reali, un bank).
 - Cache fredda (prima esecuzione in un `cwd`: slug git e percorso di Python da risolvere): 4434 ms in
-  Trinity, 3175 ms in `hindsight-mod`. Sono fuori dalla tabella.
-- Costo fisso dell'hook, sul percorso senza rete (prompt corto): 80 ms senza recorder e 84 ms con il
-  recorder, mediane di 30 coppie (`misura-recorder.mjs`). Sul percorso completo il confronto con e
+  Trinity, 4284 ms in `hindsight-mod`. Sono fuori dalla tabella.
+- Costo fisso dell'hook, sul percorso senza rete (prompt corto): 76 ms senza recorder e 81 ms con il
+  recorder, mediane di 30 coppie (`misura-recorder.mjs`, alle 20:59). Sul percorso completo il confronto con e
   senza recorder non misura il recorder: la varianza delle chiamate esterne lo copre (differenze
   appaiate da −893 a +2527 ms).
 - 3 prompt reali di 20, 21 e 23 caratteri saltano il recall: ad agosto la soglia era 20 (default del
@@ -165,6 +172,7 @@ Durate a cache calda, solo esecuzioni che arrivano al recall:
 **Registrazioni.**
 
 - Tutte e 96: `~/.cache/trinity/hs-golden/hindsight-recall/<UTC>-<pid>.json` (file 0600, cartella 0700).
+  I 18 record con due bank del giro completo, sostituiti, stanno in `~/.claude/tmp/ich186/scartati-multibank/`.
 - In git: `fixtures/hs-golden/hindsight-recall/`, le 36 registrazioni delle domande gold redatte con
   `fixtures/redact.py`. 4 record cambiano: il dominio AD del PC di lavoro, citato in testi di memorie,
   diventa `DOMAIN`.
@@ -192,10 +200,13 @@ bun analizza-log.mjs /Dati/AI/Claude/Trinity/logs/hindsight-debug.log out-log
 mkdir -p legacy && git -C "$TRINITY_PLUGIN_DIR" archive legacy-baseline hooks/hindsight hindsight.config.json | tar -x -C legacy
 ./gate-bench.sh 3
 bun analizza-gate.mjs out-gate /Dati/AI/Claude/hindsight-mod/fixtures/jev2/retain_labels.jsonl
-# 3. recall: un caso di prova, poi il rilancio completo, gli aggregati e il costo del recorder
+# 3. recall: un caso di prova, il rilancio completo, le domande con due bank in una cache propria,
+#    gli esiti finali (righe con due bank sostituite), gli aggregati e il costo del recorder
 bun recall-rerun.mjs prova
 bun recall-rerun.mjs completo
-bun analizza-recall.mjs out-recall
+bun recall-rerun.mjs multibank
+mkdir -p out-finale && { jq -c 'select(.group != "gold-multibank")' out-recall/esiti.jsonl; jq -c '.n += 96' out-multibank/esiti.jsonl; } > out-finale/esiti.jsonl
+bun analizza-recall.mjs out-finale
 bun misura-recorder.mjs 30
 ```
 

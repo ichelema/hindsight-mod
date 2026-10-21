@@ -1,21 +1,24 @@
 // ICH-186: rilancio dell'hook del recall del legacy con HINDSIGHT_RECORD=1.
 // Checkout vivo di Trinity (= tag legacy-baseline per hooks/hindsight, tranne 2 righe dei
 // benchmark): serve il suo .git, perché il bank "auto" confronta l'identità del remote.
-// Uso: bun recall-rerun.mjs prova|completo
+// Uso: bun recall-rerun.mjs prova|completo|multibank
 // Isolamento: XDG_CACHE_HOME temporanea (pending, outbox, cache e registrazioni), debug log a parte,
 // retain spento, una sessione nuova per caso. Si ferma su qualunque chiamata HTTP non ammessa.
+// "multibank" rilancia solo le domande gold con due bank in una cache propria: in "completo" i loro
+// record fotografavano i pending lasciati dai prompt reali, che non devono finire in git.
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
 const MODE = process.argv[2];
-if (!["prova", "completo"].includes(MODE)) { console.error("uso: bun recall-rerun.mjs prova|completo"); process.exit(2); }
+const DIRS = { prova: ["cache-prova", "out-prova"], completo: ["cache-recall", "out-recall"], multibank: ["cache-multibank", "out-multibank"] };
+if (!DIRS[MODE]) { console.error("uso: bun recall-rerun.mjs prova|completo|multibank"); process.exit(2); }
 const HOME = process.env.HOME;
 const TRINITY = "/mnt/data/AI/Claude/Trinity";
 const HOOK = `${TRINITY}/hooks/hindsight/hindsight-recall.sh`;
 const BASE = `${HOME}/.claude/tmp/ich186`;
-const CACHE = `${BASE}/${MODE === "prova" ? "cache-prova" : "cache-recall"}`;
-const OUT = `${BASE}/${MODE === "prova" ? "out-prova" : "out-recall"}`;
+const CACHE = `${BASE}/${DIRS[MODE][0]}`;
+const OUT = `${BASE}/${DIRS[MODE][1]}`;
 const GOLDEN = `${CACHE}/trinity/hs-golden/hindsight-recall`;
 const DEBUG = `${OUT}/debug.log`;
 const CWD_TRINITY = TRINITY;
@@ -46,6 +49,7 @@ const real = population.slice(0, N_REAL).map((p, i) => ({ id: `r${String(i + 1).
 
 let plan;
 if (MODE === "prova") plan = [{ ...gold[0], group: "prova", cwd: CWD_TRINITY, rec: true }];
+else if (MODE === "multibank") plan = gold.map(q => ({ ...q, group: "gold-multibank", cwd: CWD_MULTI, rec: true }));
 else {
   plan = [];
   gold.forEach((q, i) => {
