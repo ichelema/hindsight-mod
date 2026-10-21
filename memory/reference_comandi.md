@@ -45,7 +45,7 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 | `db-dump`, `db-restore` | Trinity, sulla VPS | dump e ripristino del DB Hindsight (timer giornaliero per il dump) |
 | `control-plane` | Trinity, sulla VPS | Control Plane web su `localhost:9999` |
 | `embed-bench` | Trinity | bench degli embedding |
-| `install-memory-mod` | questo repo, da creare in M2 | junction `~/.claude/mods/trinity-memory`, da usare solo dallo shadow in poi |
+| `install-memory-mod` | questo repo, da creare in M2 | junction `~/.claude/mods/hindsight-mod`, da usare solo dallo shadow in poi |
 | `test-mod` | questo repo, da creare in M2 | `bun test` sul core e `claude plugin test` sugli handler |
 
 ## Benchmark del legacy

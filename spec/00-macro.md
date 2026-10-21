@@ -1,6 +1,6 @@
 # Macro spec — Memoria Hindsight in una sola mod TypeScript
 
-Stato: bozza · Mod: `trinity-memory` · Codice: `trinity-memory/` in questo repo (G2) · Piano: `PLAYBOOK.md`
+Stato: bozza · Mod: `hindsight-mod` · Codice: `hindsight-mod/` in questo repo (G2) · Piano: `PLAYBOOK.md`
 
 Questo documento è la spec di livello alto. Le micro spec (user story) stanno
 nelle cartelle di area e rimandano qui per contesto e decisioni globali.
@@ -40,8 +40,8 @@ zero. Ogni scostamento dalla logica richiede una ADR approvata.
 
 La mod gira dentro il processo Claude Code. La mod:
 
-- disegna l'interfaccia fuori dal contesto del modello (fascia sopra il
-  prompt, riga di stato, pannelli, toast);
+- disegna l'interfaccia fuori dal contesto del modello (pannello del consenso,
+  fascia sopra il prompt sotto le 144 colonne, riga di stato, toast);
 - non dipende da processi esterni per il ciclo prompt → turno;
 - usa `$.model.complete` per i modelli Anthropic, se le ADR lo decidono.
 
@@ -63,8 +63,8 @@ Ogni area è una cartella con le sue user story.
 | `retain/` | finestra del turno, gate, dedup, Jev, consenso, ritiri, coda di fine sessione | `hindsight-retain-worker.py`, `lib/hindsight_retain_gate.py`, la parte retain di `hindsight-recall.sh` |
 | `recall/` | recall al prompt, filtro, multibank, consenso dei medium, iniezione dei mental model | `hindsight-recall.sh`, `lib/hindsight_recall_*.py`, `hindsight_multibank.py`, `hindsight-mm-inject.sh` |
 | `diagnostica/` | failcheck, UI di debug (ICH-165), riga di stato | `hindsight-failcheck.sh` |
-| `server/` | **fuori dalla mod** (decisione del 2026-10-16): tunnel ed `ensure-up`, shim MCP; la mod controlla solo la salute del server | — |
-| `ops-tools/` | **fuori dalla mod** (G1 ridotto, 2026-10-16): strumenti manuali che restano come sono | — |
+| `server/` | **fuori dalla mod** (decisione del 2026-10-21): server Hindsight, backup notturno, restore, tunnel ed `ensure-up`; la mod controlla solo la salute del server | — |
+| `ops-tools/` | **nella mod dopo il retain** (G1, 2026-10-21): comandi `promote`, `reflect`, `dream`; mission, mental model e knowledge pages; export e import; diagnostica; tool MCP al posto dello shim; benchmark | `ops/`, `tools/hindsight-check.sh`, `tools/hindsight_export.py`, `tools/hindsight_import.py`, `mcp/hindsight-mcp-shim.sh`, `benchmark/` |
 | `ritiro-python/` | passaggio funzione per funzione, rimozione del percorso hook, documentazione | percorso hook in `hooks/hooks.json`, test Python, README |
 
 ## 5. Convenzioni delle micro spec
@@ -93,10 +93,12 @@ L'elenco completo delle decisioni del 2026-10-16 sta in `PLAYBOOK.md` §1.
 
 - **Decisione:** la destinazione è eliminare il codice Python degli hook
   Hindsight. La logica passa nella mod, in TypeScript.
-- **Perimetro (2026-10-16):** solo il percorso degli hook. Gli strumenti manuali
-  (`/promote`, `/reflect`, `/dream`, mission, mental model, dump/restore,
-  export/import, `hindsight-check.sh`, benchmark) restano come sono; se ne
-  decide dopo il passaggio.
+- **Perimetro (2026-10-21, ICH-190):** il percorso degli hook e, dopo il retain,
+  gli strumenti manuali (`/promote`, `/reflect`, `/dream`, mission, mental model
+  e knowledge pages, export/import, `hindsight-check.sh`, benchmark) e lo shim
+  MCP. Restano fuori il server Hindsight, il backup notturno, il restore e il
+  tunnel. Dal 2026-10-16 al 2026-10-21 il perimetro era solo il percorso degli
+  hook.
 - **Conseguenza:** nessuna funzione della mod si appoggia al Python con
   `$.process.run` o flag del worker. Esempio: al «Sì» del consenso la mod
   esegue la POST a Hindsight in TypeScript.
@@ -107,8 +109,8 @@ L'elenco completo delle decisioni del 2026-10-16 sta in `PLAYBOOK.md` §1.
 - **Decisione (2026-10-10):** un progetto unico,
   `D:\Sviluppo\Progetti\hindsight-mod\` (repo `ichelema/hindsight-mod`), con
   la progettazione (piano, spec, memorie, contratto API) e il codice della
-  mod, nella sottocartella `trinity-memory/`. In sviluppo la mod si carica con
-  `claude --plugin-dir`; la junction in `~/.claude/mods/trinity-memory` (task
+  mod, nella sottocartella `hindsight-mod/`. In sviluppo la mod si carica con
+  `claude --plugin-dir`; la junction in `~/.claude/mods/hindsight-mod` (task
   mise `install-memory-mod`) si crea solo dallo shadow in poi.
 - **Conseguenza:** le modifiche al Python e il passaggio in `hooks.json`
   restano PR su Trinity, il codice TypeScript va in questo repo.
@@ -118,11 +120,16 @@ L'elenco completo delle decisioni del 2026-10-16 sta in `PLAYBOOK.md` §1.
 
 - Distribuzione della mod (G2): dentro Trinity (`mods/`) o come plugin dal
   marketplace?
-- Configurazione: precedenza tra `userConfig` della mod e il
-  `hindsight.config.json` di progetto, che oggi sta nella root del plugin
-  Trinity (ADR di ICH-192).
-- Comportamento senza mod caricata e in `claude -p`: oggetto dello spike
-  ICH-191 (punto 6).
+- Configurazione: precedenza tra `/config` (`userConfig`) e il file di
+  override della mod nel progetto (ADR di ICH-192). La mod non legge il
+  `hindsight.config.json` di Trinity (decisione del 2026-10-21).
+- Comportamento senza mod caricata: da definire nelle spec. In `claude -p` e nei
+  subagenti la mod salta il consenso e non salva niente (spike ICH-191, punto 6;
+  decisione del 2026-10-21).
+
+Punti chiusi il 2026-10-21 (ICH-190): strumenti nella mod dopo il retain; nome
+della mod `hindsight-mod`; config della mod; consenso nel pannello. La matrice
+approvata sta in `doc/inventario-legacy.md`, sezione «Matrice approvata».
 
 Punti chiusi il 2026-10-16: strumenti fuori sessione (restano come sono), drain
 dopo la chiusura (non esiste più; la coda di fine sessione va in ADR), `ensure-up`
