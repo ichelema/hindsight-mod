@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (nome della mod hindsight-mod) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -18,8 +18,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   failcheck → recall → retain; rollback = riaccendere l'interruttore.
 - **ICH-171 cancellata:** il bridge via file teneva vivo il Python.
 - **Clean room:** chi scrive il TypeScript non legge il Python (regola `deny`).
-- **G1 solo sul percorso hook:** gli strumenti manuali restano come sono.
-- **Tunnel SSH e shim MCP fuori dalla mod.**
+- **G1 solo sul percorso hook:** gli strumenti manuali restano come sono. Cambiata il 2026-10-21 (sotto).
+- **Tunnel SSH e shim MCP fuori dalla mod.** Cambiata il 2026-10-21: lo shim entra nella mod (sotto).
 - **Baseline in 1–2 progetti pilota** con `HINDSIGHT_RECORD=1` (ICH-186).
 - **Legacy congelato:** il percorso hook non si semplifica; `Hindsight_semplificazione_plan.md`
   è sospeso e cancellato.
@@ -35,6 +35,19 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Nome della mod:** `hindsight-mod`, come il progetto (prima `trinity-memory`). I tool che la mod
   registra si chiamano `mcp__hindsight-mod__<nome>`. `spec/spec.md` (ICH-171, storico) tiene il nome
   vecchio.
+- **Matrice approvata (Gate A):** `doc/inventario-legacy.md`, sezione «Matrice approvata»: la mod
+  tiene la logica e cambia i meccanismi, riga per riga; 18 righe restano aperte (ADR e spec).
+- **Consenso:** sempre bottoni Sì / No, mai chat, anche per ritiro e medium del recall; pannello
+  laterale con il contenuto, fascia sotto le 144 colonne; casi in un config per tipo di memoria
+  (default = oggi); domanda del recall fino al prompt dopo, salvataggio e ritiro aperti finché
+  rispondi, scartati a fine sessione con avvisi; niente TTL di 900 s (ADR di ICH-192).
+- **Config della mod:** `/config` più un file di override per progetto con il paletto di
+  `PROJECT_BLOCKED_KEYS`; non legge il `hindsight.config.json` di Trinity né override dall'ambiente;
+  default = valori effettivi di oggi.
+- **Strumenti nella mod dopo il retain** (G1 allargata): comandi, mission, mental model, export e
+  import, diagnostica, tool MCP al posto dello shim, benchmark. Restano fuori server, backup notturno,
+  restore e tunnel. Le istruzioni con `mcp__hindsight-mod__*` cambiano in Trinity al passaggio dei
+  tool, non prima: il tool non esiste ancora.
 
 ## Precedenti
 

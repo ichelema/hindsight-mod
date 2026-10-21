@@ -25,19 +25,22 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 |---|---|---|
 | G2 | Progetto a sé: repo `ichelema/hindsight-mod` (percorsi sul PC e sulla VPS in `CLAUDE.md`), codice in `hindsight-mod/` | 2026-10-10, `spec/00-macro.md` §6 |
 | Opzione B | Regola guida qui sopra | 2026-10-16 |
-| Passaggio graduale | Una funzione alla volta con gli interruttori del legacy: knowledge page → failcheck → recall → retain; rollback = riaccendere l'interruttore | 2026-10-16 |
+| Passaggio graduale | Una funzione alla volta con gli interruttori del legacy: knowledge page → failcheck → recall → retain, poi gli strumenti uno alla volta; rollback = riaccendere l'interruttore | 2026-10-16; strumenti 2026-10-21, ICH-190 |
 | ICH-171 | Cancellata: il bridge via file tiene vivo il Python. Haiku nel gate diventa una ADR (ICH-192) | 2026-10-16 |
 | Clean room | Chi scrive il TypeScript non legge il Python (regola `deny` di lettura nel repo della mod); prompt, soglie e formati esatti stanno nelle specifiche | 2026-10-16 |
-| G1 ridotto | «Il Python sparisce» vale solo per il percorso degli hook; gli strumenti manuali (`/promote`, `/reflect`, `/dream`, mission, mental model, dump/restore, export/import, `hindsight-check.sh`, benchmark) restano come sono | 2026-10-16 |
-| Infrastruttura fuori | Tunnel SSH (`hindsight-ensure-up.sh`) e shim MCP restano fuori dalla mod | 2026-10-16 |
+| G1 | «Il Python sparisce» vale per il percorso degli hook e, dopo il retain, per gli strumenti manuali (`/promote`, `/reflect`, `/dream`, mission, mental model e knowledge pages, export/import, `hindsight-check.sh`, benchmark) e per lo shim MCP. Fino al loro passaggio restano in Trinity come sono. Dal 2026-10-16 al 2026-10-21 valeva solo per il percorso degli hook («G1 ridotto») | 2026-10-16; cambiata il 2026-10-21, ICH-190 |
+| Infrastruttura fuori | Restano fuori dalla mod il server Hindsight (con `mise.toml`), il backup notturno (`hs-db-dump.sh` e il timer), il restore (`hs-db-restore.sh`) e il tunnel SSH (`hindsight-ensure-up.sh`). Lo shim MCP entra nella mod: tool `mcp__hindsight-mod__*` | 2026-10-16; cambiata il 2026-10-21, ICH-190 |
 | Baseline | In 1–2 progetti pilota, con recall e retain accesi solo lì e `HINDSIGHT_RECORD=1` | 2026-10-16 |
 | Legacy congelato | Il percorso hook non si semplifica: resta com'è come riferimento fino al passaggio, poi si toglie. Solo correzioni di bug che bloccano la baseline | 2026-10-16 |
 | Linear | Milestone M0–M6, label `adr`, `spike`, `evolve`, `ready-for-agent`, nessuno stato custom | 2026-10-16 |
 | Skill di Matt Pocock | Le 26 skill 1.2.3 sono in Trinity (`skills/mattpocock-skills/`, commit `5fd4174`) | 2026-10-16 |
-| Consenso (us-01 D1) | Domanda nella fascia sopra il prompt con Sì / No, affiancata alle altre mod | `spec/retain/us-01-domanda-consenso.md` |
+| Consenso | Sempre con i bottoni Sì / No, mai in chat, per salvataggio, ritiro e memorie medium del recall: pannello laterale con il contenuto; sotto le 144 colonne la fascia sopra il prompt (D1, ora ripiego). I casi in cui chiedere stanno in un config per tipo di memoria, con i default di oggi. La domanda del recall vale fino al prompt dopo; quelle di salvataggio e ritiro restano aperte finché l'utente risponde e a fine sessione si scartano, con avvisi. Senza interfaccia il consenso salta e non salva | `spec/retain/us-01-domanda-consenso.md` D1 e D4; 2026-10-21, ICH-190 |
 | Priorità | Una memoria sbagliata costa più di una memoria persa | `memory/project_decisioni-prese.md` |
 | Lingua | Prompt dei modelli in inglese; issue e spec Linear in italiano (la lingua la decide il progetto Linear: senza label `lang:en` vale l'italiano); documenti di lavoro in italiano | idem |
 | Nome della mod | `hindsight-mod`, come il progetto (prima `trinity-memory`); i tool che la mod registra si chiamano `mcp__hindsight-mod__<nome>`. `spec/spec.md` (ICH-171, storico) tiene il nome vecchio | 2026-10-21, ICH-190 |
+| Config della mod | Config globale in `/config` più un file di override per progetto, con il paletto di `PROJECT_BLOCKED_KEYS`. La mod non legge il `hindsight.config.json` di Trinity e non legge override dall'ambiente; i default sono i valori effettivi di oggi | 2026-10-21, ICH-190 |
+| Debug | Stessi dati di oggi, nel pannello di debug e mai nel contesto del modello | 2026-10-21, ICH-190 |
+| Matrice (Gate A) | Approvata: `doc/inventario-legacy.md`, sezione «Matrice approvata» | 2026-10-21, ICH-190 |
 
 Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`.
 
@@ -66,7 +69,7 @@ OGGI · hook Bash + Python
 CON LA MOD · dentro Claude Code
  prompt ─► recall (con tetto di tempo) ─► risposta di Claude
                                           └─► gate + JEV a fine turno
-                                              └─► Sì / No sopra il prompt
+                                              └─► Sì / No nel pannello
  la domanda resta aperta · niente token · un clic
  fine sessione ─► coda salvata, valutata alla sessione dopo
 ```
@@ -160,6 +163,7 @@ Issue: ICH-184 inventario, ICH-185 dataset, ICH-186 baseline, ICH-187 tipi API 1
   - PRESERVE della logica: finestre, gate, JEV, controllo delle contraddizioni, selezione del recall, soglie, timeout, payload;
   - REPLACE dei meccanismi: processi staccati, outbox, file di pending e lock, consenso via chat, debug nel contesto;
   - aggiunte: UI del consenso, Inspector, riga di stato, Settings.
+- **Esito (2026-10-21):** matrice approvata, con le incertezze rimaste: `doc/inventario-legacy.md`, sezione «Matrice approvata».
 
 **Gate B — spike (ICH-191).** Mod usa-e-getta in una cartella fuori da `~/.claude/mods`, caricata con `--plugin-dir` in una sessione dedicata, senza scritture sui bank di produzione. Le sei domande:
 1. `$.store` è un solo file JSON per plugin: con due sessioni che scrivono insieme si perdono scritture?
@@ -176,11 +180,11 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
 - Si decidono:
   - modello del gate: luna, oppure Haiku + addendum con la controprova su `jev2`;
   - modello del filtro del recall: prima il benchmark;
-  - consenso e stato in `$.store`;
+  - consenso e stato in `$.store`, con le decisioni dell'utente del 2026-10-21: domanda aperta senza TTL, scarto a fine sessione con avvisi, config dei casi;
   - coda di fine sessione;
   - redazione dei segreti: è un cambiamento voluto, perché oggi si redige solo l'output dei comandi Bash;
   - ricalibrazione della soglia JEV 0.47 se cambia il modello del gate;
-  - precedenza tra `userConfig` e `hindsight.config.json` di progetto.
+  - precedenza tra `/config` (`userConfig`) e il file di override della mod nel progetto.
 
 **Gate C — specifiche (ICH-193).**
 - Specifiche per area (fondamenta, knowledge page e failcheck, recall, retain, UI), con prompt, soglie e payload esatti come li vuole la clean room.
@@ -215,10 +219,11 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
   - pending dopo un riavvio;
   - più sessioni sullo stesso `$.store`;
   - memorie cambiate dopo la domanda.
-- **UI:** fascia del consenso (Sì / No / context), riga di stato, Inspector, Settings.
+- **UI:** pannello del consenso con il contenuto e Sì / No (fascia sotto le 144 colonne; il context lo decide la spec), riga di stato, Inspector, Settings.
 - **Configurazione:**
   - `userConfig` globale, con `sensitive` per le chiavi;
-  - `hindsight.config.json` di progetto, con le chiavi che un progetto non può cambiare (`PROJECT_BLOCKED_KEYS`).
+  - file di override della mod nel progetto, con le chiavi che un progetto non può cambiare (`PROJECT_BLOCKED_KEYS`);
+  - niente override dall'ambiente; la mod non legge il `hindsight.config.json` di Trinity.
 
 ### M2 — Foundation
 
@@ -232,11 +237,12 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
 ### M3 — Memory Engine
 
 - Stessa logica del legacy, meccanismi nuovi, in quest'ordine: knowledge page → failcheck → recall → retain.
+- Dopo il retain, uno alla volta, gli strumenti: comandi, tool MCP, export e import, diagnostica, benchmark (decisione del 2026-10-21). Milestone e issue le fissano le spec di ICH-193.
 - Ogni funzione nasce dietro un flag `off | shadow | live` in `userConfig`.
 
 ### M4 — Native Control UI
 
-- **Fascia del consenso** sopra il prompt, affiancata a blast-radius e replay con `next(e)`.
+- **Pannello del consenso** con il contenuto e Sì / No; sotto le 144 colonne la fascia sopra il prompt, affiancata a blast-radius e replay con `next(e)`.
 - **Riga di stato** con `$.ui.status`.
 - **Inspector** (ICH-165): Pane con un'alternativa sotto le 144 colonne.
 - **Settings** (ICH-172): `userConfig`.
@@ -403,7 +409,7 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
   - prestazioni misurate;
   - rollback provato.
 - **Dopo il passaggio:** si osservano errori, tempi, duplicati e memorie iniettate; la decisione finale è dell'utente.
-- **Restano fuori dalla mod** come eccezioni approvate: tunnel ed `ensure-up`, shim MCP, strumenti manuali.
+- **Restano fuori dalla mod** come eccezioni approvate: server Hindsight, backup notturno, restore, tunnel ed `ensure-up`. Lo shim MCP e gli strumenti manuali entrano nella mod dopo il retain (decisione del 2026-10-21).
 
 ## 13. Rischi e limiti noti
 
@@ -434,7 +440,7 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
 - **`Hindsight_semplificazione_plan.md`:** sospeso.
   - La sua Fase 1 confluisce in ICH-184.
   - D1 (tenere il recorder) e D2 (salvare i dataset, ICH-185) sono decise.
-  - Il resto riguarda strumenti fuori dalla mod e si riprende, se serve, dopo il passaggio.
+  - Il resto riguarda gli strumenti, che dal 2026-10-21 entrano nella mod dopo il retain: si riprende, se serve, al loro passaggio.
 - **Piano rev. 2:**
   - superato su bridge (M1–M3), regole di porting 1:1 e replay golden identico;
   - restano validi porte e adapter, flag `off | shadow | live`, tipi generati dall'OpenAPI, il principio «una issue = una sessione»;

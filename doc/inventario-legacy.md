@@ -21,6 +21,7 @@ Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `P
 | 5a | codice morto con `vulture`: 17 segnalazioni, nessuna confermata | fatta |
 | 5b | copertura (`coverage`) e test: 271 test, 1 fallito per un limite della copia, 1 saltato; copertura 70-100% sui file Python che vanno nella mod; REC, FC e MM non misurabili | fatta |
 | 6 | rapporto con i punti che richiedono una decisione dell'utente: 13 punti, sezione «Rapporto» qui sotto | fatta |
+| Gate A | matrice approvata con l'utente (ICH-190): 157 PRESERVE, 81 REDESIGN, 22 REPLACE, 27 REMOVE, nessuna EVOLVE; 18 righe ancora aperte; sezione «Matrice approvata» | fatta |
 
 ## Rapporto (parte 6): punti che richiedono una decisione dell'utente
 
@@ -51,7 +52,134 @@ sono decisioni: le approva l'utente (gate di uscita di M1); quelle che cambiano 
 - **13:** confermato `doc/inventario-legacy.md`.
 - **Rinviati:** 1 a ICH-186 (flag della baseline) e 4 a M1 (ADR sul meccanismo del gate).
 
-L'approvazione formale della matrice PRESERVE/REDESIGN/REPLACE/REMOVE/EVOLVE resta ICH-190.
+La matrice PRESERVE/REDESIGN/REPLACE/REMOVE/EVOLVE è approvata in ICH-190: sezione «Matrice approvata» qui sotto.
+
+## Matrice approvata (Gate A, ICH-190)
+
+L'utente l'ha approvata il 2026-10-21. L'utente ha deciso i comportamenti e le scelte, con domande una
+alla volta. L'agente ha applicato le decisioni alle righe con la regola qui sotto. Da questa data la
+colonna «Proposta» di ogni tabella contiene la decisione approvata, e «(?)» segna solo le righe ancora
+aperte (elenco in fondo). Le celle cambiate (120 righe, 183 celle) le ha scritte uno script da una
+mappa, con un controllo del nome e della classe di partenza per ogni riga.
+
+### Regola
+
+La mod tiene la logica del legacy e cambia i meccanismi (opzione B, riga per riga):
+
+- PRESERVE per la logica: finestre, gate, Jev, contraddizioni, selezione del recall, soglie, timeout, payload, testi;
+- REDESIGN o REPLACE per i meccanismi: processi staccati, outbox, file di pending e lock, consenso in chat, debug nel contesto, lettura della config;
+- REMOVE per ciò che serve solo ai meccanismi tolti o solo ai test.
+
+### Decisioni dell'utente nel QA
+
+- **Retain:** stessa logica di oggi (4 turni ogni 3 prompt, 1 turno in comune, 10.000 caratteri). La mod valuta a fine turno e tiene lo stato in `$.store`.
+- **Consenso:** sempre con i bottoni Sì / No, mai in chat, in tutti i casi: salvataggio, ritiro, memorie medium del recall. Senza interfaccia (`claude -p`, subagenti) la domanda salta e la mod non salva niente (spike ICH-191, domanda 6).
+- **Casi del consenso:** un config per tipo di memoria. I default rifanno il comportamento di oggi:
+
+  ```jsonc
+  {
+    "recall": { "high": "use", "medium": "ask" },       // high: use | ask; medium: ask | use | drop
+    "retain": { "sure": "save", "uncertain": "ask" },   // sure: save | ask; uncertain: ask | drop
+    "invalidate": { "contradicted": "ask" }             // ask | keep
+  }
+  ```
+
+  `ask` apre il pannello con Sì / No. «Incerto» vuol dire gate incerto oppure context mancante. Le memorie low cadono sempre; con almeno una high le medium cadono, come oggi. `keep` lascia valida la memoria vecchia, senza domanda. Mancano apposta due valori: salvare un incerto senza chiedere e ritirare senza chiedere.
+- **Interfaccia:** pannello laterale con il contenuto (memorie da usare, salvare o ritirare) e sotto i bottoni Sì / No. Sotto le 144 colonne la mod usa la fascia sopra il prompt, con l'inizio della memoria, Sì / No e «Apri il pannello». La fascia di us-01 D1 resta come ripiego.
+- **Durata della domanda:** la domanda del recall vale fino al prompt dopo. Le domande di salvataggio e ritiro restano aperte finché l'utente risponde, anche dopo altri prompt, in fila («1 di 3»). A fine sessione le domande senza risposta si scartano, senza TTL di 900 s. Avvisi: riga di stato «Hindsight: N domande aperte»; con `/exit` la mod ferma l'uscita e apre il pannello «Se esci, vengono scartate» (da provare); dopo Ctrl+C, terminale chiuso o crash, avviso alla sessione dopo.
+- **Debug:** stessi dati, nel pannello di debug e non nel contesto.
+- **Config della mod:** la mod non legge il `hindsight.config.json` di Trinity. Ha un config globale in `/config` più un file di override per progetto (nome nella spec), con lo stesso paletto di `PROJECT_BLOCKED_KEYS`. Niente override dall'ambiente (`HS_CFG_*` e nomi legacy). I default sono i valori effettivi di oggi: `DEFAULTS` più il file di Trinity, che cambia 20 chiavi su 60.
+- **Diagnostica:** `HS_RETAIN_FORCE` e `HS_OPENAI_URL` non passano nella mod.
+- **Strumenti:** entrano nella mod dopo il retain, uno alla volta e ognuno con il suo interruttore: i comandi `promote`, `reflect` e `dream`; mission, mental model e knowledge pages; export e import; la diagnostica di `hindsight-check.sh`; i tool MCP al posto dello shim (`mcp__hindsight-mod__<nome>`); i benchmark, come script sul core della mod. Restano fuori il server Hindsight, il backup notturno, il restore e il tunnel SSH. Fino al loro passaggio gli strumenti di oggi restano in Trinity. All'ADR del modello del gate serve subito un benchmark: si usa quello Python di oggi. Cambiano «G1 ridotto» e «Infrastruttura fuori» (`PLAYBOOK.md` §1).
+- **Nome della mod:** `hindsight-mod`, come il progetto. Le istruzioni con i nomi nuovi dei tool cambiano al passaggio dei tool, in Trinity: `core-behavior.md`, `skills/hindsight/SKILL.md`, `README.md`, `commands/promote.md`.
+
+### Righe decise dai 13 punti del rapporto
+
+- **Punto 2:** RCD (26 funzioni), `lib/hindsight_recorder.py`, `test_hindsight_recorder.py` e `HINDSIGHT_RECORD` diventano PRESERVE fuori dalla mod. Decadono le 5 REPLACE (?) e la REMOVE (?) di RCD.
+- **Punto 3:** `api_json` e `ask_jev` restano PRESERVE come ripiego.
+- **Punto 5:** i benchmark tengono i moduli Python finché serve; `test_hindsight_retain_gate_bench.py` si toglie con loro.
+- **Punto 6:** `inject-core-behavior.sh` e `test_inject_core_behavior.py` restano fuori com'è.
+- **Punto 7:** `api_url` e le 8 variabili dei test diventano REMOVE nella mod.
+- **Punto 8:** il ramo `mode != "deferred"` di `ask_invalidation` non passa.
+- **Punto 9:** `retain_max_files` e `retain_max_cmds` restano PRESERVE.
+
+### Correzioni alle proposte della parte 2b
+
+- **`read_with_deadline`:** il sostituto proposto, «timeout nativo di `fetch`», non esiste: `$.http.fetch` non ha timeout né `signal` (30 s fissi, `PLAYBOOK.md` §13).
+- **`CLAUDE_PROJECT_DIR`:** il sostituto proposto, «cwd dell'evento», perdeva la config di progetto dopo un `cd`. Oggi la config di progetto usa solo `CLAUDE_PROJECT_DIR` (C:285-290), mentre il bank usa prima il `cwd` dell'evento (C:501).
+- **Consenso in chat:** 11 funzioni di F, G, W e RL erano PRESERVE, ma servono solo al canale in chat che us-01 toglie (obiettivo 4).
+
+### Conteggi
+
+Classe = prima parola della colonna «Proposta».
+
+| Gruppo | Righe | PRESERVE | REDESIGN | REPLACE | REMOVE |
+|---|---|---|---|---|---|
+| Hook di HJ | 5 | 2 | 3 | 0 | 0 |
+| File di `hooks/hindsight/` | 35 | 14 | 20 | 1 | 0 |
+| Test | 9 | 3 | 0 | 0 | 6 |
+| Documentazione | 1 | 0 | 0 | 0 | 1 |
+| Funzioni | 158 | 82 | 54 | 15 | 7 |
+| Chiavi di config | 60 | 53 | 2 | 2 | 3 |
+| Variabili d'ambiente | 19 | 3 | 2 | 4 | 10 |
+| **Totale** | **287** | **157** | **81** | **22** | **27** |
+
+Nessuna riga EVOLVE. Le righe del rapporto (13) non contano: sono i punti già decisi.
+
+### REPLACE e REMOVE
+
+Per ogni riga: motivo, comportamento tolto, sostituto e test coinvolti (Gate A). Le righe con gli stessi quattro campi stanno insieme. I test sono quelli del legacy al tag che fissano il comportamento tolto; nella mod i comportamenti passano nelle spec.
+
+| Righe | Decisione | Motivo | Comportamento tolto | Sostituto | Test coinvolti |
+|---|---|---|---|---|---|
+| W `parse_hook`; `HOOK_INPUT` | REPLACE | la mod riceve l'evento come oggetto, senza stdin né processi figli | stdin copiato in `HOOK_INPUT` (REC:17, FC:27) e passato al figlio `--deferred`; un JSON non valido diventa `{}` (W:136-140) | evento dell'handler della mod (`classic.UserPromptSubmit`, `prompt.submit`, `turn.complete`) | `test_hindsight_retain_gate.py`: `WorkerGateTests` (`setUp`, `test_evaluate_deferred_evaluates_hook_input`, `test_evaluate_deferred_swallows_exceptions`, `test_main_deferred_writes_outbox_only_with_output`); `test_hindsight_recorder.py`: `RecorderTests` (`setUp` e 3 test); `test_hindsight_recall_hook.py`: `test_recorder_keeps_output_and_records_recall_and_worker`; `test_hindsight_check_migrated.py`: `RetainWiringTests.test_worker_integrates_gate_and_deferred_evaluation` |
+| F `read_with_deadline` | REPLACE | la mod usa `$.http.fetch`, che non ha timeout né `signal` | lettura a blocchi con scadenza totale e timeout del socket per blocco (F:100-114) | `Promise.race` tra `$.http.fetch` e `$.clock.sleep`; la richiesta non si annulla e può restare aperta fino a 30 s | `test_hindsight_recall_filter.py`: `DeadlineTests.test_read_deadline_stops_slow_stream`; `test_hindsight_recorder.py`: `test_read_with_deadline_still_enforced`; `test_hindsight_retain_gate.py`: `JevResponse` (risposta finta di Jev) |
+| MB `_work` (con `fan_out_recall`, REDESIGN) | REPLACE | nella mod non ci sono thread | un thread daemon per bank con `join(timeout + 1)` in fila (MB:60-70) | `Promise.allSettled` sulle richieste per bank, ognuna in gara con la scadenza; restano l'ordine dei bank, il taglio `per_bank` e il bank in ritardo vuoto | nessuno diretto; tramite `multi_recall`: `test_hindsight_check_migrated.py`: `MultiBankLibTests` (3 test), `RecallHookWiringTests.test_recall_hook_integrates_multibank_fanout` |
+| `recall_debug_in_context`; `retain_debug_in_context`; W `gate_debug_output` | REPLACE | il debug nel contesto sporca il contesto del modello (decisione dell'utente) | con la chiave a true: intestazione «## Hindsight recall debug» e stesso blocco in `systemMessage` (REC:204-238); blocco «retain debug» in `systemMessage` e `additionalContext` (W:760-806) | pannello di debug della mod (Inspector, ICH-165), con gli stessi dati; `gate_debug_context` e i testi di `emit_context` restano come contenuto | `test_hindsight_retain_gate.py`: `GateConfigTests.test_defaults_and_override_validation`, `WorkerGateTests` (`test_retain_debug_emits_summary`, `test_jev_rejected_saves_nothing`, `test_jev_error_debug_block_shows_latency`, `test_gate_error_debug_still_emits_notice`); `test_hindsight_check_migrated.py`: `PostRecallFilterTests.test_filter_config_complete_with_threshold`, `RetainGateConfigTests.test_runtime_gate_config_valid` |
+| C `_plugin_config_path` | REPLACE | la mod non legge il `hindsight.config.json` di Trinity (decisione dell'utente) | config del plugin letta da `<plugin_root>/hindsight.config.json` (C:275-280) | config della mod in `/config` (`userConfig`), con default = valori effettivi di oggi | nessuno diretto; la lettura dei file la provano i test di `load_config` in `test_hindsight_check_migrated.py` (`CentralConfigTests`, `RecallTypesConfigTests`, `MultiBankConfigTests`) |
+| F `_normalize_prompt`, `_consent_decision`, `consent_decision`; G `retain_consent_decision`, `invalidate_consent_decision` | REPLACE | il consenso passa sempre dai bottoni, mai dalla chat (decisione dell'utente; us-01 D1, obiettivo 4) | lettura della risposta scritta nel prompt successivo («sì», «ok», «va bene», «procedi», «salvala» e simili; «no») per recall, salvataggio e ritiro (F:255-297, G:673-683, G:856-865) | bottoni Sì / No del pannello, o della fascia sotto le 144 colonne | `test_hindsight_recall_filter.py`: `ConsentTests` (3 test); `test_hindsight_retain_gate.py`: `ConsentTests.test_consent_vocabulary`, `ConsentTests.test_context_reply_grammar` |
+| G `retain_consent_context` (?) | REPLACE | come sopra | risposta `context: <testo>` nel prompt, anche dopo «sì,» (G:655-664, G:686-692) | campo del pannello o context del gate: chi propone il context lo decide la spec (us-01, punto aperto) | `test_hindsight_retain_gate.py`: `ConsentTests.test_context_reply_grammar` |
+| LCK `acquire` e `unlock`, POSIX e Windows (?) | REPLACE | la mod non usa `fcntl` né `msvcrt`; `$.fs` non è atomico e `$.store` non ha compare-and-set (spike ICH-191) | lock del sistema operativo su file (LCK:32-50) | meccanismo di lock dell'ADR su stato e `$.store` (ICH-192); `file_lock` resta REDESIGN con il contratto best-effort | `test_hindsight_recall_filter.py`: `PendingTests.test_lock_timeout_fails_closed` (tramite `file_lock`) |
+| `CLAUDE_PROJECT_DIR` | REPLACE | la mod non gira come processo di hook, quindi non riceve la variabile | lettura della variabile per la config di progetto (C:285-290) e come ripiego del `cwd` del bank (C:501) | radice del progetto dalla piattaforma (`cwd` di `session.start`, da controllare); il bank resta sul `cwd` dell'evento | `test_hindsight_check_migrated.py`: `CentralConfigTests.test_project_config_trust_boundary`; `test_hindsight_mm_inject.py`: `MmInjectTests.setUp` |
+| `XDG_CACHE_HOME` | REPLACE | la mod tiene stato e cache in `$.store` | cartella base `$XDG_CACHE_HOME/trinity`, ripiego `~/.cache/trinity`, creata con permessi 0700 (C:35-56) | `$.store` della mod (`~/.claude/plugins/store/`); i permessi del file dello store sono da controllare; `hs-python.sh` continua a leggere la variabile in Trinity | quasi tutti i test end-to-end la puntano a una cartella temporanea: `test_hindsight_recall_hook.py` (`HookE2ETests.run_hook`), `test_hindsight_retain_gate.py` (`setUpModule`), `test_hindsight_mm_inject.py` (`setUp`), `test_hindsight_recorder.py`, `test_hindsight_check_migrated.py` (`setUpModule`) |
+| `OPENAI_API_KEY` (?) | REPLACE | se l'ADR di ICH-192 sceglie `$.model.complete`, gate e filtro non usano più la chiave | Bearer `OPENAI_API_KEY` verso `api.openai.com` (F:125-147) | `$.model.complete` con le credenziali della sessione; se resta il ripiego, la chiave da `userConfig` sensitive | i test usano un valore finto (`test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`) |
+| `mcp/hindsight-mcp-shim.sh` | REPLACE | i tool MCP li fornisce la mod (decisione dell'utente) | registrazione MCP a scope user con `mcp-remote` verso `127.0.0.1:8888/mcp/<bank>/`, con il bank del progetto e un'attesa del server fino a 20 s (shim:58-92) | tool registrati dalla mod (`$.tool.register`), con nome `mcp__hindsight-mod__<nome>`; le istruzioni in Trinity cambiano allo stesso passaggio | nessuno |
+| `test_hindsight_retain_gate.py`, `test_hindsight_recall_hook.py`, `test_hindsight_recall_filter.py`, `test_hindsight_mm_inject.py` | REMOVE | provano il percorso hook, che si toglie al passaggio di ogni funzione; i comportamenti che fissano passano nelle spec (clean room) | nessun comportamento di produzione | test della mod (`bun test` sul core, `claude plugin test` sugli handler), scritti dalle spec | i file stessi: 153, 20, 16 e 5 test |
+| `test_hindsight_check_migrated.py` (31 test su 34) | REMOVE | come sopra, classe per classe | nessun comportamento di produzione | test della mod | 23 test delle funzioni degli hook, al loro passaggio; gli 8 test di C, quando passano gli strumenti; restano i 3 `EnsureUpTests` |
+| `test_hindsight_retain_gate_bench.py` | REMOVE | prova il benchmark Python, che passa nella mod dopo il retain (punto 5) | nessun comportamento di produzione | test del benchmark della mod | il file stesso: 20 test |
+| `README.md` di `hooks/hindsight/` | REMOVE | descrive gli hook che si tolgono | nessuno | documentazione della mod | nessuno |
+| REC `gate_output` (`_NoRetain`) | REMOVE | esiste solo perché REC carica il worker per path; nella mod recall e retain sono handler separati | oggetto a campi vuoti quando il worker non si carica (REC:106-120) | nessuno: la regola «il recall risponde anche senza retain» va nella spec del recall | nessun test diretto |
+| W `_question_was_asked`; G `retain_context_from_transcript`; RL `_iter_transcript_tail`, `_record_text`, `last_assistant_text` | REMOVE | servono solo al canale in chat, che la mod non usa (us-01, obiettivo 4) | controllo che Claude abbia fatto la domanda nella risposta (W:1555-1564); lettura della `<PROPOSTA>` di context dal transcript (G:698-708, RL:32-76) | la domanda la mostra la mod nel pannello; il context lo propongono il gate o il pannello (spec); `strip_memory_block` resta PRESERVE e va applicata a ogni testo che può finire nel context | `test_hindsight_retain_gate.py`: `ConsentTests.test_positive_takes_proposal_from_transcript`, `ConsentTests.test_proposal_skips_placeholder_and_tool_only_records`; `test_positive_falls_back_to_repo_branch` prova `fallback_context`, che resta |
+| C `_cast` | REMOVE | la mod non legge override dall'ambiente (decisione dell'utente); nessuno li imposta in produzione | override di ogni chiave con `HS_CFG_<CHIAVE>` e nomi legacy, con conversione e validazione (C:245-272, C:595-617) | `/config` e file di progetto della mod; mock nei test | `test_hindsight_recall_filter.py`: `ConfigTests.test_env_float_override_casts_or_falls_back`; `test_hindsight_check_migrated.py`: `CentralConfigTests.test_load_config_base_values_and_env_overrides`, `RecallTypesConfigTests.test_recall_types_default_and_env_override`; `test_hindsight_retain_gate.py`: `GateConfigTests` (2 test), `WindowContentTests.test_invalid_window_max_chars_falls_back_to_default`; `test_hindsight_mm_inject.py`; `test_hindsight_recall_hook.py` |
+| `recall_pending_ttl` | REMOVE | la domanda del recall vale fino al prompt dopo, senza scadenza (decisione dell'utente) | scadenza dei medium in attesa dopo 900 s (REC:75, 248, 258) | regola «fino al prompt dopo»; INTENTIONAL CHANGE, ADR di ICH-192 | `test_hindsight_recall_filter.py`: `ConfigTests.test_non_object_and_invalid_numeric_overrides_are_ignored`; `test_hindsight_check_migrated.py`: `PostRecallFilterTests.test_filter_config_complete_with_threshold` |
+| `recall_pending_dir` | REMOVE | la mod tiene i pending in `$.store`, senza cartella | cartella dei pending configurabile, bloccata per i progetti (C:146, C:307) | chiavi in `$.store` | `test_hindsight_check_migrated.py`: `CentralConfigTests.test_project_config_trust_boundary`, `PostRecallFilterTests.test_filter_config_complete_with_threshold` |
+| `api_url` | REMOVE | nessuna fonte la imposta in produzione; la mod non porta il ramo di compatibilità (punto 7) | URL esplicito del bank, che vince sul blocco `bank` (C:558, 568, 577; MM:43); resta in C finché lo usano gli strumenti | blocco `bank` della mod | `test_hindsight_check_migrated.py`: `CentralConfigTests` (2 test), `MultiBankConfigTests` (2 test); `test_hindsight_mm_inject.py`; `test_hindsight_recall_hook.py`: `save_retain_pending`, `test_retain_pending_post_failure_notifies_and_keeps_pending` |
+| `HINDSIGHT_API_URL`, `HS_RETAIN_EVERY_N`, `HS_CONFIG_FILE`, `HS_INVALIDATE_PENDING_DIR`, `HS_RETAIN_PENDING_DIR`, `HS_RETAIN_OUTBOX_DIR`, `HS_RETAIN_STATE_DIR` | REMOVE | le impostano solo i test (punto 7) | override di URL, ritmo del retain, file di config e cartelle di stato (C:237-238, C:586; G:669-670, G:838-839; W:245-246, W:260-262) | config della mod e `$.store`, con i mock nei test | `test_hindsight_retain_gate.py`: `WorkerGateTests.setUp`, `ConsentTests.setUp`; `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`; `test_hindsight_recorder.py`; `test_hindsight_check_migrated.py`: `ThrottlingTests`, `MultiBankConfigTests`, `RecallTypesConfigTests`; `test_inject_core_behavior.py` (lo script resta fuori e continua a leggere `HS_CONFIG_FILE`) |
+| `API_URL` | REMOVE | la impostano solo i test; con un nome così generico, una `API_URL` nella shell dirotterebbe le scritture (punto 7) | bank di scrittura dall'ambiente, che vince su `retain_bank_url` (W:1161) | `bank.retain_bank` della mod | `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`, `test_slow_gate_does_not_stall_prompt_and_is_picked_up_next_prompt`; `test_hindsight_retain_gate.py`: `WorkerGateTests.setUp` |
+| `HS_RETAIN_FORCE` | REMOVE | la impostano solo i test e `hindsight-check.sh`; la diagnostica entra nella mod (decisione dell'utente) | valutazione a ogni prompt senza far avanzare il contatore (W:391-397, W:1020) | un'opzione del comando di diagnostica della mod che valuta subito, senza cambiare `retain_every_n_turns`; `retain_every_n_turns: 1` non basta, perché accorcia anche la finestra a 2 turni (W:1007-1009) | `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`; `test_hindsight_retain_gate.py`: `WorkerGateTests.setUp`, `test_force_env_bypasses_throttling_without_advancing_counter`; `test_hindsight_check_migrated.py`: `ThrottlingTests.test_should_retain_now_sequence_force_and_no_session` |
+| `HS_OPENAI_URL` | REMOVE | la impostano solo i test e `hindsight-check.sh` (decisione dell'utente) | URL di OpenAI sovrascrivibile (F:23), passato anche al figlio `--deferred` | mock di `http.fetch` nel kit di test della mod | `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`, `test_slow_gate_does_not_stall_prompt_and_is_picked_up_next_prompt` |
+
+### INTENTIONAL CHANGE
+
+Le decisioni sulla durata della domanda cambiano la logica del consenso: serve l'ADR di ICH-192 («consenso e stato in `$.store`»). Righe con stato INTENTIONAL CHANGE: W `_consent_output`, `_invalidate_output`, `defer_invalidation` e `ask_deferred_invalidation`, G `handle_retain_consent` e `handle_invalidate_consent`, la chiave `recall_pending_ttl`.
+
+- **Oggi:** un prompt diverso da sì/no scarta la domanda, con un avviso (W:1607-1623); la domanda scade dopo 900 s (`RETAIN_PENDING_TTL`, G:649 e G:746). Il ritiro usa lo stesso TTL (G:881); anche i ritiri rinviati scadono: `defer_invalidation` salva `deferred_at` (W:889-917) e `ask_deferred_invalidation` scarta quelli più vecchi del TTL (W:933).
+- **Con la mod:** la domanda di salvataggio e di ritiro resta aperta finché l'utente risponde; a fine sessione si scarta, con gli avvisi; la domanda del recall vale fino al prompt dopo, senza scadenza.
+- **Anche nell'ADR:** i valori non di default del config del consenso, perché cambiano la logica quando l'utente li sceglie.
+- **Test che fissano il comportamento di oggi:** `test_hindsight_retain_gate.py`: `ConsentTests.test_negative_and_new_prompt_discard`, `ConsentTests.test_discard_returns_preview`, `WorkerGateTests.test_retain_at_prompt_new_prompt_sets_notice`, `InvalidationTests.test_deferred_invalidation_expires_after_ttl`.
+
+### Incertezze rimaste
+
+Le righe con «(?)» sono 18. Lo script della matrice le trova con la ricerca di «(?)».
+
+- **ADR di ICH-192, redazione dei segreti:** oggi si redigono solo gli esiti dei Bash (`lib/hindsight_secrets.py`, W:575-613), non il dialogo (S:23-24). Riga aperta: `lib/hindsight_secrets.py`.
+- **ADR di ICH-192, modello del gate:** `OPENAI_API_KEY`, `TYPESAFE_API_KEY` e il fornitore di Jev; i valori di `recall_result_filter_model` e `retain_gate_model`. `api_json` e `ask_jev` restano come ripiego.
+- **ADR di ICH-192, outbox:** le 9 funzioni del blocco outbox di W (`retain_outbox_dir`, `_remove_quiet`, `outbox_path`, `_write_outbox`, `_read_outbox`, `_strip_marker`, `_spawn_deferred`, `PromptRetain.gate_output`, `run_deferred`).
+- **ADR di ICH-192, stato e `$.store`:** il meccanismo di lock (`acquire` e `unlock`, POSIX e Windows) e la concorrenza tra sessioni.
+- **Spec del retain:** la fonte del transcript per `load_transcript` (`transcript_path` con `$.fs.read`, al massimo 4 MiB, oppure `$.session.messages()`).
+- **Spec del consenso (us-01):** chi propone il context quando manca (`retain_consent_context`).
+- **Da provare nello spike o in M2:** se la mod può fermare `/exit`; se `prompt.submit` può aspettare il clic, per il consenso del recall; l'apertura del pannello su richiesta sotto le 144 colonne; la convivenza della fascia con blast-radius e replay (ICH-191, domanda 3); il prefisso dei comandi della mod; il `cwd` di `session.start` uguale a `CLAUDE_PROJECT_DIR`; i permessi del file di `$.store`.
+- **Sul PC:** la registrazione dello shim MCP (`mcp/hindsight-mcp-shim.sh`, stato UNVERIFIED sul PC).
 
 ## Regole delle colonne
 
@@ -60,7 +188,7 @@ L'approvazione formale della matrice PRESERVE/REDESIGN/REPLACE/REMOVE/EVOLVE res
   la cella lo dice.
 - **Ricerca dei chiamanti:** `git grep` al tag sul nome del file e del modulo Python, più
   `commands/`, `skills/`, i JSON del plugin e `~/.config/systemd/user/` sulla VPS.
-- **Destino e proposta sono proposte:** li approva l'utente (gate di uscita di M1).
+- **Destino e proposta:** dal 2026-10-21 sono le decisioni approvate (sezione «Matrice approvata»); «(?)» segna le righe ancora aperte.
 - **Proposta:**
   - PRESERVE: stessa logica; il file resta com'è, fuori dalla mod, oppure la logica passa nella mod senza cambiare;
   - REDESIGN: stessa logica, meccanismo nuovo nella mod (opzione B: tempi, stato, processi, interfaccia del consenso);
@@ -110,7 +238,7 @@ HJ non ha hook Hindsight su Stop, SessionEnd, PreToolUse o PostToolUse (VERIFIED
 | `hindsight-retain-worker.py` | 1856 | REC, che lo carica per path come modulo (`importlib`) e chiama `retain_at_prompt`; W poi rilancia sé stesso come processo staccato `--deferred <session_id>` | nella mod | REDESIGN | REC:124-131; `_spawn_deferred` in W:1388; caricato per path anche da `benchmark/hindsight_retain_gate_bench.py:88` (benchmark, non conta) | VERIFIED |
 | `hindsight-failcheck.sh` | 356 | HJ (UserPromptSubmit) | nella mod | REDESIGN | HJ:56 | VERIFIED |
 | `hindsight-mm-inject.sh` | 153 | HJ (SessionStart `startup`); `tools/hindsight-check.sh` (manuale) | nella mod | REDESIGN | HJ:25; `tools/hindsight-check.sh:371` | VERIFIED |
-| `hindsight-ensure-up.sh` | 65 | HJ (SessionStart) | resta fuori | PRESERVE | HJ:7 | VERIFIED |
+| `hindsight-ensure-up.sh` | 65 | HJ (SessionStart) | resta fuori: tunnel SSH (decisione del 2026-10-21) | PRESERVE | HJ:7 | VERIFIED |
 
 ### `lib/`
 
@@ -123,25 +251,25 @@ HJ non ha hook Hindsight su Stop, SessionEnd, PreToolUse o PostToolUse (VERIFIED
 | `lib/hindsight_recall_filter.py` | 452 | REC, W, G; benchmark del filtro | nella mod | PRESERVE per prompt e schema del classificatore; REDESIGN per pending e consenso | REC:47; W:63; G:51,63; `benchmark/hindsight_recall_result_filter_bench.py:28` | VERIFIED |
 | `lib/hindsight_recall_lib.py` | 122 | REC, W, G | nella mod | PRESERVE | REC:55; W:64; G:59,71 | VERIFIED |
 | `lib/hindsight_retain_gate.py` | 916 | W; benchmark del gate e di Jev | nella mod | PRESERVE per prompt, schema, Jev e soglie; REDESIGN per pending e consenso | W:65; `benchmark/hindsight_retain_gate_bench.py:73`; `benchmark/retain_gate_jev_bench.py:50` | VERIFIED |
-| `lib/hindsight_secrets.py` | 59 | W, RCD; benchmark del gate | nella mod | PRESERVE | W:75; RCD:39,42; `benchmark/hindsight_retain_gate_bench.py:74` | VERIFIED |
-| `lib/hindsight_recorder.py` | 454 | REC, FC, MM, solo con `HINDSIGHT_RECORD=1` | da decidere: D1 tiene il recorder, ma non dice se nella mod o fuori | REDESIGN (proposta) | REC:35-36; FC:47-48; MM:28-29 | VERIFIED (chiamanti); destino UNVERIFIED |
-| `lib/hs-python.sh` | 107 | REC, FC, MM; fuori dagli hook: shim MCP, `ops/` (mental-models, reflect, set-mission), `tools/hindsight-check.sh`, `hooks/dream/dream-report-lint.sh`, `scripts/bin/run-python.sh` | resta fuori: la mod non usa Python, ma gli strumenti fuori dalla mod sì | PRESERVE | REC:20; FC:30; MM:20; `mcp/hindsight-mcp-shim.sh:61`; `ops/hindsight-mental-models.sh:19`; `ops/hindsight-reflect.sh:13`; `ops/hindsight-set-mission.sh:23`; `tools/hindsight-check.sh:236`; `hooks/dream/dream-report-lint.sh:12`; `scripts/bin/run-python.sh:14` | VERIFIED |
+| `lib/hindsight_secrets.py` | 59 | W, RCD; benchmark del gate | nella mod | PRESERVE (?): pattern di oggi, solo sugli esiti dei Bash; l'estensione della redazione la decide l'ADR di ICH-192 (cambiamento voluto, `PLAYBOOK.md` §6) | W:75; RCD:39,42; `benchmark/hindsight_retain_gate_bench.py:74` | VERIFIED |
+| `lib/hindsight_recorder.py` | 454 | REC, FC, MM, solo con `HINDSIGHT_RECORD=1` | resta fuori, in Python, finché gira il legacy (punto 2); la mod avrà una sua registrazione | PRESERVE | REC:35-36; FC:47-48; MM:28-29 | VERIFIED |
+| `lib/hs-python.sh` | 107 | REC, FC, MM; fuori dagli hook: shim MCP, `ops/` (mental-models, reflect, set-mission), `tools/hindsight-check.sh`, `hooks/dream/dream-report-lint.sh`, `scripts/bin/run-python.sh` | resta in Trinity: lo usano anche script fuori da Hindsight (`hooks/dream/dream-report-lint.sh`, `scripts/bin/run-python.sh`) | PRESERVE | REC:20; FC:30; MM:20; `mcp/hindsight-mcp-shim.sh:61`; `ops/hindsight-mental-models.sh:19`; `ops/hindsight-reflect.sh:13`; `ops/hindsight-set-mission.sh:23`; `tools/hindsight-check.sh:236`; `hooks/dream/dream-report-lint.sh:12`; `scripts/bin/run-python.sh:14` | VERIFIED |
 
 ### `mcp/`, `ops/`, `tools/`
 
 | Elemento | Righe | Chiamanti reali | Destino | Proposta | Prova | Stato |
 |---|---|---|---|---|---|---|
-| `mcp/hindsight-mcp-shim.sh` | 92 | registrazione MCP a scope user in `~/.claude.json`, fuori da Trinity (sulla VPS: 1 occorrenza) | resta fuori (decisione nella issue) | PRESERVE | doc in `skills/hindsight/SKILL.md:336` (non conta) | VERIFIED sulla VPS; sul PC UNVERIFIED |
-| `ops/hindsight-promote.py` | 367 | comando `/trinity:promote` | resta fuori (G1) | PRESERVE | `commands/promote.md:18` | VERIFIED |
-| `ops/hindsight-reflect.sh` | 49 | comando `/trinity:reflect` | resta fuori (G1) | PRESERVE | `commands/reflect.md:48` | VERIFIED |
-| `ops/hindsight-mental-models.sh` | 192 | comando `/trinity:dream`; `tools/hindsight-check.sh` (manuale) | resta fuori (G1) | PRESERVE | `commands/dream.md:268`; `tools/hindsight-check.sh:327,334` | VERIFIED |
-| `ops/hindsight-set-mission.sh` | 61 | nessun chiamante automatico; `tools/hindsight-check.sh` lo suggerisce in un messaggio | resta fuori (G1) | PRESERVE | `tools/hindsight-check.sh:264` | VERIFIED |
-| `tools/hindsight-check.sh` | 495 | nessun chiamante automatico: diagnostica manuale | resta fuori; controlla anche il percorso hook, quindi dopo il passaggio va adattato o tolto | PRESERVE fino al passaggio, poi da decidere | doc in `skills/hindsight/README.md:179` (non conta) | VERIFIED |
-| `tools/hindsight_export.py` | 261 | nessun chiamante automatico: procedura manuale di cambio modello | resta fuori | PRESERVE | commento in MISE:118 (non conta) | VERIFIED |
-| `tools/hindsight_import.py` | 177 | nessun chiamante automatico: procedura manuale di cambio modello | resta fuori | PRESERVE | commento in MISE:119 (non conta) | VERIFIED |
-| `tools/hs-db-dump.sh` | 65 | task mise `db-dump`, lanciato da `hindsight-backup.service` (timer `hindsight-backup.timer`) sulla VPS | resta fuori | PRESERVE | MISE:281-284; `~/.config/systemd/user/hindsight-backup.service` (`mise … run db-dump`) | VERIFIED |
-| `tools/hs-db-restore.sh` | 284 | task mise `db-restore`, manuale | resta fuori | PRESERVE | MISE:286-289 | VERIFIED |
-| `tools/hs-db-lib.sh` | 97 | `tools/hs-db-dump.sh`, `tools/hs-db-restore.sh` | resta fuori | PRESERVE | `tools/hs-db-dump.sh:14`; `tools/hs-db-restore.sh:21` | VERIFIED |
+| `mcp/hindsight-mcp-shim.sh` | 92 | registrazione MCP a scope user in `~/.claude.json`, fuori da Trinity (sulla VPS: 1 occorrenza) | nella mod dopo il retain: tool `mcp__hindsight-mod__*` (decisione del 2026-10-21); fino ad allora resta | REPLACE: tool registrati dalla mod | doc in `skills/hindsight/SKILL.md:336` (non conta) | VERIFIED sulla VPS; sul PC UNVERIFIED |
+| `ops/hindsight-promote.py` | 367 | comando `/trinity:promote` | nella mod dopo il retain, come comando (decisione del 2026-10-21); fino ad allora resta | REDESIGN | `commands/promote.md:18` | VERIFIED |
+| `ops/hindsight-reflect.sh` | 49 | comando `/trinity:reflect` | nella mod dopo il retain, come comando (decisione del 2026-10-21); fino ad allora resta | REDESIGN | `commands/reflect.md:48` | VERIFIED |
+| `ops/hindsight-mental-models.sh` | 192 | comando `/trinity:dream`; `tools/hindsight-check.sh` (manuale) | nella mod dopo il retain, come comando (decisione del 2026-10-21); fino ad allora resta | REDESIGN | `commands/dream.md:268`; `tools/hindsight-check.sh:327,334` | VERIFIED |
+| `ops/hindsight-set-mission.sh` | 61 | nessun chiamante automatico; `tools/hindsight-check.sh` lo suggerisce in un messaggio | nella mod dopo il retain, come comando (decisione del 2026-10-21); fino ad allora resta | REDESIGN | `tools/hindsight-check.sh:264` | VERIFIED |
+| `tools/hindsight-check.sh` | 495 | nessun chiamante automatico: diagnostica manuale | nella mod dopo il retain, come comando di diagnostica (decisione del 2026-10-21); fino ad allora resta | REDESIGN | doc in `skills/hindsight/README.md:179` (non conta) | VERIFIED |
+| `tools/hindsight_export.py` | 261 | nessun chiamante automatico: procedura manuale di cambio modello | nella mod dopo il retain, come comando (decisione del 2026-10-21); fino ad allora resta | REDESIGN | commento in MISE:118 (non conta) | VERIFIED |
+| `tools/hindsight_import.py` | 177 | nessun chiamante automatico: procedura manuale di cambio modello | nella mod dopo il retain, come comando (decisione del 2026-10-21); fino ad allora resta | REDESIGN | commento in MISE:119 (non conta) | VERIFIED |
+| `tools/hs-db-dump.sh` | 65 | task mise `db-dump`, lanciato da `hindsight-backup.service` (timer `hindsight-backup.timer`) sulla VPS | resta fuori: gira sulla VPS anche senza sessioni (decisione del 2026-10-21) | PRESERVE | MISE:281-284; `~/.config/systemd/user/hindsight-backup.service` (`mise … run db-dump`) | VERIFIED |
+| `tools/hs-db-restore.sh` | 284 | task mise `db-restore`, manuale | resta fuori: ferma il server (decisione del 2026-10-21) | PRESERVE | MISE:286-289 | VERIFIED |
+| `tools/hs-db-lib.sh` | 97 | `tools/hs-db-dump.sh`, `tools/hs-db-restore.sh` | resta fuori, con dump e restore | PRESERVE | `tools/hs-db-dump.sh:14`; `tools/hs-db-restore.sh:21` | VERIFIED |
 
 ### `benchmark/`
 
@@ -151,15 +279,15 @@ funzionare (punto per il rapporto della parte 6).
 
 | Elemento | Righe | Chiamanti reali | Destino | Proposta | Prova | Stato |
 |---|---|---|---|---|---|---|
-| `benchmark/hindsight_embed_bench.py` | 281 | task mise `embed-bench`, manuale | resta fuori | PRESERVE | MISE:310-313 | VERIFIED |
-| `benchmark/hindsight_recall_quality_bench.py` | 215 | nessuno: run manuale | resta fuori | PRESERVE | — | VERIFIED |
-| `benchmark/hindsight_recall_result_filter_bench.py` | 353 | nessuno: run manuale; importa F | resta fuori; da decidere al passaggio | PRESERVE | `benchmark/hindsight_recall_result_filter_bench.py:28` | VERIFIED |
-| `benchmark/hindsight_retain_gate_bench.py` | 524 | nessuno: run manuale; importa G e W | resta fuori; da decidere al passaggio | PRESERVE | `benchmark/hindsight_retain_gate_bench.py:73,88` | VERIFIED |
-| `benchmark/retain_gate_jev_bench.py` | 472 | nessuno: run manuale; importa G | resta fuori; da decidere al passaggio | PRESERVE | `benchmark/retain_gate_jev_bench.py:50` | VERIFIED |
-| `benchmark/retain_gate_jev_dataset.py` | 172 | nessuno: run manuale; importa `hindsight_retain_gate_bench` | resta fuori; da decidere al passaggio | PRESERVE | `benchmark/retain_gate_jev_dataset.py:29` | VERIFIED |
-| `benchmark/gold_questions.json` | 137 | letto da `hindsight_recall_quality_bench.py` | resta fuori; candidato per i dataset di ICH-185 | PRESERVE | `benchmark/hindsight_recall_quality_bench.py:20,146` | VERIFIED |
-| `benchmark/bench_corpus_rerank.json` | 368 | letto da `hindsight_embed_bench.py` (corpus di default) | resta fuori | PRESERVE | `benchmark/hindsight_embed_bench.py:18,37` | VERIFIED |
-| `benchmark/bench_corpus_embed_hard.json` | 490 | letto da `hindsight_embed_bench.py` con `EMBED_BENCH_CORPUS` | resta fuori | PRESERVE | `benchmark/hindsight_embed_bench.py:35` | VERIFIED |
+| `benchmark/hindsight_embed_bench.py` | 281 | task mise `embed-bench`, manuale | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta | REDESIGN | MISE:310-313 | VERIFIED |
+| `benchmark/hindsight_recall_quality_bench.py` | 215 | nessuno: run manuale | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta | REDESIGN | — | VERIFIED |
+| `benchmark/hindsight_recall_result_filter_bench.py` | 353 | nessuno: run manuale; importa F | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/hindsight_recall_result_filter_bench.py:28` | VERIFIED |
+| `benchmark/hindsight_retain_gate_bench.py` | 524 | nessuno: run manuale; importa G e W | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5); serve subito all'ADR del modello del gate | REDESIGN | `benchmark/hindsight_retain_gate_bench.py:73,88` | VERIFIED |
+| `benchmark/retain_gate_jev_bench.py` | 472 | nessuno: run manuale; importa G | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/retain_gate_jev_bench.py:50` | VERIFIED |
+| `benchmark/retain_gate_jev_dataset.py` | 172 | nessuno: run manuale; importa `hindsight_retain_gate_bench` | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/retain_gate_jev_dataset.py:29` | VERIFIED |
+| `benchmark/gold_questions.json` | 137 | letto da `hindsight_recall_quality_bench.py` | nella mod dopo il retain, con i benchmark; candidato per i dataset di ICH-185 | PRESERVE | `benchmark/hindsight_recall_quality_bench.py:20,146` | VERIFIED |
+| `benchmark/bench_corpus_rerank.json` | 368 | letto da `hindsight_embed_bench.py` (corpus di default) | nella mod dopo il retain, con i benchmark | PRESERVE | `benchmark/hindsight_embed_bench.py:18,37` | VERIFIED |
+| `benchmark/bench_corpus_embed_hard.json` | 490 | letto da `hindsight_embed_bench.py` con `EMBED_BENCH_CORPUS` | nella mod dopo il retain, con i benchmark | PRESERVE | `benchmark/hindsight_embed_bench.py:35` | VERIFIED |
 
 ### Test
 
@@ -176,12 +304,12 @@ Chiamanti reali di ogni test: nessuno, lancio manuale. Prova per tutte le righe:
 | `test_hindsight_retain_gate.py` | 3629 | 153 | G, Jev, consenso, config del gate, W, invalidazione, contenuto della finestra (classi `GateModuleTests` … `WindowContentTests`) | nessuno | si toglie al passaggio del retain | REMOVE | vedi sopra | VERIFIED |
 | `test_hindsight_recall_hook.py` | 929 | 20 | REC end-to-end con un backend HTTP finto (`HookE2ETests`) | nessuno | si toglie al passaggio del recall | REMOVE | vedi sopra | VERIFIED |
 | `test_hindsight_recall_filter.py` | 294 | 16 | F | nessuno | si toglie al passaggio del recall | REMOVE | vedi sopra | VERIFIED |
-| `test_hindsight_recorder.py` | 397 | 9 | RCD | nessuno | segue il destino di RCD | — | vedi sopra | VERIFIED |
-| `test_hindsight_check_migrated.py` | 653 | 34 | sezioni migrate da `tools/hindsight-check.sh` (ICH-99) | nessuno | da dividere nella parte 5: una parte segue gli hook, una parte segue `tools/` | — | vedi sopra | VERIFIED |
-| `test_hindsight_retain_gate_bench.py` | 455 | 20 | `benchmark/hindsight_retain_gate_bench.py` | nessuno | segue il destino del benchmark | — | vedi sopra | VERIFIED |
+| `test_hindsight_recorder.py` | 397 | 9 | RCD | nessuno | resta fuori con RCD (punto 2) | PRESERVE | vedi sopra | VERIFIED |
+| `test_hindsight_check_migrated.py` | 653 | 34 | sezioni migrate da `tools/hindsight-check.sh` (ICH-99) | nessuno | si divide per classi: 23 test (`GitInfoTests`, `MemoryBlockStripTests`, `ThrottlingTests`, `BuildRecallPayloadTests`, `MultiBankLibTests`, `RecallHookWiringTests`, `PostRecallFilterTests`, `RetainGateConfigTests`, `RetainWiringTests`) si tolgono al passaggio delle funzioni che provano; gli 8 test di C (`CentralConfigTests`, `RecallTypesConfigTests`, `MultiBankConfigTests`) quando passano gli strumenti; i 3 test di EU (`EnsureUpTests`) restano | REMOVE (31 test); PRESERVE (3 test di EU) | vedi sopra | VERIFIED |
+| `test_hindsight_retain_gate_bench.py` | 455 | 20 | `benchmark/hindsight_retain_gate_bench.py` | nessuno | si toglie al passaggio dei benchmark (punto 5) | REMOVE | vedi sopra | VERIFIED |
 | `test_hindsight_ensure_up.py` | 129 | 2 | EU | nessuno | resta fuori, con EU | PRESERVE | vedi sopra | VERIFIED |
 | `test_hindsight_mm_inject.py` | 133 | 5 | MM | nessuno | si toglie al passaggio delle knowledge pages | REMOVE | vedi sopra | VERIFIED |
-| `test_inject_core_behavior.py` | 148 | 12 | `hooks/bin/inject-core-behavior.sh` | nessuno | segue lo script: resta fuori | — | vedi sopra | VERIFIED |
+| `test_inject_core_behavior.py` | 148 | 12 | `hooks/bin/inject-core-behavior.sh` | nessuno | resta fuori con lo script (punto 6) | PRESERVE | vedi sopra | VERIFIED |
 
 ### Documentazione
 
@@ -208,7 +336,7 @@ metodi delle classi. S non definisce funzioni: contiene solo pattern.
 
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
-| `gate_output` | 119-120 | REC:153 (`emit`), REC:174 (`finish`), sempre via `RETAIN`: è questo dummy se il worker non si carica, altrimenti `PromptRetain.gate_output` di W:1469 | nella mod | REDESIGN (?): il dummy a campi vuoti nasce dal caricamento del worker per path | VERIFIED |
+| `gate_output` | 119-120 | REC:153 (`emit`), REC:174 (`finish`), sempre via `RETAIN`: è questo dummy se il worker non si carica, altrimenti `PromptRetain.gate_output` di W:1469 | si toglie al passaggio del recall | REMOVE: la mod non carica il retain per path; il recall che risponde senza retain resta nella spec | VERIFIED |
 | `emit` | 147-167 | REC:175 (`finish`), REC:186, REC:239 (`emit_context`), REC:407 | nella mod | REDESIGN: unica uscita JSON dell'hook, fonde notifica e gate | VERIFIED |
 | `finish` | 170-176 | REC:192, REC:257, REC:268, REC:295, REC:397, REC:422 | nella mod | REDESIGN: uscita senza contenuto recall | VERIFIED |
 | `emit_context` | 195-239 | REC:252, REC:390, REC:420 | nella mod | PRESERVE per i testi del contesto e del debug; REDESIGN per l'uscita | VERIFIED |
@@ -230,16 +358,16 @@ metodi delle classi. S non definisce funzioni: contiene solo pattern.
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
 | `parse_hook` | 136-140 | W:1331 (`evaluate_deferred`), W:1848 (`main`); W:79 e W:81 sono commenti | nella mod | REPLACE: payload dell'API hook | VERIFIED |
-| `git_info` | 143-186 | W:1087 (`evaluate`); W:191, W:1399, RCD:308 sono commenti | nella mod | REDESIGN (?) | VERIFIED |
-| `_run` | 157-169 | W:171, W:176, W:184, W:185 (dentro `git_info`); C:443 e C:456 sono un altro `_run` omonimo | nella mod | REDESIGN (?) | VERIFIED |
+| `git_info` | 143-186 | W:1087 (`evaluate`); W:191, W:1399, RCD:308 sono commenti | nella mod | REDESIGN: `git` con `$.process.run` e timeout | VERIFIED |
+| `_run` | 157-169 | W:171, W:176, W:184, W:185 (dentro `git_info`); C:443 e C:456 sono un altro `_run` omonimo | nella mod | REDESIGN: `$.process.run` con timeout | VERIFIED |
 | `build_tags` | 189-220 | W:1088 (`evaluate`) | nella mod | PRESERVE | VERIFIED |
-| `load_transcript` | 223-239 | W:996 (`evaluate`); fuori dagli hook, solo benchmark: `hindsight_retain_gate_bench.py:122`, `retain_gate_jev_dataset.py:88,162`; RCD:55,195,221 sono commenti | nella mod e resta fuori | PRESERVE (?) | VERIFIED |
+| `load_transcript` | 223-239 | W:996 (`evaluate`); fuori dagli hook, solo benchmark: `hindsight_retain_gate_bench.py:122`, `retain_gate_jev_dataset.py:88,162`; RCD:55,195,221 sono commenti | nella mod e resta fuori | REDESIGN (?): fonte del transcript nella spec del retain (`transcript_path` con `$.fs.read`, al massimo 4 MiB, oppure `$.session.messages()`); PRESERVE per le ultime 200 righe | VERIFIED |
 | `_retain_state_path` | 242-247 | W:398 (`should_retain_now`), W:429 (`note_gate_error`) | nella mod | REDESIGN | VERIFIED |
-| `retain_outbox_dir` | 258-262 | W:282 (`outbox_path`) | nella mod | REDESIGN (?) | VERIFIED |
-| `_remove_quiet` | 268-272 | W:313 (`_read_outbox`) | nella mod | REDESIGN (?) | VERIFIED |
-| `outbox_path` | 275-282 | W:288 (`_write_outbox`), W:304 (`_read_outbox`) | nella mod | REDESIGN (?) | VERIFIED |
-| `_write_outbox` | 285-298 | W:1826 (`run_deferred`) | nella mod | REDESIGN (?) | VERIFIED |
-| `_read_outbox` | 301-314 | W:1496, W:1501 (`gate_output`), W:1701 (`retain_at_prompt`) | nella mod | REDESIGN (?) | VERIFIED |
+| `retain_outbox_dir` | 258-262 | W:282 (`outbox_path`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
+| `_remove_quiet` | 268-272 | W:313 (`_read_outbox`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
+| `outbox_path` | 275-282 | W:288 (`_write_outbox`), W:304 (`_read_outbox`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
+| `_write_outbox` | 285-298 | W:1826 (`run_deferred`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
+| `_read_outbox` | 301-314 | W:1496, W:1501 (`gate_output`), W:1701 (`retain_at_prompt`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
 | `drop_unanswered_tail` | 317-336 | W:997 (`evaluate`); W:13 e W:994 sono commenti | nella mod | PRESERVE | VERIFIED |
 | `role_of` | 323-327 | W:329 (dentro `drop_unanswered_tail`) | nella mod | PRESERVE | VERIFIED |
 | `turn_incomplete` | 339-357 | W:1003 (`evaluate`) | nella mod | PRESERVE | VERIFIED |
@@ -261,50 +389,50 @@ metodi delle classi. S non definisce funzioni: contiene solo pattern.
 | `build_content_chunk` | 700-757 | W:1011 (`evaluate`); fuori dagli hook, solo benchmark: `hindsight_retain_gate_bench.py:139`, `retain_gate_jev_dataset.py:101,164` | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `avail` | 728-729 | W:734, W:736, W:738 (dentro `build_content_chunk`) | nella mod | PRESERVE | VERIFIED |
 | `gate_debug_context` | 760-794 | W:799 (`gate_debug_output`), W:1073, W:1263 (`evaluate`) | nella mod | PRESERVE | VERIFIED |
-| `gate_debug_output` | 797-806 | W:1085, W:1319 (`evaluate`) | nella mod | REDESIGN (?) | VERIFIED |
+| `gate_debug_output` | 797-806 | W:1085, W:1319 (`evaluate`) | nella mod | REPLACE: pannello di debug della mod | VERIFIED |
 | `_bank_name` | 812-814 | W:858 (`_with_invalidation_question`), W:1636, W:1653 (`_invalidate_output`) | nella mod | PRESERVE | VERIFIED |
 | `ask_invalidation` | 817-842 | W:1086, W:1320 (`evaluate`); W:1549 è un commento | nella mod | REDESIGN | VERIFIED |
 | `_contradicted_memories` | 845-851 | W:828 (`ask_invalidation`), W:903 (`defer_invalidation`) | nella mod | PRESERVE | VERIFIED |
 | `_with_invalidation_question` | 854-879 | W:842 (`ask_invalidation`), W:956 (`ask_deferred_invalidation`) | nella mod | REDESIGN | VERIFIED |
-| `defer_invalidation` | 889-917 | W:1276 (`evaluate`) | nella mod | REDESIGN | VERIFIED |
-| `ask_deferred_invalidation` | 920-956 | W:1530 (`PromptRetain.gate_output`); W:1536 è una stringa | nella mod | REDESIGN | VERIFIED |
+| `defer_invalidation` | 889-917 | W:1276 (`evaluate`) | nella mod | REDESIGN: ritiro in fila nel pannello | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR di ICH-192) |
+| `ask_deferred_invalidation` | 920-956 | W:1530 (`PromptRetain.gate_output`); W:1536 è una stringa | nella mod | REDESIGN: ritiro in fila nel pannello | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR di ICH-192) |
 | `note_post_failure` | 959-974 | W:1315 (`evaluate`); W:1064 e FC:145 sono commenti, ma FC legge il file `hs-retain-failed.log` che la funzione scrive | nella mod | REDESIGN | VERIFIED |
 | `evaluate` | 977-1320 | W:1332 (`evaluate_deferred`), W:1848 (`main`); W:81 e W:1544 sono commenti, G:396 è un'omonima | nella mod | REDESIGN | VERIFIED |
 | `evaluate_deferred` | 1323-1345 | W:1821 (`run_deferred`); tutte le altre voci (W:11, W:1341, W:1360, W:1814, `tools/hindsight-check.sh:162`) sono commenti o stringhe | nella mod | REDESIGN | VERIFIED |
-| `_strip_marker` | 1381-1385 | W:1490, W:1506, W:1529 (`PromptRetain.gate_output`), W:1849 (`main`) | nella mod | REDESIGN (?) | VERIFIED |
-| `_spawn_deferred` | 1388-1427 | W:1781 (`retain_at_prompt`) | nella mod | REDESIGN | VERIFIED |
+| `_strip_marker` | 1381-1385 | W:1490, W:1506, W:1529 (`PromptRetain.gate_output`), W:1849 (`main`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
+| `_spawn_deferred` | 1388-1427 | W:1781 (`retain_at_prompt`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
 | `__init__` | 1448-1467 | W:1694, W:1809 (`PromptRetain(...)` in `retain_at_prompt`); RCD:347 è l'`__init__` di un'altra classe | nella mod | REDESIGN | VERIFIED |
-| `gate_output` | 1469-1540 | REC:153 (`emit`), REC:174 (`finish`), chiamata sull'istanza `RETAIN`; W:18 e W:1252 sono commenti | nella mod | REDESIGN | VERIFIED |
-| `_question_was_asked` | 1555-1564 | W:1616 (`_consent_output`), W:1665 (`_invalidate_output`) | nella mod | PRESERVE | VERIFIED |
-| `_consent_output` | 1567-1624 | W:1743 (`retain_at_prompt`); W:1628 è un docstring | nella mod | REDESIGN | VERIFIED |
-| `_invalidate_output` | 1627-1672 | W:1766 (`retain_at_prompt`) | nella mod | REDESIGN | VERIFIED |
+| `gate_output` | 1469-1540 | REC:153 (`emit`), REC:174 (`finish`), chiamata sull'istanza `RETAIN`; W:18 e W:1252 sono commenti | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
+| `_question_was_asked` | 1555-1564 | W:1616 (`_consent_output`), W:1665 (`_invalidate_output`) | si toglie al passaggio del retain | REMOVE: serve solo al consenso in chat | VERIFIED |
+| `_consent_output` | 1567-1624 | W:1743 (`retain_at_prompt`); W:1628 è un docstring | nella mod | REDESIGN: pannello con Sì / No | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR di ICH-192) |
+| `_invalidate_output` | 1627-1672 | W:1766 (`retain_at_prompt`) | nella mod | REDESIGN: pannello con Sì / No | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR di ICH-192) |
 | `retain_at_prompt` | 1675-1809 | REC:131 (caricamento di W per path con `importlib`); le altre voci sono commenti | nella mod | REDESIGN | VERIFIED |
-| `run_deferred` | 1812-1826 | W:1844 (`main`, ramo `--deferred`) | nella mod | REDESIGN | VERIFIED |
+| `run_deferred` | 1812-1826 | W:1844 (`main`, ramo `--deferred`) | nella mod | REDESIGN (?): blocco outbox, ADR di ICH-192 | VERIFIED |
 | `main` | 1829-1852 | W:1856 (anche come processo `--deferred` lanciato da `_spawn_deferred`); fuori dagli hook: `tools/hindsight-check.sh:243` (lancia lo script senza flag); `ops/hindsight-promote.py:330,367`, `tools/hindsight_export.py:58` e G:433 sono altri `main` | nella mod e resta fuori | REDESIGN | VERIFIED |
 
 ### C = `hooks/hindsight/lib/hindsight_config.py` (16 funzioni)
 
-Lato: «hook» = percorso degli hook; «fuori» = shim MCP, `ops/`, `tools/` (G1: restano come sono). Le funzioni
+Lato: «hook» = percorso degli hook; «fuori» = shim MCP, `ops/`, `tools/` (restano in Trinity fino al loro passaggio, poi entrano nella mod: decisione del 2026-10-21). Le funzioni
 usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) hanno destino `nella mod e resta fuori`.
 
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
-| `cache_dir` | 35-56 | Hook: FC:156, FC:204, FC:222, FC:253, REC:314 (come `_hs_state_dir`), W:246 … (+9: W, G:670/839, RCD, C:146/392). Fuori: nessuno diretto; `lib/hs-python.sh:13` ricalcola lo stesso path in bash; indiretto via `DEFAULTS` | nella mod e resta fuori (dentro `load_config`) | REDESIGN: stato e cache nella cartella della mod (dir 0700 per utente) | VERIFIED |
-| `_cast` | 245-272 | C:601, C:609 (in `load_config`). Hook e fuori, via `load_config` | nella mod e resta fuori | REDESIGN (?): serve solo agli override da env, dipende dalla fonte di config della mod (3b) | VERIFIED |
-| `_plugin_config_path` | 275-280 | C:590 (in `load_config`). Hook e fuori, via `load_config` | nella mod e resta fuori | REDESIGN: la config di default sta nella mod | VERIFIED |
-| `_project_config_path` | 283-290 | C:591 (in `load_config`). Hook e fuori, via `load_config` | nella mod e resta fuori | REDESIGN (?): override per progetto da `CLAUDE_PROJECT_DIR` | VERIFIED |
+| `cache_dir` | 35-56 | Hook: FC:156, FC:204, FC:222, FC:253, REC:314 (come `_hs_state_dir`), W:246 … (+9: W, G:670/839, RCD, C:146/392). Fuori: nessuno diretto; `lib/hs-python.sh:13` ricalcola lo stesso path in bash; indiretto via `DEFAULTS` | nella mod e resta fuori (dentro `load_config`) | REDESIGN: stato e cache in `$.store` della mod | VERIFIED |
+| `_cast` | 245-272 | C:601, C:609 (in `load_config`). Hook e fuori, via `load_config` | resta fuori finché C serve agli strumenti; la mod non lo porta | REMOVE: la mod non legge override dall'ambiente | VERIFIED |
+| `_plugin_config_path` | 275-280 | C:590 (in `load_config`). Hook e fuori, via `load_config` | nella mod e resta fuori | REPLACE: config della mod in `/config`; la mod non legge il `hindsight.config.json` di Trinity | VERIFIED |
+| `_project_config_path` | 283-290 | C:591 (in `load_config`). Hook e fuori, via `load_config` | nella mod e resta fuori | REDESIGN: file della mod nel progetto (nome nella spec), radice del progetto dalla piattaforma | VERIFIED |
 | `_valid_override` | 310-328 | C:334 (`window_max_chars`), C:362 (`_merge_json`), C:602, C:610 (`load_config`) | nella mod e resta fuori | PRESERVE: regole di validità di timeout, soglie, modelli | VERIFIED |
 | `window_max_chars` | 331-336 | Solo hook: W:713, G:396. Fuori: nessuno | nella mod | PRESERVE | VERIFIED |
-| `_merge_json` | 339-369 | C:588, C:590, C:593 (in `load_config`); test: `test_hindsight_recall_filter.py`, `test_hindsight_retain_gate.py` (non contano). Hook e fuori, via `load_config` | nella mod e resta fuori | REDESIGN (?): lettura dei file e merge nuovi; PRESERVE per `PROJECT_BLOCKED_KEYS` e merge a un livello del blocco `bank` | VERIFIED |
+| `_merge_json` | 339-369 | C:588, C:590, C:593 (in `load_config`); test: `test_hindsight_recall_filter.py`, `test_hindsight_retain_gate.py` (non contano). Hook e fuori, via `load_config` | nella mod e resta fuori | REDESIGN: lettura dei file e merge nuovi; PRESERVE per `PROJECT_BLOCKED_KEYS` e merge a un livello del blocco `bank` | VERIFIED |
 | `_repo_cache_file` | 390-392 | C:433 (in `_git_root_and_slug`). Hook e fuori, via `resolve_bank` | nella mod e resta fuori | REDESIGN: cache su file di slug e identità | VERIFIED |
 | `_remote_identity` | 395-414 | C:472 (in `_git_root_and_slug`); test: `test_hindsight_check_migrated.py:388-390` (non conta). Hook e fuori, via `resolve_bank` | nella mod e resta fuori | PRESERVE: normalizzazione `host/owner/repo` | VERIFIED |
-| `_git_root_and_slug` | 417-485 | C:502, C:519 (in `resolve_bank`); RCD:308 è solo un docstring. Hook e fuori, via `resolve_bank` | nella mod e resta fuori | REDESIGN (?): `git` e cache con i processi e lo stato della mod; PRESERVE per slug, identità e fallback sul core | VERIFIED |
+| `_git_root_and_slug` | 417-485 | C:502, C:519 (in `resolve_bank`); RCD:308 è solo un docstring. Hook e fuori, via `resolve_bank` | nella mod e resta fuori | REDESIGN: `git` con `$.process.run` e cache in `$.store`; PRESERVE per slug, identità e fallback sul core | VERIFIED |
 | `_run` | 443-454 | C:456, C:464 (annidata in `_git_root_and_slug`); W:157 e i suoi chiamanti sono un'altra `_run` (omonima) | nella mod e resta fuori | REDESIGN: lancio di `git` con timeout 3 s | VERIFIED |
 | `resolve_bank` | 488-533 | Hook: MM:51, W:1096, C:560, C:573. Fuori: `mcp/hindsight-mcp-shim.sh:69` (fuori dagli hook) | nella mod e resta fuori | PRESERVE: `core` / `auto` / nome letterale, guardia sul repo del plugin | VERIFIED |
 | `bank_url` | 536-551 | Hook: MM:52, C:560, C:576, C:626. Fuori: `ops/hindsight-promote.py:132, 148, 266, 292` (fuori dagli hook). I match di W e G sono variabili omonime | nella mod e resta fuori | PRESERVE: URL del bank con nome percent-encoded | VERIFIED |
 | `retain_bank_url` | 554-560 | Hook: FC:74, W:1161, C:639 (solo `--banks`). Fuori: `ops/hindsight-mental-models.sh:45`, `ops/hindsight-reflect.sh:34` (fuori dagli hook) | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `recall_bank_urls` | 563-577 | Hook: FC:74, REC:276, W:1036, C:640 (solo `--banks`). Fuori: nessuno | nella mod | PRESERVE | VERIFIED |
-| `load_config` | 580-628 | Hook: REC:57, FC:52, MM:32, W:77, RCD:80 (solo con `HINDSIGHT_RECORD=1`), C:632. Fuori: `mcp/hindsight-mcp-shim.sh:67`, `ops/hindsight-mental-models.sh:41`, `ops/hindsight-promote.py:349`, `ops/hindsight-reflect.sh:21`, `tools/hindsight-check.sh:283, 302` … (+2: `tools/hindsight_export.py:138`, `tools/hindsight_import.py:126`) | nella mod e resta fuori | REDESIGN: livelli di config (plugin, progetto, env) e `api_url` retrocompatibile con la fonte della mod; PRESERVE per `DEFAULTS` e validazione | VERIFIED |
+| `load_config` | 580-628 | Hook: REC:57, FC:52, MM:32, W:77, RCD:80 (solo con `HINDSIGHT_RECORD=1`), C:632. Fuori: `mcp/hindsight-mcp-shim.sh:67`, `ops/hindsight-mental-models.sh:41`, `ops/hindsight-promote.py:349`, `ops/hindsight-reflect.sh:21`, `tools/hindsight-check.sh:283, 302` … (+2: `tools/hindsight_export.py:138`, `tools/hindsight_import.py:126`) | nella mod e resta fuori | REDESIGN: fonti `/config` e file di progetto della mod, senza ambiente né `api_url`; default = valori effettivi di oggi (`DEFAULTS` più il `hindsight.config.json` di Trinity); PRESERVE per la validazione | VERIFIED |
 
 ### G = `hooks/hindsight/lib/hindsight_retain_gate.py` (24 funzioni)
 
@@ -323,17 +451,17 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 | `claims_content` | 637-639 | G:646 (`guided_content`); `benchmark/hindsight_retain_gate_bench.py:244` (fuori dagli hook) | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `guided_content` | 642-646 | W:1136; `benchmark/hindsight_retain_gate_bench.py:245` (fuori dagli hook) | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `retain_pending_dir` | 667-670 | G:735 (`save_retain_pending`), G:757 (`handle_retain_consent`) | nella mod | REDESIGN | VERIFIED |
-| `retain_consent_decision` | 673-683 | G:759 (`handle_retain_consent`) | nella mod | PRESERVE | VERIFIED |
-| `retain_consent_context` | 686-692 | G:758 (`handle_retain_consent`) | nella mod | PRESERVE | VERIFIED |
-| `retain_context_from_transcript` | 698-708 | G:776 (`handle_retain_consent`) | nella mod | PRESERVE | VERIFIED |
+| `retain_consent_decision` | 673-683 | G:759 (`handle_retain_consent`) | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
+| `retain_consent_context` | 686-692 | G:758 (`handle_retain_consent`) | nella mod | REPLACE (?): campo del pannello o context del gate; chi propone il context lo decide la spec (us-01) | VERIFIED |
+| `retain_context_from_transcript` | 698-708 | G:776 (`handle_retain_consent`) | si toglie al passaggio del retain | REMOVE: legge la proposta di Claude in chat | VERIFIED |
 | `fallback_context` | 711-725 | G:780 (`handle_retain_consent`) | nella mod | PRESERVE | VERIFIED |
 | `save_retain_pending` | 728-739 | W:1179, G:805 (ripristino dopo POST fallita) | nella mod | REDESIGN | VERIFIED |
-| `handle_retain_consent` | 742-826 | W:1722 (`retain_at_prompt`, raggiunto da REC:131) | nella mod | REDESIGN | VERIFIED |
+| `handle_retain_consent` | 742-826 | W:1722 (`retain_at_prompt`, raggiunto da REC:131) | nella mod | REDESIGN: pannello con Sì / No | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR di ICH-192) |
 | `invalidate_pending_dir` | 837-839 | W:897, W:925, G:849, G:888, G:907 | nella mod | REDESIGN | VERIFIED |
 | `save_invalidate_pending` | 842-853 | W:829, W:905, W:945 | nella mod | REDESIGN | VERIFIED |
-| `invalidate_consent_decision` | 856-865 | G:887 (`handle_invalidate_consent`) | nella mod | PRESERVE | VERIFIED |
+| `invalidate_consent_decision` | 856-865 | G:887 (`handle_invalidate_consent`) | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
 | `invalidate_memory` | 868-877 | G:901 (`handle_invalidate_consent`) | nella mod | PRESERVE | VERIFIED |
-| `handle_invalidate_consent` | 880-916 | W:1748 (`retain_at_prompt`, raggiunto da REC:131) | nella mod | REDESIGN | VERIFIED |
+| `handle_invalidate_consent` | 880-916 | W:1748 (`retain_at_prompt`, raggiunto da REC:131) | nella mod | REDESIGN: pannello con Sì / No | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR di ICH-192) |
 
 ### F = `hooks/hindsight/lib/hindsight_recall_filter.py` (14 funzioni)
 
@@ -341,12 +469,12 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 |---|---|---|---|---|---|
 | `result_score` | 80-87 | F:173 (`route_results`); `benchmark/hindsight_recall_result_filter_bench.py:107` (fuori dagli hook) | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `classifier_input` | 90-97 | F:193 (`route_results`); `benchmark/hindsight_recall_result_filter_bench.py:119` (fuori dagli hook) | nella mod e resta fuori | PRESERVE | VERIFIED |
-| `read_with_deadline` | 100-114 | REC:291, F:155 (`api_json`), G:479 (`ask_jev`) | nella mod | REPLACE: timeout nativo di `fetch` | VERIFIED |
-| `api_json` | 117-157 | F:166 e G:495 (default di `api_call` in `route_results` e `evaluate_retain`) | nella mod | PRESERVE (?) | VERIFIED |
+| `read_with_deadline` | 100-114 | REC:291, F:155 (`api_json`), G:479 (`ask_jev`) | nella mod | REPLACE: `Promise.race` tra `$.http.fetch` e `$.clock.sleep` (`$.http.fetch` non ha timeout) | VERIFIED |
+| `api_json` | 117-157 | F:166 e G:495 (default di `api_call` in `route_results` e `evaluate_retain`) | nella mod | PRESERVE: ripiego del punto 3; il modello lo decide l'ADR di ICH-192 | VERIFIED |
 | `route_results` | 160-252 | REC:337 | nella mod | PRESERVE | VERIFIED |
-| `_normalize_prompt` | 255-258 | F:266 (`_consent_decision`) | nella mod | PRESERVE | VERIFIED |
-| `_consent_decision` | 261-285 | F:290 (`consent_decision`), G:676 (`retain_consent_decision`), G:858 (`invalidate_consent_decision`) | nella mod | PRESERVE | VERIFIED |
-| `consent_decision` | 288-297 | REC:246 | nella mod | PRESERVE | VERIFIED |
+| `_normalize_prompt` | 255-258 | F:266 (`_consent_decision`) | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
+| `_consent_decision` | 261-285 | F:290 (`consent_decision`), G:676 (`retain_consent_decision`), G:858 (`invalidate_consent_decision`) | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
+| `consent_decision` | 288-297 | REC:246 | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
 | `_pending_path` | 300-304 | F:355 (`save_pending`), F:401 (`consume_pending`), F:434 (`discard_pending_if_present`) | nella mod | REDESIGN | VERIFIED |
 | `_secure_directory` | 307-318 | F:359 (`save_pending`) | nella mod | REDESIGN | VERIFIED |
 | `_sweep_stale` | 327-345 | F:362 (`save_pending`) | nella mod | REDESIGN | VERIFIED |
@@ -359,8 +487,8 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
 | `fetch_bank_results` | 34-49 | MB:61 (`_work`); G:380 (`fetch_duplicate_candidates`, chiamata da `evaluate_retain` G:507) | nella mod | PRESERVE | VERIFIED |
-| `fan_out_recall` | 52-71 | MB:169 (`multi_recall`) | nella mod | PRESERVE (?) | VERIFIED |
-| `_work` | 60-61 | MB:64 (target del `Thread` in `fan_out_recall`) | nella mod | REPLACE: `Promise.all` della mod (?) | VERIFIED |
+| `fan_out_recall` | 52-71 | MB:169 (`multi_recall`) | nella mod | REDESIGN: richieste in parallelo con scadenza; PRESERVE per ordine dei bank, taglio per bank e bank in ritardo vuoto | VERIFIED |
+| `_work` | 60-61 | MB:64 (target del `Thread` in `fan_out_recall`) | nella mod | REPLACE: `Promise.allSettled` | VERIFIED |
 | `dedup_results` | 74-88 | MB:170 (`multi_recall`) | nella mod | PRESERVE | VERIFIED |
 | `interleave` | 91-108 | MB:210 (`multi_recall`, fallback senza rerank) | nella mod | PRESERVE | VERIFIED |
 | `global_rerank` | 111-155 | MB:194 (`multi_recall`) | nella mod | PRESERVE | VERIFIED |
@@ -371,9 +499,9 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
 | `strip_memory_block` | 26-29 | W:489 (`_human_user_text`); W:654 (`summarize_window`); RL:55, RL:61 (`_record_text`); `tools/hindsight-check.sh:404` via W (fuori dagli hook) | nella mod | PRESERVE | VERIFIED |
-| `_iter_transcript_tail` | 32-46 | RL:72 (`last_assistant_text`) | nella mod | REDESIGN: lettura del transcript (?) | VERIFIED |
-| `_record_text` | 49-62 | RL:73 (`last_assistant_text`) | nella mod | PRESERVE | VERIFIED |
-| `last_assistant_text` | 65-76 | W:1561 (`_question_was_asked`); G:703 (`retain_context_from_transcript`, chiamata da G:776) | nella mod | PRESERVE (?) | VERIFIED |
+| `_iter_transcript_tail` | 32-46 | RL:72 (`last_assistant_text`) | si toglie al passaggio del retain | REMOVE: serve solo al consenso in chat | VERIFIED |
+| `_record_text` | 49-62 | RL:73 (`last_assistant_text`) | si toglie al passaggio del retain | REMOVE: serve solo al consenso in chat | VERIFIED |
+| `last_assistant_text` | 65-76 | W:1561 (`_question_was_asked`); G:703 (`retain_context_from_transcript`, chiamata da G:776) | si toglie al passaggio del retain | REMOVE: serve solo al consenso in chat | VERIFIED |
 | `build_recall_payload` | 84-122 | REC:277 | nella mod | PRESERVE | VERIFIED |
 
 ### S = `hooks/hindsight/lib/hindsight_secrets.py` (0 funzioni)
@@ -385,32 +513,32 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
-| `start` | 68-107 | REC:36, FC:48, MM:29, W:59 (solo con `HINDSIGHT_RECORD=1`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_state_paths` | 110-128 | RCD:81 (`start`), RCD:386 (`_finish`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_snapshot` | 131-144 | RCD:81 (`start`), RCD:386 (`_finish`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_read_state` | 147-157 | RCD:135, RCD:143 (`_snapshot`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_open_shared` | 160-182 | RCD:154 (`_read_state`), RCD:222 (`_tail`) | da decidere | REPLACE: `fs` della piattaforma (?) | VERIFIED |
-| `_transcript_paths` | 185-190 | RCD:100 (`start`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_recording_open` | 193-216 | RCD:100 (`start`) | da decidere | REDESIGN (?) | VERIFIED |
-| `open_` | 201-214 | installata come `builtins.open` (RCD:100): ogni `open` dell'hook sul transcript, es. RL:35 | da decidere | REDESIGN (?) | VERIFIED |
-| `_tail` | 219-225 | RCD:209 (`open_`) | da decidere | PRESERVE (?) | VERIFIED |
-| `_decode` | 228-239 | RCD:79, RCD:155, RCD:261, RCD:367 | da decidere | PRESERVE (?) | VERIFIED |
-| `_ms` | 242-243 | RCD:256, RCD:314, RCD:376 | da decidere | PRESERVE (?) | VERIFIED |
-| `_recording_urlopen` | 246-283 | RCD:101 (`start`) | da decidere | REDESIGN (?) | VERIFIED |
-| `urlopen` | 247-281 | installata come `urllib.request.urlopen` (RCD:101): REC:289, FC:114, MM:74, W:1302, MB:45, MB:138 … (+5) | da decidere | REDESIGN (?) | VERIFIED |
-| `_tee_read` | 286-304 | RCD:280 (`urlopen`) | da decidere | REDESIGN (?) | VERIFIED |
-| `read` | 294-302 | installata come `response.read` (RCD:304): F:111, FC:115, MM:75, W:1303, MB:46, MB:139 … (+1) | da decidere | REDESIGN (?) | VERIFIED |
-| `_recording_check_output` | 307-331 | RCD:102 (`start`) | da decidere | REDESIGN (?) | VERIFIED |
-| `check_output` | 311-329 | installata come `subprocess.check_output` (RCD:102): W:159, C:448 | da decidere | REDESIGN (?) | VERIFIED |
-| `_recording_exit` | 334-339 | RCD:104 (`start`) | da decidere | REPLACE: valore restituito dall'hook (?) | VERIFIED |
-| `_exit` | 335-337 | installata come `sys.exit` (RCD:104): REC:69, REC:176, REC:187, FC:57, FC:68, MM:37 … (+6) | da decidere | REPLACE: valore restituito dall'hook (?) | VERIFIED |
-| `__init__` | 347-349 | RCD:103 (`_Tee(sys.stdout)`) | da decidere | REPLACE: valore restituito dall'hook (?) | VERIFIED |
-| `write` | 351-354 | installata come `sys.stdout` (RCD:103): `print` a REC:166, FC:308, MM:147, W:1851 | da decidere | REPLACE: valore restituito dall'hook (?) | VERIFIED |
-| `__getattr__` | 356-357 | nessuna chiamata nel codice; implicita (`flush` dell'interprete all'uscita su `sys.stdout`) | da decidere | REMOVE (?) | VERIFIED |
-| `_finish` | 360-401 | RCD:105 (`atexit.register`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_scrub` | 404-436 | RCD:397 (`_finish`); RCD:424, RCD:432, RCD:435 (ricorsione) | da decidere | PRESERVE (?) | VERIFIED |
-| `_write` | 439-447 | RCD:399 (`_finish`) | da decidere | REDESIGN (?) | VERIFIED |
-| `_warn` | 450-454 | RCD:107 (`start`), RCD:401 (`_finish`) | da decidere | REDESIGN (?) | VERIFIED |
+| `start` | 68-107 | REC:36, FC:48, MM:29, W:59 (solo con `HINDSIGHT_RECORD=1`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_state_paths` | 110-128 | RCD:81 (`start`), RCD:386 (`_finish`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_snapshot` | 131-144 | RCD:81 (`start`), RCD:386 (`_finish`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_read_state` | 147-157 | RCD:135, RCD:143 (`_snapshot`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_open_shared` | 160-182 | RCD:154 (`_read_state`), RCD:222 (`_tail`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_transcript_paths` | 185-190 | RCD:100 (`start`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_recording_open` | 193-216 | RCD:100 (`start`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `open_` | 201-214 | installata come `builtins.open` (RCD:100): ogni `open` dell'hook sul transcript, es. RL:35 | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_tail` | 219-225 | RCD:209 (`open_`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_decode` | 228-239 | RCD:79, RCD:155, RCD:261, RCD:367 | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_ms` | 242-243 | RCD:256, RCD:314, RCD:376 | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_recording_urlopen` | 246-283 | RCD:101 (`start`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `urlopen` | 247-281 | installata come `urllib.request.urlopen` (RCD:101): REC:289, FC:114, MM:74, W:1302, MB:45, MB:138 … (+5) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_tee_read` | 286-304 | RCD:280 (`urlopen`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `read` | 294-302 | installata come `response.read` (RCD:304): F:111, FC:115, MM:75, W:1303, MB:46, MB:139 … (+1) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_recording_check_output` | 307-331 | RCD:102 (`start`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `check_output` | 311-329 | installata come `subprocess.check_output` (RCD:102): W:159, C:448 | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_recording_exit` | 334-339 | RCD:104 (`start`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_exit` | 335-337 | installata come `sys.exit` (RCD:104): REC:69, REC:176, REC:187, FC:57, FC:68, MM:37 … (+6) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `__init__` | 347-349 | RCD:103 (`_Tee(sys.stdout)`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `write` | 351-354 | installata come `sys.stdout` (RCD:103): `print` a REC:166, FC:308, MM:147, W:1851 | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `__getattr__` | 356-357 | nessuna chiamata nel codice; implicita (`flush` dell'interprete all'uscita su `sys.stdout`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_finish` | 360-401 | RCD:105 (`atexit.register`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_scrub` | 404-436 | RCD:397 (`_finish`); RCD:424, RCD:432, RCD:435 (ricorsione) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_write` | 439-447 | RCD:399 (`_finish`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
+| `_warn` | 450-454 | RCD:107 (`start`), RCD:401 (`_finish`) | resta fuori finché gira il legacy (punto 2) | PRESERVE | VERIFIED |
 
 ### DBG = `hooks/hindsight/lib/hindsight_debug.py` (3 funzioni)
 
@@ -425,12 +553,14 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 | Funzione | Righe | Chiamanti reali | Destino | Proposta | Stato |
 |---|---|---|---|---|---|
 | `file_lock` | 11-80 | W:402 (`should_retain_now`), W:430 (`note_gate_error`), F:369, F:407, F:438 (pending del recall). Fuori: nessuno | nella mod | REDESIGN: `$.fs` non è atomico, serve un meccanismo nuovo; il contratto best-effort (`acquired`, mai eccezioni) resta | VERIFIED |
-| `acquire` | 32-33 | LCK:61 (in `file_lock`, variante POSIX con `fcntl.flock`) | nella mod, insieme a `file_lock` | REDESIGN (?): primitiva di piattaforma, la mod non usa `fcntl` | VERIFIED |
-| `unlock` | 35-36 | LCK:77 (via `release`, assegnata a LCK:63; variante POSIX) | nella mod, insieme a `file_lock` | REDESIGN (?): come sopra | VERIFIED |
-| `acquire` | 44-46 | LCK:61 (variante Windows con `msvcrt.locking`, scelta se `fcntl` manca) | nella mod, insieme a `file_lock` | REDESIGN (?): la mod non usa `msvcrt` | VERIFIED |
-| `unlock` | 48-50 | LCK:77 (via `release`; variante Windows) | nella mod, insieme a `file_lock` | REDESIGN (?): come sopra | VERIFIED |
+| `acquire` | 32-33 | LCK:61 (in `file_lock`, variante POSIX con `fcntl.flock`) | nella mod, insieme a `file_lock` | REPLACE (?): meccanismo di lock dell'ADR su stato e `$.store` (ICH-192) | VERIFIED |
+| `unlock` | 35-36 | LCK:77 (via `release`, assegnata a LCK:63; variante POSIX) | nella mod, insieme a `file_lock` | REPLACE (?): come sopra | VERIFIED |
+| `acquire` | 44-46 | LCK:61 (variante Windows con `msvcrt.locking`, scelta se `fcntl` manca) | nella mod, insieme a `file_lock` | REPLACE (?): meccanismo di lock dell'ADR su stato e `$.store` (ICH-192) | VERIFIED |
+| `unlock` | 48-50 | LCK:77 (via `release`; variante Windows) | nella mod, insieme a `file_lock` | REPLACE (?): come sopra | VERIFIED |
 
 ### Note della parte 2b
+
+Note scritte prima del Gate A: dove contraddicono la sezione «Matrice approvata», vale la matrice.
 
 REC, FC, MM, C, DBG, LCK:
 
@@ -443,7 +573,7 @@ REC, FC, MM, C, DBG, LCK:
 W:
 
 - Nessun codice morto: ogni funzione ha almeno un chiamante vero. Le segnalazioni di `vulture` su `gate_output` (W:1469) e `retain_at_prompt` (W:1675) sono falsi positivi (chiamate da REC su un'istanza e su un modulo caricato per path); gli attributi di `PromptRetain` (`consent_output`, `saved`, `stop_here`) li legge REC:156-186, e `whitespace_split` (W:561) è un'opzione di `shlex`.
-- `evaluate` è chiamata sempre con `mode="deferred"` (W:1332, W:1848): il ramo `mode != "deferred"` di `ask_invalidation` (W:825-827, log `invalidate_skip`) non si raggiunge in produzione. Da decidere in ADR se la mod lo tiene.
+- `evaluate` è chiamata sempre con `mode="deferred"` (W:1332, W:1848): il ramo `mode != "deferred"` di `ask_invalidation` (W:825-827, log `invalidate_skip`) non si raggiunge in produzione. Punto 8 (approvato): non passa nella mod, senza ADR.
 - `build_content_chunk` riceve `hook` ma non lo usa nel corpo (W:700-757).
 - Il blocco outbox (`retain_outbox_dir`, `outbox_path`, `_write_outbox`, `_read_outbox`, `_remove_quiet`, `_strip_marker`, `_spawn_deferred`, `run_deferred`, `PromptRetain.gate_output`) esiste solo per il processo staccato `--deferred`: se la mod valuta il gate nello stesso processo, diventa REMOVE. Scelta di design per l'orchestratore.
 - `load_transcript`, `summarize_window` e `build_content_chunk` sono usate anche da `benchmark/hindsight_retain_gate_bench.py` e `benchmark/retain_gate_jev_dataset.py` (caricano W per path): quando W esce da Trinity, i due script smettono di funzionare (punto per la parte 6).
@@ -508,7 +638,7 @@ chiavi lette solo da strumenti fuori dagli hook (`ops/`, `tools/`) restano fuori
 | `recall_result_filter_model` | CFG:30 | `"gpt-5.6-luna"` | C:141 | `"gpt-5.6-luna"` | `HS_CFG_RECALL_RESULT_FILTER_MODEL` | REC:255, REC:340, REC:351 | nella mod | PRESERVE (modello soggetto ad ADR) | VERIFIED |
 | `recall_result_filter_timeout` | CFG:31 | `10` | C:142 | `10` | `HS_CFG_RECALL_RESULT_FILTER_TIMEOUT` | REC:342 | nella mod | PRESERVE | VERIFIED |
 | `recall_result_filter_threshold` | CFG:32 | `0.8` | C:143 | `0.8` | `HS_CFG_RECALL_RESULT_FILTER_THRESHOLD` | REC:341 | nella mod | PRESERVE | VERIFIED |
-| `recall_pending_ttl` | CFG:33 | `900` | C:147 | `900` | `HS_CFG_RECALL_PENDING_TTL` | REC:75 (passato a `consume_pending` e `discard_pending_if_present` di F) | nella mod | REDESIGN (?) | VERIFIED |
+| `recall_pending_ttl` | CFG:33 | `900` | C:147 | `900` | `HS_CFG_RECALL_PENDING_TTL` | REC:75 (passato a `consume_pending` e `discard_pending_if_present` di F) | si toglie al passaggio del recall | REMOVE: la domanda del recall vale fino al prompt dopo, senza scadenza | VERIFIED; INTENTIONAL CHANGE: niente TTL (ADR di ICH-192) |
 | `recall_timeout` | CFG:34 | `10` | C:148 | `6` | CFG diverso dal default; `HS_CFG_RECALL_TIMEOUT` | REC:287-289 (POST singolo bank), MB:163 | nella mod | PRESERVE | VERIFIED |
 | `recall_rerank_timeout` | CFG:35 | `6` | C:156 | `6` | `HS_CFG_RECALL_RERANK_TIMEOUT` | MB:164 (`multi_recall`, da REC:297) | nella mod | PRESERVE | VERIFIED |
 | `recall_debug_in_context` | CFG:36 | `false` | C:231 | `false` | `HS_CFG_RECALL_DEBUG_IN_CONTEXT` | REC:204, REC:211, REC:237 | nella mod | REPLACE: pannello di debug della mod | VERIFIED |
@@ -523,26 +653,26 @@ chiavi lette solo da strumenti fuori dagli hook (`ops/`, `tools/`) restano fuori
 | `retain_jev_threshold` | CFG:46 | `0.47` | C:180 | `0.47` | `HS_CFG_RETAIN_JEV_THRESHOLD` | G:625; W:772 (solo testo del debug) | nella mod | PRESERVE | VERIFIED |
 | `retain_jev_timeout` | CFG:47 | `5` | C:181 | `5.0` | `HS_CFG_RETAIN_JEV_TIMEOUT` | G:615 | nella mod | PRESERVE | VERIFIED |
 | `retain_debug_in_context` | CFG:48 | `false` | C:185 | `false` | `HS_CFG_RETAIN_DEBUG_IN_CONTEXT` | W:1072, W:1085, W:1261, W:1318 | nella mod | REPLACE: pannello di debug della mod | VERIFIED |
-| `promote_model` | CFG:50 | `"gpt-5.6-luna"` | C:191 | `"gpt-5.6-luna"` | `HS_CFG_PROMOTE_MODEL` | fuori dagli hook: `ops/hindsight-promote.py:203` | resta fuori | PRESERVE | VERIFIED |
-| `reflect_budget` | CFG:52 | `"high"` | C:192 | `"mid"` | CFG diverso dal default; `HS_CFG_REFLECT_BUDGET` | fuori dagli hook: `ops/hindsight-reflect.sh:26` | resta fuori | PRESERVE | VERIFIED |
-| `reflect_max_tokens` | CFG:53 | `4096` | C:193 | `2000` | CFG diverso dal default; `HS_CFG_REFLECT_MAX_TOKENS` | fuori dagli hook: `ops/hindsight-reflect.sh:27` | resta fuori | PRESERVE | VERIFIED |
-| `retain_mission` | CFG:55 | `"Le conversazioni di questo progetto son…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33` (legge il JSON, non `load_config`); `tools/hindsight-check.sh:259` | resta fuori | PRESERVE | VERIFIED |
-| `reflect_mission` | CFG:57 | `"Fornisci memoria a lungo termine per Cl…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33`; `tools/hindsight-check.sh:259` | resta fuori | PRESERVE | VERIFIED |
-| `observations_mission` | CFG:59 | `"IMPORTANTE: scrivi OGNI observation in …` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33` | resta fuori | PRESERVE | VERIFIED |
-| `debug_log_enabled` | CFG:61 | `true` | C:227 | `false` | CFG diverso dal default; `HS_CFG_DEBUG_LOG_ENABLED` | DBG:27 (`debug_enabled`, usata da `debug_log` in REC, FC, W); `tools/hindsight-check.sh:437` (solo controllo del default) | nella mod | REDESIGN (?) | VERIFIED |
-| `debug_log_file` | CFG:62 | `""` | C:228 | `""` | bloccata nella config di progetto (C:307); `HS_CFG_DEBUG_LOG_FILE` | DBG:34 (`_log_path`) | nella mod | REDESIGN (?) | VERIFIED |
-| `mental_model_max_tokens` | CFG:64 | `1024` | C:194 | `1024` | `HS_CFG_MENTAL_MODEL_MAX_TOKENS` | fuori dagli hook: `ops/hindsight-mental-models.sh:112` | resta fuori | PRESERVE | VERIFIED |
+| `promote_model` | CFG:50 | `"gpt-5.6-luna"` | C:191 | `"gpt-5.6-luna"` | `HS_CFG_PROMOTE_MODEL` | fuori dagli hook: `ops/hindsight-promote.py:203` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `reflect_budget` | CFG:52 | `"high"` | C:192 | `"mid"` | CFG diverso dal default; `HS_CFG_REFLECT_BUDGET` | fuori dagli hook: `ops/hindsight-reflect.sh:26` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `reflect_max_tokens` | CFG:53 | `4096` | C:193 | `2000` | CFG diverso dal default; `HS_CFG_REFLECT_MAX_TOKENS` | fuori dagli hook: `ops/hindsight-reflect.sh:27` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `retain_mission` | CFG:55 | `"Le conversazioni di questo progetto son…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33` (legge il JSON, non `load_config`); `tools/hindsight-check.sh:259` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `reflect_mission` | CFG:57 | `"Fornisci memoria a lungo termine per Cl…` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33`; `tools/hindsight-check.sh:259` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `observations_mission` | CFG:59 | `"IMPORTANTE: scrivi OGNI observation in …` | — | — | non in DEFAULTS: `load_config` la ignora (C:359) | fuori dagli hook: `ops/hindsight-set-mission.sh:33` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `debug_log_enabled` | CFG:61 | `true` | C:227 | `false` | CFG diverso dal default; `HS_CFG_DEBUG_LOG_ENABLED` | DBG:27 (`debug_enabled`, usata da `debug_log` in REC, FC, W); `tools/hindsight-check.sh:437` (solo controllo del default) | nella mod | REDESIGN: interruttore del log della mod | VERIFIED |
+| `debug_log_file` | CFG:62 | `""` | C:228 | `""` | bloccata nella config di progetto (C:307); `HS_CFG_DEBUG_LOG_FILE` | DBG:34 (`_log_path`) | nella mod | REDESIGN: file del log della mod; il paletto di progetto resta | VERIFIED |
+| `mental_model_max_tokens` | CFG:64 | `1024` | C:194 | `1024` | `HS_CFG_MENTAL_MODEL_MAX_TOKENS` | fuori dagli hook: `ops/hindsight-mental-models.sh:112` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
 | `mental_models_inject_max_chars` | CFG:65 | `9500` | C:217 | `9500` | `HS_CFG_MENTAL_MODELS_INJECT_MAX_CHARS` | MM:128 | nella mod | PRESERVE | VERIFIED |
 | `mental_models_inject_on_start` | CFG:66 | `true` | C:195 | `false` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS_INJECT_ON_START` | MM:36 | nella mod | PRESERVE | VERIFIED |
 | `mental_models_inject_ids` | CFG:67 | `["user-profile", "project-conventions"]` | C:196 | `["user-profile", "project-conventions"]` | `HS_CFG_MENTAL_MODELS_INJECT_IDS` | MM:43, MM:50 | nella mod | PRESERVE | VERIFIED |
-| `mental_models` | CFG:71 | `[{"id": "user-profile", "name": "Profilo…` | C:218 | `[]` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS` | fuori dagli hook: `ops/hindsight-mental-models.sh:97`; `tools/hindsight-check.sh:283` | resta fuori | PRESERVE | VERIFIED |
-| `knowledge_pages` | CFG:92 | `[{"name": "Feature Work", "source_query"…` | C:224 | `[]` | CFG diverso dal default; `HS_CFG_KNOWLEDGE_PAGES` | fuori dagli hook: `ops/hindsight-mental-models.sh:155` (MM non la legge: inietta gli id di `mental_models_inject_ids`) | resta fuori | PRESERVE | VERIFIED |
-| `api_url` | — | — | C:60 | `"http://127.0.0.1:8888/v1/default/banks/…` | bloccata nella config di progetto (C:307); `HS_CFG_API_URL` | ramo legacy: `retain_bank_url` C:558 e `recall_bank_urls` C:568,577 (da REC:276, FC:74, W:1036, W:1161); MM:43; fuori dagli hook: `tools/hindsight_export.py:139`, `tools/hindsight_import.py:127`, `tools/hindsight-check.sh:14` | da decidere | REMOVE (?) | VERIFIED |
+| `mental_models` | CFG:71 | `[{"id": "user-profile", "name": "Profilo…` | C:218 | `[]` | CFG diverso dal default; `HS_CFG_MENTAL_MODELS` | fuori dagli hook: `ops/hindsight-mental-models.sh:97`; `tools/hindsight-check.sh:283` | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `knowledge_pages` | CFG:92 | `[{"name": "Feature Work", "source_query"…` | C:224 | `[]` | CFG diverso dal default; `HS_CFG_KNOWLEDGE_PAGES` | fuori dagli hook: `ops/hindsight-mental-models.sh:155` (MM non la legge: inietta gli id di `mental_models_inject_ids`) | nella mod con gli strumenti, dopo il retain | PRESERVE | VERIFIED |
+| `api_url` | — | — | C:60 | `"http://127.0.0.1:8888/v1/default/banks/…` | bloccata nella config di progetto (C:307); `HS_CFG_API_URL` | ramo legacy: `retain_bank_url` C:558 e `recall_bank_urls` C:568,577 (da REC:276, FC:74, W:1036, W:1161); MM:43; fuori dagli hook: `tools/hindsight_export.py:139`, `tools/hindsight_import.py:127`, `tools/hindsight-check.sh:14` | la mod non la porta (punto 7); resta in C finché la usano gli strumenti | REMOVE | VERIFIED |
 | `failcheck_enabled` | — | — | C:89 | `true` | `HS_CFG_FAILCHECK_ENABLED` | FC:55 | nella mod | PRESERVE | VERIFIED |
 | `failcheck_window_hours` | — | — | C:90 | `24` | `HS_CFG_FAILCHECK_WINDOW_HOURS` | FC:81 | nella mod | PRESERVE | VERIFIED |
 | `failcheck_timeout` | — | — | C:91 | `3` | `HS_CFG_FAILCHECK_TIMEOUT` | FC:83 | nella mod | PRESERVE | VERIFIED |
 | `failcheck_page_limit` | — | — | C:94 | `100` | `HS_CFG_FAILCHECK_PAGE_LIMIT` | FC:101 | nella mod | PRESERVE | VERIFIED |
-| `recall_pending_dir` | — | — | C:146 | `"cache_dir() + \"/hs-recall-pending\""` | bloccata nella config di progetto (C:307); `HS_CFG_RECALL_PENDING_DIR` | REC:74; RCD:118 (solo con `HINDSIGHT_RECORD=1`) | nella mod | REDESIGN | VERIFIED |
+| `recall_pending_dir` | — | — | C:146 | `"cache_dir() + \"/hs-recall-pending\""` | bloccata nella config di progetto (C:307); `HS_CFG_RECALL_PENDING_DIR` | REC:74; RCD:118 (solo con `HINDSIGHT_RECORD=1`) | si toglie al passaggio del recall | REMOVE: la mod tiene i pending in `$.store`, senza cartella | VERIFIED |
 | `retain_window_max_chars` | — | — | C:167 | `10000` | `HS_CFG_RETAIN_WINDOW_MAX_CHARS` | W:713 (`window_max_chars`), G:512; validata in C:314,332-336 | nella mod | PRESERVE | VERIFIED |
 | `mental_model_inject_banks` | — | — | C:223 | `["auto", "core"]` | bloccata nella config di progetto (C:307); `HS_CFG_MENTAL_MODEL_INJECT_BANKS` | MM:46; fuori dagli hook: `tools/hindsight-check.sh:302` (controlla solo la forma) | nella mod | PRESERVE | VERIFIED |
 
@@ -557,28 +687,30 @@ costruito a runtime (`HS_CFG_<CHIAVE>`, sopra). Parte 3b: «Chi la imposta» al 
 | `HINDSIGHT_API_URL` | C:237 | nessuno in produzione (né HJ, né `mise.toml`, né unit systemd); solo i test (`test_hindsight_recall_hook.py:196`, `test_hindsight_mm_inject.py:84`) o l'utente a mano; `ops/hindsight-set-mission.sh:21` la legge per conto suo (fuori dagli hook) | da rimuovere (solo per i test) | REMOVE | VERIFIED |
 | `HS_RETAIN_EVERY_N` | C:238 | solo i test (`test_hindsight_check_migrated.py:204`) | da rimuovere (solo per i test) | REMOVE | VERIFIED |
 | `HS_CONFIG_FILE` | C:10, C:586 | solo i test (`test_hindsight_check_migrated.py`, `test_inject_core_behavior.py`); letta anche da `hooks/bin/inject-core-behavior.sh:37-38` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
-| `CLAUDE_PROJECT_DIR` | C:7, C:285, C:286, C:501 | Claude Code (la passa agli hook); letta anche da `hooks/bin/inject-core-behavior.sh:41` e `tools/hindsight-check.sh:10` | nella mod | REPLACE: cwd dell'evento hook (?) | VERIFIED |
-| `XDG_CACHE_HOME` | C:36, C:48, hs-python.sh:14 | sistema o shell dell'utente (standard XDG); i test la puntano a una cartella temporanea; `hs-python.sh:14` e `tools/hindsight-check.sh:180` la leggono (fuori dagli hook) | resta fuori | REPLACE: `$.store` della mod (?) | VERIFIED |
-| `HINDSIGHT_RECORD` | FC:46, MM:27, REC:33, W:57, RCD:3 | l'utente nella shell, solo per registrare i golden del porting (ICH-173); i test | da decidere (segue il recorder) | REDESIGN (?) | VERIFIED |
+| `CLAUDE_PROJECT_DIR` | C:7, C:285, C:286, C:501 | Claude Code (la passa agli hook); letta anche da `hooks/bin/inject-core-behavior.sh:41` e `tools/hindsight-check.sh:10` | nella mod | REPLACE: radice del progetto dalla piattaforma (`cwd` di `session.start`, da controllare); il bank resta sul `cwd` dell'evento | VERIFIED |
+| `XDG_CACHE_HOME` | C:36, C:48, hs-python.sh:14 | sistema o shell dell'utente (standard XDG); i test la puntano a una cartella temporanea; `hs-python.sh:14` e `tools/hindsight-check.sh:180` la leggono (fuori dagli hook) | la mod non la legge; resta per `hs-python.sh` in Trinity | REPLACE: `$.store` della mod | VERIFIED |
+| `HINDSIGHT_RECORD` | FC:46, MM:27, REC:33, W:57, RCD:3 | l'utente nella shell, solo per registrare i golden del porting (ICH-173); i test | resta fuori con il recorder (punto 2) | PRESERVE | VERIFIED |
 | `HOOK_INPUT` | FC:27, FC:28, FC:60, FC:67, REC:17, REC:18 | l'hook stesso: REC:17 e FC:27 leggono lo stdin e lo esportano; W lo eredita nel processo `--deferred`; `tools/hindsight-check.sh:240` per le prove manuali | da rimuovere | REPLACE: evento dell'hook della mod | VERIFIED |
 | `HS_INVALIDATE_PENDING_DIR` | RCD:120, G:838, G:839 | solo i test (`test_hindsight_retain_gate.py:1529`); in produzione vale `cache_dir()/hs-invalidate-pending` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
 | `HS_RETAIN_PENDING_DIR` | RCD:119, G:669, G:670 | solo i test (`test_hindsight_recall_hook.py:204`, `test_hindsight_retain_gate.py`); in produzione vale `cache_dir()/hs-retain-pending` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
 | `HS_RETAIN_OUTBOX_DIR` | W:260, W:262, RCD:117 | solo i test (`test_hindsight_recall_hook.py:214`, `test_hindsight_recorder.py:371`); in produzione vale `cache_dir()/hs-retain-outbox` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
 | `HS_RETAIN_STATE_DIR` | W:245, W:246, RCD:122 | solo i test (`test_hindsight_recall_hook.py:215`, `test_hindsight_check_migrated.py:127`, `test_hindsight_recorder.py:372`); in produzione vale `cache_dir()` | da rimuovere (solo per i test) | REMOVE | VERIFIED |
-| `HS_RETAIN_FORCE` | W:391, W:424, W:1020 | i test (`test_hindsight_recall_hook.py:216`) e `tools/hindsight-check.sh:240` (diagnostica manuale, per saltare il throttle ogni N turni); in produzione mai impostata | da rimuovere (solo test e check) | REMOVE (?) | VERIFIED |
-| `HS_OPENAI_URL` | W:1404, F:23 | i test (`test_hindsight_recall_hook.py:197`) e `tools/hindsight-check.sh:242` (stub locale del modello); in produzione mai impostata | da rimuovere (solo per i test) | REMOVE (?) | VERIFIED |
-| `OPENAI_API_KEY` | F:125, F:127, RCD:46 | shell di login dell'utente (sulla VPS non la vedono i servizi systemd); i test usano un valore finto; `mise.toml:55` la passa al server, `ops/hindsight-promote.py:170` la legge (fuori dagli hook) | nella mod e resta fuori | REPLACE: `$.model.complete` se l'ADR lo approva (?) | VERIFIED |
-| `TYPESAFE_API_KEY` | RCD:46, G:19, G:461, G:463 | shell dell'utente sul PC (sulla VPS non c'è); la mod la riceverà da `userConfig` sensitive o dall'ambiente (PLAYBOOK §13) | nella mod | REDESIGN (?) | VERIFIED |
-| `VOYAGE_API_KEY` | FC:302, MB:11, MB:123, MB:125, RCD:46 | shell di login dell'utente; `mise.toml:169` la passa al server (fuori dagli hook); FC:302 la nomina solo in un avviso | nella mod | REDESIGN (?) | VERIFIED |
+| `HS_RETAIN_FORCE` | W:391, W:424, W:1020 | i test (`test_hindsight_recall_hook.py:216`) e `tools/hindsight-check.sh:240` (diagnostica manuale, per saltare il throttle ogni N turni); in produzione mai impostata | da rimuovere (solo test e check) | REMOVE | VERIFIED |
+| `HS_OPENAI_URL` | W:1404, F:23 | i test (`test_hindsight_recall_hook.py:197`) e `tools/hindsight-check.sh:242` (stub locale del modello); in produzione mai impostata | da rimuovere (solo per i test) | REMOVE | VERIFIED |
+| `OPENAI_API_KEY` | F:125, F:127, RCD:46 | shell di login dell'utente (sulla VPS non la vedono i servizi systemd); i test usano un valore finto; `mise.toml:55` la passa al server, `ops/hindsight-promote.py:170` la legge (fuori dagli hook) | nella mod e resta fuori | REPLACE (?): `$.model.complete` se l'ADR di ICH-192 lo approva | VERIFIED |
+| `TYPESAFE_API_KEY` | RCD:46, G:19, G:461, G:463 | shell dell'utente sul PC (sulla VPS non c'è); la mod la riceverà da `userConfig` sensitive o dall'ambiente (PLAYBOOK §13) | nella mod | REDESIGN (?): fornitore di Jev nell'ADR di ICH-192; la chiave da `userConfig` sensitive | VERIFIED |
+| `VOYAGE_API_KEY` | FC:302, MB:11, MB:123, MB:125, RCD:46 | shell di login dell'utente; `mise.toml:169` la passa al server (fuori dagli hook); FC:302 la nomina solo in un avviso | nella mod | REDESIGN: chiave da `userConfig` sensitive | VERIFIED |
 | `HS_PLUGIN_ROOT` | hs-python.sh:28, hs-python.sh:29, hs-python.sh:30, hs-python.sh:45 | `hs-python.sh` la calcola da sé (`BASH_SOURCE`) | resta fuori | PRESERVE | VERIFIED |
 | `HS_CACHE_DIR` | FC:33, MM:23, REC:22, hs-python.sh:14, hs-python.sh:18, hs-python.sh:19 | `hs-python.sh:14,21` la esporta (da `XDG_CACHE_HOME` o `~/.cache`); REC:22, FC:33, MM:23 la usano solo per il file di stderr dell'heredoc Python | resta fuori | PRESERVE (nella mod non serve) | VERIFIED |
-| `API_URL` | W:1161 (bank di scrittura: vince su `retain_bank_url`) | solo i test (`test_hindsight_recall_hook.py`:217); `ops/hindsight-set-mission.sh`:40 la legge per conto suo | da rimuovere (solo test) | REMOVE (?): nome generico, una `API_URL` nella shell dell'utente dirotterebbe le scritture | VERIFIED |
+| `API_URL` | W:1161 (bank di scrittura: vince su `retain_bank_url`) | solo i test (`test_hindsight_recall_hook.py`:217); `ops/hindsight-set-mission.sh`:40 la legge per conto suo | da rimuovere (solo test) | REMOVE: nome generico, una `API_URL` nella shell dell'utente dirotterebbe le scritture (punto 7) | VERIFIED |
 
 ### Note della parte 3b
 
+Note scritte prima del Gate A: dove contraddicono la sezione «Matrice approvata», vale la matrice.
+
 - Nessuna chiave è senza lettori. Nove chiavi sono lette solo fuori dagli hook: `mental_models`, `knowledge_pages`, `mental_model_max_tokens`, `promote_model`, `reflect_budget`, `reflect_max_tokens` e le tre mission (non nei `DEFAULTS`).
 - `retain_max_files` e `retain_max_cmds` (W:694-695) contano solo con `retain_tool_calls` a true; in CFG è false, quindi oggi non hanno effetto.
-- `api_url`: nessuna fonte la imposta in produzione (non è in CFG; `HINDSIGHT_API_URL` la impostano solo i test). Resta il ramo di compatibilità `_api_url_explicit`, usato da MM e da `tools/`. Destino «da decidere».
+- `api_url`: nessuna fonte la imposta in produzione (non è in CFG; `HINDSIGHT_API_URL` la impostano solo i test). Resta il ramo di compatibilità `_api_url_explicit`, usato da MM e da `tools/`. Destino: la mod non la porta (punto 7, REMOVE).
 - Variabili impostate solo dai test: le `HS_*_DIR` dei pending, dell'outbox e dello stato, `HS_CONFIG_FILE`, `HS_RETAIN_EVERY_N`, `HINDSIGHT_API_URL`, `API_URL`. `HS_RETAIN_FORCE` e `HS_OPENAI_URL` le imposta anche `tools/hindsight-check.sh` (righe 240, 242).
 - `bank` ha una sotto-chiave fuori dai `DEFAULTS`, `promote_exclude_banks`, letta da `ops/hindsight-promote.py`:125. `inject-core-behavior.sh` (27-28, 43, 45) rilegge `recall_enabled` e `retain_enabled` con una regex, fuori da C (destino legato a ICH-174).
 
