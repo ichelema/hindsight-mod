@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f, Bash dei subagenti negati senza classificatore dell'auto mode, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM attivo, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM attivo, home piccola)
 metadata:
   type: feedback
 ---
@@ -19,11 +19,17 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `.claude/worktrees/review+<nome>/` (commit `e25c82c` dei dotfiles, dove chezmoi gestisce la mod).
   La mod divide il comando su `|`, `;` e `&&` anche dentro le virgolette: un `grep 'a\|rm -rf'`
   finisce in coda come un `rm`. Per cercare testo così usa il tool Grep.
-- **Classificatore dell'auto mode non disponibile** (2026-10-21, ICH-190): la modalità auto nega
-  ogni Bash dei subagenti, anche `printf test` («auto mode classifier gave no verdict»; nella UI
-  «bash denied by auto mode · Classifier unavailable»). Read, Grep e Glob funzionano. Rimedio:
-  l'agente principale salva in file gli output che servono (diff, `git show` al tag, conteggi) e il
-  subagente lavora con i tool di sola lettura. I file di Trinity su disco sono uguali al tag
+- **Bash dei subagenti `gpt-bridge:*` in auto mode** (verificato il 2026-10-21, Claude Code
+  2.1.306): la mod risponde da sola al `turn.step` (curl a LiteLLM), quindi il classificatore
+  server-side non vede le loro tool call e le nega (`server_not_requested`: «the request that
+  produced this action did not ask for one»; nella UI «Classifier unavailable»). Non è un
+  disservizio e ripetere non serve. Funzionano solo con il classificatore locale:
+  `CLAUDE_CODE_AUTO_MODE_SERVER=0` nell'`env` di `settings.json`, che il template chezmoi
+  `.chezmoitemplates/claude-settings.json` mette su tutte le macchine dai dotfiles `c9a486f`
+  (prima solo su Windows). Vale dal riavvio di Claude Code; il classificatore locale conta nei
+  consumi e aggiunge circa 2 s a ogni comando da giudicare. Senza la variabile passano solo Read,
+  Grep, Glob, le regole `allow` e i comandi riconosciuti in sola lettura; in auto mode
+  `Bash(python *)` e `Bash(ruby *)` sono ignorate. I file di Trinity su disco sono uguali al tag
   `legacy-baseline`, tranne le righe cambiate da `75c67ef` (due benchmark e due descrizioni di
   `mise.toml`).
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
