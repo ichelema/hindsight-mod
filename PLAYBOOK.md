@@ -1,4 +1,4 @@
-# Playbook — Memory Mod `trinity-memory` (v2)
+# Playbook — Memory Mod `hindsight-mod` (v2)
 
 Data: 2026-10-16 · Claude Code 2.1.301 · Hindsight 1.0.0 sulla VPS
 
@@ -13,7 +13,7 @@ Il lavoro da fare sta su Linear, progetto «Hindsight-mod». I fatti verificati 
 
 ## Scopo e regola guida
 
-Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/hindsight/` di Trinity, come mod TypeScript nativa di Claude Code: `trinity-memory`.
+Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/hindsight/` di Trinity, come mod TypeScript nativa di Claude Code: `hindsight-mod`.
 
 **Regola guida (opzione B).** Dal legacy si prende la **logica**: finestre, soglie, filtri, prompt del gate, payload verso Hindsight. Non si prendono né l'architettura né il codice: i **meccanismi** sono nuovi (tempi, consenso con interfaccia, stato, processi) e il codice si riscrive da zero. Ogni scostamento dalla logica del legacy richiede una ADR approvata.
 
@@ -23,7 +23,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 
 | Decisione | Contenuto | Fonte |
 |---|---|---|
-| G2 | Progetto a sé: repo `ichelema/hindsight-mod` (percorsi sul PC e sulla VPS in `CLAUDE.md`), codice in `trinity-memory/` | 2026-10-10, `spec/00-macro.md` §6 |
+| G2 | Progetto a sé: repo `ichelema/hindsight-mod` (percorsi sul PC e sulla VPS in `CLAUDE.md`), codice in `hindsight-mod/` | 2026-10-10, `spec/00-macro.md` §6 |
 | Opzione B | Regola guida qui sopra | 2026-10-16 |
 | Passaggio graduale | Una funzione alla volta con gli interruttori del legacy: knowledge page → failcheck → recall → retain; rollback = riaccendere l'interruttore | 2026-10-16 |
 | ICH-171 | Cancellata: il bridge via file tiene vivo il Python. Haiku nel gate diventa una ADR (ICH-192) | 2026-10-16 |
@@ -37,6 +37,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Consenso (us-01 D1) | Domanda nella fascia sopra il prompt con Sì / No, affiancata alle altre mod | `spec/retain/us-01-domanda-consenso.md` |
 | Priorità | Una memoria sbagliata costa più di una memoria persa | `memory/project_decisioni-prese.md` |
 | Lingua | Prompt dei modelli in inglese; issue e spec Linear in italiano (la lingua la decide il progetto Linear: senza label `lang:en` vale l'italiano); documenti di lavoro in italiano | idem |
+| Nome della mod | `hindsight-mod`, come il progetto (prima `trinity-memory`); i tool che la mod registra si chiamano `mcp__hindsight-mod__<nome>`. `spec/spec.md` (ICH-171, storico) tiene il nome vecchio | 2026-10-21, ICH-190 |
 
 Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`.
 
@@ -45,7 +46,7 @@ Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum co
 | Cosa | Dove |
 |---|---|
 | Legacy (riferimento, congelato) | Trinity: `hooks/hindsight/`, `hindsight.config.json`, `hooks/hooks.json`. Tag `legacy-baseline` sul commit di riferimento `2e58aaf`, creato il 2026-10-17 (ICH-184) |
-| Mod | `trinity-memory/` in questo repo. In sviluppo si carica con `claude --plugin-dir`. La junction in `~/.claude/mods/trinity-memory` si crea solo dallo shadow in poi: tutto ciò che sta in `~/.claude/mods` si carica in ogni sessione |
+| Mod | `hindsight-mod/` in questo repo. In sviluppo si carica con `claude --plugin-dir`. La junction in `~/.claude/mods/hindsight-mod` si crea solo dallo shadow in poi: tutto ciò che sta in `~/.claude/mods` si carica in ogni sessione |
 | Progettazione | Questo repo: `PLAYBOOK.md`, `spec/`, `docs/adr/`, `doc/api/`, `memory/` |
 | Lavoro da fare | Linear, team ICH, progetto «Hindsight-mod» |
 | Server Hindsight | Solo sulla VPS `infomaniak`, su `127.0.0.1:8888`: dai PC tramite tunnel SSH, sulla VPS in locale (allegato C) |
@@ -223,7 +224,7 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
 
 - **La prima issue è un pilota di infrastruttura** che percorre tutto il ciclo del §10, fino al merge.
 - **Scheletro:**
-  - `trinity-memory/` (struttura al §7), con il core puro dietro porte (`HttpPort`, `StorePort`, `ClockPort`, `ModelPort`…);
+  - `hindsight-mod/` (struttura al §7), con il core puro dietro porte (`HttpPort`, `StorePort`, `ClockPort`, `ModelPort`…);
   - client Hindsight tipizzato con i tipi generati (ICH-187);
   - configurazione, debug log, regola `deny` della clean room;
   - task mise: `test-mod`, `install-memory-mod`.
@@ -274,7 +275,7 @@ hindsight-mod/                      # repo ichelema/hindsight-mod (G2)
 ├── docs/agents/issue-tracker.md    # config delle skill di Matt (ICH-189)
 ├── doc/api/                        # contratto OpenAPI e tipi generati
 ├── doc/claude-mod/, doc/claude-code-mods-documentazione/   # documentazione sulle mod, fuori da git
-└── trinity-memory/                 # la mod
+└── hindsight-mod/                  # la mod
     ├── .claude-plugin/plugin.json  # manifest e userConfig (flag per funzione)
     ├── .claude-plugin/types/       # generati dal motore, ignorati da git
     ├── hooks/hooks.json            # { "modules": ["./register.ts"] }

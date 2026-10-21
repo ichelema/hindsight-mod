@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS) più quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (nome della mod hindsight-mod) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -30,6 +30,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Edit/Write su Trinity e niente retain in Hindsight; avvisi ntfy; partenza da ICH-184 e ICH-189,
   mai merge. Il divieto di `claude -p` più sotto vale per la mod, non per il loop.
 
+## 2026-10-21 (con l'utente, ICH-190)
+
+- **Nome della mod:** `hindsight-mod`, come il progetto (prima `trinity-memory`). I tool che la mod
+  registra si chiamano `mcp__hindsight-mod__<nome>`. `spec/spec.md` (ICH-171, storico) tiene il nome
+  vecchio.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
@@ -44,6 +50,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate ai
   modelli Anthropic: solo `$.model.complete` dentro la mod.
 - **Progetto unico fuori da Trinity** (G2, 2026-10-10): il repo `ichelema/hindsight-mod` (percorsi
-  in `CLAUDE.md`) contiene progettazione e codice della mod (`trinity-memory/`). L'utente vuole progettarla e
+  in `CLAUDE.md`) contiene progettazione e codice della mod (`hindsight-mod/`). L'utente vuole progettarla e
   svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal
   marketplace. Il Python e il cutover in `hooks.json` restano PR su Trinity.

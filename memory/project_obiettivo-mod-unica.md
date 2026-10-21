@@ -1,6 +1,6 @@
 ---
 name: obiettivo-mod-unica
-description: portare hook Bash+Python di Hindsight in una sola mod TypeScript di Claude Code (trinity-memory): motivo e vincoli
+description: portare hook Bash+Python di Hindsight in una sola mod TypeScript di Claude Code (hindsight-mod): motivo e vincoli
 metadata:
   type: project
 ---

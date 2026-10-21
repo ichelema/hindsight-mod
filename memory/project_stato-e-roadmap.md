@@ -17,7 +17,7 @@ metadata:
 | Server Hindsight | `hindsight-api-slim` 1.0.0, solo sulla VPS (verificato il 2026-10-16: pacchetto e `info.version` di `/openapi.json`) |
 | Contratto API in `doc/api/` | Allineato al server con ICH-187; versione e differenze in `doc/api/endpoints.md` |
 | Consenso (`spec/retain/us-01`) | D1 (fascia sopra il prompt) valida; D2 superata dall'opzione B; specifiche da scrivere in M1 |
-| Mod `trinity-memory/` | Non ancora creata (M2) |
+| Mod `hindsight-mod/` | Non ancora creata (M2) |
 
 La roadmap sta in `PLAYBOOK.md` §6; cosa fare adesso sta su Linear. Questa memoria tiene solo la
 milestone corrente.

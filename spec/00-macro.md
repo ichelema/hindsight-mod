@@ -1,6 +1,6 @@
 # Macro spec — Memoria Hindsight in una sola mod TypeScript
 
-Stato: bozza · Mod: `trinity-memory` · Codice: `trinity-memory/` in questo repo (G2) · Piano: `PLAYBOOK.md`
+Stato: bozza · Mod: `hindsight-mod` · Codice: `hindsight-mod/` in questo repo (G2) · Piano: `PLAYBOOK.md`
 
 Questo documento è la spec di livello alto. Le micro spec (user story) stanno
 nelle cartelle di area e rimandano qui per contesto e decisioni globali.
@@ -107,8 +107,8 @@ L'elenco completo delle decisioni del 2026-10-16 sta in `PLAYBOOK.md` §1.
 - **Decisione (2026-10-10):** un progetto unico,
   `D:\Sviluppo\Progetti\hindsight-mod\` (repo `ichelema/hindsight-mod`), con
   la progettazione (piano, spec, memorie, contratto API) e il codice della
-  mod, nella sottocartella `trinity-memory/`. In sviluppo la mod si carica con
-  `claude --plugin-dir`; la junction in `~/.claude/mods/trinity-memory` (task
+  mod, nella sottocartella `hindsight-mod/`. In sviluppo la mod si carica con
+  `claude --plugin-dir`; la junction in `~/.claude/mods/hindsight-mod` (task
   mise `install-memory-mod`) si crea solo dallo shadow in poi.
 - **Conseguenza:** le modifiche al Python e il passaggio in `hooks.json`
   restano PR su Trinity, il codice TypeScript va in questo repo.

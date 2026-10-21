@@ -1,7 +1,7 @@
 # Inventario del legacy Hindsight (ICH-184)
 
 Un solo inventario del percorso Hindsight di Trinity, con la colonna «destino»: serve al piano di
-semplificazione e al passaggio alla mod `trinity-memory`. Metodo: `PLAYBOOK.md` §6, «M0 — Evidence».
+semplificazione e al passaggio alla mod `hindsight-mod`. Metodo: `PLAYBOOK.md` §6, «M0 — Evidence».
 
 Radice: Trinity (`$TRINITY_PLUGIN_DIR`) al tag `legacy-baseline` (commit `2e58aaf`, 2026-10-17).
 Path relativi a Trinity, righe del tag. Abbreviazioni come nell'allegato A di `PLAYBOOK.md`
