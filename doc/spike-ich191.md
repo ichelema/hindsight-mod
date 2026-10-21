@@ -98,8 +98,8 @@ cancella un gate già lanciato.
   turno. I tipi di Claude Code (`TurnCompleteFields`) dicono che un turno interrotto ha
   `isAborted: true` e `reason === 'aborted'`, e che l'hook sente la fine anche di un turno interrotto.
 - Con `editorMode: vim` un solo Esc non ha interrotto il turno (osservazione dell'utente: nessuna
-  scritta «Interrupted»). Alla prova successiva l'interruzione è riuscita; il tasto usato non è
-  registrato.
+  scritta «Interrupted»). L'interruzione è riuscita con Esc premuto due volte di seguito
+  (dichiarato dall'utente, non registrato dallo spike).
 
 ## 3. Fascia `AbovePrompt`
 
