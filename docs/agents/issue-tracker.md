@@ -1,99 +1,111 @@
 # Issue tracker: Linear
 
-Issues and specs for this repo live in Linear: team `ICH` (Ichelema), project «Hindsight-mod»
-(https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1). Write titles, bodies and
-comments in English.
+Le issue e le spec di questo repo stanno in Linear: team `ICH` (Ichelema), progetto «Hindsight-mod»
+(https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
 
-Use the Linear CLI of Trinity (skill `trinity:linear`) for every operation. `$TRINITY_PLUGIN_DIR`
-is set on both machines (PC and VPS); the CLI reads its key from the skill's `.env`.
+**Lingua: italiano.** La lingua la decide il progetto Linear (skill `trinity:linear`, sezione
+«Lingua»): senza la label di progetto `lang:en` vale l'italiano. Hindsight-mod non ha label, quindi
+titoli, descrizioni e commenti si scrivono in italiano. Non aggiungere `lang:en` al progetto e non
+creare `lang:it`: la skill legge solo `lang:en`. Nomi di file, comandi e stringhe di codice restano
+nella forma originale.
+
+Usa il CLI Linear di Trinity (skill `trinity:linear`) per ogni operazione. `$TRINITY_PLUGIN_DIR`
+è impostata su entrambe le macchine (PC e VPS); il CLI legge la chiave dal `.env` della skill.
 
 ```bash
 python "$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py" query '<graphql>' --variables '<json>'
 python "$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py" mutation '<graphql>' --variables '<json>'
 ```
 
-Pass bodies through `--variables @file.json` (`{"input": {...}}`, file under `$HOME/.claude/tmp/`),
-never inside the GraphQL string: inline JSON breaks on the `\n` of markdown bodies.
-In zsh, call the full command or a shell function: a variable holding the command is not split into
-words.
+Passa i body con `--variables @file.json` (`{"input": {...}}`, file in `$HOME/.claude/tmp/`), mai
+dentro la stringa GraphQL: il JSON inline si rompe sui `\n` dei body markdown.
+In zsh lancia il comando intero o una funzione di shell: una variabile che contiene il comando non
+si divide in parole.
 
-## IDs (verified 2026-10-17)
+## ID (verificati il 2026-10-17; stato `Todo` il 2026-10-21)
 
-| What                    | ID                                     |
+| Cosa                    | ID                                     |
 | ----------------------- | -------------------------------------- |
 | team `ICH`              | `cfd58b01-0302-4be7-ae36-813de0c11a23` |
-| project Hindsight-mod   | `c9f36579-3c05-414d-9219-080c5d36f82b` |
+| progetto Hindsight-mod  | `c9f36579-3c05-414d-9219-080c5d36f82b` |
 | label `ready-for-agent` | `ba027ec8-8bc0-4d25-a8e2-af45ad65eb9e` |
+| stato `Todo`            | `be4960e3-b4d1-4188-8e2c-d85885a1ca84` |
 
-Queries accept the identifier (`ICH-189`) or the UUID. In mutation inputs pass the issue UUID (`id`):
-select `id` whenever you create or read an issue.
+Le query accettano l'identificatore (`ICH-189`) o l'UUID. Negli input delle mutation passa l'UUID
+della issue (`id`): seleziona `id` ogni volta che crei o leggi una issue.
 
-## Conventions
+## Convenzioni
 
-- **Create an issue**: `issueCreate` with `teamId`, `projectId`, `title`, `description` (markdown)
-  and `labelIds`.
+- **Creare una issue**: `issueCreate` con `teamId`, `projectId`, `title`, `description` (markdown),
+  `labelIds`, `stateId` (`Todo`) e `priority: 3` (media). Sono i default per i ticket nuovi: cambiali
+  solo se l'utente lo chiede.
   ```graphql
   mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier url } } }
   ```
-- **Read an issue**: select the relations explicitly, otherwise a blocked issue looks free.
+- **Leggere una issue**: seleziona le relazioni in modo esplicito, altrimenti una issue bloccata
+  sembra libera.
   ```graphql
   query($id: String!) { issue(id: $id) { id identifier title description state { name type }
     labels { nodes { name } } relations { nodes { type relatedIssue { identifier } } }
     inverseRelations { nodes { type issue { identifier } } }
     comments { nodes { body user { name } createdAt } } } }
   ```
-- **List issues**: `issues(filter: { project: { id: { eq: "<project-id>" } } })`, adding
-  `state: { type: { nin: ["completed", "canceled"] } }` or `labels: { name: { eq: "ready-for-agent" } }`
-  when needed.
-- **Comment on an issue**: `mutation($input: CommentCreateInput!) { commentCreate(input: $input) { success } }`
-  with `{"input": {"issueId": "<issue-uuid>", "body": "..."}}`.
-- **Apply / remove labels**: `issueAddLabel(id: "<issue-uuid>", labelId: "<label-id>")` /
+- **Elencare le issue**: `issues(filter: { project: { id: { eq: "<project-id>" } } })`, aggiungendo
+  `state: { type: { nin: ["completed", "canceled"] } }` o `labels: { name: { eq: "ready-for-agent" } }`
+  quando serve.
+- **Commentare una issue**: `mutation($input: CommentCreateInput!) { commentCreate(input: $input) { success } }`
+  con `{"input": {"issueId": "<issue-uuid>", "body": "..."}}`.
+- **Applicare o togliere label**: `issueAddLabel(id: "<issue-uuid>", labelId: "<label-id>")` /
   `issueRemoveLabel(...)`.
-- **Close**: never by hand. Merging the PR with `Fixes ICH-NNN` moves the issue to Done through the
-  GitHub → Linear integration.
+- **Chiudere**: mai a mano. Il merge della PR con `Fixes ICH-NNN` sposta la issue in Done tramite
+  l'integrazione GitHub → Linear.
 
-## Blocking edges
+## Archi di blocco
 
-Use Linear's native relation. Publish blockers first, so every edge points at a real issue:
+Usa la relazione nativa di Linear. Pubblica prima i blocchi, così ogni arco punta a una issue vera:
 
 ```graphql
 mutation($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input) { success } }
 ```
 
-with `{"input": {"type": "blocks", "issueId": "<blocker-uuid>", "relatedIssueId": "<blocked-uuid>"}}`,
-the `id` values that `issueCreate` returned.
-Linear adds the inverse "blocked by" relation itself. In the `## Blocked by` section of each body
-write the identifiers that `issueCreate` returned for its blockers. If `issueRelationCreate` fails,
-do not delete the issue: tell the user which edge is missing. When the source is an existing issue, name it
-in the `## Parent` section of the body; set `parentId` only when the user asks for sub-issues.
+con `{"input": {"type": "blocks", "issueId": "<blocker-uuid>", "relatedIssueId": "<blocked-uuid>"}}`,
+cioè gli `id` che ha restituito `issueCreate`.
+Linear aggiunge da solo la relazione inversa «blocked by». Nella sezione `## Blocked by` del body di
+ogni issue scrivi gli identificatori che `issueCreate` ha restituito per i suoi blocchi. Se
+`issueRelationCreate` fallisce, non cancellare la issue: di' all'utente quale arco manca. Quando la
+sorgente è una issue esistente, nominala nella sezione `## Parent` del body; imposta `parentId` solo
+se l'utente chiede delle sotto-issue.
 
-## Triage labels
+I titoli di sezione `## Blocked by` e `## Parent` restano in inglese: sono quelli che producono le
+skill.
 
-| Role in mattpocock/skills | Label in Linear   |
-| ------------------------- | ----------------- |
-| `ready-for-agent`         | `ready-for-agent` |
-| `needs-triage`            | none              |
-| `needs-info`              | none              |
-| `ready-for-human`         | none              |
-| `wontfix`                 | none              |
-| `bug`                     | `Bug`             |
-| `enhancement`             | `Feature` (new behavior) or `Improvement` |
+## Label di triage
 
-Do not create labels for the roles marked "none": ask the user. The team labels `adr`, `evolve` and
-`spike` belong to this project's plan (`PLAYBOOK.md`); apply them only when the plan or the user
-says so.
+| Ruolo in mattpocock/skills | Label in Linear                           |
+| -------------------------- | ----------------------------------------- |
+| `ready-for-agent`          | `ready-for-agent`                         |
+| `needs-triage`             | nessuna                                   |
+| `needs-info`               | nessuna                                   |
+| `ready-for-human`          | nessuna                                   |
+| `wontfix`                  | nessuna                                   |
+| `bug`                      | `Bug`                                     |
+| `enhancement`              | `Feature` (comportamento nuovo) o `Improvement` |
 
-## Pull requests as a triage surface
+Non creare label per i ruoli senza label: chiedi all'utente. Le label di team `adr`, `evolve` e
+`spike` appartengono al piano di questo progetto (`PLAYBOOK.md`): applicale solo quando lo dicono il
+piano o l'utente.
 
-**PRs as a request surface: no.** PRs live on GitHub (`ichelema/hindsight-mod`) and reference issues
-as `ICH-NNN` (`Fixes ICH-NNN` in the body), never as `#NNN`.
+## Le PR come canale di richieste
 
-## When a skill says "publish to the issue tracker"
+**Le PR come canale di richieste: no.** Le PR stanno su GitHub (`ichelema/hindsight-mod`) e citano le
+issue come `ICH-NNN` (`Fixes ICH-NNN` nel body), mai come `#NNN`.
 
-Create a Linear issue in team `ICH`, project Hindsight-mod, with the label `ready-for-agent`, in
-English.
+## Quando una skill dice «publish to the issue tracker»
 
-## When a skill says "fetch the relevant ticket"
+Crea una issue Linear nel team `ICH`, progetto Hindsight-mod, con la label `ready-for-agent`, stato
+`Todo`, priorità media (`3`) e in italiano.
 
-Run the read query above with the identifier `ICH-NNN` found in the commit messages, the PR body or
-the branch name.
+## Quando una skill dice «fetch the relevant ticket»
+
+Esegui la query di lettura qui sopra con l'identificatore `ICH-NNN` che trovi nei messaggi di commit,
+nel body della PR o nel nome del branch.
