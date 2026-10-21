@@ -1,0 +1,107 @@
+[
+  {
+    "id": "ca00b82e14b10a02",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "db887be891d7a243",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "0ac68d01ad29b2cc",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "dbd560cdc1d78667",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "58b86b3ec33ffac4",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "73b368194bae658e",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "00fdc9046980e272",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "eceec12840932b1f",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "a21023cc9379ccad",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "0d33af9dd6e0679e",
+    "duplicate_kind": "exact"
+  },
+  {
+    "id": "5b8eb749ef941786",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: la skill Linear del repo usa il server MCP come unica fonte di verità su issue, stati e progetti — un valore ricordato è quasi sempre sbagliato, quindi ogni flusso deve partire da una lettura MCP. Vietato inventare ID di issue, progetti o relazioni: un identificativo fittizio non genera un errore visibile ma crea un collegamento sbagliato o assente. Se un valore richiesto è ambiguo va prima verificato tra quelli disponibili su Linear, e non si scrive mai su Linear quando l'utente chiede solo una consultazione. Sul lato tecnico: `save_issue` accetta il campo `estimate` come numero, con la scala (fibonacci, lineare, t-shirt) che varia per team e va recuperata con `get_team`; le dipendenze tra issue Linear si gestiscono tramite le relazioni `blockedBy`/`blocks`, mentre le dipendenze esterne (sistemi, API, deploy) restano descritte come sezione nel corpo. Il titolo va scritto in forma operativa, cioè come azione da compiere e non come semplice sintomo del problema. Conferma e display post-creazione sono stati aggiornati per includere anche estimate e dipendenze."
+  },
+  {
+    "id": "a54a68472c071d00",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: ricostruita la posizione di tutti i file toccati per la skill Linear dopo il giro di correzioni sui campi delle issue. Nel worktree `linear-skill-issue-fields-1a3216` era rimasta una sola modifica corretta, su `create-issue.md`, con i campi aggiunti per le issue; il repo principale `E:\\AI\\Claude\\Trinity` risultava senza alcuna modifica. La sezione in inglese di `SKILL.md` era già presente identica su master e sul worktree prima di questa sessione, quindi non introdotta ora. Lo stash `stash@{0}` mescolava un edit sbagliato applicato nel posto errato con cambi preesistenti su `merge-pr.md` e `work-issue.md`, non riconducibili a questo lavoro, ed è stato eliminato. Verificato lo stato finale: situazione pulita e pronta a procedere con il salvataggio (commit) nel worktree."
+  },
+  {
+    "id": "defe3c0f74cc71b6",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: per la skill Linear del repo si è deciso di scrivere issue e commenti in inglese, non più in italiano; la vecchia regola nel `SKILL.md` principale imponeva l'italiano per tutto ciò che finisce su Linear ed è stata corretta insieme al template in `create-issue.md`. In una revisione successiva basata sui criteri dello skill-creator sono emerse quattro lacune non ancora risolte: i placeholder e gli esempi del modello (inclusi titoli d'esempio come \"Bug nel login\") restavano in italiano nonostante la nuova regola, con rischio concreto che il modello continui a generare issue nella lingua sbagliata; la lista di conferma post-creazione mescolava ancora etichette italiane come \"Titolo\" e \"Dipendenze\" insieme a quelle inglesi; mancava una spiegazione di cosa renda valido un criterio di accettazione; e non c'era alcun esempio compilato del corpo per calibrare il livello di dettaglio atteso dal modello. Punti di forza confermati dalla stessa revisione: la spiegazione del perché dietro ogni scelta, le sezioni opzionali con divulgazione progressiva, la lunghezza contenuta del reference file e la forma imperativa coerente in tutto il testo."
+  },
+  {
+    "id": "ea6b8fc62eb78b18",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: analizzando il log `logs/hindsight-debug.log` tra il 10 e il 15 agosto (circa 69 salvataggi da quando il gate produce l'etichetta di contesto, a partire dal commit `03eb18d`), si è verificato che la funzione `resolve_context()` interviene solo 10 volte: 9 volte perché il gate risponde con errore HTTP 429 — e in quei casi anche `gpt-4.1-nano` fallisce con lo stesso errore, lasciando come contesto finale la sola stringa \"claude-code\" senza euristica sui file — e una volta per un `ValueError` strutturale già risolto nel commit `339254b`. Questo conferma l'ipotesi di partenza: gate e modello di supporto condividono lo stesso endpoint (`api.openai.com/v1/chat/completions`) e la stessa `OPENAI_API_KEY`, rispettivamente in `hooks/hindsight/lib/hindsight_recall_filter.py:19` e `hooks/hindsight/hindsight-retain-worker.py:575` — quando il primo è giù, lo è anche il secondo. Di conseguenza si procede a eliminare del tutto il fallback: il blocco tra le righe 567 e 748 di `hindsight-retain-worker.py` (prompt, `infer_domains_llm`, `_domain_input`, `_significant_segment`, `domains_from_paths`, `resolve_context`) più il punto di chiamata alla riga 855, sostituendo il tutto con una riga deterministica costruita a partire da `git_info()`, già calcolato alla riga 847. Vanno rimosse anche le chiavi `context_extraction*` da `hindsight.config.json:51-53` e dai DEFAULTS in `hindsight_config.py:179-191` — operazione sicura perché `_merge_json` ignora le chiavi non previste — insieme al test collegato in `test_hindsight_retain_gate.py:604`."
+  },
+  {
+    "id": "4d690fadd4032d6f",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: la revisione dei tre prompt di missione di Hindsight (`retain_mission`, `reflect_mission`, `observations_mission`) in `hindsight.config.json` ha trovato due problemi e una voce a posto. `retain_mission` usava la dicitura tecnica interna \"server MCP Hindsight\", da semplificare in \"Hindsight\". `reflect_mission` risultava disallineata: il file di config indicava l'identità come Ichelema, mentre il bank live era già stato patchato a mano con Sphynx. `observations_mission` non presentava problemi. Verificato anche che tutte e tre le mission forzano correttamente l'italiano (necessario perché il modello `gpt-5.6-luna` tenderebbe di default all'inglese), che i riferimenti al sistema operativo sono corretti e attuali, e che le mission sono elaborate lato server dal modello configurato nel bank, non dal worker locale. Successivamente è emerso che il nome corretto dell'utente è in realtà Ichelema, non Sphynx: la correzione applicata a `reflect_mission` è stata quindi invertita. Da qui una distinzione operativa da tenere ferma: i riferimenti all'identità dell'utente (es. \"l'utente Sphynx\") vanno aggiornati a Ichelema, mentre i percorsi del filesystem come `/home/Sphynx/` restano invariati, perché corrispondono al nome reale della directory e non all'identità della persona."
+  },
+  {
+    "id": "9e99ca7174b14794",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: quando si prende in carico una issue Linear (in questo caso ICH-75, revisione dei prompt retain_mission, reflect_mission e observations_mission), il nome di branch creato di default dal worktree non coincide necessariamente con quello che Linear si aspetta per l'auto-linking automatico della issue. Nel caso osservato il worktree aveva creato `claude/ich-75-linear-2659d3`, ma Linear richiedeva il pattern `miboscol/ich-75-review-retain_mission-reflect_mission-and` per collegare automaticamente branch e issue. Poiché non c'erano ancora commit avanti rispetto a master, il branch è stato rinominato per allinearlo al nome atteso da Linear prima di iniziare il lavoro vero e proprio."
+  },
+  {
+    "id": "68afb02e16e1a9c1",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: presa in carico la issue Linear ICH-76 per rivedere i tre mental model di Hindsight, sono emerse tre criticità. La source_query di `project-conventions` risultava troppo densa, con troppi sotto-argomenti espliciti elencati uno per uno: usata dall'agente reflect per la ricerca semantica, una query così lunga diluisce la similarità e penalizza le convenzioni non nominate, a differenza di `user-profile` che pone una domanda ampia e lascia fare al retrieval. La source_query di `recurring-learnings` non chiedeva esplicitamente di annotare il sistema operativo per ogni voce: oggi compare comunque quell'indicazione tra parentesi, ma solo come conseguenza indiretta dei fatti, non per vincolo dichiarato — mentre `retain_mission` impone di annotare sempre l'ambiente osservato. Infine la struttura piatta a lista unica limitava l'aggiornamento incrementale, potendo solo riscrivere l'intero blocco o accodarne un altro, mai modificare una voce isolata. La correzione decisa è raggruppare `recurring-learnings` per area (MSYS2/Windows, Linux, Hindsight, toolchain esterna) invece di un'unica lista piatta. Al via dell'utente si passa all'applicazione delle quattro modifiche ai source_query dentro `hindsight.config.json`."
+  },
+  {
+    "id": "534e3e2634569bd0",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: su richiesta puntuale di aggiungere alla skill Linear il titolo operativo e le dipendenze da altre issue, l'assistente ha modificato solo il file locale della skill senza interagire con Linear. Cambiamenti concreti: il campo `title` va scritto come un'azione concreta da eseguire, evitando di limitarsi a descrivere il sintomo del problema; il corpo della issue segue ora una struttura con le sezioni Problema, Criteri di accettazione (obbligatori), Vincoli tecnici e Test richiesti (solo se pertinenti); il valore di `estimate` viene recuperato dalla scala configurata per il team tramite `get_team` e passato come numero a `save_issue`; le dipendenze sfruttano il campo `blockedBy` di `save_issue`, controllando in anticipo che le issue citate siano realmente esistenti. Nello stesso filone di lavoro è stata poi cambiata anche la lingua della skill: la vecchia regola in `SKILL.md`, che imponeva l'italiano per i contenuti destinati a Linear, è stata sostituita dall'inglese, e sia `SKILL.md` sia `create-issue.md` risultano aggiornati con tutti i nuovi campi."
+  },
+  {
+    "id": "3cf088a84da5f6e6",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: recap finale di allineamento per ICH-85 (etichettato `topic:architecture`), richiesto per essere certi che le idee messe a terra e i piani fossero coerenti prima di iniziare a scrivere codice. `build_tags()` genererà solo `claude-code` + `repo:<name>`, con `branch:<name>` che sparisce dai tag e resta solo nei metadata. Il gate `gpt-5.6-luna` aggiunge in una sola chiamata un campo `tag` con enum chiuso di otto valori letto da `retain_gate_tag_vocabulary` in `hindsight.config.json` (ambiente, config, workflow, debug, architettura, dati, integrazione, valutazione — niente valore generico); un valore fuori enum viene scartato e restano solo i due tag fissi. Le nuove chiavi di config sono `retain_gate_tag_enabled` (spento di default) e la lista del vocabolario, replicate nei DEFAULTS di `hindsight_config.py` con coercizione per gli override d'ambiente dedicati. La migrazione del database passa da uno script apposito basato su asyncpg, e il benchmark confronta più bank replica sugli stessi documenti. La issue ICH-85 su Linear viene aggiornata con una sezione dedicata alle decisioni concordate, mentre lo stato resta Todo fino al primo file toccato. Il recap conferma che il lavoro andrà nel worktree `improvements/ICH-85-Fable` (pulito, zero file modificati), mentre la cwd della sessione punta erroneamente a una cartella vuota non registrata come worktree che fa risalire i comandi git al repo principale su master — ogni comando va quindi lanciato con `git -C` sul path corretto. Recap completo, in attesa del via libera per l'implementazione."
+  },
+  {
+    "id": "4fd54613f9ac02d7",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: per chiudere il lavoro sulla skill Linear si è chiesto di lasciare nel worktree solo i file creati in quella sessione (inclusa la modifica per l'inglese) e di far tornare come prima, su master, qualsiasi altro file toccato. Dopo la verifica dello stato di worktree e repo principale, il commit è stato eseguito con hash `6674c68` sul branch `claude/linear-skill-issue-fields-1a3216`. Al tentativo successivo di merge con master, seguito da eliminazione di worktree e branch e pull su origin, il processo si è bloccato: causa un mismatch tra i percorsi in stile MSYS2 (tipo `/e/...`) e quelli nativi di Windows (tipo `E:\\...`), che impedisce la normale validazione git e costringe a ripetere l'operazione forzandola. È un vincolo ricorrente di questo ambiente di sviluppo, non un errore isolato di quella sessione."
+  },
+  {
+    "id": "5e9a61e2fa1b73e8",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: per ICH-85 si è deciso di mantenere il tag `claude-code`, perché non è affatto uniforme su tutto il database — il bank `Obsidian_Sinapsi` contiene circa 2000 memorie scritte da un'altra pipeline che usa tag diversi (`vault:`, `folder:`, `created:`) e non porta affatto `claude-code`; questo tag marca solo \"scritto dagli hook di Claude Code\", non l'intero contenuto. Tre meccanismi dipendono oggi da questo tag: il filtro del recall automatico (`hindsight_config.py:136`, `hindsight.config.json:27`), il filtro applicato ai tre mental model (`hindsight.config.json:109-121`), e lo scope di consolidation, dato che tutte le circa 8000 memory_units storiche rientrano in scope che lo contengono — toglierlo richiederebbe migrare tutta la storia e modificare recall e mental model, un costo alto senza reale beneficio. Si è deciso di mantenere anche `repo:<nome>` in modo uniforme ovunque, sebbene nei bank di singolo progetto sia in parte ridondante (ripete il nome del bank stesso): nel bank core `trinity-project` convivono infatti due popolazioni di fatti, quelli specifici di Trinity con `repo:Trinity` (circa 2000) e quelli trasversali promossi con il solo `claude-code` (321, secondo la logica di `hindsight-promote.py:251-254` che rimuove `repo:` proprio per segnalarli come generali); il tag tiene questi due gruppi in scope di consolidation separati ed è l'unico modo per distinguerli in un recall proveniente da un altro progetto. Rimuoverlo solo nei bank di progetto creerebbe due convenzioni diverse per lo stesso worker, cosa che esula da ICH-85: la issue fissa `claude-code` + `repo:<nome>` come base di partenza."
+  },
+  {
+    "id": "64f19c80d60e486b",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: chiarito per ICH-85 come rendere variabile il recinto per tema con `observation_scopes`. Il campo accetta una lista di recinti e il motore esegue una passata di fusione per ciascun recinto (`consolidator.py:1053`); passando `[base, base + topic]` un fatto viene fuso due volte, in una observation generale del progetto e in una dedicata al tema. Il valore non e' fisso in configurazione: lo compone il worker a ogni retain, dopo che il gate ha indicato l'etichetta tematica (es. `topic:debugging`), perche' `observation_scopes` e' un campo per item della `POST /memories` e non un settaggio del bank. Controindicazioni di questa strada, detta variante D: observation quasi identiche restituite doppie dal recall finche' manca un filtro sul recinto, costi raddoppiati di consolidation ed embedding (circa 1000 chiamate extra sul bank attuale), nessun guadagno finche' il recall non seleziona il tema. Raccomandazione registrata: confrontare nel bench la baseline A contro B, rimandando classificatore e doppio scope a una issue separata. In parole semplici le varianti: A usa due etichette (`claude-code`, `repo:Trinity`) e un solo cassetto di fusione; B aggiunge la terza etichetta tematica scelta dal gate creando otto cassetti distinti per tema, con ricerca per argomento possibile ma doppioni tra cassetti; C tiene le stesse tre etichette di B ma calcola la fusione solo sulle prime due: cassetto unico e tema usato solo come filtro di ricerca."
+  },
+  {
+    "id": "0f4644013de24495",
+    "duplicate_kind": "semantic",
+    "paraphrase": "Nota di memoria: segnalata l'assenza, nel recap di ICH-85, del riferimento esplicito alla configurazione del vocabolario in `E:\\AI\\Claude\\Trinity\\hindsight.config.json`; integrata la voce con le due nuove chiavi, `retain_gate_tag_enabled` (spento di default) e `retain_gate_tag_vocabulary` con gli otto valori del vocabolario, più le stesse chiavi replicate nei DEFAULTS di `hindsight_config.py` e la coercizione di tipo per gli override d'ambiente dedicati. La issue Linear ICH-85 viene poi aggiornata con la sezione delle decisioni concordate. A quel punto emerge perché la sessione mostrava il branch `master`: la cwd puntava a una cartella con un refuso nel nome, priva della lettera \"e\", non registrata come worktree, che fa risalire i comandi git al repository principale; lì risultava infatti una modifica non committata su `hindsight.config.json` (due parametri di recall cambiati), non fatta dall'assistente e lasciata intatta, fuori dallo scope della issue. Da qui l'utente chiede di lavorare come orchestratore: costruire un piano dettagliato, far lavorare più agenti in parallelo con modello sonnet, controllare ogni consegna e fare una verifica finale rispetto alle specifiche della issue. Il piano viene creato con otto task, con gli agenti A e B avviati in parallelo. Durante la review si conferma che `psycopg2-binary` è una dipendenza diretta di `hindsight-api-slim` e quindi un driver accettabile, e che un'apparente incoerenza sui fine riga segnalata da grep era in realtà un artefatto di MSYS, con tutti i fine riga correttamente in formato LF. Il diff dell'agente A risulta corretto e coerente con le specifiche; i test vengono poi eseguiti direttamente."
+  }
+]
