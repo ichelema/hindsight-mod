@@ -1,6 +1,7 @@
 # Spike ICH-191 — le sei incognite delle mod (Gate B)
 
 Data: 2026-10-17 · Claude Code 2.1.301 · VPS `infomaniak` · iterazione `loop-20261017-1000`.
+Prove nella REPL: 2026-10-21 · Claude Code 2.1.306 · sessioni `debba5f9` e `d955c3d9`, con l'utente.
 
 La mod di prova sta in `spike/ich-191/`, fuori da `~/.claude/mods`. Ogni prova è una sessione
 `claude -p --plugin-dir spike/ich-191 --model haiku` avviata in `~/.claude/tmp/ich191-run`. La mod
@@ -21,11 +22,11 @@ della domanda 2 è spento (`gate-armed: false`): se lo riaccendi, spegnilo con `
 | # | Domanda | Risposta | Stato |
 |---|---|---|---|
 | 1 | `$.store` con più sessioni | Le chiavi distinte non si perdono; il read-modify-write sulla stessa chiave perde aggiornamenti | risposta |
-| 2 | Gate a `turn.complete`, Esc e turno dopo | In `-p` il gate senza `await` finisce dopo il turno; Esc non provato | parziale, resta all'utente |
+| 2 | Gate a `turn.complete`, Esc e turno dopo | Il gate lanciato senza `await` non blocca il turno, sopravvive a un turno nuovo e all'interruzione dell'utente e finisce da solo (30 s). `turn.complete` scatta anche sul turno interrotto | risposta (REPL, `editorMode: vim`) |
 | 3 | Fascia `AbovePrompt` con blast-radius e replay | Non provata | resta all'utente |
 | 4 | Recall in `prompt.submit`, race, Hindsight spento | Il race funziona; il fetch perdente resta in volo fino a 30 s; latenza reale non misurata | parziale |
-| 5 | Coda in `$.store` dentro `session.end` | Sì: 60 KB in 2–6 ms su un budget di 1499 ms | risposta, solo `-p` |
-| 6 | `claude -p` e subagenti senza UI | `isInteractive: false`, `surface: null`, `surfaces()` vuoto; i turni dei subagenti hanno `agentId` | risposta |
+| 5 | Coda in `$.store` dentro `session.end` | Sì: 60 KB in 2–6 ms su un budget di 1499 ms, in `-p` e con `/exit` nella REPL (`reason: prompt_input_exit`) | risposta; Ctrl+C, SIGTERM e `/clear` non provati |
+| 6 | `claude -p` e subagenti senza UI | `-p`: `isInteractive: false`, `surface: null`, `surfaces()` vuoto. REPL: `isInteractive: true`, `surface: "terminal"`, `surfaces()` = `["terminal"]`. I turni dei subagenti hanno `agentId` | risposta |
 
 ## 1. `$.store` con più sessioni
 
@@ -61,15 +62,44 @@ risponde.
 - La sessione `-p` ha aspettato le due chiamate: `session.end` è arrivato 30 s dopo la fine del
   turno, 34,9 s di durata totale.
 
-Non provato: Esc durante il gate e un turno nuovo mentre il gate gira. Serve un terminale vero.
-Procedura per l'utente:
+### Prova nella REPL (2026-10-21)
 
-1. Avvia un server muto: `bun -e 'Bun.listen({hostname:"127.0.0.1",port:18896,socket:{data(){}}})'`.
-2. Avvia `claude --plugin-dir spike/ich-191` e scrivi `SPIKE-GATE 18896 rispondi ok`.
-3. A fine turno, scrivi subito un altro prompt e premi Esc durante la risposta.
-4. Dopo 30 s, leggi la chiave `gate-<sid>-<ms>` nel file dello store: `model` e `http` dicono come
-   sono finite le due chiamate.
-5. Scrivi `SPIKE-GATE off` per spegnere il gate.
+Procedura: server muto su `127.0.0.1:18896`; `claude --plugin-dir spike/ich-191` in
+`~/.claude/tmp/ich191-run`; prompt `SPIKE-GATE 18896 rispondi ok`, poi un secondo prompt, poi
+`SPIKE-GATE off`. Il gate parte a ogni `turn.complete` finché è armato. La chiave
+`gate-<sid>-<at>` ha `at` = ora di avvio del gate e `ms` = durata.
+
+**Turno nuovo mentre il gate gira** (sessione `debba5f9`):
+
+| Ora (UTC) | Evento |
+|---|---|
+| 13:55:09,7 | fine del primo turno; parte il gate 1 |
+| 13:55:23,8 | secondo prompt (`prova`) |
+| 13:55:30,1 | fine del secondo turno; parte il gate 2 (il gate 1 è in volo da 20 s) |
+
+I due gate sono finiti da soli: `$.model.complete` ha risposto (1091 caratteri) e `$.http.fetch` è
+caduto dopo 30008 ms e 30005 ms. Un turno nuovo non annulla il gate in volo e il gate non blocca
+il turno: i gate si sovrappongono.
+
+**Interruzione dell'utente** (sessione `d955c3d9`, con `editorMode: vim`):
+
+| Ora (UTC) | Evento |
+|---|---|
+| 14:18:12,2 | fine del primo turno; parte il gate 1 |
+| 14:18:17,3 | prompt `scrivi i numeri da 1 a 300, uno per riga` |
+| 14:18:19,7 | `[Request interrupted by user]` nel transcript; l'elenco si ferma a 31 |
+| 14:18:19,8 | parte il gate 2, 42 ms dopo l'interruzione |
+
+Quindi `turn.complete` scatta anche dopo l'interruzione. Il gate 1 (in volo da 7,5 s) e il gate 2
+sono finiti da soli, dopo 30006 ms e 30005 ms, con `$.model.complete` risposto: l'interruzione non
+cancella un gate già lanciato.
+
+- Il motivo del turno interrotto non è registrato: lo spike sovrascrive `turn-<sid>-main` a ogni
+  turno. I tipi di Claude Code (`TurnCompleteFields`) dicono che un turno interrotto ha
+  `isAborted: true` e `reason === 'aborted'`, e che l'hook sente la fine anche di un turno interrotto.
+- Con `editorMode: vim` un solo Esc non ha interrotto il turno (osservazione dell'utente: nessuna
+  scritta «Interrupted»). Alla prova successiva l'interruzione è riuscita; il tasto usato non è
+  registrato.
 
 ## 3. Fascia `AbovePrompt`
 
@@ -111,14 +141,21 @@ Prova: in `session.end` la mod salva una coda finta di 60 KB (`tail-<sid>`) e po
 - Salvataggio dei 60 KB: da 2 a 6 ms, 11 sessioni su 11.
 - Il marcatore scritto dopo la coda è presente in 11 sessioni su 11.
 - `e.reason` vale `other` in `-p`.
+- Nella REPL, con `/exit` (sessione `d955c3d9`): `e.reason` vale `prompt_input_exit`; `tail-` e
+  `end-` sono salvati, 60 KB in 6 ms, `budgetMs` 1499.
+- Nella sessione `debba5f9` mancano `tail-` e `end-`: la chiusura non è registrata e `session.end`
+  non ha salvato niente. Il tipo `SessionEndReason` dice che `/exit`, ctrl+c e ctrl+d danno
+  `prompt_input_exit`, e che SIGINT, SIGTERM e SIGHUP danno `other`.
 
-Limiti: provato solo con la fine di una sessione `-p`. Non provati: `/exit`, Ctrl+C, SIGTERM,
-`/clear` e uno store vicino a 4 MiB.
+Limiti: provato con la fine di una sessione `-p` e con `/exit` nella REPL. Non provati: Ctrl+C,
+SIGTERM, `/clear` e uno store vicino a 4 MiB. La causa dell'assenza di `end-debba5f9` non è nota.
 
 ## 6. `claude -p` e subagenti
 
 - `session.start` in `-p`: `isInteractive: false`, `surface: null`.
 - `$.session.surfaces()` a `turn.complete` in `-p`: `[]`.
+- Nella REPL (sessioni `debba5f9` e `d955c3d9`): `session.start` dà `isInteractive: true`,
+  `surface: "terminal"`; `$.session.surfaces()` a `turn.complete` vale `["terminal"]`.
 - Il turno di un subagente arriva a `turn.complete` con `agentId` (`a177b4e0e572cb8a2` nella
   prova). Il subagente non genera un `session.start` suo.
 - Regola proposta: la mod mostra il consenso solo se `isInteractive` è vero e il turno non ha
@@ -133,3 +170,10 @@ Limite: il subagente è provato solo dentro `-p`, non nella REPL.
   accettare un fetch in volo fino a 30 s, anche all'uscita di `claude -p`.
 - La coda di fine sessione entra nel budget di `session.end`; la dimensione va limitata per lo
   store da 4 MiB.
+- Un gate lanciato a `turn.complete` non si ferma con un turno nuovo né con l'interruzione
+  dell'utente: il design deve ammettere gate sovrapposti e, se serve annullarli, farlo nella mod
+  (`$.http.fetch` non ha `signal`).
+- `turn.complete` scatta anche per un turno interrotto (`isAborted`): la mod decide se valutarlo
+  (nel legacy c'è la logica `turn_incomplete`).
+- In una sessione REPL chiusa in un modo non registrato `session.end` non ha salvato niente (causa
+  non nota): la coda di fine sessione non deve essere l'unica copia di ciò che va salvato.
