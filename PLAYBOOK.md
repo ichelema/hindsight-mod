@@ -30,7 +30,8 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Clean room | Chi scrive il TypeScript non legge il Python (regola `deny` di lettura nel repo della mod); prompt, soglie e formati esatti stanno nelle specifiche | 2026-10-16 |
 | G1 | «Il Python sparisce» vale per il percorso degli hook e, dopo il retain, per gli strumenti manuali (`/promote`, `/reflect`, `/dream`, mission, mental model e knowledge pages, export/import, `hindsight-check.sh`, benchmark) e per lo shim MCP. Fino al loro passaggio restano in Trinity come sono. Dal 2026-10-16 al 2026-10-21 valeva solo per il percorso degli hook («G1 ridotto») | 2026-10-16; cambiata il 2026-10-21, ICH-190 |
 | Infrastruttura fuori | Restano fuori dalla mod il server Hindsight (con `mise.toml`), il backup notturno (`hs-db-dump.sh` e il timer), il restore (`hs-db-restore.sh`) e il tunnel SSH (`hindsight-ensure-up.sh`). Lo shim MCP entra nella mod: tool `mcp__hindsight-mod__*` | 2026-10-16; cambiata il 2026-10-21, ICH-190 |
-| Baseline | In 1–2 progetti pilota, con recall e retain accesi solo lì e `HINDSIGHT_RECORD=1` | 2026-10-16 |
+| Baseline | Dai dati che esistono già, in una sessione sulla VPS: log di debug dell'uso reale, benchmark del gate del legacy sulle 200 finestre di `jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1` su domande gold e prompt reali. Nessuna config cambia e nessun bank riceve scritture. Dal 2026-10-16 al 2026-10-21 valeva «1–2 progetti pilota, con recall e retain accesi solo lì» | 2026-10-16; cambiata il 2026-10-21, ICH-186 |
+| Macchina di lavoro | L'utente lavora solo sulla VPS; il PC serve solo in emergenza. Baseline, spike e misure si fanno sulla VPS, dove il server è locale; via tunnel dal PC solo se il PC torna in uso | 2026-10-21 |
 | Legacy congelato | Il percorso hook non si semplifica: resta com'è come riferimento fino al passaggio, poi si toglie. Solo correzioni di bug che bloccano la baseline | 2026-10-16 |
 | Linear | Milestone M0–M6, label `adr`, `spike`, `evolve`, `ready-for-agent`, nessuno stato custom | 2026-10-16 |
 | Skill di Matt Pocock | Le 26 skill 1.2.3 sono in Trinity (`skills/mattpocock-skills/`, commit `5fd4174`) | 2026-10-16 |
@@ -143,7 +144,7 @@ Issue: ICH-184 inventario, ICH-185 dataset, ICH-186 baseline, ICH-187 tipi API 1
 - Si parte dall'allegato A, già verificato, e lo si completa.
 - Non si deduce niente che non sia nel codice o in una traccia.
 
-**Baseline (ICH-186).** L'utente sceglie 1–2 progetti pilota, dove si accendono `recall_enabled` e `retain_enabled` con il `hindsight.config.json` di progetto e si imposta `HINDSIGHT_RECORD=1`. Si raccoglie per circa una settimana: p50/p95 del recall via tunnel, verdetti del gate, consensi, errori. Alla fine si ripristinano le config.
+**Baseline (ICH-186).** Si fa in una sessione sulla VPS, con i dati che esistono già: niente progetti pilota e niente giorni di raccolta. Il log di debug di Trinity (dal 2026-08-10 al 2026-10-15) dà i numeri dell'uso reale: recall, verdetti del gate, consensi, errori. Il benchmark del gate del legacy sulle 200 finestre etichettate di `fixtures/jev2` dà le decisioni con la risposta giusta. L'hook del recall, rilanciato con `HINDSIGHT_RECORD=1` sulle domande gold e su prompt reali del log, dà i casi e il p50/p95 della durata sulla VPS. Nessuna config cambia e nessun bank di produzione riceve scritture. Le conversazioni a più turni non hanno un dataset: consenso in chat e outbox cambiano con il Gate A. Vincoli e criteri di accettazione stanno nella issue.
 
 **Gate di uscita.**
 - Inventario completo con le prove.
@@ -169,7 +170,7 @@ Issue: ICH-184 inventario, ICH-185 dataset, ICH-186 baseline, ICH-187 tipi API 1
 1. `$.store` è un solo file JSON per plugin: con due sessioni che scrivono insieme si perdono scritture?
 2. Un gate lanciato a `turn.complete`: `$.model.complete` e `$.http.fetch` sopravvivono a Esc e al turno successivo?
 3. La fascia `AbovePrompt` convive con blast-radius e replay, che la usano già?
-4. Recall in `prompt.submit` via tunnel: latenza reale, `Promise.race` con `$.clock.sleep`, comportamento con Hindsight spento.
+4. Recall in `prompt.submit` sulla VPS, dove il server è locale: latenza reale, `Promise.race` con `$.clock.sleep`, comportamento con Hindsight spento. Via tunnel dal PC solo se il PC torna in uso.
 5. `session.end` ha 1,5 s in tutto: bastano per salvare la coda in `$.store`?
 6. In `claude -p` e nei subagenti non c'è UI: il consenso deve saltare senza salvare.
 
@@ -253,7 +254,7 @@ Per ogni funzione:
 - shadow;
 - confronto con la baseline;
 - benchmark sui dataset;
-- latenze via tunnel;
+- latenze sulla VPS;
 - prove di resilienza.
 
 Dettagli ai §11 e §12.
@@ -355,7 +356,7 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
 | Confronto con la baseline | stessa logica del legacy | stessi scenari, confronto di decisioni e chiamate a Hindsight; differenze ammesse solo se c'è una ADR |
 | Statistica | qualità di gate, filtro e rerank | dataset etichettati: `jev2` (200), ICH-170 (117), `gold_questions.json` |
 | Sicurezza e resilienza | segreti, prompt injection, timeout, tunnel giù, crash, concorrenza | fault injection e prove di recupero |
-| Prestazioni | latenza del prompt, p50/p95, token iniettati, chiamate remote | stessa macchina e versioni, via tunnel, cache fredda e calda |
+| Prestazioni | latenza del prompt, p50/p95, token iniettati, chiamate remote | stessa macchina (la VPS) e versioni, cache fredda e calda |
 
 **Casi che non devono mancare**
 
@@ -386,7 +387,7 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
 **Come si misura la parità**
 - La logica deterministica si confronta in modo esatto.
 - Le risposte dei modelli si fissano dalle registrazioni per provare l'orchestrazione; la qualità si prova a parte, sui dataset.
-- Le prestazioni si misurano a parità di macchina, versioni e dati, via tunnel.
+- Le prestazioni si misurano a parità di macchina, versioni e dati, sulla VPS.
 - PASS solo con una prova: un comportamento non testato è UNVERIFIED, non «equivalente».
 
 ## 12. Shadow, sicurezza, rilascio e rollback

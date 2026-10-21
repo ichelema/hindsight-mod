@@ -146,7 +146,7 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 | Proxy LiteLLM su `127.0.0.1:4000` | review GPT del §10 (`gpt-bridge:reviewer`, modalità `loop` di `issue-cycle`) | **non gira** sulla VPS: senza, la review la fa solo Fable |
 | Strumenti del benchmark ICH-170 (`~/.claude/tmp/haiku-bench`, mod `haiku-gate-test`) | controprova su `jev2` | non esistono più, nemmeno sul PC: vanno ricostruiti |
 | Terminale vero | spike ICH-191 (domande 2 e 3), M4 | non automatizzabile: resta all'utente |
-| Progetti pilota e baseline | ICH-186 | scelta dell'utente; la baseline gira sui PC |
+| Baseline | ICH-186 | dal 2026-10-21 dai dati esistenti, in una sessione interattiva sulla VPS: servono le chiavi della shell di login, e il log di debug ha i prompt in chiaro |
 
 ## 8. Rischi e limiti
 

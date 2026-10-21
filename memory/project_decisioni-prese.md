@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -20,7 +20,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Clean room:** chi scrive il TypeScript non legge il Python (regola `deny`).
 - **G1 solo sul percorso hook:** gli strumenti manuali restano come sono. Cambiata il 2026-10-21 (sotto).
 - **Tunnel SSH e shim MCP fuori dalla mod.** Cambiata il 2026-10-21: lo shim entra nella mod (sotto).
-- **Baseline in 1–2 progetti pilota** con `HINDSIGHT_RECORD=1` (ICH-186).
+- **Baseline in 1–2 progetti pilota** con `HINDSIGHT_RECORD=1` (ICH-186). Cambiata il 2026-10-21:
+  dati esistenti sulla VPS (sotto).
 - **Legacy congelato:** il percorso hook non si semplifica; `Hindsight_semplificazione_plan.md`
   è sospeso e cancellato.
 - **Piano unico:** `PLAYBOOK.md`; il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`).
@@ -30,7 +31,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Edit/Write su Trinity e niente retain in Hindsight; avvisi ntfy; partenza da ICH-184 e ICH-189,
   mai merge. Il divieto di `claude -p` più sotto vale per la mod, non per il loop.
 
-## 2026-10-21 (con l'utente, ICH-190)
+## 2026-10-21 (con l'utente: ICH-190, poi ICH-186)
 
 - **Nome della mod:** `hindsight-mod`, come il progetto (prima `trinity-memory`). I tool che la mod
   registra si chiamano `mcp__hindsight-mod__<nome>`. `spec/spec.md` (ICH-171, storico) tiene il nome
@@ -48,6 +49,13 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   import, diagnostica, tool MCP al posto dello shim, benchmark. Restano fuori server, backup notturno,
   restore e tunnel. Le istruzioni con `mcp__hindsight-mod__*` cambiano in Trinity al passaggio dei
   tool, non prima: il tool non esiste ancora.
+- **Solo VPS:** l'utente lavora solo sulla VPS e usa il PC solo in emergenza. Baseline, spike e
+  misure si fanno sulla VPS, dove il server è locale; la latenza via tunnel dal PC (ICH-191,
+  domanda 4) serve solo se il PC torna in uso.
+- **Baseline dai dati esistenti** (ICH-186), senza progetti pilota né giorni di raccolta: log di
+  debug dell'uso reale (dal 2026-08-10 al 2026-10-15), benchmark del gate del legacy sulle 200
+  finestre di `jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1` su domande gold e prompt
+  reali. Nessuna config cambia e nessun bank riceve scritture. Metodo e vincoli nella issue.
 
 ## Precedenti
 
