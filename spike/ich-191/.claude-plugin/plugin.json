@@ -1,0 +1,6 @@
+{
+  "name": "ich191-spike",
+  "version": "0.0.1",
+  "description": "Spike usa-e-getta di ICH-191: $.store tra sessioni, session.end, sessioni senza UI",
+  "author": { "name": "Ichelema", "url": "" }
+}
