@@ -31,10 +31,10 @@ sono decisioni: le approva l'utente (gate di uscita di M1); quelle che cambiano 
 |---|---|---|---|
 | 1 | legacy spento | CFG:10-11: `recall_enabled` e `retain_enabled` a `false` (Trinity `76c064d`, 2026-10-16); restano attivi ensure-up, mm-inject, failcheck, regole manuali (A.11) | la baseline di ICH-186 dice con quali flag misura; se serve il legacy acceso, accenderlo solo nella copia della baseline |
 | 2 | destino del recorder (RCD) | 26 funzioni, nessuna morta; parte solo con `HINDSIGHT_RECORD=1`, che nessun file del plugin imposta; usa monkeypatch di `urllib`, `subprocess`, `sys.exit` e `sys.stdout` | resta fuori, in Python, finché gira il legacy; la mod ha una sua registrazione (il monkeypatch non ha un equivalente in TypeScript) |
-| 3 | chiamate LLM con schema JSON strict | `api_json` (F:117-157) per filtro e gate, `ask_jev` (G:414-487) per Jev; `$.model.complete` non accetta uno schema | la mod chiama OpenAI e TypeSafe con `fetch` e le stesse chiavi (PRESERVE); usare `$.model.complete` è EVOLVE e serve un'ADR |
+| 3 | chiamate LLM con schema JSON strict | `api_json` (F:117-157) per filtro e gate, `ask_jev` (G:414-487) per Jev; `$.model.complete` non accetta uno schema | candidato EVOLVE per il gate: Haiku (`claude-haiku-5-5`, effort `low`) via `$.model.complete`, con lo schema scritto nel prompt e la risposta validata dalla mod (benchmark ICH-170: 72,2% contro 54,9% di Luna su 117 finestre); ripiego PRESERVE: `fetch` su OpenAI e TypeSafe con le stesse chiavi. Per filtro e Jev la scelta va fatta nell'ADR. Decide l'ADR di ICH-192, dopo la controprova su `jev2`; la soglia Jev (0,47) si ricalibra se cambia il modello |
 | 4 | blocco outbox e processo staccato | 9 funzioni di W (`_spawn_deferred`, `run_deferred`, `_write_outbox`, `_read_outbox`, …) esistono solo per il processo `--deferred` (W:1388-1427, 1767-1797) | decisione di design di M1: se la mod valuta il gate senza processo staccato, il blocco passa a REMOVE (ADR sul meccanismo, logica invariata) |
 | 5 | benchmark che importano i moduli Python | `benchmark/hindsight_retain_gate_bench.py`:73-88, `retain_gate_jev_bench.py`:50, `hindsight_recall_result_filter_bench.py`:28 importano G, F e W | i file Python restano finché servono ai benchmark (destino «nella mod e resta fuori»); in alternativa i benchmark si ricostruiscono sulla mod |
-| 6 | `inject-core-behavior.sh` | legge i flag con una regex riga per riga (:24, 27-28, 43, 45); con un JSON rotto C ignora il file (C:350-354), lo script no | decidere in ICH-174: lo script resta fuori ma legge i flag con C, oppure la mod inietta le regole manuali |
+| 6 | `inject-core-behavior.sh` | legge i flag con una regex riga per riga (:24, 27-28, 43, 45); con un JSON rotto C ignora il file (C:350-354), lo script no | lo script resta fuori com'è, con la sua regex; la lettura dei flag si rivede al passaggio alla mod, quando i flag passano alla sua config; ICH-174 si chiude |
 | 7 | `api_url` e variabili solo per i test | `api_url` non la imposta nessuna fonte in produzione; `HS_*_DIR`, `HS_CONFIG_FILE`, `HINDSIGHT_API_URL`, `API_URL` le impostano solo i test; `API_URL` (W:1161) ha un nome generico che dirotterebbe le scritture | la mod non porta né il ramo di compatibilità di `api_url` né le variabili dei test; i test della mod usano la sua config |
 | 8 | ramo irraggiungibile | `evaluate` si chiama sempre con `mode="deferred"` (W:1332, 1848): il ramo `mode != "deferred"` di `ask_invalidation` (W:825-827) non gira | non portarlo; nessun cambio di comportamento, quindi niente ADR |
 | 9 | chiavi senza effetto | `retain_max_files` e `retain_max_cmds` (W:694-695) contano solo con `retain_tool_calls` a true, e in CFG è false | portarle comunque (PRESERVE): costano poco e tengono la stessa logica |
@@ -42,6 +42,16 @@ sono decisioni: le approva l'utente (gate di uscita di M1); quelle che cambiano 
 | 11 | correzioni all'allegato A di `PLAYBOOK.md` | una affermazione sbagliata (A.12, incongruenza 1) e imprecisioni minori nelle «Note» della parte 4b (A.1, A.4, A.8, A.9, A.10, A.12) | una PR a parte corregge l'allegato A con i dati di questo inventario |
 | 12 | stringa vecchia in Trinity | `commands/dream.md`:181 dice «reranker effettivo: voyage/rerank-2.5»; il server usa `voyage/rerank-3` (MISE:168) | correzione in Trinity, fuori da questo repo (il loop non cambia Trinity) |
 | 13 | percorso dell'inventario | il loop ha scelto `doc/inventario-legacy.md` | confermare o indicare un altro percorso |
+
+### Decisioni dell'utente (2026-10-21)
+
+- **Approvati come proposti:** 2, 5, 7, 8, 9, 10, 11 e 12. Al 2026-10-21 `commands/dream.md`:181 dice ancora `voyage/rerank-2.5`: la correzione in Trinity è ancora da fare.
+- **3:** la proposta è cambiata. Il modello del gate non si sceglie qui: Haiku via `$.model.complete` è il candidato, `fetch` su Luna è il ripiego, e decide l'ADR di ICH-192. Con `fetch` non si raggiunge Haiku, perché serve una chiave API Anthropic, che le decisioni del progetto escludono. Le righe di `api_json` e `ask_jev` in parte 2b restano `PRESERVE` come ripiego.
+- **6:** lo script `inject-core-behavior.sh` resta com'è. La lettura dei flag si rivede al passaggio alla mod. ICH-174 si chiude con il merge di questa PR.
+- **13:** confermato `doc/inventario-legacy.md`.
+- **Rinviati:** 1 a ICH-186 (flag della baseline) e 4 a M1 (ADR sul meccanismo del gate).
+
+L'approvazione formale della matrice PRESERVE/REDESIGN/REPLACE/REMOVE/EVOLVE resta ICH-190.
 
 ## Regole delle colonne
 
@@ -82,7 +92,7 @@ HJ non ha hook Hindsight su Stop, SessionEnd, PreToolUse o PostToolUse (VERIFIED
 | Evento · matcher | Comando | Timeout | Destino | Proposta | Prova | Stato |
 |---|---|---|---|---|---|---|
 | SessionStart · `""` | `hooks/hindsight/hindsight-ensure-up.sh` | 50 s | resta fuori (decisione nella issue) | PRESERVE | HJ:3-8 | VERIFIED |
-| SessionStart · `""` | `hooks/bin/inject-core-behavior.sh` (regole manuali RECALL/RETAIN) | 5 s | da decidere con ICH-174 | — | HJ:10-13 | VERIFIED |
+| SessionStart · `""` | `hooks/bin/inject-core-behavior.sh` (regole manuali RECALL/RETAIN) | 5 s | resta fuori com'è (decisione del 2026-10-21) | PRESERVE | HJ:10-13 | VERIFIED |
 | SessionStart · `startup` | `hooks/hindsight/hindsight-mm-inject.sh` (knowledge pages) | 25 s | nella mod (interruttore knowledge pages) | REDESIGN | HJ:22-26 | VERIFIED |
 | UserPromptSubmit · nessuno | `hooks/hindsight/hindsight-recall.sh` (recall; lancia il retain) | 60 s | nella mod (interruttori recall e retain) | REDESIGN | HJ:48-52 | VERIFIED |
 | UserPromptSubmit · nessuno | `hooks/hindsight/hindsight-failcheck.sh` | 30 s | nella mod (interruttore failcheck) | REDESIGN | HJ:54-57 | VERIFIED |
@@ -171,7 +181,7 @@ Chiamanti reali di ogni test: nessuno, lancio manuale. Prova per tutte le righe:
 | `test_hindsight_retain_gate_bench.py` | 455 | 20 | `benchmark/hindsight_retain_gate_bench.py` | nessuno | segue il destino del benchmark | — | vedi sopra | VERIFIED |
 | `test_hindsight_ensure_up.py` | 129 | 2 | EU | nessuno | resta fuori, con EU | PRESERVE | vedi sopra | VERIFIED |
 | `test_hindsight_mm_inject.py` | 133 | 5 | MM | nessuno | si toglie al passaggio delle knowledge pages | REMOVE | vedi sopra | VERIFIED |
-| `test_inject_core_behavior.py` | 148 | 12 | `hooks/bin/inject-core-behavior.sh` | nessuno | segue ICH-174 | — | vedi sopra | VERIFIED |
+| `test_inject_core_behavior.py` | 148 | 12 | `hooks/bin/inject-core-behavior.sh` | nessuno | segue lo script: resta fuori | — | vedi sopra | VERIFIED |
 
 ### Documentazione
 
