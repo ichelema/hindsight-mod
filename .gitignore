@@ -6,3 +6,5 @@ doc/claude-code-mods-documentazione/
 .claude/worktrees/
 # pausa del loop creata a mano sulla VPS (LOOP.md §6); se arriva da un commit resta tracciata
 loop/STOP
+# valori aziendali che fixtures/redact.py deve redigere: non vanno mai in un commit
+fixtures/redact.local.json
