@@ -60,6 +60,10 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
   `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. If the
   output is not empty, record it under «In attesa dell'utente» in `RIPRESA.md`, keep working on
   the tagged version and never move the tag.
+  Expected, do not record: Trinity commit `75c67ef` (path change `E:` → `D:`) changes exactly two
+  files, `hooks/hindsight/benchmark/hindsight_retain_gate_bench.py` and
+  `hooks/hindsight/benchmark/retain_gate_jev_dataset.py`, one line each (the default sessions
+  path). Record the diff only if it lists any other file or more lines.
 
 ## 5. Time
 
@@ -80,8 +84,10 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
   of `RIPRESA.md` (§7).
 - `--force` in any command (git, gh, the Linear CLI); `git reset --hard`, `git clean`,
   `git branch -D`, deleting remote branches, `git worktree prune`.
-- `rm -r` or `rm -f`: Blast Radius refuses them anyway. Leave leftovers in place and note them in
-  `RIPRESA.md`.
+- `rm -r` or `rm -f`, except on the reviewer's scratch folder
+  `<repo>/.claude/worktrees/review+<name>/.review-tmp/`, written with its absolute path: Blast
+  Radius lets only that through and refuses the rest. Leave other leftovers in place and note
+  them in `RIPRESA.md`.
 - Change files in Trinity. The only write allowed there is the tag `legacy-baseline`.
 - Save memories in Hindsight (`retain`): durable knowledge goes in `memory/` of this repo,
   through the PR of the issue. Recall is allowed. Never touch `~/.pg0` or `~/backups`.

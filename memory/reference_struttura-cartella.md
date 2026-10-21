@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, trinity-memory, CLAUDE_FABLE.md)
+description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, trinity-memory, CLAUDE_FABLE.md)
 metadata:
   type: reference
 ---
@@ -22,6 +22,7 @@ metadata:
 | `spec/spec.md` | spec di **ICH-171** (retain gate su Haiku via bridge), **cancellata** il 2026-10-16: resta come storico e per il testo dell'addendum del gate (§5.2). In inglese |
 | `doc/` | documentazione esterna: PDF sull'architettura dei function hooks; `doc/claude-mod/` e `doc/claude-code-mods-documentazione/` sono basi di conoscenza sulle mod, fuori da git (`.gitignore`): si copiano a mano, sulla VPS ci sono dal 2026-10-16 |
 | `doc/api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-<versione>.d.ts`), mappa degli endpoint usati. Vedi `doc/api/endpoints.md` |
+| `doc/inventario-legacy.md` | **inventario del legacy** Hindsight di Trinity al tag `legacy-baseline` (ICH-184): una riga per file, hook, funzione, chiave di config e comportamento, con chiamanti reali, destino, proposta e prova; la tabella «Stato del lavoro» dice quali parti mancano |
 | `docs/agents/issue-tracker.md` | config delle skill di Matt per Linear (ICH-189): CLI, ID di team, progetto e label, relazioni `blocks`, label di triage; in inglese. Il rimando sta in `CLAUDE.md`, sezione «Agent skills» |
 | `docs/adr/` | da creare: ADR (ICH-192) |
 | `trinity-memory/` | **codice della mod** (G2), da creare in M2; struttura in `PLAYBOOK.md` §7 |

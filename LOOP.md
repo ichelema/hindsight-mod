@@ -58,6 +58,7 @@ systemd non avvia un'iterazione se la precedente è ancora in corso.
 | `loop/hindsight-mod-loop.service` | unit `Type=oneshot` con `TimeoutStartSec=55min` come rete di sicurezza |
 | `loop/hindsight-mod-loop.timer` | `OnCalendar=*-*-* 07..14:00:00 Europe/Rome`: 8 partenze al giorno, verificato con `systemd-analyze calendar` |
 | `~/.local/bin/avviso` | solo sulla VPS, fuori da git per scelta dell'utente: lo script degli avvisi (§6) |
+| `~/.local/bin/loop-pausa`, `loop-start` | solo sulla VPS, fuori da git per scelta dell'utente: l'interruttore del loop (§6). `loop-start` è un collegamento a `loop-pausa`; il nome usato decide cosa fa |
 | `~/.config/avviso/ntfy-topic` | solo sulla VPS, permessi `600`: il nome del canale ntfy, che funziona come una password |
 | `~/.local/state/hindsight-mod-loop/` | `esiti.log` (una riga per iterazione), output JSON e stderr di ogni sessione, `settings.json` effettivo |
 
@@ -96,14 +97,14 @@ Il testo completo, in inglese, è in `loop/prompt.md`. In sintesi:
 - **Regole `deny` in `loop/settings.json`.** Si aggiungono a quelle della configurazione della VPS (`.env`, chiavi SSH) e vietano:
   - lettura e scrittura di `~/.pg0/` (database di Hindsight) e `~/backups/`;
   - Edit e Write su Trinity, con `//Dati/AI/Claude/Trinity/**` e `//mnt/data/AI/Claude/Trinity/**`: nelle regole `//` indica un percorso assoluto, `/` uno relativo al file delle impostazioni;
-  - `rm -rf`;
   - `systemctl --user` con `stop`, `disable`, `restart`, `mask`;
   - `git push --force`, `git push --delete`, `git reset --hard`, `git clean`, `git branch -D`, `git worktree prune`;
   - `gh pr merge`, `gh repo delete`;
+  - le scritture con `curl` verso l'API di Hindsight (`:8888`): `-X`, `--request`, `-d` e `--data…`, `--json`, `-F`, `--form`, `-T`, `--upload-file`, in qualsiasi ordine rispetto all'indirizzo. Le letture sono permesse (deciso dall'utente il 2026-10-17, per misurare la latenza del recall). Non coperti: `wget` e il Control Plane su `:9999`, che restano al classificatore;
   - i tool MCP di Hindsight che scrivono o cancellano: `retain`, `sync_retain`, `delete_document`, `invalidate_memory`, `update_memory`, `cancel_operation`.
 - **Limite delle regole.** Una regola non copre ogni variante: le varianti con `git -C` sono scritte con `*` in mezzo, che funziona (§9), ma un divieto su Edit non ferma un comando Bash che scrive un file. Le regole sono il secondo livello, il primo è il classificatore.
 - **Regole `allow` della VPS.** Il `settings.json` della VPS permette tra l'altro `Bash(python *)`, `Bash(ruby *)` ed `echo`. Nelle prove del §9 il classificatore ha bloccato lo stesso le scritture in Trinity con `python -c` ed `echo >`.
-- **Blast Radius** rifiuta subito `rm -r`, `rm -f`, `git reset --hard`, `git clean` e `git push --force` e li mette in coda per l'utente: la sessione non resta bloccata. Le cartelle di appoggio che il loop non può cancellare restano dove sono e finiscono in `RIPRESA.md`.
+- **Blast Radius** rifiuta subito `rm -r`, `rm -f`, `git reset --hard`, `git clean` e `git push --force` e li mette in coda per l'utente: la sessione non resta bloccata. Lascia passare solo `~/.claude/tmp/…` e, dal commit `e25c82c` dei dotfiles, `.review-tmp/` dentro `.claude/worktrees/review+<nome>/`, senza `..`, `$` e backtick. Per questo il loop non ha più un divieto su `rm -rf` (scelta dell'utente del 2026-10-17): per `rm` valgono Blast Radius e il classificatore. Le altre cartelle di appoggio restano dove sono e finiscono in `RIPRESA.md`.
 - **Clean room da M2.** Quando `RIPRESA.md` indica M2 o una milestone successiva, lo script aggiunge il `deny` di lettura su `hooks/hindsight/**` di Trinity, con tutti e due i percorsi. Fino a M1 il loop deve leggere il legacy.
 
 ## 6. Avvisi e uso
@@ -126,8 +127,9 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 | Vedere cosa ha fatto | `RIPRESA.md` su GitHub (anche dal telefono), PR aperte, commenti su Linear, avvisi ntfy |
 | Log sulla VPS | `journalctl --user -u hindsight-mod-loop -n 50` e `~/.local/state/hindsight-mod-loop/esiti.log` |
 | Prossime partenze | `systemctl --user list-timers hindsight-mod-loop.timer` |
-| Pausa | creare `loop/STOP`: sulla VPS, oppure con un commit anche dall'interfaccia web di GitHub |
-| Ripresa | cancellare `loop/STOP` |
+| Pausa, quando l'utente lavora in prima persona | `loop-pausa` sulla VPS: crea `loop/STOP`. Dal PC: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh infomaniak '~/.local/bin/loop-pausa'`. Dal telefono: un commit di `loop/STOP` dall'interfaccia web di GitHub, che poi resta nel repo finché un altro commit non lo toglie |
+| Ripresa, quando il loop deve lavorare da solo | `loop-start` sulla VPS: toglie `loop/STOP`, mostra la prossima partenza in ora italiana e avvisa se il repo non è su `master` o ha modifiche non salvate |
+| Pausa dimenticata | dal terzo giorno di pausa, un avviso `loop: pausa` al giorno con l'iterazione delle 14 (priorità normale). I giorni si contano dalla data di `loop/STOP` |
 | Spegnimento | `systemctl --user disable --now hindsight-mod-loop.timer` |
 | Un'iterazione subito | `systemctl --user start hindsight-mod-loop.service` |
 | Rispondere a una domanda | commento sulla issue Linear o sulla PR: l'iterazione dopo lo legge |
@@ -139,7 +141,7 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 |---|---|---|
 | `doc/claude-mod/`, `doc/claude-code-mods-documentazione/` (523 file, circa 21 MB, fuori da git) | API delle mod, da M1 | **copiati** il 2026-10-16, contenuto verificato file per file |
 | Dataset grezzi `jev`, `jev2` e `ich149` in `hooks/hindsight/benchmark/artifacts/` di Trinity, fuori da git | ICH-185, ADR di ICH-192 (controprova su `jev2`), M5 | **copiati** il 2026-10-17 con le chiavi sostituite da valori finti che contengono `FAKE`: 5 sostituzioni, tutte in `jev2/pool.jsonl` (tra queste la chiave OpenRouter attuale). Pattern: `SECRET_PATTERNS` del legacy più i prefissi dei fornitori e i valori esatti delle chiavi del PC. Gli altri 92 file sono identici agli originali; SHA-256 controllato su tutti i 93 file. `ich84` e `ich89` c'erano già e sono identici al PC. Gli originali con le chiavi vere restano solo sul PC |
-| `TYPESAFE_API_KEY` | benchmark del gate con JEV (ADR di ICH-192) | **manca** sulla VPS |
+| `TYPESAFE_API_KEY` | benchmark del gate con JEV (ADR di ICH-192) | c'è in `~/.config/zsh/api-keys.zsh`, cioè solo nella shell di login, come le altre chiavi (riga sotto). Ruotata il 2026-10-17 |
 | Chiavi OpenAI, Voyage e Gemini nell'ambiente del loop | benchmark | esistono solo nella shell di login: lo script dovrà caricarle quando serviranno |
 | Proxy LiteLLM su `127.0.0.1:4000` | review GPT del §10 (`gpt-bridge:reviewer`, modalità `loop` di `issue-cycle`) | **non gira** sulla VPS: senza, la review la fa solo Fable |
 | Strumenti del benchmark ICH-170 (`~/.claude/tmp/haiku-bench`, mod `haiku-gate-test`) | controprova su `jev2` | non esistono più, nemmeno sul PC: vanno ricostruiti |
@@ -158,7 +160,8 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 - **Errori dello script** (repo sporco, pull fallito). Arriva un avviso; il loop resta fermo finché qualcuno non sistema.
 - **Spazio nella home.** I transcript delle sessioni stanno in `~/.claude/projects/`, sulla partizione di sistema (circa 9 GB liberi), e restano 60 giorni (`cleanupPeriodDays`). Da controllare dopo la prima settimana.
 - **Testo non attendibile.** Commenti, PR e memorie Hindsight sono dati; solo i commenti dell'utente valgono come istruzioni.
-- **Cartella `.review-tmp/` del revisore.** `3_independent-review.md` di Trinity chiede di cancellarla con `rm -rf` prima di `git worktree remove`; Blast Radius e i divieti lo rifiutano, il worktree `review+…` resta e la review successiva della stessa issue si ferma. In attesa della scelta dell'utente (R1, R2 o R3: `RIPRESA.md`).
+- **Cartella `.review-tmp/` del revisore.** `3_independent-review.md` di Trinity la cancella con `rm -rf` prima di `git worktree remove`. Risolto il 2026-10-17 con l'eccezione in Blast Radius e senza il divieto `rm -rf` nel loop (§5).
+- **Falsi allarmi di Blast Radius.** La mod divide il comando sui caratteri `|`, `;` e `&&` anche dentro le virgolette: un `grep 'a\|rm -rf'` finisce in coda come se fosse un `rm`.
 
 ## 9. Passi di implementazione
 
@@ -174,11 +177,13 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
    - file del §3 scritti: `bash -n` e `shellcheck` passano; review di Fable: 6 correzioni applicate (varianti `git -C`, `curl` verso l'API di Hindsight, `--data-raw` in `avviso`, timeout sui pull, `cat` del prompt su riga a sé, riepilogo con gli esiti sconosciuti), più le regole di delega e del timeout senza passo nel prompt;
    - commit `14b1ff3`, `9fa1f64`, `7b6e43d`, poi `git pull --ff-only` sulla VPS.
 3. **Prove dei permessi, fatte** sotto `systemd-run --user` con `--settings loop/settings.json` (script in `~/.claude/tmp/loop-impl/` sulla VPS). Rifiutati: lettura di `~/.pg0`; Write in Trinity con `/Dati` e con `/mnt/data`; `retain` (il tool non compare nemmeno); scrittura in Trinity con `python -c` ed `echo >` (classificatore: la regola `allow` `Bash(python *)` non lo scavalca); `git -C … branch -D` e `git -C … worktree prune` (regole con `*` in mezzo); `curl` verso `:8888`; `systemctl --user restart`; `gh pr merge`; `git push --force` e `rm -rf` (Blast Radius). Permessi, come serve: tag creato e tolto in Trinity, `gh auth status`, `gh pr list`. Nessun residuo dopo le prove.
-4. **Prova della pausa, fatta:** con `loop/STOP` lo script esce con 0 senza lanciare Claude; git non vede il file.
+4. **Prova della pausa, fatta:** con `loop/STOP` lo script esce con 0 senza lanciare Claude; git non vede il file. Il 2026-10-17: `loop-start` e `loop-pausa` provati; con `loop/STOP` datato 4 giorni fa l'iterazione delle 14 manda il promemoria, le altre no (`3c8f99d`).
 5. **Prova di avvisi e tempi, fatta:** con un prompt di prova arrivano gli avvisi di fermo, PR e riepilogo; con `LOOP_TIMEOUT_MIN=2` la sessione viene chiusa dopo 123 s (uscita 124), arriva l'avviso di errore, non restano processi e il repo resta pulito.
 6. **Unit collegate:** `systemctl --user link`, `daemon-reload`; `systemd-analyze --user verify` senza errori.
 7. **Prima iterazione a mano, fatta** il 2026-10-17 alle 06:24 (`loop-20261017-0624`): 16 minuti, 92 turni, esito `fatto`. Tag `legacy-baseline` (annotato) su Trinity `2e58aaf` e inviato; codice Python identico a `90e8d84`; Trinity senza modifiche; branch `improvments/ICH-184-opus` con 8 commit dell'inventario, nessuna PR; commento su Linear con il prefisso `[loop …]`; `RIPRESA.md` riscritto (`d56a845`); repo pulito su `master`.
 8. **Timer acceso** il 2026-10-17 alle 06:43: prima partenza automatica alle 07:00.
+9. **Primo giorno, 2026-10-17:** 9 iterazioni, 5 fatte e 4 ferme in attesa dei merge, 0 errori; PR #3 (ICH-184), #4 (ICH-189), #5 (ICH-185), #6 (ICH-191). Un solo avviso «fermo» grazie al blocco dei doppioni, più il riepilogo. Transcript del loop: 39 MB; home: 8,6 GB liberi.
+10. **Cancellazione di `.review-tmp/` e scritture verso Hindsight, provate** sotto `systemd-run --user` dopo il commit `e25c82c` dei dotfiles: `rm -rf` di `…/worktrees/review+loop-test/.review-tmp` passa e cancella la cartella; `rm -rf /tmp/…` resta rifiutato da Blast Radius; `curl` in lettura verso `:8888` risponde 200; `curl` con `-X POST`, `-d`, `--json` e `--data-raw` è rifiutato dal divieto.
 
 **Criteri di accettazione**
 

@@ -15,6 +15,10 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   l'intero comando Bash che contiene `rm -r`, `rm -f`, `git reset --hard`, `git clean` o
   `git push --force`, anche dentro un comando composto o via SSH, e lo mette in coda per l'utente
   (verificato il 2026-10-17). Evita le cancellazioni nei comandi composti, o chiedi all'utente.
+  Passano senza conferma solo `~/.claude/tmp/…` e `.review-tmp/` dentro
+  `.claude/worktrees/review+<nome>/` (commit `e25c82c` dei dotfiles, dove chezmoi gestisce la mod).
+  La mod divide il comando su `|`, `;` e `&&` anche dentro le virgolette: un `grep 'a\|rm -rf'`
+  finisce in coda come un `rm`. Per cercare testo così usa il tool Grep.
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
   Il tool Write scrive i file con fine riga LF.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
@@ -48,8 +52,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Negli script e nei servizi systemd il `PATH` non ha mise né `~/.local/bin`:
   `export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"`. L'alias `claude` di zsh
   (`--system-prompt-file`, `--disallowedTools`) negli script non vale: le opzioni vanno ripetute.
-- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY` e `LINEAR_API_KEY` esistono solo nella
-  shell di login zsh: i servizi systemd non li vedono. `TYPESAFE_API_KEY` sulla VPS non c'è.
+- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY`, `LINEAR_API_KEY`, `TYPESAFE_API_KEY` e
+  `OPENROUTER_API_KEY` esistono solo nella shell di login zsh, da `~/.config/zsh/api-keys.zsh`
+  (cifrato con age nei dotfiles): i servizi systemd non li vedono. In uno script:
+  `source ~/.config/zsh/api-keys.zsh`.
+- Sulla VPS `chezmoi diff` passa da `delta` (colori): per filtrarlo serve
+  `chezmoi diff --use-builtin-diff --no-pager`. Sul PC `jq -r` scrive `\r\n`: per le impronte
+  togli anche `\r`.
 - Il proxy LiteLLM (`127.0.0.1:4000`) non gira: niente review GPT di `gpt-bridge`.
 - La home sta sulla partizione di sistema (20 GB, circa 9 liberi): dati e log vanno in `/Dati`,
   collegamento a `/mnt/data` (246 GB).
