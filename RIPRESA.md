@@ -11,15 +11,16 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
 - **Fatto:** PR #7 unita (`a55513f`), ICH-190 Done. La matrice del Gate A sta in `doc/inventario-legacy.md`, sezione «Matrice approvata»: 157 PRESERVE, 81 REDESIGN, 22 REPLACE, 27 REMOVE, nessuna EVOLVE; 18 righe con «(?)» aspettano ADR, spec o prove. La mod si chiama `hindsight-mod`.
 - **Decisioni del 2026-10-21** (`PLAYBOOK.md` §1, us-01 D4): consenso sempre con i bottoni Sì / No nel pannello laterale (fascia sotto le 144 colonne) e casi in un config; domanda aperta senza TTL, scartata a fine sessione (INTENTIONAL CHANGE per l'ADR); la mod non legge il `hindsight.config.json` di Trinity (`/config` più un override per progetto, niente `HS_CFG_*`); strumenti e shim MCP nella mod dopo il retain, fuori solo server, backup, restore e tunnel.
+- **Solo VPS** (2026-10-21): l'utente lavora solo sulla VPS e usa il PC solo in emergenza. Baseline, spike e misure si fanno qui, con il server locale (`PLAYBOOK.md` §1).
 - **Git:** solo `master`, nessun worktree; i branch remoti delle PR #1–#7 sono cancellati.
-- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-186 e ICH-191 aspettano l'utente, ICH-192 aspetta ICH-191.
+- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-186 si fa in una sessione interattiva (chiavi della shell di login, log con i prompt in chiaro), ICH-191 aspetta l'utente al terminale, ICH-192 aspetta ICH-191.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef` (che cambia anche due descrizioni di `mise.toml`, `E:` → `D:`). Al tag recall e retain automatici sono spenti (`hindsight.config.json`:10-11).
 
 ## Prossimo passo: sessione interattiva con l'utente
 
 1. **Avvio:** `git pull`. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Non toglierlo finché l'utente lavora.
-2. **ICH-191 (resta aperta):** domanda 3 (fascia `AbovePrompt` con blast-radius e replay: serve codice che la disegni nello spike, poi la prova in un terminale vero) e domanda 4 (latenza del recall via tunnel, misurata dal PC). Proponi all'utente di aggiungere le prove nate dal Gate A («Incertezze rimaste» nell'inventario): fermare `/exit`, attesa del clic in `prompt.submit`, pannello su richiesta sotto le 144 colonne, prefisso dei comandi della mod, `cwd` di `session.start`, permessi del file di `$.store`.
-3. **ICH-186:** l'utente sceglie 1–2 progetti pilota e i flag (`recall_enabled` e `retain_enabled` solo lì, `HINDSIGHT_RECORD=1`). La raccolta dura circa una settimana, dal PC via tunnel; alla fine si ripristinano le config.
+2. **ICH-186 (baseline, chiude M0):** una sessione sulla VPS, dai dati esistenti; metodo, vincoli e criteri stanno nella issue. In breve: numeri dal log di debug di Trinity, benchmark del gate del legacy sulle 200 finestre di `fixtures/jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1`. Prima di ogni rilancio controlla che non partano scritture sui bank; nessuna config cambia. PR con `Fixes ICH-186`.
+3. **ICH-191 (resta aperta):** domanda 3 (fascia `AbovePrompt` con blast-radius e replay: serve codice che la disegni nello spike, poi la prova in un terminale vero) e domanda 4 (recall in `prompt.submit` sulla VPS, con il server locale; via tunnel dal PC solo se il PC torna in uso). Proponi all'utente di aggiungere le prove nate dal Gate A («Incertezze rimaste» nell'inventario): fermare `/exit`, attesa del clic in `prompt.submit`, pannello su richiesta sotto le 144 colonne, prefisso dei comandi della mod, `cwd` di `session.start`, permessi del file di `$.store`.
 4. **Poi ICH-192 (ADR), dopo ICH-191:** consenso (domanda aperta, niente TTL, config dei casi), modello del gate e di Jev, outbox, lock e stato in `$.store`, redazione dei segreti, precedenza tra `/config` e il file di progetto. Dopo le ADR, ICH-193 (spec per area).
 5. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma; riferisci i suoi avvisi e scrivi qui che il loop è attivo.
 
@@ -51,6 +52,7 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 - Gate A con l'utente, in QA sui comportamenti: PR #7 unita (`70fc8e0` nome della mod, `2ee6990` matrice, merge `a55513f`); ICH-190 Done.
 - Review avversaria con `gpt-bridge:reviewer`, solo con Read/Grep/Glob perché il classificatore negava i Bash: 4 rilievi su 5 corretti prima del merge.
 - Pulizia: branch remoti delle PR #1–#7 cancellati; memorie su classificatore e LiteLLM (`87e5a36`); Trinity `75d8118` (`commands/dream.md`:181 corretto dall'utente) portato sulla VPS.
+- Baseline ripensata con l'utente: dati esistenti sulla VPS, niente progetti pilota (`bba9e2e`); ICH-186 riscritta su Linear, commento su ICH-191 per la domanda 4.
 
 ---
 
