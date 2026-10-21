@@ -12,7 +12,7 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 - **Fatto:** PR #7 unita (`a55513f`), ICH-190 Done. La matrice del Gate A sta in `doc/inventario-legacy.md`, sezione «Matrice approvata»: 157 PRESERVE, 81 REDESIGN, 22 REPLACE, 27 REMOVE, nessuna EVOLVE; 18 righe con «(?)» aspettano ADR, spec o prove. La mod si chiama `hindsight-mod`.
 - **Decisioni del 2026-10-21** (`PLAYBOOK.md` §1, us-01 D4): consenso sempre con i bottoni Sì / No nel pannello laterale (fascia sotto le 144 colonne) e casi in un config; domanda aperta senza TTL, scartata a fine sessione (INTENTIONAL CHANGE per l'ADR); la mod non legge il `hindsight.config.json` di Trinity (`/config` più un override per progetto, niente `HS_CFG_*`); strumenti e shim MCP nella mod dopo il retain, fuori solo server, backup, restore e tunnel.
 - **Solo VPS** (2026-10-21): l'utente lavora solo sulla VPS e usa il PC solo in emergenza. Baseline, spike e misure si fanno qui, con il server locale (`PLAYBOOK.md` §1).
-- **Git:** solo `master`, nessun worktree; i branch remoti delle PR #1–#7 sono cancellati.
+- **Git:** solo `master`, nessun worktree. Dopo il merge GitHub cancella da solo il branch remoto (`delete_branch_on_merge`, attivato dall'utente il 2026-10-21); i branch locali e i worktree restano da togliere a mano.
 - **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-186 si fa in una sessione interattiva (chiavi della shell di login, log con i prompt in chiaro), ICH-191 aspetta l'utente al terminale, ICH-192 aspetta ICH-191.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef` (che cambia anche due descrizioni di `mise.toml`, `E:` → `D:`). Al tag recall e retain automatici sono spenti (`hindsight.config.json`:10-11).
 
@@ -27,7 +27,6 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 ## In attesa dell'utente, fuori dalle PR
 
 - **Chiavi:** le chiavi vecchie di TypeSafe e OpenRouter sono revocate e i backup sulla VPS non ci sono più. Resta da cancellare sul PC `~/.claude/settings.json.bak`.
-- **GitHub:** attivare «Automatically delete head branches»: Settings → General → «Pull Requests», oppure `gh api -X PATCH repos/ichelema/hindsight-mod -F delete_branch_on_merge=true` (i branch delle PR #1–#7 sono già cancellati).
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures. I vecchi commit della #5 (`72270ea`, `79b0cea`, `8408747`) restano raggiungibili per SHA su GitHub (repo privato).
 - **Dopo il loop** (`LOOP.md` §10): `OnFailure=` con `avviso` per `hindsight.service` e il backup; porte 3389 e 5355 aperte sulla VPS con il firewall spento.
 
@@ -51,7 +50,7 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-gate-a ·
 
 - Gate A con l'utente, in QA sui comportamenti: PR #7 unita (`70fc8e0` nome della mod, `2ee6990` matrice, merge `a55513f`); ICH-190 Done.
 - Review avversaria con `gpt-bridge:reviewer`, solo con Read/Grep/Glob perché il classificatore negava i Bash: 4 rilievi su 5 corretti prima del merge.
-- Pulizia: branch remoti delle PR #1–#7 cancellati; memorie su classificatore e LiteLLM (`87e5a36`); Trinity `75d8118` (`commands/dream.md`:181 corretto dall'utente) portato sulla VPS.
+- Pulizia: branch remoti delle PR #1–#7 cancellati, poi cancellazione automatica su GitHub; memorie su classificatore e LiteLLM (`87e5a36`); Trinity `75d8118` (`commands/dream.md`:181 corretto dall'utente) portato sulla VPS.
 - Baseline ripensata con l'utente: dati esistenti sulla VPS, niente progetti pilota (`bba9e2e`); ICH-186 riscritta su Linear, commento su ICH-191 per la domanda 4.
 
 ---
