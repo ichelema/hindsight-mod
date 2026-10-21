@@ -1,0 +1,1132 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13903,
+ "ppid": 13902,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:29:28.890443+00:00",
+ "session_id": "87a0dd6f-87c7-490e-a5ef-5bbec60fba34",
+ "stdin": {
+  "session_id": "87a0dd6f-87c7-490e-a5ef-5bbec60fba34",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Il campo che annota il dominio di un salvataggio entra nella costruzione dei legami tra le sintesi?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
+   "size": 1511,
+   "mtime": 1792614522.2224393,
+   "content": {
+    "created_at": 1792614522.222341,
+    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
+      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
+      "type": "world",
+      "entities": null,
+      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
+      "occurred_start": "2026-08-10T00:00:00+00:00",
+      "occurred_end": "2026-08-10T23:59:59+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
+      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
+      "metadata": {},
+      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7023184426505301,
+       "reranker": 0.712145209312439,
+       "semantic": 0.6364728402040258,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792614550.1400025,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 1431,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Il campo che annota il dominio di un salvataggio entra nella costruzione dei legami tra le sintesi?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:29:28.906327+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 504,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 17,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Il campo che annota il dominio di un salvataggio entra nella costruzione dei legami tra le sintesi?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:29:28.906327+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1219,
+   "response_body": {
+    "results": [
+     {
+      "id": "3cac8afe-3970-4fb1-ad8d-af327ac8370d",
+      "text": "Il salvataggio allega al ricordo una piccola etichetta descrittiva usata esclusivamente per fornire contesto al motore di estrazione dei fatti; l'etichetta non viene usata per la ricerca né per collegare i ricordi.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.523026+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.612296178532588,
+       "reranker": 0.6171875,
+       "semantic": 0.6279916167259216,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "8e3e1114-7975-4836-9d00-5c23f1428160",
+      "text": "Cambiare il context non migliora le connessioni tra memorie in Hindsight, perché per quelle contano solo le entità e i tag. | Per chiarire che il context ha un ruolo limitato nella connessione tra memorie",
+      "type": "world",
+      "entities": null,
+      "context": "uso del campo context nelle operazioni retain di Hindsight: cos'è, dove entra nella pipeline di estrazione, come scriverlo bene (dominio del task vs categoria secca)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.194505+00:00",
+      "document_id": "64f62244-2d93-4ab4-add0-54a4652d0954",
+      "metadata": {},
+      "chunk_id": "trinity-project_64f62244-2d93-4ab4-add0-54a4652d0954_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5758130481751654,
+       "reranker": 0.609375,
+       "semantic": 0.5439028739929199,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "7282574b-20ed-40b8-8469-1bc93ea6ca76",
+      "text": "La consolidazione crea e aggiorna le observation, ma il `context` non è la base delle relazioni o del clustering delle observation. | Per evidenziare che le relazioni dipendono da entità e tag, non dal campo `context`",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/hindsight-internals/retain-pipeline",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T02:00:21.541541+00:00",
+      "document_id": "769590ab-e1e8-4b36-97a8-21b3057dd919",
+      "metadata": {},
+      "chunk_id": "trinity-project_769590ab-e1e8-4b36-97a8-21b3057dd919_0",
+      "tags": [
+       "learning",
+       "project",
+       "architecture",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.542277569409685,
+       "reranker": 0.578125,
+       "semantic": 0.5818666566530868,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "5b017914-55d6-4469-86fc-f5ac96fe3e2d",
+      "text": "In Hindsight i tag non costruiscono le relazioni tra osservazioni, che si basano su entità condivise e embedding, mentre il campo `context` non costituisce la base per relazioni o clustering, che si basano invece su entità e tag.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T04:44:35.301346+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "project",
+       "learning",
+       "hindsight",
+       "architecture",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5349966151731708,
+       "reranker": 0.56640625,
+       "semantic": 0.583453526085199,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "0bea3399-1787-4b50-aea6-d5b80e848488",
+      "text": "Modificare il campo context non migliora le connessioni tra memorie in Hindsight, poiché ai fini della connessione contano esclusivamente le entità e i tag associati.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.194505+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5130641903612051,
+       "reranker": 0.54296875,
+       "semantic": 0.5838225061840568,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "39841161-2152-4e69-a6ed-0af492a01e06",
+      "text": "Il campo \"context\" in un'operazione retain di Hindsight è descrittivo e viene inserito solo nel prompt dell'LLM estrattore come riga \"Context: {context}\"; viene copiato su ogni fatto estratto ma non partecipa al recall filtering, all'entity-resolution né al clustering delle observation. | When: 2026-05-31 | Per chiarire il ruolo e l'uso corretto del campo context nelle operazioni retain di Hindsight",
+      "type": "world",
+      "entities": null,
+      "context": "uso del campo context nelle operazioni retain di Hindsight: cos'è, dove entra nella pipeline di estrazione, come scriverlo bene (dominio del task vs categoria secca)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.154505+00:00",
+      "document_id": "64f62244-2d93-4ab4-add0-54a4652d0954",
+      "metadata": {},
+      "chunk_id": "trinity-project_64f62244-2d93-4ab4-add0-54a4652d0954_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5130641902307463,
+       "reranker": 0.54296875,
+       "semantic": 0.544648257216916,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "7ed55261-f242-440f-aaa5-b0ea1e8f1400",
+      "text": "Il valore di `context` più utile per la qualità della memoria è quello che descrive il dominio del task, ad esempio `claude-code/scheduler`, invece di riferirsi a repo o branch; si preferisce puntare su tag e entità per migliorare l'estrazione e le relazioni.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T02:00:21.561541+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "learning",
+       "project",
+       "architecture",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5093012307845328,
+       "reranker": 0.54296875,
+       "semantic": 0.5731010437011719,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "4ac2f41f-2933-4a2c-b92c-586174069bb2",
+      "text": "Con l'utente Sphynx è stata decisa la valorizzazione del campo `context` come descrizione del dominio del task.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T02:00:21.521541+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "learning",
+       "project",
+       "architecture",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5093012306741996,
+       "reranker": 0.54296875,
+       "semantic": 0.6068541641918334,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "49e7d44d-6e53-4532-b6cc-0a1d6d249ab9",
+      "text": "Il salvataggio allega al ricordo una piccola etichetta descrittiva, usata esclusivamente per fornire contesto al motore di estrazione dei fatti; non viene usata per la ricerca né per collegare i ricordi. | Migliora la comprensione del testo da parte del motore di estrazione.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura del retain automatico e manuale di Hindsight nel progetto Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.523026+00:00",
+      "document_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "claude/ich-73-verifica-fattibilita-5df44e",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3"
+      },
+      "chunk_id": "trinity-project_899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49991270272597377,
+       "reranker": 0.50390625,
+       "semantic": 0.583665984382212,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "469a479b-b8a6-461d-8654-5372ca9ca672",
+      "text": "Categorie secche come \"tooling\", \"preferences\", \"bug\", \"learnings\" sono poco utili come valore di context perché non descrivono il dominio del task; invece il context deve essere una descrizione specifica e sintetica del dominio del task, con nomi propri di progetti, strumenti, versioni e path. | Per migliorare la qualità e l'utilità del campo context nelle estrazioni retain",
+      "type": "world",
+      "entities": null,
+      "context": "uso del campo context nelle operazioni retain di Hindsight: cos'è, dove entra nella pipeline di estrazione, come scriverlo bene (dominio del task vs categoria secca)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.164505+00:00",
+      "document_id": "64f62244-2d93-4ab4-add0-54a4652d0954",
+      "metadata": {},
+      "chunk_id": "trinity-project_64f62244-2d93-4ab4-add0-54a4652d0954_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48722642528606946,
+       "reranker": 0.515625,
+       "semantic": 0.574092438925218,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "2bd684a2-4f65-4328-b80e-c4f39b320898",
+      "text": "Decisa con l'utente Sphynx di rendere il campo context descrittivo del dominio del task | When: 2026-05-31 | Involving: Sphynx (utente), trinity-project (AI agent) | Per valorizzare il campo context in modo appropriato",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/hindsight-internals/retain-pipeline",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T02:00:21.521541+00:00",
+      "document_id": "769590ab-e1e8-4b36-97a8-21b3057dd919",
+      "metadata": {},
+      "chunk_id": "trinity-project_769590ab-e1e8-4b36-97a8-21b3057dd919_1",
+      "tags": [
+       "learning",
+       "project",
+       "architecture",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48365296725895224,
+       "reranker": 0.515625,
+       "semantic": 0.5588560437474287,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "44676728-b927-4403-ab4a-bfa65d2ab42e",
+      "text": "Il campo 'context' è stato introdotto nel retain come hint semantico per l'LLM estrattore di fatti, allo scopo di migliorare la categorizzazione e consolidamento dei fatti estratti, distinguendo semanticamente l'ambiente di provenienza del contenuto e non essendo un metadato di filtraggio come i tag o metadata.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T01:29:06.701068+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4634960545586809,
+       "reranker": 0.494140625,
+       "semantic": 0.5696378520023185,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "3ad4d7c0-9ccd-4bfb-873d-65b9a5c5e376",
+      "text": "Il campo 'context' viene aggiunto nella retain e serve come hint semantico per l'LLM estrattore di fatti, aiutando a categorizzare e consolidare i fatti estratti. | When: 2026-05-31 | Involving: utente, assistant | per migliorare la qualità e la precisione dell'estrazione e consolidamento dei fatti da parte dell'LLM",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Trinity/master",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T01:29:06.681068+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780190946681",
+      "metadata": {},
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780190946681_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.45433605343124506,
+       "reranker": 0.484375,
+       "semantic": 0.5524811211205904,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "4b1c7bc5-594c-46e2-888c-1d7cb390990e",
+      "text": "Dal 31 maggio 2026 il retain worker automatico di Hindsight estrae il campo context derivandolo come dominio del task tramite il modello GPT-4.1-nano con funzione context extraction, anziché ricavarlo da repository o branch.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.184505+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4503153325186189,
+       "reranker": 0.4765625,
+       "semantic": 0.5428917731578224,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "2ed68c2f-553b-436d-8510-c60b51f1f1b6",
+      "text": "Non si devono aggiungere tag semantici come 'project', 'preferences', 'learning', 'mcp', 'networking', nomi di linguaggi o sottosistemi perché la selettività del recall è gestita dalla query semantica, il dominio dal campo context e le connessioni dalle entità estratte. | Per mantenere efficacia e non frammentare la consolidation",
+      "type": "world",
+      "entities": null,
+      "context": "regole di tagging nelle operazioni retain di Hindsight: quali tag usare (solo universali claude-code/repo/branch) e perché i tag semantici frammentano la consolidation",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.185082+00:00",
+      "document_id": "d91f6a81-9034-4882-8315-7290d938f460",
+      "metadata": {},
+      "chunk_id": "trinity-project_d91f6a81-9034-4882-8315-7290d938f460_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.437396450029935,
+       "reranker": 0.462890625,
+       "semantic": 0.6044345137813988,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "117125b7-c80d-4e3c-8000-eba9f1f82523",
+      "text": "Nel progetto Trinity, la strategia dei tag semantici prevede due assi distinti: il tag-TIPO, che rappresenta la categoria del fatto con valori chiusi come learning, procedure, decision, preference, tooling; e il tag-DOMINIO, che viene calcolato dal contesto e riutilizzato per classificare domini come domain:hindsight o domain:sch. Questa struttura a due assi permette un recall efficiente e stabile dei tag nel progetto.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T04:07:07.800554+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.43420635470099633,
+       "reranker": 0.462890625,
+       "semantic": 0.6116198301315308,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "0b3b3784-d03c-46c3-94d1-ba83a515b9c7",
+      "text": "Il campo `context` entra nel prompt di estrazione come riga 'Context: {context}' e viene copiato su ogni fatto estratto, ma non viene usato nell'entity-resolution o come chiave di clustering delle observation. | Per chiarire il ruolo del campo `context` nel processo di estrazione e consolidamento",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/hindsight-internals/retain-pipeline",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T02:00:21.531541+00:00",
+      "document_id": "769590ab-e1e8-4b36-97a8-21b3057dd919",
+      "metadata": {},
+      "chunk_id": "trinity-project_769590ab-e1e8-4b36-97a8-21b3057dd919_0",
+      "tags": [
+       "learning",
+       "project",
+       "architecture",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4341884592673474,
+       "reranker": 0.462890625,
+       "semantic": 0.5403313797811087,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "78db4511-23c9-46d0-9f35-7e7a4b1e2896",
+      "text": "Nel progetto Trinity, il campo `context` del retain di Hindsight è stato modificato il 2026-05-31 per contenere fino a 3 domini tecnici in una struttura più descrittiva, sostituendo il valore precedente.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T03:12:43.008661+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "project",
+       "architecture",
+       "python",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.43236660942067495,
+       "reranker": 0.4609375,
+       "semantic": 0.5998989343643188,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "3694a42c-7064-4d58-9129-fd39cde5258e",
+      "text": "Il campo `context` del retain di Hindsight nel progetto Trinity è stato modificato per contenere fino a 3 domini tecnici, sostituendo il valore precedente con una struttura più descrittiva. | When: 2026-05-31 | Involving: trinity-project (AI agent) | Per migliorare la descrizione e la gestione del campo `context` senza compromettere il retain",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/hindsight/retain-pipeline",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T03:12:43.008661+00:00",
+      "document_id": "de976bed-aadb-4031-bf27-2a8da3b98d53",
+      "metadata": {},
+      "chunk_id": "trinity-project_de976bed-aadb-4031-bf27-2a8da3b98d53_0",
+      "tags": [
+       "project",
+       "architecture",
+       "python",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4287024856120252,
+       "reranker": 0.45703125,
+       "semantic": 0.5763362050056458,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "992695e1-497b-47d5-8bbe-d9dc84370caf",
+      "text": "Dal 2026-05-31 il retain worker automatico di Hindsight deriva il context come dominio del task tramite gpt-4.1-nano (context extraction), non più da repo/branch. | When: 2026-05-31 | Per migliorare l'estrazione automatica del context nel processo retain",
+      "type": "world",
+      "entities": null,
+      "context": "uso del campo context nelle operazioni retain di Hindsight: cos'è, dove entra nella pipeline di estrazione, come scriverlo bene (dominio del task vs categoria secca)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.184505+00:00",
+      "document_id": "64f62244-2d93-4ab4-add0-54a4652d0954",
+      "metadata": {},
+      "chunk_id": "trinity-project_64f62244-2d93-4ab4-add0-54a4652d0954_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4263231221795122,
+       "reranker": 0.451171875,
+       "semantic": null,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 1236,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Il campo che annota il dominio di un salvataggio entra nella costruzione dei legami tra le sintesi?",
+    "documents": [
+     "Il salvataggio allega al ricordo una piccola etichetta descrittiva usata esclusivamente per fornire contesto al motore di estrazione dei fatti; l'etichetta non viene usata per la ricerca né per collegare i ricordi.",
+     "Cambiare il context non migliora le connessioni tra memorie in Hindsight, perché per quelle contano solo le entità e i tag. | Per chiarire che il context ha un ruolo limitato nella connessione tra memorie",
+     "La consolidazione crea e aggiorna le observation, ma il `context` non è la base delle relazioni o del clustering delle observation. | Per evidenziare che le relazioni dipendono da entità e tag, non dal campo `context`",
+     "In Hindsight i tag non costruiscono le relazioni tra osservazioni, che si basano su entità condivise e embedding, mentre il campo `context` non costituisce la base per relazioni o clustering, che si basano invece su entità e tag.",
+     "Modificare il campo context non migliora le connessioni tra memorie in Hindsight, poiché ai fini della connessione contano esclusivamente le entità e i tag associati.",
+     "Il campo \"context\" in un'operazione retain di Hindsight è descrittivo e viene inserito solo nel prompt dell'LLM estrattore come riga \"Context: {context}\"; viene copiato su ogni fatto estratto ma non partecipa al recall filtering, all'entity-resolution né al clustering delle observation. | When: 2026-05-31 | Per chiarire il ruolo e l'uso corretto del campo context nelle operazioni retain di Hindsight"
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 194,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.5209508538246155,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.446387380361557,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.4415077865123749,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.42065584659576416,
+      "index": 4
+     },
+     {
+      "relevance_score": 0.4160347282886505,
+      "index": 5
+     },
+     {
+      "relevance_score": 0.31710848212242126,
+      "index": 1
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 511
+    }
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "",
+ "exception": null,
+ "state_after": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
+   "size": 1511,
+   "mtime": 1792614522.2224393,
+   "content": {
+    "created_at": 1792614522.222341,
+    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
+      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
+      "type": "world",
+      "entities": null,
+      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
+      "occurred_start": "2026-08-10T00:00:00+00:00",
+      "occurred_end": "2026-08-10T23:59:59+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
+      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
+      "metadata": {},
+      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7023184426505301,
+       "reranker": 0.712145209312439,
+       "semantic": 0.6364728402040258,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792614550.1400025,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

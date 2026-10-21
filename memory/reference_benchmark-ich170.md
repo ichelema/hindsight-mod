@@ -33,6 +33,9 @@ Lezioni:
 - `covered_by`/`contradicted` non sono misurati: il dataset non ha memorie esistenti. Anche la
   sezione `## Command outcomes` non compare in nessuna finestra del dataset.
 
+Riferimento del legacy su `jev2` (ICH-186, `reference_baseline-legacy`): `gpt-5.6-luna` + Jev 0.47
+ha precisione 76,7% e copertura 49,3% (mediana di 3 giri); luna senza Jev circa 44%.
+
 Strumenti del benchmark: **non esistono più** (2026-10-16: assenti sul PC e sulla VPS). Per la
 controprova su `jev2` (ADR di ICH-192) vanno ricostruiti; com'erano fatti:
 

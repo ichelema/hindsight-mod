@@ -43,7 +43,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Debug | Stessi dati di oggi, nel pannello di debug e mai nel contesto del modello | 2026-10-21, ICH-190 |
 | Matrice (Gate A) | Approvata: `doc/inventario-legacy.md`, sezione «Matrice approvata» | 2026-10-21, ICH-190 |
 
-Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`.
+Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`. Il legacy su `jev2` (ICH-186): `gpt-5.6-luna` + Jev ha precisione 76,7% e copertura 49,3%, mediana di 3 giri (`doc/baseline-legacy.md`).
 
 ## 2. Dove vive cosa
 
@@ -144,7 +144,7 @@ Issue: ICH-184 inventario, ICH-185 dataset, ICH-186 baseline, ICH-187 tipi API 1
 - Si parte dall'allegato A, già verificato, e lo si completa.
 - Non si deduce niente che non sia nel codice o in una traccia.
 
-**Baseline (ICH-186).** Si fa in una sessione sulla VPS, con i dati che esistono già: niente progetti pilota e niente giorni di raccolta. Il log di debug di Trinity (dal 2026-08-10 al 2026-10-15) dà i numeri dell'uso reale: recall, verdetti del gate, consensi, errori. Il benchmark del gate del legacy sulle 200 finestre etichettate di `fixtures/jev2` dà le decisioni con la risposta giusta. L'hook del recall, rilanciato con `HINDSIGHT_RECORD=1` sulle domande gold e su prompt reali del log, dà i casi e il p50/p95 della durata sulla VPS. Nessuna config cambia e nessun bank di produzione riceve scritture. Le conversazioni a più turni non hanno un dataset: consenso in chat e outbox cambiano con il Gate A. Vincoli e criteri di accettazione stanno nella issue.
+**Baseline (ICH-186).** Si fa in una sessione sulla VPS, con i dati che esistono già: niente progetti pilota e niente giorni di raccolta. Il log di debug di Trinity (dal 2026-08-10 al 2026-10-15) dà i numeri dell'uso reale: recall, verdetti del gate, consensi, errori. Il benchmark del gate del legacy sulle 200 finestre etichettate di `fixtures/jev2` dà le decisioni con la risposta giusta. L'hook del recall, rilanciato con `HINDSIGHT_RECORD=1` sulle domande gold e su prompt reali del log, dà i casi e il p50/p95 della durata sulla VPS. Nessuna config cambia e nessun bank di produzione riceve scritture. Le conversazioni a più turni non hanno un dataset: consenso in chat e outbox cambiano con il Gate A. Vincoli e criteri di accettazione stanno nella issue. Risultati del 2026-10-21: `doc/baseline-legacy.md`.
 
 **Gate di uscita.**
 - Inventario completo con le prove.

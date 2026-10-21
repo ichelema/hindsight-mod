@@ -4,6 +4,8 @@ Copie redatte dei dataset di `hooks/hindsight/benchmark/` di Trinity al tag `leg
 
 Le finestre sono conversazioni reali di Claude Code dell'utente. Il repo `ichelema/hindsight-mod` è privato (controllato con `gh repo view` il 2026-10-17).
 
+`hs-golden/` contiene invece le registrazioni dell'hook del recall rilanciato con `HINDSIGHT_RECORD=1` (ICH-186), per il confronto di M5: metodo e numeri in `doc/baseline-legacy.md`.
+
 ## Contenuto
 
 | Cartella | File | Cosa sono | Origine |
@@ -11,7 +13,7 @@ Le finestre sono conversazioni reali di Claude Code dell'utente. Il repo `ichele
 | `benchmark/` | `gold_questions.json` | domande gold del benchmark di qualità del recall (`hindsight_recall_quality_bench.py`) | versionato in Trinity |
 | `benchmark/` | `bench_corpus_embed_hard.json`, `bench_corpus_rerank.json` | corpus dei benchmark di embedding e rerank | versionato in Trinity |
 | `jev2/` | `dataset.jsonl` | le 200 finestre scelte, con `full` (finestra completa con tool call e risultati) e `content` (vista del gate); il rebuild di `windows.jsonl` parte da qui | gitignorato |
-| `jev2/` | `windows.jsonl` | le 200 finestre come le vede il gate (input di `hindsight_retain_gate_bench.py --artifacts artifacts/jev2`) | gitignorato |
+| `jev2/` | `windows.jsonl` | le 200 finestre come le vede il gate (input di `hindsight_retain_gate_bench.py`: `--compare-content` lo legge dalla cartella di `--artifacts`, `--evaluate` solo come `benchmark/artifacts/retain_windows.jsonl`) | gitignorato |
 | `jev2/` | `retain_labels.jsonl` | 200 etichette gold: `expected_action`, `trap`, `decided_by`, `gist`, `why` | gitignorato |
 | `jev2/` | `labels_merged.json` | etichette dei due annotatori A e B per finestra | gitignorato |
 | `jev2/` | `LABELING.md`, `REVISIONE.md` | istruzioni di etichettatura e revisione delle etichette | gitignorato |
@@ -21,8 +23,10 @@ Le finestre sono conversazioni reali di Claude Code dell'utente. Il repo `ichele
 | `ich84/` | `retain_labels.jsonl`, `dedup_selection.json`, `README.txt` | 23 etichette del protocollo ICH-84 e selezione delle finestre (`dedup_selection.json`) | gitignorato |
 | `ich89/` | `retain_labels.jsonl`, `candidate_mix.json`, `README.txt` | 23 etichette rigenerate su bank production-like; `dedup_selection.json` è uguale a quello di `ich84/` | gitignorato |
 | `ich149/` | `content_compare.jsonl` | 42 confronti del contenuto salvato (gist, why, fatti) | gitignorato |
+| `hs-golden/` | `hindsight-recall/*.json` | 36 registrazioni dell'hook del recall sulle 18 domande gold, con un bank e con due: input, config, chiamate HTTP con le risposte, stdout | rilancio del 2026-10-21; tutte le 96 registrazioni in `~/.cache/trinity/hs-golden/` sulla VPS |
+| `hs-golden/` | `esiti.jsonl` | una riga per esecuzione del rilancio (114), senza testo: gruppo, id, durata, esito, file, chiamate HTTP | rilancio del 2026-10-21 |
 
-Le finestre di `ich84/` e `ich89/` stanno in `jev/windows.jsonl`. Per rilanciare i loro benchmark, copiale come `retain_windows.jsonl` nella cartella passata con `--artifacts`.
+Le finestre di `ich84/` e `ich89/` stanno in `jev/windows.jsonl`. Per rilanciare i loro benchmark con `--evaluate`, copiale come `retain_windows.jsonl` in `benchmark/artifacts/`, insieme alle etichette (`retain_labels.jsonl`): `--evaluate` ignora `--artifacts`, che vale solo per `--compare-content`, e scrive lì anche `retain_gate_results.jsonl`.
 
 ## Redazione
 
@@ -47,12 +51,18 @@ Limiti:
 
 - la redazione dei dati personali è automatica: nomi di persone o dettagli personali dentro il testo libero non hanno una regola;
 - restano i riferimenti generici al datore di lavoro («PC aziendale», «proxy aziendale», Netskope, «certificato aziendale», `C:\certs\cacert.pem`): le etichette dipendono da quel significato, e l'utente ha scelto di lasciarli (2026-10-21). Una scansione del 2026-10-21 non ha trovato ragioni sociali, domini aziendali negli URL né soggetti di certificato; un nome proprio in testo libero resta fuori dalla portata dei pattern;
-- `redact.py` riconosce solo JSON compatto: un `.json` indentato che riceve una redazione fa fallire lo script con `ValueError`, senza scrivere il file.
+- per i dataset `redact.py` riconosce solo JSON compatto: un `.json` indentato che riceve una redazione fa fallire lo script con `ValueError`, senza scrivere il file. Le registrazioni di `hs-golden/` hanno un ramo a parte, che riscrive il record redatto nel formato del recorder (`indent=1`).
 
 Per rifare le copie, ad esempio dopo un cambio delle regole (serve `fixtures/redact.local.json`, che l'utente tiene fuori da git):
 
 ```bash
 python -I fixtures/redact.py "$TRINITY_PLUGIN_DIR/hooks/hindsight" .
+```
+
+Per le registrazioni il terzo argomento è una cartella con la forma `<cartella>/hindsight-recall/*.json` che contiene solo i record da mettere in git:
+
+```bash
+python -I fixtures/redact.py "$TRINITY_PLUGIN_DIR/hooks/hindsight" . <cartella>
 ```
 
 ## File esclusi

@@ -1,0 +1,717 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13873,
+ "ppid": 13872,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:29:25.823251+00:00",
+ "session_id": "1ed85a65-d3d5-472b-9b47-18d8b418eda9",
+ "stdin": {
+  "session_id": "1ed85a65-d3d5-472b-9b47-18d8b418eda9",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
+   "size": 1511,
+   "mtime": 1792614522.2224393,
+   "content": {
+    "created_at": 1792614522.222341,
+    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
+      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
+      "type": "world",
+      "entities": null,
+      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
+      "occurred_start": "2026-08-10T00:00:00+00:00",
+      "occurred_end": "2026-08-10T23:59:59+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
+      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
+      "metadata": {},
+      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7023184426505301,
+       "reranker": 0.712145209312439,
+       "semantic": 0.6364728402040258,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792614550.1400025,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 1658,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:29:25.838986+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 683,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 17,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:29:25.838986+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 787,
+   "response_body": {
+    "results": [
+     {
+      "id": "c5b7fc8e-f9c7-4503-81f7-5904e7a07331",
+      "text": "Secondo la pagina Pricing di Nia, il piano Free offre 50 query al mese, 20 ricerche web al mese, 3 indicizzazioni totali e 1 indice in parallelo; il piano Builder costa $15 al mese e offre 1.000 query, 200 ricerche web al mese, 50 indicizzazioni al mese e 5 indici in parallelo. Oracle e Deep Research nel piano Free funzionano solo con i crediti, mentre nel Builder sono disponibili 30 volte al mese. | Involving: Nia | Questi limiti influenzano la sostenibilità dell'uso di `nia_deep_research_agent`.",
+      "type": "world",
+      "entities": null,
+      "context": "Rimozione dell'agente Nia e dei relativi riferimenti nella cartella locale `C:\\Download\\deep-research-team`",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-10T03:14:31.862803+00:00",
+      "document_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "94c80b63ce90",
+       "source": "claude-code-hook",
+       "session_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30"
+      },
+      "chunk_id": "trinity-project_8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6074717813030556,
+       "reranker": 0.5652599334716797,
+       "semantic": 0.6639022827148438,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "77a1b18c-a44d-4aea-b20c-f66035c555eb",
+      "text": "Il tool `nia_deep_research_agent` descritto in `nia-oracle.md` consuma crediti sul piano Free e il file lo spinge a indicizzare e cercare molto, anche in parallelo; per uso personale e saltuario è stato ritenuto necessario almeno il piano Builder, mentre in assenza di un account o di un server MCP Nia configurato è stato consigliato di scartare questo agente e non trasformarlo in skill. | Involving: Nia; `nia_deep_research_agent`; `nia-oracle.md` | Il piano Free si esaurisce rapidamente a causa dei limiti di indicizzazione e dei crediti.",
+      "type": "world",
+      "entities": null,
+      "context": "Rimozione dell'agente Nia e dei relativi riferimenti nella cartella locale `C:\\Download\\deep-research-team`",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-10T03:14:31.872803+00:00",
+      "document_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "94c80b63ce90",
+       "source": "claude-code-hook",
+       "session_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30"
+      },
+      "chunk_id": "trinity-project_8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.557011428859321,
+       "reranker": 0.5183059573173523,
+       "semantic": 0.670128465008303,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "3227ea0c-4767-49f0-afb4-89a9ac78e0c9",
+      "text": "Il modello openai/gpt-oss-20b è inutilizzabile sul free tier (limite 8000 TPM) per Hindsight perché ogni chiamata di fact-extraction prenota input più max_completion_tokens (~4700 token), superando il limite TPM e causando HTTP 429 con backoff; si possono sostenere solo circa 1,7 retain al minuto prima che alcune estrazioni vengano perse (dato del 25 maggio 2026).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-05-25T00:00:00.010000+00:00",
+      "occurred_end": "2026-05-25T23:59:59.020000+00:00",
+      "mentioned_at": "2026-05-30T04:30:19.201843+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "rate-limit",
+       "learning",
+       "project",
+       "benchmark",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "groq"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5257572439046658,
+       "reranker": 0.5620576739311218,
+       "semantic": 0.6623079381997634,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "acc20a84-ced1-482e-87e0-c6e8f114c17d",
+      "text": "Sul free tier (limite 8000 TPM), il modello openai/gpt-oss-20b è inutilizzabile per Hindsight perché ogni chiamata di fact-extraction prenota input + max_completion_tokens (~4700 token) contro il limite di 8000 al minuto | When: 2026-05-25 | Involving: openai/gpt-oss-20b, Hindsight | Perché ogni chiamata prenota più token di quanti ne permetta il limite TPM",
+      "type": "world",
+      "entities": null,
+      "context": "learnings",
+      "occurred_start": "2026-05-25T00:00:00.010000+00:00",
+      "occurred_end": "2026-05-25T23:59:59.010000+00:00",
+      "mentioned_at": "2026-05-30T04:30:19.191843+00:00",
+      "document_id": "c3d209bc-437b-4e94-9c49-c5bec232d024",
+      "metadata": {},
+      "chunk_id": "trinity-project_c3d209bc-437b-4e94-9c49-c5bec232d024_0",
+      "tags": [
+       "rate-limit",
+       "learning",
+       "project",
+       "benchmark",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "groq"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49424508279041146,
+       "reranker": 0.5283697843551636,
+       "semantic": 0.6803706288337708,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 805,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?",
+    "documents": [
+     "Secondo la pagina Pricing di Nia, il piano Free offre 50 query al mese, 20 ricerche web al mese, 3 indicizzazioni totali e 1 indice in parallelo; il piano Builder costa $15 al mese e offre 1.000 query, 200 ricerche web al mese, 50 indicizzazioni al mese e 5 indici in parallelo. Oracle e Deep Research nel piano Free funzionano solo con i crediti, mentre nel Builder sono disponibili 30 volte al mese. | Involving: Nia | Questi limiti influenzano la sostenibilità dell'uso di `nia_deep_research_agent`.",
+     "Il tool `nia_deep_research_agent` descritto in `nia-oracle.md` consuma crediti sul piano Free e il file lo spinge a indicizzare e cercare molto, anche in parallelo; per uso personale e saltuario è stato ritenuto necessario almeno il piano Builder, mentre in assenza di un account o di un server MCP Nia configurato è stato consigliato di scartare questo agente e non trasformarlo in skill. | Involving: Nia; `nia_deep_research_agent`; `nia-oracle.md` | Il piano Free si esaurisce rapidamente a causa dei limiti di indicizzazione e dei crediti.",
+     "Il modello openai/gpt-oss-20b è inutilizzabile sul free tier (limite 8000 TPM) per Hindsight perché ogni chiamata di fact-extraction prenota input più max_completion_tokens (~4700 token), superando il limite TPM e causando HTTP 429 con backoff; si possono sostenere solo circa 1,7 retain al minuto prima che alcune estrazioni vengano perse (dato del 25 maggio 2026).",
+     "Sul free tier (limite 8000 TPM), il modello openai/gpt-oss-20b è inutilizzabile per Hindsight perché ogni chiamata di fact-extraction prenota input + max_completion_tokens (~4700 token) contro il limite di 8000 al minuto | When: 2026-05-25 | Involving: openai/gpt-oss-20b, Hindsight | Perché ogni chiamata prenota più token di quanti ne permetta il limite TPM"
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 852,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.482421875,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.48046875,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.45703125,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.3828125,
+      "index": 1
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 654
+    }
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "",
+ "exception": null,
+ "state_after": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
+   "size": 1511,
+   "mtime": 1792614522.2224393,
+   "content": {
+    "created_at": 1792614522.222341,
+    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
+      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
+      "type": "world",
+      "entities": null,
+      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
+      "occurred_start": "2026-08-10T00:00:00+00:00",
+      "occurred_end": "2026-08-10T23:59:59+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
+      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
+      "metadata": {},
+      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7023184426505301,
+       "reranker": 0.712145209312439,
+       "semantic": 0.6364728402040258,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792614550.1400025,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

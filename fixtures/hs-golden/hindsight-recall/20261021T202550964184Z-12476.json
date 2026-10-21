@@ -1,0 +1,944 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12476,
+ "ppid": 12475,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:25:50.964184+00:00",
+ "session_id": "4942f3b0-3446-495f-9ffc-e9a9e7f65e85",
+ "stdin": {
+  "session_id": "4942f3b0-3446-495f-9ffc-e9a9e7f65e85",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Quale modello di vettorizzazione poliglotta a 1536 dimensioni usavamo prima del cambio?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 5053,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Quale modello di vettorizzazione poliglotta a 1536 dimensioni usavamo prima del cambio?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:25:50.980283+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 704,
+   "response_body": {
+    "results": [
+     {
+      "id": "000d8bf5-23a3-40ec-85e8-bf104b88fcf4",
+      "text": "Nel progetto Trinity, gli embeddings usano Google `gemini-embedding-001` a 1536 dimensioni, in cloud e multilingue, tramite `$GEMINI_API_KEY`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-08T16:56:03.593461+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.8279469026859224,
+       "reranker": 0.7724676132202148,
+       "semantic": 0.6761263214387396,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "d7dd2685-fc57-445d-ba35-3978d81f4770",
+      "text": "Il tentativo del 25 maggio 2026 di cambiare modello embedding a gemini-embedding-2 con wipe, switch e import è fallito a causa di problemi di batching; si è tornati a usare gemini-embedding-001 (dimensione 1536) ripristinando il bank via export/import con hindsight_export.py e hindsight_import.py per stabilità.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-25T00:00:00.030000+00:00",
+      "occurred_end": "2026-05-25T00:00:00.030000+00:00",
+      "mentioned_at": "2026-06-25T00:37:10.198378+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7963965856026113,
+       "reranker": 0.8513821363449097,
+       "semantic": 0.6819522584066471,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "3df97ff3-581b-4010-936f-074702a7ce48",
+      "text": "Nel progetto Trinity si è passati a utilizzare localmente l'embedding bge-m3 a 1024 dimensioni, per poi adottare la configurazione finale con embedding provider Google Gemini gemini-embedding-001 a 1536 dimensioni, configurato in mise.toml alle righe 82 e 88.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-29T00:00:00.010000+00:00",
+      "occurred_end": "2026-07-29T00:00:00.010000+00:00",
+      "mentioned_at": "2026-07-29T00:00:00.010000+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "gemini",
+       "config",
+       "repo:Trinity",
+       "hindsight",
+       "multilingual",
+       "embeddings",
+       "project",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7839749282855845,
+       "reranker": 0.7985056042671204,
+       "semantic": 0.6897487845942019,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "a4042043-3b03-4f82-86c0-71aa9c2f396d",
+      "text": "Per il plugin Trinity di Hindsight è stato scelto il modello di embedding gemini-embedding-001 a 1536 dimensioni del provider Google, sostituendo zembed-1 di ZeroEntropy. | When: 2026-07-27 | Involving: user | gemini-embedding-001 pareggia le prestazioni di zembed-1 al massimo con meno dimensioni",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello di embedding per Hindsight nel plugin Trinity: benchmark vettoriale dei candidati al posto di zembed-1",
+      "occurred_start": "2026-07-27T00:31:33.775612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.775612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.775612+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7804530705681656,
+       "reranker": 0.8018226623535156,
+       "semantic": 0.6704975170193622,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "b9b462f1-1f32-48b9-a8ad-0026a12b5c32",
+      "text": "Per il plugin Trinity di Hindsight è stato scelto il modello di embedding gemini-embedding-001 a 1536 dimensioni di Google, sostituendo zembed-1 di ZeroEntropy, in quanto gemini-embedding-001 pareggia o migliora le prestazioni con dimensioni inferiori.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-27T00:31:33.775612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.775612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.775612+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7779025665456484,
+       "reranker": 0.7992023229598999,
+       "semantic": 0.7007413715345079,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "111ccd42-defd-47ed-90d0-419ee8e699a2",
+      "text": "Il 25 maggio 2026 è stato tentato un cambio a `gemini-embedding-2` con wipe, switch e import, ma è stato revertito a `gemini-embedding-001` (dimensione 1536) ripristinando il bank via export/import con `hindsight_export.py` e `hindsight_import.py`. | When: 2026-05-25 | Involving: utente del progetto Trinity | Il cambio a `gemini-embedding-2` ha causato problemi di batching e quindi è stato necessario tornare a `gemini-embedding-001` per stabilità.",
+      "type": "experience",
+      "entities": null,
+      "context": "Hindsight: gemini-embedding-2 rende 1 vettore per N input e rompe il batching, restare su -001",
+      "occurred_start": "2026-05-25T00:00:00.030000+00:00",
+      "occurred_end": "2026-05-25T00:00:00.030000+00:00",
+      "mentioned_at": "2026-06-25T00:37:10.198378+00:00",
+      "document_id": "f721d106-f8aa-4b16-a6a6-0fb6d85edac9",
+      "metadata": {},
+      "chunk_id": "trinity-project_f721d106-f8aa-4b16-a6a6-0fb6d85edac9_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7701788989042381,
+       "reranker": 0.8233543038368225,
+       "semantic": 0.6526458457900839,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "8b696e90-1b4b-4579-9b8b-91a3d21700e6",
+      "text": "Per la migrazione degli embedding di Hindsight in Trinity, ZeroEntropy è stato sostituito da Gemini con vettori di 1536 dimensioni e il reranker è stato sostituito da `Voyage rerank-2.5`. Poiché la dimensione del vettore è una proprietà delle tabelle del database, il database locale con vettori di dimensione 1280 non consente l'avvio del server con il codice aggiornato; occorrono il restore del dump Windows già migrato e `VACUUM ANALYZE`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-27T00:00:00.060000+00:00",
+      "occurred_end": "2026-07-27T23:59:59.060000+00:00",
+      "mentioned_at": "2026-08-14T04:33:25.890938+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "hindsight",
+       "procedure",
+       "postgres",
+       "claude-code",
+       "rebuild",
+       "project"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7651719969076911,
+       "reranker": 0.7692363262176514,
+       "semantic": 0.6546774105631537,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "123d57bd-eb99-4a98-8415-25169643d6ca",
+      "text": "La migrazione sostituisce gli embedding ZeroEntropy con Gemini a 1536 dimensioni e il reranker con `Voyage rerank-2.5`; il database locale a 1280 dimensioni impedisce l'avvio del server con il codice aggiornato, quindi occorrono il restore del dump Windows già migrato e `VACUUM ANALYZE`. | La dimensione del vettore è una proprietà della tabella del database.",
+      "type": "world",
+      "entities": null,
+      "context": "migrazione degli embedding e ripristino del database Hindsight nel plugin Trinity su Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-14T04:33:25.890938+00:00",
+      "document_id": "d8ee9193-010c-4ffb-9e9b-a29ee26a6fa7-a061ecee76d8",
+      "metadata": {
+       "cwd": "/home/ichelema/AI",
+       "source": "claude-code-hook",
+       "session_id": "d8ee9193-010c-4ffb-9e9b-a29ee26a6fa7"
+      },
+      "chunk_id": "trinity-project_d8ee9193-010c-4ffb-9e9b-a29ee26a6fa7-a061ecee76d8_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7399741522874502,
+       "reranker": 0.7470877170562744,
+       "semantic": 0.6628511149540879,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "c1aa61e3-c21c-4e03-9ff2-f230a4d4ce7e",
+      "text": "L'embedding di produzione nel plugin Trinity è gemini-embedding-001 a 1536 dimensioni, fornito da Google, configurato in mise.toml alle righe 82 e 88. | When: 2026-07-29 | Involving: user | Configurazione corrente di embedding",
+      "type": "world",
+      "entities": null,
+      "context": "stato corrente reranker/embedding Hindsight nel plugin Trinity dopo migrazione ZeroEntropy → Voyage + Gemini",
+      "occurred_start": "2026-07-29T00:00:00.010000+00:00",
+      "occurred_end": "2026-07-29T00:00:00.010000+00:00",
+      "mentioned_at": "2026-07-29T00:00:00.010000+00:00",
+      "document_id": "81f3d538-0bbb-4466-aaae-8e809d116645",
+      "metadata": {},
+      "chunk_id": "trinity-project_81f3d538-0bbb-4466-aaae-8e809d116645_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7075362238374459,
+       "reranker": 0.7256453037261963,
+       "semantic": 0.6517007531763033,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "93b434fa-0ba7-4386-817d-102b089afa8c",
+      "text": "Si è passati a bge-m3 locale (1024 dim), poi alla configurazione finale con embedding provider Google Gemini (OUTPUT_DIMENSIONALITY=1536) | Involving: trinity-project (AI agent)",
+      "type": "world",
+      "entities": null,
+      "context": "tooling",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:30:01.995943+00:00",
+      "document_id": "f2cf7589-dcda-4476-916e-55ada2a4bcbd",
+      "metadata": {},
+      "chunk_id": "trinity-project_f2cf7589-dcda-4476-916e-55ada2a4bcbd_0",
+      "tags": [
+       "config",
+       "multilingual",
+       "project",
+       "embeddings",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "gemini"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.682239544630382,
+       "reranker": 0.7276418805122375,
+       "semantic": 0.6575885210984064,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "f82128b3-8c92-401c-abb5-1582bae81478",
+      "text": "La sequenza operativa usata è stata: `mise run db-dump` per backup rollback (45 MB), export dei 3 bank, cambio provider nel mise.toml, DELETE di tutti i bank via API, riavvio che fa ALTER COLUMN da vector(1280) a vector(1536), import-bank dei 3 archivi, VACUUM ANALYZE e verifica. | When: 2026-07-27 | Involving: user | Procedura operativa per migrazione embedding su Windows/MSYS2",
+      "type": "world",
+      "entities": null,
+      "context": "procedura operativa di cambio del modello di embedding in Hindsight su Windows/MSYS2: export/import dei bank, vincoli sulla dimensione dei vettori e verifica post-migrazione",
+      "occurred_start": "2026-07-27T00:00:00.060000+00:00",
+      "occurred_end": "2026-07-27T23:59:59.060000+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.835634+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_3",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6688780073223521,
+       "reranker": 0.6872056722640991,
+       "semantic": 0.6276062914015741,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "4848ccff-e1f9-43b7-996f-c7a34846c1af",
+      "text": "Il provider embedding ora è google/gemini-embedding-001 con dimensione embedding 1536, e il database è legato a questa dimensione; cambiare provider richiede il rebuild del bank usando un progetto Google con billing attivo. | When: 2026-07-31 | Involving: user | Il cambio provider embedding da ZeroEntropy a Gemini richiede aggiornamenti strutturali",
+      "type": "world",
+      "entities": null,
+      "context": "chiavi API e guardie fail-fast del task start-hindsight nel mise.toml di Trinity dopo la migrazione embedding da ZeroEntropy a Gemini",
+      "occurred_start": "2026-07-31T00:00:00.040000+00:00",
+      "occurred_end": "2026-07-31T00:00:00.040000+00:00",
+      "mentioned_at": "2026-07-31T04:31:50.009520+00:00",
+      "document_id": "31283d57-7cfc-4b6c-b577-2106f74b479b",
+      "metadata": {},
+      "chunk_id": "trinity-project_31283d57-7cfc-4b6c-b577-2106f74b479b_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6528960129752246,
+       "reranker": 0.6684041619300842,
+       "semantic": 0.6611350971798631,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "9a952e17-f07f-45f6-9231-44e1ad7709a7",
+      "text": "Integrità confermata con 4.957 nodi aventi embedding a 1536 dimensioni senza valori nulli, 3 mental model recuperati con contenuto, e fatti invariati (1.091 experience e 635 world nel core). | When: 2026-07-27 | Involving: user | Verifica della corretta migrazione e consistenza dei dati nel modello embedding",
+      "type": "world",
+      "entities": null,
+      "context": "procedura operativa di cambio del modello di embedding in Hindsight su Windows/MSYS2: export/import dei bank, vincoli sulla dimensione dei vettori e verifica post-migrazione",
+      "occurred_start": "2026-07-27T00:31:33.795634+00:00",
+      "occurred_end": "2026-07-27T00:31:33.795634+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.795634+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_4",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6521592141943537,
+       "reranker": 0.6700159907341003,
+       "semantic": 0.6166095321360093,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "e7038f38-6191-4247-84e7-45513d15bf93",
+      "text": "Al 27 luglio 2026 sono stati confermati 4.957 nodi con embedding a 1536 dimensioni privi di valori nulli, inclusi 3 mental model recuperati con contenuto, e i fatti di core experience (1.091) e world (635) invariati dopo migrazione embedding.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-27T00:31:33.795634+00:00",
+      "occurred_end": "2026-07-27T00:31:33.795634+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.795634+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5642877889793951,
+       "reranker": 0.5797385573387146,
+       "semantic": 0.6505683854391693,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "33612567-ad96-44cd-a230-60f7715f8925",
+      "text": "Cambiare il modello di embedding obbliga a ricostruire il bank perché cambia la dimensione dei vettori, e il server rifiuta di partire con dati incompatibili (errore: \"Cannot change embedding dimension from X to Y\"). | When: 2026-06-25 | Involving: server Hindsight | Vincolo tecnico per la coerenza della dimensione vettoriale nel bank",
+      "type": "world",
+      "entities": null,
+      "context": "Hindsight multilingua del progetto Trinity: embedding zembed-1 e reranker zerank-2 correnti",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:32:44.452846+00:00",
+      "document_id": "fbd6d410-2910-4905-a97c-6ded640d18be",
+      "metadata": {},
+      "chunk_id": "trinity-project_fbd6d410-2910-4905-a97c-6ded640d18be_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5179214432565951,
+       "reranker": 0.5447897911071777,
+       "semantic": 0.6671076417363565,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "9321e01b-a24f-4b2e-885b-807336824b7a",
+      "text": "Il tentativo di usare il modello gemini-embedding-2 è fallito per incompatibilità con hindsight-api, in quanto il modello restituisce un solo embedding per N input invece del previsto 1:1, rompendo il batching. Questo ha imposto l'abbandono di gemini-embedding-2 e la necessità di tornare a gemini-embedding-001 per stabilità, come documentato e confermato dal revert tecnico e dalle procedure di export/import. Inoltre, il cambio a questo modello ha causato warning in Python 3.14 con langchain_core a causa della non compatibilità di Pydantic V1, impattando solo il chunking semantico ma non l'uso base del sistema.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-25T00:00:00.030000+00:00",
+      "occurred_end": "2026-06-25T00:37:10.168378+00:00",
+      "mentioned_at": "2026-06-25T00:37:10.236415+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5177453570281412,
+       "reranker": 0.5447250008583069,
+       "semantic": 0.639721493729311,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "a025ac06-e985-4b52-ab26-0b7679d73f0a",
+      "text": "Il tentativo di usare il modello gemini-embedding-2 è fallito per incompatibilità, come documentato in [[learning-gemini-embedding2-incompatible]]. | Involving: utente | fallimento modello embedding ha imposto cambio procedura",
+      "type": "experience",
+      "entities": null,
+      "context": "Hindsight: tooling export/import bank per backup e cambio modello embedding",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:54.050572+00:00",
+      "document_id": "2b5068ad-bd58-46b6-9da1-58018d357b9e",
+      "metadata": {},
+      "chunk_id": "trinity-project_2b5068ad-bd58-46b6-9da1-58018d357b9e_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.47155614234016546,
+       "reranker": 0.4960193634033203,
+       "semantic": 0.6313313433924721,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "c7df57fd-147d-4e4e-96b7-4260f2c5be99",
+      "text": "Benchmark con `mise run embed-bench` su bench_corpus_embed_hard.json ha mostrato MRR 0.978 e R@1 0.96 per gemini-embedding-001, pari a zembed-1 a 2560 dimensioni e superiore a zembed-1 a 1280 dimensioni (0.965/0.96). | When: 2026-07-27 | Involving: user | Conferma la scelta di gemini-embedding-001 per prestazioni equivalenti o migliori con meno dimensioni",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello di embedding per Hindsight nel plugin Trinity: benchmark vettoriale dei candidati al posto di zembed-1",
+      "occurred_start": "2026-07-27T00:31:33.785612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.785612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.785612+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.47106780094931117,
+       "reranker": 0.4839661121368408,
+       "semantic": 0.591774421685172,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "f1480ec2-34c2-425a-bebc-a9be667f8cd7",
+      "text": "Verifica finale contro la baseline pre-migrazione in bench_results/baseline-zembed1-20260727/ mostra MRR 0.7778, R@1 0.7778, con 14 domande su 18 in prima posizione identici prima e dopo la migrazione e tutte le 18 query allo stesso rank. | When: 2026-07-27 | Involving: user | Confermare l'integrità e la coerenza del modello di embedding dopo la migrazione",
+      "type": "world",
+      "entities": null,
+      "context": "procedura operativa di cambio del modello di embedding in Hindsight su Windows/MSYS2: export/import dei bank, vincoli sulla dimensione dei vettori e verifica post-migrazione",
+      "occurred_start": "2026-07-27T00:31:33.775634+00:00",
+      "occurred_end": "2026-07-27T00:31:33.775634+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.775634+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_4",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4646573693596173,
+       "reranker": 0.4773801565170288,
+       "semantic": 0.5988256096139913,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "9496c0b8-32eb-4cdd-be06-bc550e525e0d",
+      "text": "Il 5 giugno 2026 l'upgrade di `hindsight-api` non ha richiesto il rebuild del bank: l'embedder ZeroEntropy `zembed-1` con dimensione 1280, il reranker `zerank-2` e il modello LLM `gpt-4.1-mini` sono rimasti invariati.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-06-05T00:00:00.050000+00:00",
+      "occurred_end": "2026-06-05T23:59:59.050000+00:00",
+      "mentioned_at": "2026-06-05T04:02:48.474426+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4614732094721515,
+       "reranker": 0.490816593170166,
+       "semantic": 0.6142265247500138,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "848b4a1a-00a1-4428-b687-27226057ed49",
+      "text": "Gemini-embedding-2 è stato scartato perché il nome 'gemini-embedding-002' non esiste (404 API), il bug di batching di giugno 2026 è risolto ma il modello è meno preciso (0.906 vs 0.978) e serializza le richieste in batch (17,45s per 61 documenti vs 1,16s di gemini-embedding-001), rendendolo inutilizzabile per il re-embedding di un bank. | When: 2026-07-27 | Involving: user | Per motivi di precisione e performance è stato escluso dall'uso nel progetto",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello di embedding per Hindsight nel plugin Trinity: benchmark vettoriale dei candidati al posto di zembed-1",
+      "occurred_start": "2026-07-27T00:31:33.825612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.825612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.825612+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4548130808040431,
+       "reranker": 0.467266321182251,
+       "semantic": 0.6211625892963343,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "dc04d750-2f03-43d3-a408-f6f4e7dc6e5d",
+      "text": "Prima del restore del 14 agosto 2026, il database Hindsight locale era fermo al 25 luglio alle 21:12, mentre il dump disponibile risaliva al 14 agosto alle 03:38 UTC; le tabelle `memory_units` e `mental_models` locali usavano vettori di dimensione 1280. Il restore sovrascrive il database Hindsight e richiede conferma esplicita, anche se è stato considerato sicuro rispetto alla perdita della memoria locale.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-14T04:33:25.920938+00:00",
+      "occurred_end": "2026-08-14T04:33:25.920938+00:00",
+      "mentioned_at": "2026-08-14T04:33:25.920938+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.45480170100924266,
+       "reranker": 0.4591738283634186,
+       "semantic": 0.5963429986340704,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "a9916680-6b24-4eee-baaa-c783c1a92ddd",
+      "text": "La latenza mediana su singola query di gemini-embedding-001 è 238ms (281ms nel caso peggiore), più stabile e più veloce di zembed-1 (362ms mediana, 546ms peggiore), con un guadagno di 124ms sulla mediana. | When: 2026-07-27 | Involving: user | La stabilità e la bassa latenza sono cruciali perché l'embedding è nel percorso critico del recall a ogni prompt",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello di embedding per Hindsight nel plugin Trinity: benchmark vettoriale dei candidati al posto di zembed-1",
+      "occurred_start": "2026-07-27T00:31:33.795612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.795612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.795612+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.44282466166681,
+       "reranker": 0.45494964718818665,
+       "semantic": 0.5777739710279138,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 721,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nQuale modello di vettorizzazione poliglotta a 1536 dimensioni usavamo prima del cambio?\n\n## Memorie da classificare\n[0] (observation) Nel progetto Trinity, gli embeddings usano Google `gemini-embedding-001` a 1536 dimensioni, in cloud e multilingue, tramite `$GEMINI_API_KEY`.\n[2] (observation) Nel progetto Trinity si è passati a utilizzare localmente l'embedding bge-m3 a 1024 dimensioni, per poi adottare la configurazione finale con embedding provider Google Gemini gemini-embedding-001 a 1536 dimensioni, configurato in mise.toml alle righe 82 e 88."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 4331,
+   "response_body": {
+    "id": "chatcmpl-EbXAekjLa5qybigRCftOdrRj4BO2s",
+    "object": "chat.completion",
+    "created": 1792614352,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"medium\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_history\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 516,
+     "completion_tokens": 449,
+     "total_tokens": 965,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 399,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Il tentativo del 25 maggio 2026 di cambiare modello embedding a gemini-embedding-2 con wipe, switch e import è fallito a causa di problemi di batching; si è tornati a usare gemini-embedding-001 (dimensione 1536) ripristinando il bank via export/import con hindsight_export.py e hindsight_import.py per stabilità.\\n- (observation) Nel progetto Trinity si è passati a utilizzare localmente l'embedding bge-m3 a 1024 dimensioni, per poi adottare la configurazione finale con embedding provider Google Gemini gemini-embedding-001 a 1536 dimensioni, configurato in mise.toml alle righe 82 e 88.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

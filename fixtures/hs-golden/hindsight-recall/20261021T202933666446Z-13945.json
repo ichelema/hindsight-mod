@@ -1,0 +1,975 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13945,
+ "ppid": 13944,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:29:33.666446+00:00",
+ "session_id": "17c45877-d04e-4b69-8b25-e7fb4d886123",
+ "stdin": {
+  "session_id": "17c45877-d04e-4b69-8b25-e7fb4d886123",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Qual e' il percorso completo dell'eseguibile che gestisce i runtime, visto che non e' raggiungibile dalla shell?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
+   "size": 1511,
+   "mtime": 1792614522.2224393,
+   "content": {
+    "created_at": 1792614522.222341,
+    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
+      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
+      "type": "world",
+      "entities": null,
+      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
+      "occurred_start": "2026-08-10T00:00:00+00:00",
+      "occurred_end": "2026-08-10T23:59:59+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
+      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
+      "metadata": {},
+      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7023184426505301,
+       "reranker": 0.712145209312439,
+       "semantic": 0.6364728402040258,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792614550.1400025,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 1544,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Qual e' il percorso completo dell'eseguibile che gestisce i runtime, visto che non e' raggiungibile dalla shell?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:29:33.682318+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 573,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 17,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Qual e' il percorso completo dell'eseguibile che gestisce i runtime, visto che non e' raggiungibile dalla shell?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:29:33.682318+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1249,
+   "response_body": {
+    "results": [
+     {
+      "id": "6cebbf0c-c2f0-448b-896f-bd39a40550f9",
+      "text": "PowerShell 7 è installato in 'C:/Appl/PowerShell/pwsh.exe', un percorso non standard non incluso nel PATH della shell MSYS2/UCRT64, perciò deve sempre essere invocato con il path assoluto nel progetto Trinity.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:37:10.167878+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.590462367825759,
+       "reranker": 0.62109375,
+       "semantic": 0.6274519597782002,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "05355ba9-831b-4690-ad76-26fe956cef15",
+      "text": "Gli entry point come lightrag-server.exe si trovano in C:\\Appl\\Python\\Scripts\\ che non è incluso nel PATH di sistema; pertanto devono essere lanciati specificando il percorso completo.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:37:10.216415+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5830351684321837,
+       "reranker": 0.61328125,
+       "semantic": 0.6584774270396077,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "872f4c06-ba93-49ed-ade8-49fb8d533429",
+      "text": "PowerShell 7 è installato in C:/Appl/PowerShell/pwsh.exe, un percorso non standard, e non è nel PATH della shell MSYS2/UCRT64; va sempre invocato con il path assoluto. | When: 2026-06-25 | Involving: utente del progetto Trinity",
+      "type": "world",
+      "entities": null,
+      "context": "path di PowerShell 7 su Windows (C:/Appl/PowerShell/pwsh.exe) per env-var e cmdlet",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:37:10.167878+00:00",
+      "document_id": "41446dfe-baf2-47ce-a56f-49b20d0ba5c6",
+      "metadata": {},
+      "chunk_id": "trinity-project_41446dfe-baf2-47ce-a56f-49b20d0ba5c6_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5718943688375275,
+       "reranker": 0.6015625,
+       "semantic": 0.6164171556929208,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "ab1538d8-b22b-4760-98ff-7f5ec4ef370a",
+      "text": "L'eseguibile di Neovim si trova in /c/Appl/Neovim/bin/nvim.exe sulla macchina, ma non è nel PATH della shell MSYS2; per questo viene lanciato tramite launcher Cmder.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-03T20:12:16.531674+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5689465863775037,
+       "reranker": 0.60546875,
+       "semantic": 0.6312264047591248,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "4ca5f9a7-83f7-4b84-9178-88841afcf0fb",
+      "text": "La configurazione Neovim di Sphynx usa nvim.exe situato in /c/Appl/Neovim/bin/nvim.exe, non incluso nel PATH della shell MSYS2, e viene lanciato tramite il launcher Cmder con start-ttyd-nvim.cmd. | When: 2026-06-25 | Involving: Sphynx",
+      "type": "world",
+      "entities": null,
+      "context": "Neovim su Windows: parse-check config Lua, path nvim.exe e luac UCRT64",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:54.144955+00:00",
+      "document_id": "ff66bb11-7cad-4dde-ae8b-a13fc1a17b05",
+      "metadata": {},
+      "chunk_id": "trinity-project_ff66bb11-7cad-4dde-ae8b-a13fc1a17b05_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5533251234245739,
+       "reranker": 0.58203125,
+       "semantic": 0.592668904184896,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "e9dd9cbd-7a2b-420d-80fd-ff5be22450fd",
+      "text": "Layout di sviluppo in `D:/Sviluppo/Progetti/mcp-neovim-server` (spostato li' il 2026-08-27 da `D:/Sviluppo/mcp-neovim-server`) con build tramite `mise exec node@lts -- npm run build`, e runtime exe-free in `E:/AI/tools/mcp-neovim-server` con `build/` + `npm install --omit=dev --ignore-scripts`; senza `--ignore-scripts` fallisce perche' lo script prepare rilancia la build. Il deploy in `E:/AI/tools/` non e' un repo git e va aggiornato copiando `build/` a mano: nessuno script automatizza il passaggio. | Involving: utente | Per gestire correttamente build e runtime del progetto mcp-neovim-server.",
+      "type": "world",
+      "entities": null,
+      "context": "fork ichelema/mcp-neovim-server (ex sphynx79 fino al 2026-07-31): server MCP \"neovim\" con tool dap_* per pair-debugging su nvim-dap, integrazione nel progetto Trinity",
+      "occurred_start": "2026-07-28T00:00:00.020000+00:00",
+      "occurred_end": "2026-07-28T23:59:59.020000+00:00",
+      "mentioned_at": "2026-07-28T03:56:05.504941+00:00",
+      "document_id": "5f2fabed-fe6a-4193-ac30-e88cf40b4617",
+      "metadata": {},
+      "chunk_id": "trinity-project_5f2fabed-fe6a-4193-ac30-e88cf40b4617_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5289493004998979,
+       "reranker": 0.54296875,
+       "semantic": 0.6024829623123495,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "f9050a42-757a-49b0-93fb-daf2380bd635",
+      "text": "Il runtime exe-free di mcp-neovim-server si trova in `E:/AI/tools/mcp-neovim-server` e contiene `build/` con le dipendenze installate tramite `npm install --omit=dev --ignore-scripts`. Il deploy in `E:/AI/tools/` non è un repository Git e va aggiornato copiando manualmente `build/`, perché non esiste uno script che automatizzi il passaggio.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-28T00:00:00.020000+00:00",
+      "occurred_end": "2026-07-28T23:59:59.020000+00:00",
+      "mentioned_at": "2026-07-28T03:56:05.504941+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5289493004998979,
+       "reranker": 0.54296875,
+       "semantic": 0.6237059088103925,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "814e399f-7b9a-4323-9ce5-c05c443375d9",
+      "text": "Gli entry point come lightrag-server.exe si trovano in C:\\Appl\\Python\\Scripts\\ che non è nel PATH, quindi devono essere lanciati con path completo. | Involving: utente | La cartella Scripts non è nel PATH di sistema",
+      "type": "experience",
+      "entities": null,
+      "context": "setup LightRAG su Windows: editable nel Python di sistema, extra [api], server :9621",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:37:10.216415+00:00",
+      "document_id": "eb20766c-3cbc-4ca6-b89c-79a6172cc3d5",
+      "metadata": {},
+      "chunk_id": "trinity-project_eb20766c-3cbc-4ca6-b89c-79a6172cc3d5_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5050495726546305,
+       "reranker": 0.53125,
+       "semantic": 0.6456443493790256,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "c33056ee-4ca2-4479-8946-e3f80b8d16c8",
+      "text": "`~/.litellm/litellm_config.yaml` è gestito da chezmoi: per modificarlo bisogna intervenire in `~/.local/share/chezmoi/private_dot_litellm/litellm_config.yaml`, eseguire `chezmoi apply` e riavviare il proxy con `~/.local/bin/litellm-start-proxy.sh`, perché il proxy carica la configurazione aggiornata solo dopo il riavvio. | La configurazione runtime è generata da chezmoi e non viene ricaricata automaticamente dal proxy.",
+      "type": "world",
+      "entities": null,
+      "context": "alias dei modelli nel proxy LiteLLM locale gestito da chezmoi e loro uso negli agenti Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-09T18:47:43.041325+00:00",
+      "document_id": "dream:2026-10-09:A101",
+      "metadata": {},
+      "chunk_id": "trinity-project_dream:2026-10-09:A101_0",
+      "tags": [
+       "claude-code",
+       "knowledge:convention",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5013248663614926,
+       "reranker": 0.466796875,
+       "semantic": 0.5866867796556062,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "afc53472-d8cf-48e7-812b-0c14633b61a4",
+      "text": "Il processo powershell.exe (PowerShell 5.1) non è nel PATH e non deve essere usato; si deve preferire pwsh.exe al percorso 'C:/Appl/PowerShell/pwsh.exe' come PowerShell 7 nel progetto Trinity.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:37:10.197878+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49019517339413454,
+       "reranker": 0.515625,
+       "semantic": 0.6273755279331814,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "666b3b3b-f815-4af9-af90-579cda3fa3bd",
+      "text": "Il riferimento al launcher in `docs/SETUP-NUOVO-PC.md:36` è invalido perché la cartella `script/` non esiste; il launcher effettivo si trova in `~/.local/bin/`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T03:04:08.728207+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.47636618006992276,
+       "reranker": 0.48046875,
+       "semantic": 0.6557702236449499,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "92f09ed5-263b-47e1-a0c5-218dd9a64d8a",
+      "text": "È necessario verificare sempre che nella cartella E:/AI/tools/notebooklm non ci siano file .exe o .dll eseguendo il comando 'find /e/AI/tools/notebooklm -iname *.exe -o -iname *.dll' e assicurando che l'output sia vuoto, per mantenere la versione eseguibile-free del server MCP. Il launcher MCP usato è E:/AI/tools/notebooklm-data/run_notebooklm_mcp.py che esegue truststore.inject_into_ssl() e runpy.run_module('notebooklm.mcp'), affiancato da un launcher bash gemello E:/AI/tools/notebooklm-data/notebooklm-mcp; entrambi sono gemelli di run_notebooklm.py e del launcher CLI 'notebooklm', e sono configurati per avviare il server MCP in modalità exe-free con configurazione SSL corretta.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-28T00:00:00.060000+00:00",
+      "occurred_end": "2026-06-28T00:00:00.060000+00:00",
+      "mentioned_at": "2026-06-27T23:07:01.573408+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4626691539909923,
+       "reranker": 0.482421875,
+       "semantic": 0.6353311945399425,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "10be572c-66fd-43c0-b93a-2a93fd29a5b2",
+      "text": "I comandi 'subst.exe' e 'timeout.exe' si trovano in System32 e non sono trovati dalla shell cmd lanciata da MSYS perché il PATH MSYS non include System32, ma al login tramite Explorer l'ambiente è normale e li trova; questo spiega perché lo script funziona al login ma non da shell MSYS.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-25T00:00:00.020000+00:00",
+      "occurred_end": "2026-06-25T00:00:00.020000+00:00",
+      "mentioned_at": "2026-06-25T00:37:35.419958+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4493384334360635,
+       "reranker": 0.47265625,
+       "semantic": 0.6153323512873274,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "0730f14e-0cfd-4eea-b12e-2a40719f27ad",
+      "text": "L'eseguibile di Neovim non è nel PATH della shell MSYS2 e viene lanciato tramite launcher Cmder. | When: 2026-06-03T20:12:16.521674+00:00 | Involving: trinity-project (AI agente)",
+      "type": "world",
+      "entities": null,
+      "context": "neovim-config, tooling",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-03T20:12:16.531674+00:00",
+      "document_id": "31a8fd2b-c769-4d40-9ffc-3c1a26ca1d8f",
+      "metadata": {},
+      "chunk_id": "trinity-project_31a8fd2b-c769-4d40-9ffc-3c1a26ca1d8f_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4423100881192851,
+       "reranker": 0.470703125,
+       "semantic": 0.6173634345125263,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "94ba4ffa-d7f4-4096-8882-636d94c235e9",
+      "text": "Il launcher MCP è E:/AI/tools/notebooklm-data/run_notebooklm_mcp.py che esegue truststore.inject_into_ssl() e runpy.run_module('notebooklm.mcp'), affiancato da un launcher bash gemello E:/AI/tools/notebooklm-data/notebooklm-mcp; entrambi sono gemelli di run_notebooklm.py e del launcher CLI 'notebooklm'. | When: 2026-06-28 | Involving: utente progetto Trinity | Per avviare il server MCP in modalità exe-free con configurazione SSL corretta",
+      "type": "experience",
+      "entities": null,
+      "context": "installazione e aggiornamento exe-free del server MCP notebooklm-py 0.8.0 (da sorgente GitHub) sul PC Eni con EDR; percorsi reali, esclusione pywin32, registrazione MCP scope progetto in Trinity",
+      "occurred_start": "2026-06-28T00:00:00.060000+00:00",
+      "occurred_end": "2026-06-28T00:00:00.060000+00:00",
+      "mentioned_at": "2026-06-27T23:07:01.573408+00:00",
+      "document_id": "notebooklm-mcp-exe-free-install",
+      "metadata": {
+       "topic": "notebooklm-mcp-exe-free",
+       "source": "claude-code-manual-retain"
+      },
+      "chunk_id": "trinity-project_notebooklm-mcp-exe-free-install_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4408816505645066,
+       "reranker": 0.462890625,
+       "semantic": 0.6157807569765186,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 1267,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Qual e' il percorso completo dell'eseguibile che gestisce i runtime, visto che non e' raggiungibile dalla shell?",
+    "documents": [
+     "PowerShell 7 è installato in 'C:/Appl/PowerShell/pwsh.exe', un percorso non standard non incluso nel PATH della shell MSYS2/UCRT64, perciò deve sempre essere invocato con il path assoluto nel progetto Trinity.",
+     "Gli entry point come lightrag-server.exe si trovano in C:\\Appl\\Python\\Scripts\\ che non è incluso nel PATH di sistema; pertanto devono essere lanciati specificando il percorso completo.",
+     "PowerShell 7 è installato in C:/Appl/PowerShell/pwsh.exe, un percorso non standard, e non è nel PATH della shell MSYS2/UCRT64; va sempre invocato con il path assoluto. | When: 2026-06-25 | Involving: utente del progetto Trinity",
+     "L'eseguibile di Neovim si trova in /c/Appl/Neovim/bin/nvim.exe sulla macchina, ma non è nel PATH della shell MSYS2; per questo viene lanciato tramite launcher Cmder.",
+     "La configurazione Neovim di Sphynx usa nvim.exe situato in /c/Appl/Neovim/bin/nvim.exe, non incluso nel PATH della shell MSYS2, e viene lanciato tramite il launcher Cmder con start-ttyd-nvim.cmd. | When: 2026-06-25 | Involving: Sphynx",
+     "Layout di sviluppo in `D:/Sviluppo/Progetti/mcp-neovim-server` (spostato li' il 2026-08-27 da `D:/Sviluppo/mcp-neovim-server`) con build tramite `mise exec node@lts -- npm run build`, e runtime exe-free in `E:/AI/tools/mcp-neovim-server` con `build/` + `npm install --omit=dev --ignore-scripts`; senza `--ignore-scripts` fallisce perche' lo script prepare rilancia la build. Il deploy in `E:/AI/tools/` non e' un repo git e va aggiornato copiando `build/` a mano: nessuno script automatizza il passaggio. | Involving: utente | Per gestire correttamente build e runtime del progetto mcp-neovim-server."
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 276,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.5859375,
+      "index": 1
+     },
+     {
+      "relevance_score": 0.57421875,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.5625,
+      "index": 4
+     },
+     {
+      "relevance_score": 0.546875,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.51171875,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.5,
+      "index": 5
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 686
+    }
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "",
+ "exception": null,
+ "state_after": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/3bf7cc30abda97232384c4ca6fcf069d.json": {
+   "size": 1511,
+   "mtime": 1792614522.2224393,
+   "content": {
+    "created_at": 1792614522.222341,
+    "session_id": "5ae38aed-acb6-434a-bf9c-2f25b4c5aad6",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "3185e46a-3cfd-4013-915f-ac89007c1805",
+      "text": "La valutazione ICH-66 del gating per il recall automatico Hindsight nell’hook UserPromptSubmit ha usato 100 prompt reali tratti dai transcript di 15 progetti (seed 66), con ground truth basata sul recall REST reale (payload di produzione) e su un giudice di utilità gpt-4.1-mini. Il 58% dei recall era inutile (27 vuoti e 31 non pertinenti) e la latenza media del recall era di 3399ms. | When: 10 agosto 2026 | Il problema prioritario è il rumore delle iniezioni inutili, non la latenza.",
+      "type": "world",
+      "entities": null,
+      "context": "valutazione ICH-66 del gating del recall automatico Hindsight nell'hook UserPromptSubmit del plugin Trinity: benchmark su prompt storici, falsi negativi vs latenza",
+      "occurred_start": "2026-08-10T00:00:00+00:00",
+      "occurred_end": "2026-08-10T23:59:59+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.939186+00:00",
+      "document_id": "f95204df-3538-409c-b198-657a5590cb27",
+      "metadata": {},
+      "chunk_id": "trinity-project_f95204df-3538-409c-b198-657a5590cb27_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7023184426505301,
+       "reranker": 0.712145209312439,
+       "semantic": 0.6364728402040258,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792614550.1400025,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

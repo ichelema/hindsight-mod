@@ -1,0 +1,909 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12540,
+ "ppid": 12539,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:26:07.741843+00:00",
+ "session_id": "fd5509cc-1077-4864-b817-6f2832f8dfbf",
+ "stdin": {
+  "session_id": "fd5509cc-1077-4864-b817-6f2832f8dfbf",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Cosa bisogna attivare perche' l'interprete non si schianti sui caratteri accentati su questo OS?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2715,
+ "http": [
+  {
+   "t_ms": 16,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Cosa bisogna attivare perche' l'interprete non si schianti sui caratteri accentati su questo OS?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:26:07.756856+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 716,
+   "response_body": {
+    "results": [
+     {
+      "id": "e379f072-d854-4e4c-81da-615ffc106a7f",
+      "text": "Per ogni applicazione Python lanciata nativamente su Windows (no WSL), è necessario esportare PYTHONUTF8=1 tramite .mise.toml o export bash per forzare l'encoding UTF-8 al fine di evitare crash UnicodeEncodeError e problemi di encoding su stdout/stderr causati da locale non inglese.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.635043+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6902682180698309,
+       "reranker": 0.7260777950286865,
+       "semantic": 0.6707184707262003,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "ec3d0721-eedc-4534-9e1d-f0312fdc0bef",
+      "text": "PEP 540 introduce la Python UTF-8 Mode che forza stdin, stdout, stderr e filesystem a UTF-8 ignorando la locale OS, prevenendo bug di encoding su Windows in ambienti non inglesi.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.645043+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6773102379027978,
+       "reranker": 0.7124475836753845,
+       "semantic": 0.6412663505197148,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "b7ddad21-5aa2-4148-8a15-315810ca76a3",
+      "text": "Caso concreto: hindsight-local-mcp.exe crasha al primo print() del banner ANSI (carattere ▄) su Windows italiano; la correzione è aggiungere PYTHONUTF8 = \"1\" in [env] di .mise.toml. | When: 2026-06-25 | Involving: hindsight-local-mcp.exe, utente/progetto Trinity | Crash causato da UnicodeEncodeError dovuto a encoding cp1252 di default su Windows italiano.",
+      "type": "experience",
+      "entities": null,
+      "context": "Python su Windows non-EN: encoding UTF-8 obbligatorio (PYTHONUTF8/PEP 540)",
+      "occurred_start": "2026-06-25T00:31:53.665043+00:00",
+      "occurred_end": "2026-06-25T00:31:53.665043+00:00",
+      "mentioned_at": "2026-06-25T00:31:53.665043+00:00",
+      "document_id": "4446ab06-f628-4283-96a2-2287a269f95e",
+      "metadata": {},
+      "chunk_id": "trinity-project_4446ab06-f628-4283-96a2-2287a269f95e_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6727229236277532,
+       "reranker": 0.7076222896575928,
+       "semantic": 0.6396576976980254,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "af7b0f43-fdf2-4bcd-8717-3bb94bdd9243",
+      "text": "PEP 540 introduce la Python UTF-8 Mode che forza stdin/stdout/stderr/filesystem a UTF-8 ignorando la locale OS, prevenendo bug di encoding su Windows in lingue non-EN. | Involving: PEP 540 | Blocca una classe di bug di encoding specifici di Windows con locale non-EN.",
+      "type": "world",
+      "entities": null,
+      "context": "Python su Windows non-EN: encoding UTF-8 obbligatorio (PYTHONUTF8/PEP 540)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.645043+00:00",
+      "document_id": "4446ab06-f628-4283-96a2-2287a269f95e",
+      "metadata": {},
+      "chunk_id": "trinity-project_4446ab06-f628-4283-96a2-2287a269f95e_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6679033393615494,
+       "reranker": 0.7025526762008667,
+       "semantic": 0.6134273870673954,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "b9ae8e78-40e2-4b5b-9757-73f71293643a",
+      "text": "Per ogni applicazione Python lanciata nativamente su Windows (no WSL), bisogna esportare PYTHONUTF8=1 tramite .mise.toml o export bash per forzare l'encoding UTF-8. | Involving: utente/progetto Trinity | Per evitare crash UnicodeEncodeError e problemi di encoding su stdout/stderr causati da locale non-EN.",
+      "type": "experience",
+      "entities": null,
+      "context": "Python su Windows non-EN: encoding UTF-8 obbligatorio (PYTHONUTF8/PEP 540)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.635043+00:00",
+      "document_id": "4446ab06-f628-4283-96a2-2287a269f95e",
+      "metadata": {},
+      "chunk_id": "trinity-project_4446ab06-f628-4283-96a2-2287a269f95e_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6628845776995683,
+       "reranker": 0.6972735524177551,
+       "semantic": 0.6510719476852526,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "a3f390b7-476c-42da-8599-e9f1f0771142",
+      "text": "L'impostazione PYTHONUTF8=1 è necessaria per tooling Python che stampa banner, emoji, blocchi UI (ad esempio hindsight-api, CLI con rich, FastAPI con uvicorn --access-log, click apps con styling), script che scrivono file senza encoding esplicito e subprocess Python che leggono stdout di tool Windows in italiano, per evitare crash e problemi di encoding dovuti a mismatch tra cp1252 e UTF-8.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.655043+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6348149510351381,
+       "reranker": 0.6677477359771729,
+       "semantic": 0.6507925599341163,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "7f317b02-da29-410f-92ab-b0f55d35b70e",
+      "text": "Su host Windows, nel progetto `E:\\AI\\Claude\\Trinity`, il server Hindsight può terminare all'avvio con `UnicodeEncodeError 'charmap'` se `PYTHONUTF8` non è esportato; la correzione è configurare `PYTHONUTF8 = \"1\"` nella sezione `[env]` di `.mise.toml`, così l'ambiente del progetto usa l'encoding UTF-8.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-25T00:31:53.665043+00:00",
+      "occurred_end": "2026-06-25T00:31:53.665043+00:00",
+      "mentioned_at": "2026-10-08T16:56:03.573461+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6347938040106498,
+       "reranker": 0.6631290316581726,
+       "semantic": 0.6359727816614218,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "8e3080eb-bb2c-46e7-9bf3-47c5609f0df4",
+      "text": "L'impostazione PYTHONUTF8=1 è necessaria per tooling che stampa banner, emoji, blocchi UI (es. hindsight-api, CLI con rich, FastAPI con uvicorn --access-log, click apps con styling), script Python che scrivono file senza encoding esplicito, e subprocess Python che leggono stdout di tool Windows in italiano. | Involving: utente/progetto Trinity | Per evitare problemi di encoding e crash dovuti a mismatch tra cp1252 e UTF-8.",
+      "type": "experience",
+      "entities": null,
+      "context": "Python su Windows non-EN: encoding UTF-8 obbligatorio (PYTHONUTF8/PEP 540)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.655043+00:00",
+      "document_id": "4446ab06-f628-4283-96a2-2287a269f95e",
+      "metadata": {},
+      "chunk_id": "trinity-project_4446ab06-f628-4283-96a2-2287a269f95e_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6309437688240033,
+       "reranker": 0.6636757254600525,
+       "semantic": 0.6391219330880767,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "f8208deb-057b-4030-9b58-af45e12c9e4e",
+      "text": "Su Windows con locale italiana, l'encoding di default di Python per stdout/stderr è cp1252, causando UnicodeEncodeError con caratteri Unicode fuori dal Latin-1 in print(). | Involving: Python",
+      "type": "world",
+      "entities": null,
+      "context": "Python su Windows non-EN: encoding UTF-8 obbligatorio (PYTHONUTF8/PEP 540)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.625043+00:00",
+      "document_id": "4446ab06-f628-4283-96a2-2287a269f95e",
+      "metadata": {},
+      "chunk_id": "trinity-project_4446ab06-f628-4283-96a2-2287a269f95e_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6239844011181835,
+       "reranker": 0.6563553214073181,
+       "semantic": 0.6475522132186866,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "dab7783f-19c8-48ae-9c27-22b2b7a90a74",
+      "text": "Su Windows con locale italiana, l'encoding di default di Python per stdout/stderr è cp1252, causando UnicodeEncodeError con caratteri Unicode non Latin-1 in print().",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:31:53.625043+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5957577556743759,
+       "reranker": 0.6266643404960632,
+       "semantic": 0.6706381236746212,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "3480ea6f-f9d5-45ba-a2ba-694abe3fed51",
+      "text": "Su host Windows (cwd `E:\\AI\\Claude\\Trinity`; shell non specificata), il crash del server Hindsight all'avvio con `UnicodeEncodeError 'charmap'` è causato da `PYTHONUTF8` non esportato; verificare la sezione `[env]` di `.mise.toml` secondo la memoria `feedback-python-utf8-windows`. | La variabile di encoding deve essere configurata nell'ambiente del progetto per evitare il crash di avvio.",
+      "type": "world",
+      "entities": null,
+      "context": "Correzione delle memorie Hindsight sulla delega degli agenti `scoper` e `shipper` nella configurazione Claude Code di Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-08T16:56:03.573461+00:00",
+      "document_id": "25367958-1f3c-4455-bc22-a534cdfce8f7-e37812f1a25c",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "deed30e75d18",
+       "source": "claude-code-hook",
+       "session_id": "25367958-1f3c-4455-bc22-a534cdfce8f7"
+      },
+      "chunk_id": "trinity-project_25367958-1f3c-4455-bc22-a534cdfce8f7-e37812f1a25c_3",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:component",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5932620208437707,
+       "reranker": 0.5535087585449219,
+       "semantic": 0.6380249097317611,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "7c853ba8-655b-4057-a790-716b7890f457",
+      "text": "Nel file data.json del plugin terminal di Obsidian, è stato applicato un fix condizionale che aggiunge l'env var [['OBSIDIAN_TERMINAL','1']] nel campo 'environment' di tutti i profili (lista di coppie [k,v] iniettata via applyEnv in pseudoterminal.ts), attivo solo per terminali aperti dopo il reload del plugin, per risolvere la corruzione dei caratteri non-BMP.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-25T00:00:00.050000+00:00",
+      "occurred_end": "2026-06-25T00:00:00.050000+00:00",
+      "mentioned_at": "2026-06-25T00:37:30.370570+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.559770628382094,
+       "reranker": 0.5888183116912842,
+       "semantic": 0.638457460587332,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "bc460376-757d-4768-850b-73c7fa0e17d6",
+      "text": "Il 25 giugno 2026 si è deciso di mantenere il workaround che impiega la variabile OBSIDIAN_TERMINAL per il rendering markdown nel terminale Obsidian su Windows 11 + MSYS2 UCRT64 con ConPTY e xterm.js, al fine di correggere la corruzione dei caratteri non-BMP. Le alternative testate come OpenConsole e libghostty-vt sono risultate fallimentari o non applicabili, quindi si impiega questo fix condizionale per rimediare al problema. Il fix comprende l'aggiunta della variabile d'ambiente nei profili terminali in data.json, e la modifica del setup in render-markdown.lua per azzerare selettivamente le icone non-BMP mantenendo attivo altro rendering markdown utile.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-10T00:00:00.020000+00:00",
+      "occurred_end": "2026-06-25T00:00:00.060000+00:00",
+      "mentioned_at": "2026-06-25T00:37:30.380570+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5377133048478988,
+       "reranker": 0.562653660774231,
+       "semantic": 0.6226233097763929,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "a7c555d7-7012-4edf-b333-70167bfe4ae4",
+      "text": "Durante i test su Windows/MSYS si sono risolti due bug dell'hook hindsight-failcheck.sh: (1) errore UnicodeEncodeError cp1252 causato da caratteri speciali (⚠️ e —) su Python MSYS UCRT64 (E:/msys64/ucrt64), risolto riconfigurando sys.stdout a encoding utf-8 senza dipendere da PYTHONUTF8; (2) ordine errato tra scrittura del file di stato e stampa, sistemato stampando prima l'avviso e poi aggiornando il file di stato per non perdere notifiche.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-24T21:35:15.637338+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5305851449177328,
+       "reranker": 0.5581528544425964,
+       "semantic": 0.6050777310040361,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "ca50bb71-b0b6-42e5-b92e-778cba9d756d",
+      "text": "La versione ttyd 1.7.3 usata non include l'addon unicode11, ma supporta l'opzione '-t unicodeVersion=11' che attiverebbe unicode11 se presente.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-01T01:48:56.108081+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5207102924044623,
+       "reranker": 0.5548723340034485,
+       "semantic": 0.6377289346941242,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "e7bfbdc5-d001-4d34-9114-5c7a610c3866",
+      "text": "Nel prompt di Claude Code, dopo `❯` è presente uno spazio non separabile U+00A0; per evitare che il riconoscimento del prompt fallisca, nelle espressioni regolari bisogna usare `\\s` (verificato il 21 ottobre 2026).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-21T00:00:00.020000+00:00",
+      "occurred_end": "2026-10-21T23:59:59.020000+00:00",
+      "mentioned_at": "2026-10-21T17:46:04.289842+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5172999090936908,
+       "reranker": 0.47111108899116516,
+       "semantic": 0.6137791275978263,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "da334122-647c-4bba-8db5-f0ade637422c",
+      "text": "Fix applicato condizionale per terminale Obsidian: nel file data.json del plugin terminal si aggiunge la env var [['OBSIDIAN_TERMINAL','1']] nel campo environment di tutti i profili (lista di coppie [k,v], iniettata via applyEnv in pseudoterminal.ts), attiva solo per terminali aperti dopo il reload del plugin. | When: 2026-06-25 | Involving: user | Per applicare un fix condizionale che risolve la corruzione dei caratteri non-BMP nel terminale Obsidian",
+      "type": "experience",
+      "entities": null,
+      "context": "terminale Obsidian: ConPTY+xterm.js corrompe i caratteri non-BMP (>U+FFFF); fix condizionale render-markdown via OBSIDIAN_TERMINAL",
+      "occurred_start": "2026-06-25T00:00:00.050000+00:00",
+      "occurred_end": "2026-06-25T00:00:00.050000+00:00",
+      "mentioned_at": "2026-06-25T00:37:30.370570+00:00",
+      "document_id": "f259408f-5d38-48e1-8c20-ebe8e674c65f",
+      "metadata": {},
+      "chunk_id": "trinity-project_f259408f-5d38-48e1-8c20-ebe8e674c65f_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5095939529375128,
+       "reranker": 0.5360378623008728,
+       "semantic": 0.6161596269322119,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "eadb8e7c-f8d1-459a-98bd-638adf06ed99",
+      "text": "La versione ttyd 1.7.3 usata non include l'addon unicode11, ma supporta l'opzione '-t unicodeVersion=11' che attiverebbe unicode11 se presente. | When: 2026-06-01 | Involving: user | Verificare se si può risolvere il problema cambiando solo il binario ttyd",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/ttyd/terminal/unicode",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-01T01:48:56.108081+00:00",
+      "document_id": "1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780278536078",
+      "metadata": {},
+      "chunk_id": "trinity-project_1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780278536078_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5060981836766905,
+       "reranker": 0.5393015742301941,
+       "semantic": 0.6273117509708745,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "910921c6-8285-42d6-ac98-c534fb0152d9",
+      "text": "Su Windows con shell MSYS2, `curl -d` con testo non-ASCII produce HTTP 400; per inviare payload all'API REST Hindsight bisogna usare un payload ASCII oppure un file.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-17T22:14:38.377779+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5045495902292068,
+       "reranker": 0.5073554515838623,
+       "semantic": 0.6087900037294721,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "78d62f34-342e-41dc-862b-93f0c0ef21a0",
+      "text": "Il fix consiste nell'aggiungere hooks/hindsight/lib/hs-python.sh, sourced dai 4 hook (hindsight-recall.sh, hindsight-mm-inject.sh, hindsight-failcheck.sh, hindsight-retain.sh), che risolve la variabile HS_PY con una catena di fallback: command -v python/python3 nel PATH, poi `/e/msys64/home/Sphynx/.local/bin/mise.exe which python`, infine /ucrt64/bin/python, ed esporta PYTHONUTF8=1; gli hook usano \"$HS_PY\" al posto di `python` per risolvere l'interprete in ogni progetto. | When: 2026-06-18 | Involving: plugin Trinity | Per garantire la risoluzione robusta dell'interprete Python e l'injection memoria/recall Hindsight cross-progetto",
+      "type": "world",
+      "entities": null,
+      "context": "hook del plugin Trinity su Windows/MSYS: risoluzione robusta dell'interprete Python e injection memoria/recall Hindsight cross-progetto",
+      "occurred_start": "2026-06-18T00:00:00.020000+00:00",
+      "occurred_end": "2026-06-18T00:00:00.020000+00:00",
+      "mentioned_at": "2026-06-24T21:34:44.397937+00:00",
+      "document_id": "828a3b8b-705b-4f82-87c0-735e7eb72262",
+      "metadata": {},
+      "chunk_id": "trinity-project_828a3b8b-705b-4f82-87c0-735e7eb72262_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.47633735174721137,
+       "reranker": 0.5031386613845825,
+       "semantic": 0.5767757801084822,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "4fd48128-e261-4c15-9d34-c1591c8cdb3e",
+      "text": "Il comando WezTerm originale che funziona è: { label = ' MSYS UCRT64 ZSH', args = { 'cmd.exe', '/d', '/c', 'set MSYSTEM=UCRT64&& set CHERE_INVOKING=1&& set MSYS2_PATH_TYPE=strict&& set HOME=E:\\msys64\\home\\%USERNAME%&& E:\\msys64\\usr\\bin\\zsh.exe --login -i' } } e va eseguito da cmd.exe, non da bash. | When: 2026-05-31 | Involving: user | Per evitare problemi di path e variabili d'ambiente mal interpretate da bash",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/ttyd/windows/shell",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T23:48:37.882773+00:00",
+      "document_id": "1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780271317862",
+      "metadata": {},
+      "chunk_id": "trinity-project_1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780271317862_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4707709313415884,
+       "reranker": 0.5016764402389526,
+       "semantic": 0.5883477715616771,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "c30aeacf-97e4-4779-b452-eeeb03060c67",
+      "text": "Per ora si mantiene il workaround render-markdown tramite variabile OBSIDIAN_TERMINAL per correggere la corruzione dei caratteri non-BMP nel terminale Obsidian con ConPTY+xterm.js su Windows 11 + MSYS2 UCRT64. | When: 2026-06-25 | Involving: utente del progetto Trinity | Le alternative testate (OpenConsole, libghostty-vt) sono fallite o non applicabili, quindi si usa un fix condizionale via OBSIDIAN_TERMINAL.",
+      "type": "experience",
+      "entities": null,
+      "context": "terminale Obsidian: ConPTY+xterm.js corrompe i caratteri non-BMP (>U+FFFF); fix condizionale render-markdown via OBSIDIAN_TERMINAL",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-25T00:37:30.360570+00:00",
+      "document_id": "f259408f-5d38-48e1-8c20-ebe8e674c65f",
+      "metadata": {},
+      "chunk_id": "trinity-project_f259408f-5d38-48e1-8c20-ebe8e674c65f_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.46045393969850074,
+       "reranker": 0.484340101480484,
+       "semantic": 0.6033372159794355,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 732,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nCosa bisogna attivare perche' l'interprete non si schianti sui caratteri accentati su questo OS?\n\n## Memorie da classificare\n[0] (observation) Per ogni applicazione Python lanciata nativamente su Windows (no WSL), è necessario esportare PYTHONUTF8=1 tramite .mise.toml o export bash per forzare l'encoding UTF-8 al fine di evitare crash UnicodeEncodeError e problemi di encoding su stdout/stderr causati da locale non inglese.\n[1] (observation) PEP 540 introduce la Python UTF-8 Mode che forza stdin, stdout, stderr e filesystem a UTF-8 ignorando la locale OS, prevenendo bug di encoding su Windows in ambienti non inglesi.\n[2] (experience) Caso concreto: hindsight-local-mcp.exe crasha al primo print() del banner ANSI (carattere ▄) su Windows italiano; la correzione è aggiungere PYTHONUTF8 = \"1\" in [env] di .mise.toml. | When: 2026-06-25 | Involving: hindsight-local-mcp.exe, utente/progetto Trinity | Crash causato da UnicodeEncodeError dovuto a encoding cp1252 di default su Windows italiano."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1982,
+   "response_body": {
+    "id": "chatcmpl-EbXAuVEEJB1DZosyRsCjponYyTfCq",
+    "object": "chat.completion",
+    "created": 1792614368,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"high\",\"reason\":\"specific_constraint\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_history\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 631,
+     "completion_tokens": 128,
+     "total_tokens": 759,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 65,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Per ogni applicazione Python lanciata nativamente su Windows (no WSL), è necessario esportare PYTHONUTF8=1 tramite .mise.toml o export bash per forzare l'encoding UTF-8 al fine di evitare crash UnicodeEncodeError e problemi di encoding su stdout/stderr causati da locale non inglese.\\n- (observation) PEP 540 introduce la Python UTF-8 Mode che forza stdin, stdout, stderr e filesystem a UTF-8 ignorando la locale OS, prevenendo bug di encoding su Windows in ambienti non inglesi.\\n- (experience) Caso concreto: hindsight-local-mcp.exe crasha al primo print() del banner ANSI (carattere ▄) su Windows italiano; la correzione è aggiungere PYTHONUTF8 = \\\"1\\\" in [env] di .mise.toml. | When: 2026-06-25 | Involving: hindsight-local-mcp.exe, utente/progetto Trinity | Crash causato da UnicodeEncodeError dovuto a encoding cp1252 di default su Windows italiano.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}
