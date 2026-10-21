@@ -36,7 +36,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Skill di Matt Pocock | Le 26 skill 1.2.3 sono in Trinity (`skills/mattpocock-skills/`, commit `5fd4174`) | 2026-10-16 |
 | Consenso (us-01 D1) | Domanda nella fascia sopra il prompt con Sì / No, affiancata alle altre mod | `spec/retain/us-01-domanda-consenso.md` |
 | Priorità | Una memoria sbagliata costa più di una memoria persa | `memory/project_decisioni-prese.md` |
-| Lingua | Prompt dei modelli in inglese; issue e spec Linear in inglese; documenti di lavoro in italiano | idem |
+| Lingua | Prompt dei modelli in inglese; issue e spec Linear in italiano (la lingua la decide il progetto Linear: senza label `lang:en` vale l'italiano); documenti di lavoro in italiano | idem |
 
 Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`.
 
@@ -102,7 +102,7 @@ CON LA MOD · dentro Claude Code
 | Adversarial Reviewer | `/trinity:workflow:3_independent-review` (Fable, effort high) + `gpt-bridge:reviewer` (altra famiglia di modelli) |
 | Legacy Verifier | Script di confronto con la baseline (M5) |
 
-**Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `hooks/hindsight/**` di Trinity, scritta con i percorsi di ogni macchina: `E:/AI/Claude/Trinity/…` sul PC, `/Dati/AI/Claude/Trinity/…` e `/mnt/data/AI/Claude/Trinity/…` sulla VPS (`/Dati` è un collegamento). È un paletto, non una sandbox. Il merge lo fa solo l'utente.
+**Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `hooks/hindsight/**` di Trinity, scritta con i percorsi di ogni macchina: `D:/AI/Claude/Trinity/…` sul PC, `/Dati/AI/Claude/Trinity/…` e `/mnt/data/AI/Claude/Trinity/…` sulla VPS (`/Dati` è un collegamento). È un paletto, non una sandbox. Il merge lo fa solo l'utente.
 
 **Strumenti per fase.**
 
@@ -303,7 +303,7 @@ Nessuna build e nessun `package.json` necessari. La struttura si conferma dopo l
 - Niente merge automatico.
 - Comandi unici e documentati per test, typecheck e validazione.
 
-## 9. Modello di issue (le issue si scrivono in inglese)
+## 9. Modello di issue (il testo delle issue è in italiano; i nomi dei campi restano in inglese)
 
 ```text
 Title: [verb + concrete behavior]
@@ -552,7 +552,7 @@ Nota: il commit `a0ed3ce` (16 ottobre) ha tolto lo Stop hook `hindsight-retain.s
 
 ## Allegato B — API delle mod di Claude Code 2.1.301
 
-Abbreviazioni (verificate sul PC, dove `~` è `E:/msys64/home/Sphynx`): T = `~/.claude/mods/turn-inspector/.claude-plugin/types/claude-code/index.d.ts` (prima riga «Written by Claude Code 2.1.301», identico alle copie di blast-radius, gpt-bridge, jev-skill-suggestion, notify-sound, prismantis, statusline; la copia di `replay` è ferma a 2.1.295 perché `"replay@inline": false`); M = `~/.claude/mods`; S = `~/.claude/settings.json`; BIN = stringhe estratte da `claude.exe` (non API documentata).
+Abbreviazioni (verificate sul PC, dove `~` era `E:/msys64/home/Sphynx` e oggi è `D:/msys64/home/Sphynx`): T = `~/.claude/mods/turn-inspector/.claude-plugin/types/claude-code/index.d.ts` (prima riga «Written by Claude Code 2.1.301», identico alle copie di blast-radius, gpt-bridge, jev-skill-suggestion, notify-sound, prismantis, statusline; la copia di `replay` è ferma a 2.1.295 perché `"replay@inline": false`); M = `~/.claude/mods`; S = `~/.claude/settings.json`; BIN = stringhe estratte da `claude.exe` (non API documentata).
 
 Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.session.identity`, `PromptSubmitCommand`, `UiViewResult`, `SkillFrontmatter*`, `ToolCheckDecider`, `EnvSetResult`; `Elements` è diventato un'interfaccia.
 

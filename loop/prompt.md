@@ -122,5 +122,6 @@ keys or file contents.
 
 ## 9. Language
 
-Commits, `RIPRESA.md` and documents in Italian. Linear issues and comments, and prompts for
-models, in English.
+Commits, `RIPRESA.md`, documents, and Linear issues and comments in Italian (the Linear project
+decides the language: without a `lang:en` project label it is Italian). Prompts for models in
+English.

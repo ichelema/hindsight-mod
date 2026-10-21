@@ -25,7 +25,7 @@ Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le
 1. **Avvio:** `git pull`. Il loop è già in pausa: controlla che `/Dati/AI/Claude/hindsight-mod/loop/STOP` esista, e se manca lancia `loop-pausa`. Non toglierlo finché l'utente lavora.
 2. **PR una alla volta, nell'ordine #3, #4, #5, #6.** Per ciascuna: mostra all'utente il riassunto e le domande aperte (sotto), raccogli le risposte e applica le correzioni sul branch della PR. Il merge lo fa l'utente. Dopo il merge: `git pull`, `git branch -d <branch>` e rimozione del worktree con `$TRINITY_PLUGIN_DIR/commands/workflow/5_remove-worktree.md`.
    - **#3 ICH-184:** il rapporto in testa a `doc/inventario-legacy.md` ha 13 punti da leggere. ICH-174: dire se le 18 righe su `inject-core-behavior` bastano e la issue si chiude.
-   - **#4 ICH-189:** confermare `docs/agents/issue-tracker.md` in inglese e stato e priorità di default per i ticket nuovi. Nessuna pubblicazione reale è stata provata. Dopo il suo merge: il PC non ha più il subst `E:` (Trinity `75c67ef`), quindi correggi i riferimenti a `E:` in `CLAUDE.md`:16, `memory/feedback_insidie-ambiente.md`:44, `PLAYBOOK.md`:105 e 555 e nella riga «Worktree» di «Attenzione».
+   - **#4 ICH-189:** confermare `docs/agents/issue-tracker.md` in inglese e stato e priorità di default per i ticket nuovi. Nessuna pubblicazione reale è stata provata.
    - **#5 ICH-185:** leggere le finestre per i dati personali, che nel testo libero non hanno una regola automatica. Decidere se redigere anche datore di lavoro, CA aziendale, proxy e IP privati. Confermare `fixtures/` nella radice e non in `trinity-memory/fixtures/` (`PLAYBOOK.md` §7).
    - **#6 ICH-191:** confermare la cartella `spike/` nella radice. La domanda 2 (Esc, `doc/spike-ich191.md` §2) e la 3 (fascia `AbovePrompt`) richiedono un terminale vero: si possono fare in questa sessione. La domanda 4, la latenza del recall via tunnel, va misurata dal PC.
 3. **ICH-186:** l'utente sceglie 1–2 progetti pilota per la baseline e i flag con cui misurare.
@@ -47,10 +47,10 @@ Si lavora in `/Dati/AI/Claude/hindsight-mod`, sulla VPS: Hindsight è locale, le
 - **zsh:** una variabile con spazi (`L="python …linear.py"`) non si divide in parole: per il CLI Linear usa una funzione o il comando intero.
 - **Prototipi e spike:** fuori da `~/.claude/mods`; si caricano con `claude --plugin-dir <cartella>`. Store dello spike: `~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json` (gate spento).
 - **Cancellazioni:** Blast Radius rifiuta `rm -r` e `rm -f`, salvo `~/.claude/tmp/…` e `.review-tmp/` dentro `.claude/worktrees/review+…/`. Divide il comando su `|` anche dentro le virgolette: per cercare testo usa il tool Grep. Non aggirarlo.
-- **Worktree:** mai `git worktree prune`. Sul PC `E:` è un subst di `D:`: worktree con `git worktree add` e path assoluti.
+- **Worktree:** mai `git worktree prune`. Sul PC `E:` non esiste più (solo `D:`): worktree con `git worktree add` e path assoluti.
 - **File da non committare:** `*.bak`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`; sul PC `CLAUDE_OPUS.md` e `CLAUDE_SONNET.md`, che non sono nostri.
 - **Dal PC alla VPS:** `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`; se l'agente non risponde va riavviato (procedura in Hindsight).
-- **Lingue:** commit e documenti in italiano; issue, spec Linear e prompt dei modelli in inglese.
+- **Lingue:** commit, documenti, issue e spec Linear in italiano (la lingua la decide il progetto Linear: senza `lang:en` vale l'italiano); prompt dei modelli in inglese.
 
 ## Ultima sessione (2026-10-17, trinity-92)
 

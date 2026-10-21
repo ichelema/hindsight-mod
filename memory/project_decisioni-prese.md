@@ -38,8 +38,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   di ICH-192, con la controprova sulle 200 finestre di `jev2`.
 - **Priorità dell'utente:** una memoria sbagliata costa più di una memoria persa. A parità di
   condizioni vince la variante più precisa.
-- **Lingua:** prompt dei modelli in inglese; issue e spec Linear in inglese; documenti di lavoro
-  e risposte all'utente in italiano.
+- **Lingua:** prompt dei modelli in inglese; issue e spec Linear, documenti di lavoro e risposte
+  all'utente in italiano. Dal 2026-10-21 le issue sono in italiano: la lingua la decide il progetto
+  Linear (skill `linear`), e senza la label `lang:en` vale l'italiano.
 - **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate ai
   modelli Anthropic: solo `$.model.complete` dentro la mod.
 - **Progetto unico fuori da Trinity** (G2, 2026-10-10): il repo `ichelema/hindsight-mod` (percorsi

@@ -89,7 +89,7 @@ Il testo completo, in inglese, è in `loop/prompt.md`. In sintesi:
 6. **Divieti:** merge; su `master` solo il commit di `RIPRESA.md`; `--force` in qualsiasi comando, anche nella CLI di Linear; `reset --hard`, `clean`, `branch -D`, cancellazione di branch remoti, `worktree prune`; `rm -r` e `rm -f`; modifiche a Trinity, salvo il tag; retain in Hindsight, `~/.pg0` e `~/backups`; `systemctl`; `git add -A` o `git add .`; issue Linear in Done o cambiate in titolo, parent, label o project.
 7. **Chiusura:** `master` del repo principale, `RIPRESA.md` riscritto con il nome dell'iterazione, commit `docs: ripresa dopo la sessione <nome>`, `pull --rebase` se serve e push; un conflitto non si forza. Il repo resta pulito e su `master`.
 8. **Messaggio finale:** quattro righe lette dallo script, `ESITO: fatto | in-corso | fermo | niente`, `PASSO:`, `PR:`, `MOTIVO:`. Arrivano sul telefono: niente segreti.
-9. **Lingua:** commit, `RIPRESA.md` e documenti in italiano; Linear e prompt dei modelli in inglese.
+9. **Lingua:** commit, `RIPRESA.md`, documenti, issue e commenti di Linear in italiano (la lingua la decide il progetto Linear: senza label `lang:en` vale l'italiano); prompt dei modelli in inglese.
 
 ## 5. Permessi
 

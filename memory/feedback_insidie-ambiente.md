@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (D:/E: stesso disco, python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, niente LiteLLM, home piccola)
 metadata:
   type: feedback
 ---
@@ -30,7 +30,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   progetto `Hindsight-mod` (deciso dall'utente il 2026-10-09).
   Ciclo di una issue nei command `commands/workflow/0_create-issue.md`, `2_work-issue.md`,
   `4_review-fix-loop.md`. I documenti Linear si collegano a una issue con `documentCreate` +
-  `issueId`. Issue e spec Linear in inglese.
+  `issueId`. Issue e spec Linear in italiano: la lingua la decide il progetto, e senza label
+  `lang:en` vale l'italiano (2026-10-21).
 - **Un commit per fix** (`4_review-fix-loop.md`) con più fix negli stessi file: non riportare il
   worktree indietro con Edit, perché il classificatore dell'auto mode blocca come "Security
   Weaken" una Edit che rimette codice di sicurezza alla versione vecchia (2026-10-10, ICH-173).
@@ -41,8 +42,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 
 ## Solo PC (Windows, MSYS2)
 
-- `D:\msys64\…` e `E:\msys64\…` sono la stessa cartella: Python può stampare `D:`.
-- Python: lo shim mise `~/.local/share/mise/shims/python` (`~` è `/e/msys64/home/Sphynx`), con
+- Dal 2026-10-19 il subst `E:` non c'è più (Trinity `75c67ef`): usa solo `D:\msys64\…`. Nei
+  documenti storici `E:\msys64\…` era la stessa cartella.
+- Python: lo shim mise `~/.local/share/mise/shims/python` (`~` è `/d/msys64/home/Sphynx`), con
   `PYTHONUTF8=1`.
 
 ## Solo VPS (Arch Linux, verificato il 2026-10-16)

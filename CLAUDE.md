@@ -13,7 +13,7 @@ Il repo si usa da due macchine. Nei comandi usa `$TRINITY_PLUGIN_DIR` per Trinit
 | | PC Windows (MSYS2) | VPS `infomaniak` (Arch Linux) |
 |---|---|---|
 | Questo repo | `D:\Sviluppo\Progetti\hindsight-mod` | `/Dati/AI/Claude/hindsight-mod` |
-| Trinity (`$TRINITY_PLUGIN_DIR`) | `E:/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` |
+| Trinity (`$TRINITY_PLUGIN_DIR`) | `D:/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` |
 | Hindsight su `127.0.0.1:8888` | tramite il tunnel SSH | in locale, senza tunnel né SSH |
 
 Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
