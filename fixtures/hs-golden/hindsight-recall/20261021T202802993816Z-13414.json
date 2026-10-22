@@ -1,0 +1,989 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13414,
+ "ppid": 13413,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:28:02.993816+00:00",
+ "session_id": "e767c8cd-abe2-49d1-992d-4d5f94236ec9",
+ "stdin": {
+  "session_id": "e767c8cd-abe2-49d1-992d-4d5f94236ec9",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "commmita anche hindsight.config.json che lo lascio cosi in produzione per teastarlo per piu tempo"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 4074,
+ "http": [
+  {
+   "t_ms": 19,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "commmita anche hindsight.config.json che lo lascio cosi in produzione per teastarlo per piu tempo",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:28:03.012230+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 781,
+   "response_body": {
+    "results": [
+     {
+      "id": "99b9889c-70d1-4861-85db-e02a4cbf3faa",
+      "text": "Nel repository Trinity, `hindsight.config.json` mantiene `retain_enabled: true` e `retain_every_n_turns: 3`; `retain_debug_in_context: true` mostra un blocco di debug a ogni valutazione e può essere riportato a `false` quando non serve più. | When: 6 ottobre 2026 | Configurazione usata per la verifica end-to-end del retain gate Hindsight.",
+      "type": "world",
+      "entities": null,
+      "context": "verifica end-to-end del retain gate Hindsight con luna e Jev nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-06T22:06:53.294741+00:00",
+      "document_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1-e58688abd1d3",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "chore/rename-linear-command",
+       "commit": "691eebb4b8d3",
+       "source": "claude-code-hook",
+       "session_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1"
+      },
+      "chunk_id": "trinity-project_ce92ca68-c8dd-40c8-b740-176e85aeedd1-e58688abd1d3_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7135994925771758,
+       "reranker": 0.66796875,
+       "semantic": 0.7377201538598587,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "ccd71019-c41a-4fab-bc25-386181d56ba1",
+      "text": "Il 14 giugno 2026 è stata aggiunta nel file hindsight.config.json la chiave recall_min_rerank_score con default null (disattivo) e valore 0.5 in produzione, per filtrare i risultati del recall sotto il relevance_score di zerank-2 migliorando la qualità del ranking. Lasciare HINDSIGHT_API_RETAIN_BATCH_ENABLED a false dà circa il 50% di sconto su una spesa già minima per sessione, ma introduce una coda con finestra fino a 24 ore, quindi le memorie di una sessione arriverebbero il giorno dopo; questa configurazione è scelta per bilanciare costo e latenza nella gestione delle memorie di sessione.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-14T00:00:00+00:00",
+      "occurred_end": "2026-06-14T00:00:00+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.875647+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6650747485630003,
+       "reranker": 0.69921875,
+       "semantic": 0.7448647618293762,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "a1277198-6eec-40de-8624-a346f801e49a",
+      "text": "Nel plugin Trinity, il retain e il recall automatici degli hook Hindsight sono disattivi dal commit 5c9bd33 del 2026-08-18 (\"chore: disable hindsight recall/retain and bump gate timeout\"): in hindsight.config.json alle righe 10-11 sono presenti \"recall_enabled\": false e \"retain_enabled\": false. | When: 2026-08-18 | Questa configurazione disattiva deliberatamente il retain e il recall automatici.",
+      "type": "world",
+      "entities": null,
+      "context": "hook Hindsight del plugin Trinity su Windows/MSYS2: flag recall_enabled/retain_enabled, coda dello Stop hook, sweep dei 24h e recupero delle sessioni dai transcript",
+      "occurred_start": "2026-08-18T00:00:00+00:00",
+      "occurred_end": "2026-08-18T00:00:00+00:00",
+      "mentioned_at": "2026-08-29T02:29:04.289262+00:00",
+      "document_id": "efab35c0-b3ee-4d25-9525-0b9a987958a9",
+      "metadata": {},
+      "chunk_id": "trinity-project_efab35c0-b3ee-4d25-9525-0b9a987958a9_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6410173054750627,
+       "reranker": 0.64453125,
+       "semantic": 0.7202357053756714,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "0fc0de36-f024-4a8b-9b1c-7afcf59cffea",
+      "text": "Il file hindsight.config.json risultava già modificato all'inizio della sessione nel git status, quindi poteva contenere modifiche pre-esistenti non dell'utente. | When: 2026-06-01 | Involving: assistant | Importante per evitare di committare modifiche non volute",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/obsidian/hindsight",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-01T05:49:18.889907+00:00",
+      "document_id": "1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780292958889",
+      "metadata": {},
+      "chunk_id": "trinity-project_1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780292958889_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.634224895182243,
+       "reranker": 0.67578125,
+       "semantic": 0.7396284782665075,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "2ba70f4b-9946-40d4-b26e-03d688b6b086",
+      "text": "La baseline del legacy viene raccolta solo in 1-2 progetti pilota, abilitando recall/retain tramite `hindsight.config.json` di progetto e `HINDSIGHT_RECORD=1`. | When: 2026-10-16 | Limita la raccolta della baseline a un perimetro controllato.",
+      "type": "world",
+      "entities": null,
+      "context": "decisioni di progetto per la migrazione della memoria Hindsight dagli hook Python di Trinity alla mod TypeScript trinity-memory (progetto hindsight-mod, Linear Hindsight-mod)",
+      "occurred_start": "2026-10-16T00:00:00.050000+00:00",
+      "occurred_end": "2026-10-16T00:00:00.050000+00:00",
+      "mentioned_at": "2026-10-16T08:14:23.548780+00:00",
+      "document_id": "3d73c18a-952f-4c98-886c-e7178eec2620",
+      "metadata": {},
+      "chunk_id": "trinity-project_3d73c18a-952f-4c98-886c-e7178eec2620_0",
+      "tags": [
+       "repo:hindsight-mod",
+       "claude-code",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6198864410897772,
+       "reranker": 0.5703125,
+       "semantic": 0.7110037803649902,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "3c8f34be-aafe-4d50-a46e-8adaad6cfe4b",
+      "text": "La baseline del legacy viene raccolta solo in 1-2 progetti pilota, abilitando recall/retain tramite `hindsight.config.json` di progetto e `HINDSIGHT_RECORD=1`, per mantenere la raccolta entro un perimetro controllato.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-16T00:00:00.050000+00:00",
+      "occurred_end": "2026-10-16T00:00:00.050000+00:00",
+      "mentioned_at": "2026-10-16T08:14:23.548780+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:hindsight-mod",
+       "claude-code",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6198864410897772,
+       "reranker": 0.5703125,
+       "semantic": 0.7373170852661133,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "fac7c930-c585-4879-817b-e463fe12b332",
+      "text": "Sono stati aggiornati i riferimenti d'identità da \"Sphynx\" a \"Ichelema\" in `plugin.json`, `hindsight.config.json` nella `reflect_mission`, `bench_corpus.json` nel corpus e negli expected, e `SKILL.md`; le mission sono state riapplicate al bank Hindsight. La PR #57 è stata aggiornata con 2 commit, incluso il cambio di `retain_mission` da \"server MCP Hindsight\" a \"Hindsight\". | When: 16 agosto 2026 | Involving: Assistente | Correggere i riferimenti d'identità e la configurazione delle mission Hindsight.",
+      "type": "experience",
+      "entities": null,
+      "context": "Configurazione delle mission Hindsight e riferimenti d’identità nel progetto Trinity",
+      "occurred_start": "2026-08-16T20:15:47.477488+00:00",
+      "occurred_end": "2026-08-16T20:15:47.477488+00:00",
+      "mentioned_at": "2026-08-16T20:15:47.477488+00:00",
+      "document_id": "85f125e8-da43-41b6-957e-aa61aa420c02-43b98157a3bc",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-75-linear-2659d3",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "03ca0eb3f957",
+       "source": "claude-code-hook",
+       "session_id": "85f125e8-da43-41b6-957e-aa61aa420c02"
+      },
+      "chunk_id": "trinity-project_85f125e8-da43-41b6-957e-aa61aa420c02-43b98157a3bc_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6169287719875247,
+       "reranker": 0.62109375,
+       "semantic": 0.6703181266784668,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "499b8a26-9afe-495f-bd77-d848d721ab33",
+      "text": "Il test con la config di produzione ha ridimensionato il problema del ranking, mostrando che per le query 'striscia nera scrollbar Obsidian', 'ttyd con zsh su Windows' e 'reranker migliore per Hindsight' i primi 3 risultati sono tutti in tema e corretti. | When: 2026-06-01 | Involving: assistant | Per confermare l'efficacia della config di produzione nel migliorare il ranking.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/obsidian/hindsight/ranking",
+      "occurred_start": "2026-06-01T05:41:42.713555+00:00",
+      "occurred_end": "2026-06-01T05:41:42.713555+00:00",
+      "mentioned_at": "2026-06-01T05:41:47.744685+00:00",
+      "document_id": "1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780292507674",
+      "metadata": {},
+      "chunk_id": "trinity-project_1899b039-76ef-4873-9cb3-7c4ba0b3e288-1780292507674_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6085610932603879,
+       "reranker": 0.6484375,
+       "semantic": 0.6583424399307345,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "4d13fb8b-e3a7-40f5-a5fd-2b78ce829399",
+      "text": "Nel file lib/hindsight.config.json è stato impostato retain_mode su \"chunked\" e retain_overlap_turns su 1 per abilitare il nuovo comportamento di retain. | When: 2026-05-30 | Involving: user | Configurare il sistema per il retain chunked con overlap di 1 turno",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-30T01:39:15.821083+00:00",
+      "occurred_end": "2026-05-30T01:39:15.821083+00:00",
+      "mentioned_at": "2026-05-30T01:39:17.350891+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780105157340",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780105157340_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.596956501448825,
+       "reranker": 0.63671875,
+       "semantic": 0.7402160167694092,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "c584ee12-498f-425a-b4ce-f185149dc006",
+      "text": "Sono stati modificati i file `lib/hindsight_config.py` (3 chiavi nei DEFAULTS, con `context_extraction: False` di default), `lib/hindsight.config.json` (attivato `true / llm / gpt-4.1-nano` nel progetto) e `hindsight-retain-worker.py` (funzioni `infer_domains_llm`, `domains_from_paths`/`_significant_segment`, `resolve_context`, `_domain_input`, `_clean_domains`; sostituito il blocco `claude-code/<repo>/<branch>` con `resolve_context(summary, hook)`), con backup `.bak` accanto a ciascuno. | When: 2026-05-31 | Involving: user | Implementare la nuova strategia di estrazione del contesto e dominio con fallback sicuro.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/python/http/ai",
+      "occurred_start": "2026-05-31T02:39:52.050000+00:00",
+      "occurred_end": "2026-05-31T02:39:55.050000+00:00",
+      "mentioned_at": "2026-05-31T02:39:55.143137+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780195195093",
+      "metadata": {},
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780195195093_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5899179078629666,
+       "reranker": 0.62890625,
+       "semantic": 0.7281897068023682,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "ee650846-eaf7-4742-b046-698708c3014e",
+      "text": "Le 3 missioni `retain_mission`, `reflect_mission` e `observations_mission` sono state centralizzate nel file di configurazione `hindsight.config.json` come unica fonte di verità. | When: 2026-05-30 | Involving: user, assistant | Per separare la definizione delle missioni dalla loro applicazione e facilitare modifiche future.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-30T03:52:39.147583+00:00",
+      "occurred_end": "2026-05-30T03:52:41.213959+00:00",
+      "mentioned_at": "2026-05-30T03:52:41.213959+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780113161213",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780113161213_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5750072999539956,
+       "reranker": 0.61328125,
+       "semantic": 0.7319341461697743,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "892cb82e-683e-4119-be37-cbc739a03cbd",
+      "text": "La cartella lib/ contiene librerie condivise importate per nome: hindsight_config.py (loader DEFAULTS->JSON->env), hindsight_debug.py, hindsight_recall_lib.py e la config tunabile hindsight.config.json. | When: 2026-06-24 | Involving: progetto Trinity | Centralizzazione delle librerie e configurazioni condivise per il sistema Hindsight",
+      "type": "world",
+      "entities": null,
+      "context": "tooling",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-24T22:00:39.405504+00:00",
+      "document_id": "bf28ebae-d3e1-4748-a140-09affc670c11",
+      "metadata": {},
+      "chunk_id": "trinity-project_bf28ebae-d3e1-4748-a140-09affc670c11_0",
+      "tags": [
+       "tooling",
+       "claude-code",
+       "hindsight",
+       "path",
+       "project",
+       "repo:Trinity",
+       "reference",
+       "files"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5718564802549001,
+       "reranker": 0.6015625,
+       "semantic": 0.7182726263999939,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "8032e3a7-82e4-41c9-a775-e841b44e55ad",
+      "text": "Nel file lib/hindsight.config.json è stata impostata la configurazione retain_mode su 'chunked' e retain_overlap_turns su 1 per abilitare il comportamento di retain chunked con sovrapposizione di un turno.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-30T01:39:15.821083+00:00",
+      "occurred_end": "2026-05-30T01:39:15.821083+00:00",
+      "mentioned_at": "2026-05-30T01:39:17.350891+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5713203326749491,
+       "reranker": 0.609375,
+       "semantic": 0.7566949129104614,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "fb8b20b5-23a1-4855-847c-91beb927dd10",
+      "text": "Le missioni `retain_mission`, `reflect_mission` e `observations_mission` sono state centralizzate nel file di configurazione `hindsight.config.json` come unica fonte di verità per facilitare modifiche future e separare la definizione dalla loro applicazione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-05-30T03:52:39.147583+00:00",
+      "occurred_end": "2026-05-30T03:52:41.213959+00:00",
+      "mentioned_at": "2026-05-30T03:52:41.213959+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5676823661966198,
+       "reranker": 0.60546875,
+       "semantic": 0.7677397956770601,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "c002f2c2-b617-41fe-b769-ac0a7ce7f8e6",
+      "text": "Le missioni `retain_mission`, `reflect_mission` e `observations_mission` sono centralizzate in `hindsight.config.json`, che costituisce l'unica fonte di verità per definizione e modifica delle missioni; lo script di sincronizzazione, incluso `hindsight-set-mission.sh`, legge questo file e può sovrascrivere il bank live. Le modifiche effettuate dal Control Plane UI non sono persistenti se non vengono riportate nel config. Il 16 agosto 2026 una revisione ha rilevato che `reflect_mission` riportava `(Ichelema)` nel config ma `(Sphynx)` nel bank live: deve prevalere il config per evitare che la sincronizzazione automatica ripristini un riferimento d'identità errato.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-30T03:52:39.147583+00:00",
+      "occurred_end": "2026-08-16T20:15:47.487488+00:00",
+      "mentioned_at": "2026-08-16T20:15:47.487488+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5675277493946791,
+       "reranker": 0.59375,
+       "semantic": 0.7172376682020636,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "41fbb37a-316f-43fa-9633-e879e330c5a5",
+      "text": "La rimozione deve includere le chiavi `context_extraction*` da `hindsight.config.json:51-53` e dai DEFAULTS in `hooks/hindsight/lib/hindsight_config.py:179-191`; `_merge_json` ignora già le chiavi assenti nei DEFAULTS, quindi eventuali override di progetto rimasti diventerebbero no-op. Sono previsti anche aggiornamenti ai test, incluso `test_hindsight_retain_gate.py:604`. | When: Decisione progettuale rilevata il 15 agosto 2026 | La pulizia della configurazione e dei test evita che restino impostazioni obsolete dopo la rimozione del fallback.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura del retain automatico e manuale di Hindsight nel progetto Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.553026+00:00",
+      "document_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "claude/ich-73-verifica-fattibilita-5df44e",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3"
+      },
+      "chunk_id": "trinity-project_899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5386661997904348,
+       "reranker": 0.54296875,
+       "semantic": 0.6836644614834926,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "e972882d-333c-4e13-922c-8ced2e338ffe",
+      "text": "Le librerie condivise sono state spostate nella cartella lib/ e la configurazione del recall è ora in .claude/hooks/hindsight/lib/hindsight.config.json. | Per centralizzare le librerie e la configurazione",
+      "type": "experience",
+      "entities": null,
+      "context": "tooling",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:27:13.896257+00:00",
+      "document_id": "349dae50-e83e-474c-9615-634fa0f7b84d",
+      "metadata": {},
+      "chunk_id": "trinity-project_349dae50-e83e-474c-9615-634fa0f7b84d_0",
+      "tags": [
+       "tooling",
+       "reference",
+       "project",
+       "claude-code",
+       "files",
+       "repo:Trinity",
+       "procedure",
+       "hindsight",
+       "path"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5347261125354069,
+       "reranker": 0.5703125,
+       "semantic": 0.7282319502968772,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "105548cf-93c1-437f-939d-12a034e4e890",
+      "text": "La chiave `promote_model` (aggiunta il 2026-08-15, inizialmente con default `gpt-4.1-nano`) seleziona il modello del triage di /trinity:promote: è definita nei default di `hooks/hindsight/lib/hindsight_config.py` (oggi riga 191, valore `gpt-5.6-luna`), dichiarata in `hindsight.config.json` (oggi riga 50, `gpt-5.6-luna`) e letta da `hooks/hindsight/ops/hindsight-promote.py` (oggi riga 203, con fallback hard-coded `gpt-4.1-nano` se la chiave manca). Si verifica con `hindsight_config.py --get promote_model` → `gpt-5.6-luna`. | When: dal 2026-08-15 | Involving: assistente",
+      "type": "experience",
+      "entities": null,
+      "context": "triage automatico delle memorie Hindsight e confronto dei modelli in hindsight-promote.py",
+      "occurred_start": "2026-08-15T00:03:21.130408+00:00",
+      "occurred_end": "2026-08-15T00:03:21.130408+00:00",
+      "mentioned_at": "2026-08-15T00:03:21.130408+00:00",
+      "document_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-a4be9caf75f0",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "81ec38ae5420",
+       "source": "claude-code-hook",
+       "session_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c"
+      },
+      "chunk_id": "trinity-project_f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-a4be9caf75f0_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5343887547284839,
+       "reranker": 0.5390625,
+       "semantic": 0.6868241429328918,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "08f5960e-9d1d-4048-a755-338e698d3c28",
+      "text": "Le ricette di override per progetto si definiscono in hindsight.config.json nella root del progetto con deep-merge a un livello; esempi: progetto isolato che legge solo \"auto\"; progetto che scrive direttamente sul core con retain_bank=\"core\"; progetto che legge anche bank di altro progetto con recall_banks=[\"auto\", \"NomeAltroBank\", \"core\"]. | Involving: plugin Trinity",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/hindsight: guida operativa alla gestione del multi-bank Hindsight di Trinity (config, ricette override per-progetto, comandi, promozione al core)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-24T21:24:09.347611+00:00",
+      "document_id": "18a2c34e-58a9-4b18-9d56-69a8472ae12a",
+      "metadata": {},
+      "chunk_id": "trinity-project_18a2c34e-58a9-4b18-9d56-69a8472ae12a_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5161481266784433,
+       "reranker": 0.54296875,
+       "semantic": 0.7289336323738098,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "7e79500b-91fb-4b2d-a360-0f739c376cee",
+      "text": "Sono stati creati e poi rimossi cinque file di backup mirati: hindsight-retain-worker.py.bak, lib/hindsight.config.json.bak, hindsight-ensure-up.sh.bak, hindsight-shutdown.sh.bak, tools/hindsight-check.sh.bak, per permettere un rollback rapido senza lasciare residui. | When: 2026-05-30 | Involving: user | Per sicurezza durante le modifiche e poi per pulizia dell'ambiente",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-30T02:01:42.316978+00:00",
+      "occurred_end": "2026-05-30T02:01:42.316978+00:00",
+      "mentioned_at": "2026-05-30T02:01:43.996506+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780106503946",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780106503946_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5127270730595666,
+       "reranker": 0.546875,
+       "semantic": 0.6992685794830322,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 801,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\ncommmita anche hindsight.config.json che lo lascio cosi in produzione per teastarlo per piu tempo\n\n## Memorie da classificare\n[0] (world) Nel repository Trinity, `hindsight.config.json` mantiene `retain_enabled: true` e `retain_every_n_turns: 3`; `retain_debug_in_context: true` mostra un blocco di debug a ogni valutazione e può essere riportato a `false` quando non serve più. | When: 6 ottobre 2026 | Configurazione usata per la verifica end-to-end del retain gate Hindsight.\n[1] (observation) Il 14 giugno 2026 è stata aggiunta nel file hindsight.config.json la chiave recall_min_rerank_score con default null (disattivo) e valore 0.5 in produzione, per filtrare i risultati del recall sotto il relevance_score di zerank-2 migliorando la qualità del ranking. Lasciare HINDSIGHT_API_RETAIN_BATCH_ENABLED a false dà circa il 50% di sconto su una spesa già minima per sessione, ma introduce una coda con finestra fino a 24 ore, quindi le memorie di una sessione arriverebbero il giorno dopo; questa configurazione è scelta per bilanciare costo e latenza nella gestione delle memorie di sessione.\n[2] (world) Nel plugin Trinity, il retain e il recall automatici degli hook Hindsight sono disattivi dal commit 5c9bd33 del 2026-08-18 (\"chore: disable hindsight recall/retain and bump gate timeout\"): in hindsight.config.json alle righe 10-11 sono presenti \"recall_enabled\": false e \"retain_enabled\": false. | When: 2026-08-18 | Questa configurazione disattiva deliberatamente il retain e il recall automatici."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 3272,
+   "response_body": {
+    "id": "chatcmpl-EbXCmI0bgcG688C2hgjXKETlWr2bs",
+    "object": "chat.completion",
+    "created": 1792614484,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"medium\",\"reason\":\"specific_history\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_constraint\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 754,
+     "completion_tokens": 229,
+     "total_tokens": 983,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 166,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (world) Nel repository Trinity, `hindsight.config.json` mantiene `retain_enabled: true` e `retain_every_n_turns: 3`; `retain_debug_in_context: true` mostra un blocco di debug a ogni valutazione e può essere riportato a `false` quando non serve più. | When: 6 ottobre 2026 | Configurazione usata per la verifica end-to-end del retain gate Hindsight.\\n- (world) Nel plugin Trinity, il retain e il recall automatici degli hook Hindsight sono disattivi dal commit 5c9bd33 del 2026-08-18 (\\\"chore: disable hindsight recall/retain and bump gate timeout\\\"): in hindsight.config.json alle righe 10-11 sono presenti \\\"recall_enabled\\\": false e \\\"retain_enabled\\\": false. | When: 2026-08-18 | Questa configurazione disattiva deliberatamente il retain e il recall automatici.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

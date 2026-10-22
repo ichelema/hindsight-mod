@@ -1,0 +1,553 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13263,
+ "ppid": 13262,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:27:38.859373+00:00",
+ "session_id": "3ebcb93b-5136-4981-9a49-b87877b500f4",
+ "stdin": {
+  "session_id": "3ebcb93b-5136-4981-9a49-b87877b500f4",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "posso impostare anche il ttl?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2612,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "posso impostare anche il ttl?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:27:38.875305+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 654,
+   "response_body": {
+    "results": [
+     {
+      "id": "9e051d05-e75a-4a81-b428-ec4857afebd1",
+      "text": "Per la cache dei modelli OpenAI/ChatGPT usata tramite LiteLLM in TypingMind, il TTL non è impostabile: la durata è decisa lato server. Il prefisso resta in cache circa 5-10 minuti di inattività, fino a ~1 ora nei periodi di scarico, poi viene evito automaticamente; nessun parametro nel body o header lo controlla. L'unico elemento controllabile è il session id. | Dopo una pausa lunga, il primo messaggio ripaga il prefisso intero in latenza, ma senza costi aggiuntivi.",
+      "type": "world",
+      "entities": null,
+      "context": "Configurazione del prompt caching ChatGPT OAuth tramite LiteLLM in TypingMind",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T16:44:57.342780+00:00",
+      "document_id": "97344776-e23d-4e49-8cf0-9768bd5f0037-b7de7dd496cf",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f72a98010e2a",
+       "source": "claude-code-hook",
+       "session_id": "97344776-e23d-4e49-8cf0-9768bd5f0037"
+      },
+      "chunk_id": "trinity-project_97344776-e23d-4e49-8cf0-9768bd5f0037-b7de7dd496cf_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7802751509142599,
+       "reranker": 0.7881852388381958,
+       "semantic": 0.6409791707992554,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "459fe1fc-4e2d-444c-be1a-91643bc99406",
+      "text": "Per la cache dei modelli OpenAI/ChatGPT tramite LiteLLM in TypingMind, il TTL non è configurabile dal client tramite body o header: il prefisso resta in cache circa 5-10 minuti di inattività, fino a circa 1 ora nei periodi di scarico, e viene poi espulso automaticamente. Dopo una pausa lunga il primo messaggio ripaga il prefisso intero in latenza, senza costi aggiuntivi.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T17:00:20.783806+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7256657309760399,
+       "reranker": 0.7279680967330933,
+       "semantic": 0.684001088142395,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "107be444-1e8b-43f2-93b3-fe847c12cb40",
+      "text": "Il TTL configurabile esiste solo per i modelli Anthropic tramite `cache_control` con `ttl: 5m` o `1h`; in TypingMind si gestisce con il toggle \"Support Prompt Caching\", non con body params. Questa configurazione è distinta dalla cache ChatGPT. | La configurazione Anthropic non è applicabile alla cache dei modelli OpenAI/ChatGPT.",
+      "type": "world",
+      "entities": null,
+      "context": "Configurazione del prompt caching ChatGPT OAuth tramite LiteLLM in TypingMind",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T16:44:57.352780+00:00",
+      "document_id": "97344776-e23d-4e49-8cf0-9768bd5f0037-b7de7dd496cf",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f72a98010e2a",
+       "source": "claude-code-hook",
+       "session_id": "97344776-e23d-4e49-8cf0-9768bd5f0037"
+      },
+      "chunk_id": "trinity-project_97344776-e23d-4e49-8cf0-9768bd5f0037-b7de7dd496cf_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6939068009207748,
+       "reranker": 0.7009413242340088,
+       "semantic": 0.640042803284956,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "7c0deb4f-c3f0-4d1b-a1e6-af5fd1d17012",
+      "text": "Per la cache dei modelli OpenAI/ChatGPT il TTL non è configurabile tramite body o header: il prefisso resta in cache circa 5-10 minuti di inattività, fino a circa 1 ora nei periodi di scarico, e viene poi espulso automaticamente. | La durata della cache è decisa lato server.",
+      "type": "world",
+      "entities": null,
+      "context": "Caching dei modelli OpenAI/Anthropic e session ID nel proxy LiteLLM usato da TypingMind",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T17:00:20.783806+00:00",
+      "document_id": "97344776-e23d-4e49-8cf0-9768bd5f0037-0a7b086b0898",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f72a98010e2a",
+       "source": "claude-code-hook",
+       "session_id": "97344776-e23d-4e49-8cf0-9768bd5f0037"
+      },
+      "chunk_id": "trinity-project_97344776-e23d-4e49-8cf0-9768bd5f0037-0a7b086b0898_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6775841885088082,
+       "reranker": 0.6844455599784851,
+       "semantic": 0.6767186128115243,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "4562b608-c088-4a28-a246-a1fa66b39e31",
+      "text": "Sui modelli Anthropic il TTL della cache è configurabile con `cache_control` usando `ttl: 5m` o `1h`; in TypingMind va gestito tramite il toggle \"Support Prompt Caching\", non tramite body params. | È una modalità distinta dalla cache dei modelli OpenAI/ChatGPT.",
+      "type": "world",
+      "entities": null,
+      "context": "Caching dei modelli OpenAI/Anthropic e session ID nel proxy LiteLLM usato da TypingMind",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T17:00:20.793806+00:00",
+      "document_id": "97344776-e23d-4e49-8cf0-9768bd5f0037-0a7b086b0898",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f72a98010e2a",
+       "source": "claude-code-hook",
+       "session_id": "97344776-e23d-4e49-8cf0-9768bd5f0037"
+      },
+      "chunk_id": "trinity-project_97344776-e23d-4e49-8cf0-9768bd5f0037-0a7b086b0898_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6771275324490449,
+       "reranker": 0.6839842796325684,
+       "semantic": 0.6364532709121704,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "d5865475-9c51-4442-aa0d-796b85d1fb7b",
+      "text": "Il TTL configurabile con `cache_control` (`ttl: 5m` o `1h`) e il toggle **Support Prompt Caching** di TypingMind si applicano esclusivamente ai modelli Anthropic; questa configurazione non è applicabile alla cache dei modelli OpenAI/ChatGPT.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T17:00:20.793806+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6750499605091475,
+       "reranker": 0.6771917343139648,
+       "semantic": 0.6770144104957581,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "48d4a749-fd32-4df4-bfe3-d87cbfec0d51",
+      "text": "Il 16 agosto 2026 l'utente ha approvato l'implementazione nella stessa PR del rework detached del gate di retention (finding 2), delle correzioni per la coda senza TTL (finding 3), del throttling con più entry (finding 4), della documentazione del drain (finding 5) e dei relativi test, per ridurre la latenza del prompt e prevenire la perdita silenziosa delle entry.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-16T20:47:21.235955+00:00",
+      "occurred_end": "2026-08-16T20:47:21.235955+00:00",
+      "mentioned_at": "2026-08-16T20:47:21.235955+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4495327386577076,
+       "reranker": 0.45255669951438904,
+       "semantic": 0.5790036916732788,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 671,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nposso impostare anche il ttl?\n\n## Memorie da classificare\n[0] (world) Per la cache dei modelli OpenAI/ChatGPT usata tramite LiteLLM in TypingMind, il TTL non è impostabile: la durata è decisa lato server. Il prefisso resta in cache circa 5-10 minuti di inattività, fino a ~1 ora nei periodi di scarico, poi viene evito automaticamente; nessun parametro nel body o header lo controlla. L'unico elemento controllabile è il session id. | Dopo una pausa lunga, il primo messaggio ripaga il prefisso intero in latenza, ma senza costi aggiuntivi.\n[1] (observation) Per la cache dei modelli OpenAI/ChatGPT tramite LiteLLM in TypingMind, il TTL non è configurabile dal client tramite body o header: il prefisso resta in cache circa 5-10 minuti di inattività, fino a circa 1 ora nei periodi di scarico, e viene poi espulso automaticamente. Dopo una pausa lunga il primo messaggio ripaga il prefisso intero in latenza, senza costi aggiuntivi.\n[2] (world) Il TTL configurabile esiste solo per i modelli Anthropic tramite `cache_control` con `ttl: 5m` o `1h`; in TypingMind si gestisce con il toggle \"Support Prompt Caching\", non con body params. Questa configurazione è distinta dalla cache ChatGPT. | La configurazione Anthropic non è applicabile alla cache dei modelli OpenAI/ChatGPT."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1941,
+   "response_body": {
+    "id": "chatcmpl-EbXCN8jO6XmB6pMLzrrzqUPdzQLgE",
+    "object": "chat.completion",
+    "created": 1792614459,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_constraint\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 700,
+     "completion_tokens": 119,
+     "total_tokens": 819,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 54,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (world) Per la cache dei modelli OpenAI/ChatGPT usata tramite LiteLLM in TypingMind, il TTL non è impostabile: la durata è decisa lato server. Il prefisso resta in cache circa 5-10 minuti di inattività, fino a ~1 ora nei periodi di scarico, poi viene evito automaticamente; nessun parametro nel body o header lo controlla. L'unico elemento controllabile è il session id. | Dopo una pausa lunga, il primo messaggio ripaga il prefisso intero in latenza, ma senza costi aggiuntivi.\\n- (observation) Per la cache dei modelli OpenAI/ChatGPT tramite LiteLLM in TypingMind, il TTL non è configurabile dal client tramite body o header: il prefisso resta in cache circa 5-10 minuti di inattività, fino a circa 1 ora nei periodi di scarico, e viene poi espulso automaticamente. Dopo una pausa lunga il primo messaggio ripaga il prefisso intero in latenza, senza costi aggiuntivi.\\n- (world) Il TTL configurabile esiste solo per i modelli Anthropic tramite `cache_control` con `ttl: 5m` o `1h`; in TypingMind si gestisce con il toggle \\\"Support Prompt Caching\\\", non con body params. Questa configurazione è distinta dalla cache ChatGPT. | La configurazione Anthropic non è applicabile alla cache dei modelli OpenAI/ChatGPT.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

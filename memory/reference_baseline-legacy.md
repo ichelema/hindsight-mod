@@ -8,8 +8,9 @@ metadata:
 # Baseline del legacy (ICH-186)
 
 Report con metodo e comandi: `doc/baseline-legacy.md`; script: `doc/baseline-legacy/`. Registrazioni:
-tutte le 96 in `~/.cache/trinity/hs-golden/hindsight-recall/` sulla VPS, le 36 delle domande gold
-redatte in `fixtures/hs-golden/`. Misure del 2026-10-21 sulla VPS, server 1.0.0, tag `legacy-baseline`.
+tutte le 96 redatte in `fixtures/hs-golden/` (le 60 dei prompt reali per scelta dell'utente del
+2026-10-22), gli originali in `~/.cache/trinity/hs-golden/hindsight-recall/` sulla VPS. Misure del
+2026-10-21 sulla VPS, server 1.0.0, tag `legacy-baseline`.
 
 - **Gate** (`gpt-5.6-luna` + Jev 0.47) su `jev2`, mediana di 3 giri: precisione 76,7%, copertura
   49,3%; 157 finestre su 200 con lo stesso verdetto nei tre giri. Senza Jev luna darebbe `retain` su

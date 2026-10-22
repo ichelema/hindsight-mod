@@ -1,0 +1,919 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12938,
+ "ppid": 12937,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:26:51.341416+00:00",
+ "session_id": "aa1e8cc8-f8bc-4678-a411-a499b5d80c17",
+ "stdin": {
+  "session_id": "aa1e8cc8-f8bc-4678-a411-a499b5d80c17",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "crea uno step 0 che invece e per creare una issue, prendendo come esempio e:\\AI\\Claude\\Trinity\\skills\\linear\\references\\create-issue.md"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2286,
+ "http": [
+  {
+   "t_ms": 18,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "crea uno step 0 che invece e per creare una issue, prendendo come esempio e:\\AI\\Claude\\Trinity\\skills\\linear\\references\\create-issue.md",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:26:51.358411+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 828,
+   "response_body": {
+    "results": [
+     {
+      "id": "7ecbf001-a2e3-47e1-a7e4-d2eb4a857cbd",
+      "text": "Il 16 agosto 2026 è stato creato `commands/workflow/0_create-issue.md`, usando come riferimento `E:\\AI\\Claude\\Trinity\\skills\\linear\\references\\create-issue.md`. Il workflow completo è ora `0 → 1 → 2 → 3 → 4 → 5` e lo step 0 si usa con `/0_create-issue <descrizione libera del lavoro>`, passando la descrizione multi-parola tramite `$ARGUMENTS`. | When: 16 agosto 2026 | Involving: assistente | Aggiungere uno step dedicato alla creazione di una issue prima della creazione del worktree e dell'implementazione.",
+      "type": "experience",
+      "entities": null,
+      "context": "workflow Linear della skill Trinity per creazione e implementazione di issue tramite comandi numerati",
+      "occurred_start": "2026-08-16T00:00:00.050000+00:00",
+      "occurred_end": "2026-08-16T00:00:00.050000+00:00",
+      "mentioned_at": "2026-08-16T21:02:19.383145+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.9264886038503821,
+       "reranker": 0.93359375,
+       "semantic": 0.821333646774292,
+       "keyword": 2.1000001430511475
+      },
+      "attachments": null
+     },
+     {
+      "id": "5c3c4bc6-9fc9-45d5-b3fd-f20a2fbce221",
+      "text": "Nel progetto Trinity è stato creato il 16 agosto 2026 `commands/workflow/0_create-issue.md`, usando come riferimento `E:\\AI\\Claude\\Trinity\\skills\\linear\\references\\create-issue.md`. Il comando `/0_create-issue <descrizione libera del lavoro>` accetta descrizioni multi-parola tramite `$ARGUMENTS` e introduce la creazione della issue prima del worktree e dell'implementazione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-16T00:00:00.050000+00:00",
+      "occurred_end": "2026-08-16T00:00:00.050000+00:00",
+      "mentioned_at": "2026-08-16T21:02:19.383145+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.8993529543652244,
+       "reranker": 0.90625,
+       "semantic": 0.8393740057945251,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "12df7d6b-5c57-45a5-b194-e79bd3d0760f",
+      "text": "Per la skill Linear, il riferimento da caricare dipende dall'intento: `references/create-issue.md` per creare una issue, `references/list-issues.md` per elencare o cercare issue, `references/work-issue.md` per lavorare su issue e `references/merge-pr.md` per fare il merge di una PR dopo la revisione dell'utente. | Mantiene ogni workflow limitato alla documentazione pertinente.",
+      "type": "world",
+      "entities": null,
+      "context": "skill Linear Trinity per la creazione e gestione delle issue",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T02:23:18.670421+00:00",
+      "document_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\linear-skill-issue-fields-1a3216",
+       "repo": "Trinity",
+       "branch": "claude/linear-skill-issue-fields-1a3216",
+       "commit": "50d9f011d4d1",
+       "source": "claude-code-hook",
+       "session_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d"
+      },
+      "chunk_id": "trinity-project_4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7900484467972867,
+       "reranker": 0.796875,
+       "semantic": 0.6728660068770056,
+       "keyword": 0.9000000357627869
+      },
+      "attachments": null
+     },
+     {
+      "id": "8745021c-d596-4809-95cb-ad1ccc3083c4",
+      "text": "La skill Linear carica il riferimento in base all’intento: `references/create-issue.md` per creare una issue, `references/list-issues.md` per elencare o cercare issue, `references/work-issue.md` per lavorare su issue e `references/merge-pr.md` per fare il merge di una PR dopo la revisione dell’utente; ogni workflow deve restare limitato alla documentazione pertinente.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T02:23:18.670421+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.751320581758204,
+       "reranker": 0.7578125,
+       "semantic": 0.7234502599567033,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "3197a18d-ddc3-4a21-ac6d-8534f1fa683f",
+      "text": "Nel progetto Trinity, per le operazioni Linear sono previste procedure documentate separate: `references/create-issue.md` per creare issue, `references/list-issues.md` per elencare/cercare/riepilogare issue, `references/work-issue.md` per lavorare su issue e `references/merge-pr.md` per fare il merge di una PR dopo la revisione dell'utente. | Convenzione operativa del progetto per gestire le issue e le PR.",
+      "type": "world",
+      "entities": null,
+      "context": "Review avversaria della configurazione multi-bank dei mental model per progetto in Trinity, issue Linear ICH-77 e PR #49",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T01:16:41.103874+00:00",
+      "document_id": "71316e75-be14-409b-9987-0eb7a6c6de2d-fa47dd1369ae",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvments+ICH-77-review-fable",
+       "repo": "Trinity",
+       "branch": "improvments/ICH-77-review-fable",
+       "commit": "064335986fe1",
+       "source": "claude-code-hook",
+       "session_id": "71316e75-be14-409b-9987-0eb7a6c6de2d"
+      },
+      "chunk_id": "trinity-project_71316e75-be14-409b-9987-0eb7a6c6de2d-fa47dd1369ae_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7009398123562323,
+       "reranker": 0.70703125,
+       "semantic": 0.7233767344580148,
+       "keyword": 1.3000000715255737
+      },
+      "attachments": null
+     },
+     {
+      "id": "0b428d69-a0d9-4738-b01e-790291551665",
+      "text": "Nel progetto Trinity, le procedure documentate per le operazioni Linear sono separate in `references/create-issue.md` per creare issue, `references/list-issues.md` per elencare, cercare e riepilogare issue, `references/work-issue.md` per lavorare su issue e `references/merge-pr.md` per fare il merge di una PR dopo la revisione dell'utente.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T01:16:41.103874+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7009398123562323,
+       "reranker": 0.70703125,
+       "semantic": 0.7461002540081997,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "21724cee-ad2b-4694-9b02-23fedd142a10",
+      "text": "Il workflow mostra il riepilogo completo dell'issue e attende la conferma dell'utente prima di qualsiasi scrittura su Linear. Dopo la conferma crea l'issue con `save_issue` senza `id` e la rilegge con `get_issue` per verificare i campi salvati. | La conferma preventiva assicura che fino a quel punto ci siano zero scritture su Linear e che il testo approvato sia quello effettivamente utilizzato.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow Linear della skill Trinity per creazione e implementazione di issue tramite comandi numerati",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:02:19.343145+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.694554856456267,
+       "reranker": 0.69921875,
+       "semantic": 0.6786336898803711,
+       "keyword": 1.3000000715255737
+      },
+      "attachments": null
+     },
+     {
+      "id": "93291ff6-22bd-43f4-9c39-9528a0ddf1e8",
+      "text": "Dal 7 ottobre 2026, l'ordine degli step è `0_create-issue`, `1_create-worktree`, `2_work-issue`, `3_independent-review`, `4_review-fix-loop`, `5_remove-worktree`; `4_review-fix-loop.md` deve precedere `5_remove-worktree` (commit `9c7996c`, tag `v0.12.1`).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-07T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-07T00:00:00.010000+00:00",
+      "mentioned_at": "2026-10-09T18:48:04.863475+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:component",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6677919427689317,
+       "reranker": 0.625,
+       "semantic": 0.6767174986937692,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "5c6b8b27-be26-4bf1-86da-4f4fec055c32",
+      "text": "`save_issue` gestisce sia la creazione sia l'aggiornamento delle issue: per aggiornare si passa un `id` esistente, mentre per creare se ne omette l'`id`. I tool MCP disponibili includono `get_issue`, `list_issues`, `save_issue`, `list_projects`, `list_issue_statuses`, `list_issue_labels`, `list_teams`, `list_users`, `list_comments` e `save_comment`. | Non esiste un tool `create_issue`; usare valori correnti del workspace evita collegamenti errati o assenti.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow Linear della skill Trinity per creazione e implementazione di issue tramite comandi numerati",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:02:19.343145+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6596331038970134,
+       "reranker": 0.6640625,
+       "semantic": 0.6567611694335938,
+       "keyword": 1.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "45801997-16a7-4053-b8a9-9794cafdc9d7",
+      "text": "La skill per la creazione delle issue Linear ora prescrive un titolo operativo scritto come azione, un corpo strutturato con le sezioni Problema, Criteri di accettazione, Vincoli tecnici e Test richiesti (solo se pertinenti), oltre alla visualizzazione di estimate e dipendenze nella conferma post-creazione. | When: 15 agosto 2026 | Involving: assistente | Rendere la creazione delle issue più strutturata e azionabile.",
+      "type": "experience",
+      "entities": null,
+      "context": "skill Linear Trinity per la creazione e gestione delle issue",
+      "occurred_start": "2026-08-15T02:23:18.670421+00:00",
+      "occurred_end": "2026-08-15T02:23:18.670421+00:00",
+      "mentioned_at": "2026-08-15T02:23:18.670421+00:00",
+      "document_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\linear-skill-issue-fields-1a3216",
+       "repo": "Trinity",
+       "branch": "claude/linear-skill-issue-fields-1a3216",
+       "commit": "50d9f011d4d1",
+       "source": "claude-code-hook",
+       "session_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d"
+      },
+      "chunk_id": "trinity-project_4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33_2",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6583737056644056,
+       "reranker": 0.6640625,
+       "semantic": 0.7182608842849731,
+       "keyword": 0.9000000357627869
+      },
+      "attachments": null
+     },
+     {
+      "id": "e2c57804-59af-4636-830e-7bece498e8f8",
+      "text": "Gli strumenti MCP disponibili per Linear sono `get_issue`, `list_issues`, `save_issue`, `list_projects`, `list_issue_statuses`, `list_issue_labels`, `list_teams`, `list_users`, `list_comments` e `save_comment`. `save_issue` gestisce sia la creazione sia l'aggiornamento: per aggiornare si passa un `id` esistente, mentre per creare lo si omette; non esiste `create_issue`. | Definisce i comandi corretti per leggere, creare e aggiornare dati senza inventare identificativi o usare uno strumento inesistente.",
+      "type": "world",
+      "entities": null,
+      "context": "skill Linear Trinity per la creazione e gestione delle issue",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T02:23:18.680421+00:00",
+      "document_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\linear-skill-issue-fields-1a3216",
+       "repo": "Trinity",
+       "branch": "claude/linear-skill-issue-fields-1a3216",
+       "commit": "50d9f011d4d1",
+       "source": "claude-code-hook",
+       "session_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d"
+      },
+      "chunk_id": "trinity-project_4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6273914137105037,
+       "reranker": 0.6328125,
+       "semantic": 0.6574154487921725,
+       "keyword": 1.600000023841858
+      },
+      "attachments": null
+     },
+     {
+      "id": "36483a5e-ab94-4037-a9ef-91151d0a41bb",
+      "text": "Il workflow di creazione delle issue Linear mostra il riepilogo completo e attende la conferma dell'utente prima di qualsiasi scrittura su Linear; dopo la conferma crea l'issue con `save_issue` senza `id` e la rilegge con `get_issue` per verificare i campi salvati.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:02:19.343145+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6247113513377597,
+       "reranker": 0.62890625,
+       "semantic": 0.7115104834595783,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "ecda2a3d-c9af-4eae-a51f-483824889dab",
+      "text": "Il 16 agosto 2026 è stato corretto `1_create-worktree.md`: la `description` del frontmatter è stata cambiata da \"per una review indipendente\" a \"per implementare una issue Linear\" e l'`argument-hint` è stato corretto da `/create-worktree` a `/1_create-worktree`. | When: 16 agosto 2026 | Involving: assistente | Allineare la descrizione e il comando d'uso allo scopo e alla numerazione dello step.",
+      "type": "experience",
+      "entities": null,
+      "context": "workflow Linear della skill Trinity per creazione e implementazione di issue tramite comandi numerati",
+      "occurred_start": "2026-08-16T00:00:00.030000+00:00",
+      "occurred_end": "2026-08-16T00:00:00.030000+00:00",
+      "mentioned_at": "2026-08-16T21:02:19.363145+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6202434166491868,
+       "reranker": 0.625,
+       "semantic": 0.6717773079872131,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "f15a89d0-f88e-4dc4-afce-844ae3cf1b4e",
+      "text": "L'issue type è obbligatorio: lo step 1 ricava il prefisso del branch (`bug`/`improvments`) dal tipo e blocca il workflow se il tipo è ambiguo. Gli acceptance criteria devono essere verificabili, perché `/2_work-issue` li usa come checklist e costituiscono la base della review dello step 4. | Impostare subito l'issue type evita lo stallo negli step successivi e rende implementazione e review controllabili.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow Linear della skill Trinity per creazione e implementazione di issue tramite comandi numerati",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:02:19.353145+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6130707672283608,
+       "reranker": 0.6171875,
+       "semantic": 0.6695679426193237,
+       "keyword": 0.9000000357627869
+      },
+      "attachments": null
+     },
+     {
+      "id": "71d26aae-bae2-4d5f-8c33-4bb352acf378",
+      "text": "Nel progetto Trinity è stato deciso di creare lo step 2 del workflow numerato nella cartella `E:\\AI\\Claude\\Trinity\\commands\\workflow\\` per prendere in carico una issue Linear, usando come riferimento `E:\\AI\\Claude\\Trinity\\skills\\linear\\references\\work-issue.md`. | Involving: utente | Manca lo step 2 del workflow di presa in carico, implementazione e review delle issue Linear.",
+      "type": "world",
+      "entities": null,
+      "context": "Workflow numerato dei command Trinity per presa in carico, implementazione e review di issue Linear su Windows",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:00:46.270679+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-887264b183f1",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-887264b183f1_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5897889091690947,
+       "reranker": 0.59375,
+       "semantic": 0.7729647389937863,
+       "keyword": 2.1000001430511475
+      },
+      "attachments": null
+     },
+     {
+      "id": "441241e2-d7c9-4de6-8671-6ed9b442db72",
+      "text": "`save_issue` è il tool MCP usato sia per creare sia per aggiornare issue Linear: per aggiornare si passa un `id` esistente, mentre per creare si omette l'`id`. I tool MCP disponibili includono `get_issue`, `list_issues`, `save_issue`, `list_projects`, `list_issue_statuses`, `list_issue_labels`, `list_teams`, `list_users`, `list_comments` e `save_comment`; non esiste un tool `create_issue`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:02:19.343145+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5781490145920882,
+       "reranker": 0.58203125,
+       "semantic": 0.6508458852767944,
+       "keyword": 1.100000023841858
+      },
+      "attachments": null
+     },
+     {
+      "id": "5e6a380e-a0b2-4c9a-bf97-51055bb2f660",
+      "text": "Per le issue Linear, titolo, descrizione del problema, criteri di accettazione, vincoli e test vengono organizzati nella `description` come corpo strutturato; il titolo operativo è pensato come guida per compilare il campo `title`, descrivendo l'azione da compiere anziché soltanto il problema. | When: 15 agosto 2026 | Questa convenzione standardizza la struttura delle issue e rende il titolo orientato all'azione.",
+      "type": "world",
+      "entities": null,
+      "context": "skill Linear Trinity per la creazione e gestione delle issue",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T02:23:18.690421+00:00",
+      "document_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\linear-skill-issue-fields-1a3216",
+       "repo": "Trinity",
+       "branch": "claude/linear-skill-issue-fields-1a3216",
+       "commit": "50d9f011d4d1",
+       "source": "claude-code-hook",
+       "session_id": "4b9a96e5-91db-4222-ac38-18e8a43f933d"
+      },
+      "chunk_id": "trinity-project_4b9a96e5-91db-4222-ac38-18e8a43f933d-a0ed0a8e0d33_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5731724027197804,
+       "reranker": 0.578125,
+       "semantic": 0.6788871884346008,
+       "keyword": 0.9000000357627869
+      },
+      "attachments": null
+     },
+     {
+      "id": "86485bd9-05e6-4ed6-947c-de49bc6e9b58",
+      "text": "Nel workflow, il branch dello step 1 deve seguire il formato `<prefix>/<issue>-<model>`, non il `gitBranchName` di Linear. Poiché il link automatico branch→issue non scatta, la PR deve includere `Fixes ICH-x` per collegare la issue. | Senza `Fixes ICH-x`, la issue resta scollegata dalla PR.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow Linear della skill Trinity per creazione e implementazione di issue tramite comandi numerati",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T21:02:19.353145+00:00",
+      "document_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "02a3ff04-4a6f-41d5-9893-98c6c7285ac7"
+      },
+      "chunk_id": "trinity-project_02a3ff04-4a6f-41d5-9893-98c6c7285ac7-094d0fb13baa_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5665084304768399,
+       "reranker": 0.5703125,
+       "semantic": 0.670983751743548,
+       "keyword": 0.9000000357627869
+      },
+      "attachments": null
+     },
+     {
+      "id": "4c4cc726-1516-452f-9a28-dd5b73905c9b",
+      "text": "Nel repository `Trinity` è stato completato un refactoring con 5 commit atomici sul branch `master`: `b6e614d` aggiunge gli hook di riscrittura della visualizzazione Claudish (`hooks/claudish/{capture-model,gate,rewrite,providers}.sh`, `hooks/hooks.json` con `SessionStart` e `MessageDisplay`, variabili `CLAUDISH_*` in `settings.shared.json`); `6079f18` modifica autocompact da `80` a `90` e aggiunge `CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT`; `619111b` aggiorna il README con la sezione `§3.1 claudish`; `f8fa1a7` riorganizza `commands/workflow/0..5_*.md` e aggiunge `create-issue`, `create-worktree`, `work-issue`; `bbdef97` abilita `recall_debug_in_context: true`. | When: 16 agosto 2026 | Involving: Assistente | Implementare gli hook e il workflow personalizzato richiesti dall'utente mantenendo commit atomici.",
+      "type": "experience",
+      "entities": null,
+      "context": "Configurazione degli hook, command workflow e sincronizzazione delle impostazioni Claude Code nel repository Trinity",
+      "occurred_start": "2026-08-16T23:49:45.397555+00:00",
+      "occurred_end": "2026-08-16T23:49:45.397555+00:00",
+      "mentioned_at": "2026-08-16T23:49:45.397555+00:00",
+      "document_id": "bc9c524f-dd9e-40dc-b266-bed7ae64dc28-ca72d0d01de2",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "bbdef97c05aa",
+       "source": "claude-code-hook",
+       "session_id": "bc9c524f-dd9e-40dc-b266-bed7ae64dc28"
+      },
+      "chunk_id": "trinity-project_bc9c524f-dd9e-40dc-b266-bed7ae64dc28-ca72d0d01de2_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5626992909505725,
+       "reranker": 0.56640625,
+       "semantic": 0.6300511735708232,
+       "keyword": 1.100000023841858
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 846,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\ncrea uno step 0 che invece e per creare una issue, prendendo come esempio e:\\AI\\Claude\\Trinity\\skills\\linear\\references\\create-issue.md\n\n## Memorie da classificare\n[2] (world) Per la skill Linear, il riferimento da caricare dipende dall'intento: `references/create-issue.md` per creare una issue, `references/list-issues.md` per elencare o cercare issue, `references/work-issue.md` per lavorare su issue e `references/merge-pr.md` per fare il merge di una PR dopo la revisione dell'utente. | Mantiene ogni workflow limitato alla documentazione pertinente."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1439,
+   "response_body": {
+    "id": "chatcmpl-EbXBcDaiOCClcclsdBU2M3eMACe2P",
+    "object": "chat.completion",
+    "created": 1792614412,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":2,\"confidence\":\"high\",\"reason\":\"directly_actionable\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 507,
+     "completion_tokens": 57,
+     "total_tokens": 564,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 20,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (experience) Il 16 agosto 2026 è stato creato `commands/workflow/0_create-issue.md`, usando come riferimento `E:\\\\AI\\\\Claude\\\\Trinity\\\\skills\\\\linear\\\\references\\\\create-issue.md`. Il workflow completo è ora `0 → 1 → 2 → 3 → 4 → 5` e lo step 0 si usa con `/0_create-issue <descrizione libera del lavoro>`, passando la descrizione multi-parola tramite `$ARGUMENTS`. | When: 16 agosto 2026 | Involving: assistente | Aggiungere uno step dedicato alla creazione di una issue prima della creazione del worktree e dell'implementazione.\\n- (observation) Nel progetto Trinity è stato creato il 16 agosto 2026 `commands/workflow/0_create-issue.md`, usando come riferimento `E:\\\\AI\\\\Claude\\\\Trinity\\\\skills\\\\linear\\\\references\\\\create-issue.md`. Il comando `/0_create-issue <descrizione libera del lavoro>` accetta descrizioni multi-parola tramite `$ARGUMENTS` e introduce la creazione della issue prima del worktree e dell'implementazione.\\n- (world) Per la skill Linear, il riferimento da caricare dipende dall'intento: `references/create-issue.md` per creare una issue, `references/list-issues.md` per elencare o cercare issue, `references/work-issue.md` per lavorare su issue e `references/merge-pr.md` per fare il merge di una PR dopo la revisione dell'utente. | Mantiene ogni workflow limitato alla documentazione pertinente.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

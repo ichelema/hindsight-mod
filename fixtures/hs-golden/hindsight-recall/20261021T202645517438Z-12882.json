@@ -1,0 +1,805 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12882,
+ "ppid": 12881,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:26:45.517438+00:00",
+ "session_id": "0103bd29-0b91-49f7-8041-064d2e5753d2",
+ "stdin": {
+  "session_id": "0103bd29-0b91-49f7-8041-064d2e5753d2",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "ok ho riavviato la sessione ma ho notato un problem ha fatto due retain uguali questo il log:\n{\n  \"tags\": [\n    \"convention\",\n    \"git\",\n    \"branch-naming\"\n  ],\n  \"content\": \"Convenzione branch per il repo Trinity: formato `<tipologia>/<issue>-<slug>`, dove tipologia è una di improvement, fix, feature, docs. Esempio: improvement/ICH-67-retain-gate. Motivo: SmartGit raggruppa i branch per cartella usando il prefisso prima di \\\"/\\\", quindi la tipologia deve essere il primo segmento. Decisa il 12 agosto 2026.\",\n  \"context\": \"trinity-project\"\n}\n\nnon ha inviato piu turni manca tutto il context vedo   \"context\": \"trinity-project\""
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 867,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "ok ho riavviato la sessione ma ho notato un problem ha fatto due retain uguali questo il log:\n{\n  \"tags\": [\n    \"convention\",\n    \"git\",\n    \"branch-naming\"\n  ],\n  \"content\": \"Convenzione branch per il repo Trinity: formato `<tipologia>/<issue>-<slug>`, dove tipologia è una di improvement, fix, feature, docs. Esempio: improvement/ICH-67-retain-gate. Motivo: SmartGit raggruppa i branch per cartella usando il prefisso prima di \\\"/\\\", quindi la tipologia deve essere il primo segmento. Decisa il 12 agosto 2026.\",\n  \"context\": \"trinity-project\"\n}\n\nnon ha inviato piu turni manca tutto il context vedo   \"context\": \"trinity-project\"",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:26:45.534201+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 848,
+   "response_body": {
+    "results": [
+     {
+      "id": "bf96565e-8b72-40f9-91ca-4fe65f8bec88",
+      "text": "Nel repository Trinity, i branch Git devono seguire la convenzione `<tipologia>/<issue>-<slug>`, usando esclusivamente le tipologie `improvement`, `fix`, `feature` e `docs`, perché SmartGit raggruppa i branch per cartella in base al prefisso prima di `/`. Esempio: `improvement/ICH-67-retain-gate`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-12T04:34:41.147794+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.8421390409555671,
+       "reranker": 0.8461471199989319,
+       "semantic": 0.6504359453656717,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "4a2a7be0-d283-4351-a891-2eb9d61dbbab",
+      "text": "Nel repository Trinity, i branch devono usare sempre la convenzione `<tipologia>/<issue>-<slug>`. Le tipologie ammesse sono `improvement`, `fix`, `feature` e `docs`; il motivo è che SmartGit raggruppa i branch per cartella usando il prefisso prima di `/`. Esempio: `improvement/ICH-67-retain-gate`. | Involving: Utente | Standardizzare il naming dei branch e consentire il raggruppamento corretto in SmartGit.",
+      "type": "world",
+      "entities": null,
+      "context": "Convenzione di naming dei branch nel repository Trinity per il raggruppamento in SmartGit",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-12T04:30:43.936013+00:00",
+      "document_id": "a88cd4ab-71bd-4fb9-8782-042c61122f31-858d8b829a23",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvment-ICH-67",
+       "repo": "Trinity",
+       "branch": "improvment-ICH-67",
+       "commit": "9de684faa37f",
+       "source": "claude-code-hook",
+       "session_id": "a88cd4ab-71bd-4fb9-8782-042c61122f31"
+      },
+      "chunk_id": "trinity-project_a88cd4ab-71bd-4fb9-8782-042c61122f31-858d8b829a23_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.837927078192234,
+       "reranker": 0.8477532267570496,
+       "semantic": null,
+       "keyword": 1.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "63d1422f-bba8-4381-be3b-2291dfdab129",
+      "text": "Nel repository Trinity, i branch Git devono seguire la convenzione `<tipologia>/<issue>-<slug>`, con tipologie ammesse `improvement`, `fix`, `feature` e `docs`; il prefisso facilita il raggruppamento per cartella in SmartGit. Esempio: `improvement/ICH-67-retain-gate`. | Involving: user | Convenzione di naming condivisa per il repository Trinity.",
+      "type": "world",
+      "entities": null,
+      "context": "Convenzione di naming dei branch Git nel repository Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-12T04:34:41.147794+00:00",
+      "document_id": "a88cd4ab-71bd-4fb9-8782-042c61122f31-6f513b5f92f6",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvment-ICH-67",
+       "repo": "Trinity",
+       "branch": "improvment-ICH-67",
+       "commit": "9de684faa37f",
+       "source": "claude-code-hook",
+       "session_id": "a88cd4ab-71bd-4fb9-8782-042c61122f31"
+      },
+      "chunk_id": "trinity-project_a88cd4ab-71bd-4fb9-8782-042c61122f31-6f513b5f92f6_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.8294218103528348,
+       "reranker": 0.839145839214325,
+       "semantic": null,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "75965e00-1f52-4235-aceb-a7017891743b",
+      "text": "Durante la review della PR Trinity resta da chiarire come viene generato e scritto il campo `context` nel percorso retain quando `retain_enabled: false`; la rimozione del fallback repo/branch per un `retain` senza context non deve procedere prima di aver chiarito questo comportamento, perché potrebbe cambiare il percorso di generazione o scrittura del context (14 agosto 2026).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T18:10:01.756802+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7400027868010882,
+       "reranker": 0.7399396300315857,
+       "semantic": 0.7447145429083446,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "15704687-d6a1-4bed-900a-eaad83e7e040",
+      "text": "Con `retain_enabled: false`, `hindsight-retain-worker.py:780` termina immediatamente con `debug_log(CFG, \"retain_skip\", reason=\"disabled\")` e `return 0`, prima di leggere il transcript, applicare il gate o chiamare `resolve_context()`. Di conseguenza il worker è un no-op e non genera il campo `context`. | When: 14 agosto 2026 | È la causa radice per cui il percorso retain non produce `context` quando il retain è disattivato.",
+      "type": "world",
+      "entities": null,
+      "context": "generazione del campo context nel percorso retain di Hindsight con retain_enabled disattivato",
+      "occurred_start": "2026-08-14T15:49:57.614739+00:00",
+      "occurred_end": "2026-08-14T15:49:57.614739+00:00",
+      "mentioned_at": "2026-08-14T15:49:57.614739+00:00",
+      "document_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-70cf3fa7df4b",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-78",
+       "repo": "Trinity",
+       "branch": "miboscol/ich-78-evaluate-switching-context_extraction_model-to-gpt-56-luna",
+       "commit": "ea380906e5a9",
+       "source": "claude-code-hook",
+       "session_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c"
+      },
+      "chunk_id": "trinity-project_f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-70cf3fa7df4b_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6976029570994561,
+       "reranker": 0.7039597034454346,
+       "semantic": 0.7027037562551366,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "bee7b094-1210-4c8d-9b21-7266647c2d95",
+      "text": "Quando il modello risponde vuoto senza errore tecnico e il gate restituisce `retain` o `uncertain` senza `context`, il worker deve creare un pending, bloccare il prompt successivo e chiedere quale context usare; Claude può proporne uno oppure l'utente può inserirlo, dopodiché il retain viene inviato con il payload già preparato. | Involving: utente e Claude | Impedire il salvataggio automatico senza contesto e riutilizzare la meccanica `uncertain` già esistente.",
+      "type": "world",
+      "entities": null,
+      "context": "Design del gate di retain e issue ICH-73 nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T17:22:52.407799+00:00",
+      "document_id": "7b13503d-4852-4f78-add1-107777ade726-59e9b058f670",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f1f411718b62",
+       "source": "claude-code-hook",
+       "session_id": "7b13503d-4852-4f78-add1-107777ade726"
+      },
+      "chunk_id": "trinity-project_7b13503d-4852-4f78-add1-107777ade726-59e9b058f670_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6560884727411835,
+       "reranker": 0.6613157391548157,
+       "semantic": 0.7126821916713318,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "7d1698bb-e8c1-4a3b-8749-9d4746acb845",
+      "text": "Il comportamento finale del gate di retain è: `retain` con context presente → POST diretta; `skip` senza errori → nessun retain; `uncertain` con context presente → pending e domanda «salvo?»; `gate.error` impostato → nessun retain e avviso non bloccante; context vuoto senza errore con `retain` o `uncertain` → nessun retain automatico, blocco e richiesta di un context proposto da Claude o inserito dall’utente. | Il design passa deliberatamente da fail-open a fail-closed per gli errori tecnici e da fallback piatto a human-in-the-loop per il context vuoto.",
+      "type": "world",
+      "entities": null,
+      "context": "Design del gate di retain e issue ICH-73 nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T17:22:52.407799+00:00",
+      "document_id": "7b13503d-4852-4f78-add1-107777ade726-59e9b058f670",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f1f411718b62",
+       "source": "claude-code-hook",
+       "session_id": "7b13503d-4852-4f78-add1-107777ade726"
+      },
+      "chunk_id": "trinity-project_7b13503d-4852-4f78-add1-107777ade726-59e9b058f670_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6216103253891212,
+       "reranker": 0.6265628933906555,
+       "semantic": 0.7001318156797789,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "5df3d7ac-625b-4811-a73e-4732f7dd02bf",
+      "text": "Per questo progetto l'ambiente di lavoro osservato è Windows, con repository Trinity nel worktree `E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvment-ICH-67`, branch `improvment-ICH-67` e commit `1f91a98f184e`; il contesto riguarda lo stato di merge della PR #45 e la chiusura della issue ICH-67. | When: 12 agosto 2026 | Fornisce contesto tecnico riutilizzabile per future sessioni sul progetto Trinity.",
+      "type": "world",
+      "entities": null,
+      "context": "stato di merge della PR #45 e chiusura della issue ICH-67 nel progetto Trinity",
+      "occurred_start": "2026-08-12T06:00:29.407489+00:00",
+      "occurred_end": "2026-08-12T06:00:29.407489+00:00",
+      "mentioned_at": "2026-08-12T06:00:29.407489+00:00",
+      "document_id": "2b8d1e8c-5174-4105-8642-8dd84585f97f-1a22f402b3ca",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvment-ICH-67",
+       "repo": "Trinity",
+       "branch": "improvment-ICH-67",
+       "commit": "1f91a98f184e",
+       "source": "claude-code-hook",
+       "session_id": "2b8d1e8c-5174-4105-8642-8dd84585f97f"
+      },
+      "chunk_id": "trinity-project_2b8d1e8c-5174-4105-8642-8dd84585f97f-1a22f402b3ca_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6059656624639898,
+       "reranker": 0.6130321621894836,
+       "semantic": 0.680443506267281,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "14a40cd6-339e-49a2-bd25-35ed65fb8283",
+      "text": "Su Windows, nello script `hooks/inject-core-behavior.sh:45-46`, quando `retain_enabled` è `true`, l'iniezione a inizio sessione rimuove per intero il blocco delimitato da `<!-- RETAIN:manual -->` a `<!-- /RETAIN:manual -->`; questo elimina non solo \"salva a fine task\", ma anche le regole di formato per `context` e `tags`, causando un buco nei salvataggi manuali salvo caricamento della skill `hindsight` per altri motivi. | La rimozione del blocco evita salvataggi doppi con il gate automatico, ma rimuove erroneamente anche le istruzioni di formattazione necessarie.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura del retain automatico e manuale di Hindsight nel progetto Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.533026+00:00",
+      "document_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "claude/ich-73-verifica-fattibilita-5df44e",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3"
+      },
+      "chunk_id": "trinity-project_899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5936917100130834,
+       "reranker": 0.5984331965446472,
+       "semantic": 0.7425976991653442,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "41ed02f2-0fff-4e55-9651-c30f9ef468e7",
+      "text": "Per risolvere il problema 1, è stata proposta la rimozione completa del fallback `gpt-4.1-nano` e del codice di classificazione automatica del contesto: `prompt`, `infer_domains_llm`, `_domain_input`, `_significant_segment`, `domains_from_paths`, `resolve_context` alle righe `567-748` di `hooks/hindsight/hindsight-retain-worker.py`, insieme al call site alla riga `855`. Il contesto sarà costruito in modo deterministico usando `git_info()`, già calcolato alla riga `847`, con una descrizione come `sessione Claude Code nel repo Trinity, branch master`. | When: Decisione progettuale rilevata il 15 agosto 2026 | La soluzione elimina la chiamata AI aggiuntiva, il costo associato e la dipendenza dallo stesso endpoint del gate, mantenendo un contesto semplice e prevedibile.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura del retain automatico e manuale di Hindsight nel progetto Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.543026+00:00",
+      "document_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "claude/ich-73-verifica-fattibilita-5df44e",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3"
+      },
+      "chunk_id": "trinity-project_899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5842372100960084,
+       "reranker": 0.5889031887054443,
+       "semantic": 0.6853987778842088,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "6970724c-702e-42c3-8572-064c43f8626c",
+      "text": "Il retain automatico non deve aggiungere `branch:<nome>`: separerebbe le memorie dello stesso progetto tra feature branch e worktree e, con `all_strict`, impedirebbe alla consolidation di fondere memorie simili tra branch diversi. La raccomandazione è usare soltanto `claude-code` e `repo:<nome>` automaticamente; `branch:<nome>` va riservato manualmente a fatti temporanei e specifici del branch, perché il branch è già conservato nei `metadata`. Il problema è distinto da ICH-73 e merita una issue separata. | When: Sabato 15 agosto 2026 | Riduce la frammentazione delle memorie e consente la consolidation tra branch e worktree dello stesso progetto.",
+      "type": "world",
+      "entities": null,
+      "context": "scoping dei tag e consolidamento delle memorie Hindsight nel retain automatico di Trinity",
+      "occurred_start": "2026-08-15T17:16:00.497659+00:00",
+      "occurred_end": "2026-08-15T17:16:00.497659+00:00",
+      "mentioned_at": "2026-08-15T17:16:00.497659+00:00",
+      "document_id": "1a868fbc-5b62-4421-827f-b86a88509df9-acf5baf006ed",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvements+ICH-73-review-GPT",
+       "repo": "Trinity",
+       "branch": "improvements/ICH-73-review-GPT",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "1a868fbc-5b62-4421-827f-b86a88509df9"
+      },
+      "chunk_id": "trinity-project_1a868fbc-5b62-4421-827f-b86a88509df9-acf5baf006ed_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5838601743574344,
+       "reranker": 0.5885149836540222,
+       "semantic": 0.7100381851196289,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "39841161-2152-4e69-a6ed-0af492a01e06",
+      "text": "Il campo \"context\" in un'operazione retain di Hindsight è descrittivo e viene inserito solo nel prompt dell'LLM estrattore come riga \"Context: {context}\"; viene copiato su ogni fatto estratto ma non partecipa al recall filtering, all'entity-resolution né al clustering delle observation. | When: 2026-05-31 | Per chiarire il ruolo e l'uso corretto del campo context nelle operazioni retain di Hindsight",
+      "type": "world",
+      "entities": null,
+      "context": "uso del campo context nelle operazioni retain di Hindsight: cos'è, dove entra nella pipeline di estrazione, come scriverlo bene (dominio del task vs categoria secca)",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.154505+00:00",
+      "document_id": "64f62244-2d93-4ab4-add0-54a4652d0954",
+      "metadata": {},
+      "chunk_id": "trinity-project_64f62244-2d93-4ab4-add0-54a4652d0954_0",
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5779845743044367,
+       "reranker": 0.6116724610328674,
+       "semantic": 0.7085038001237047,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "97df4e14-a619-4807-a453-c291e8603daf",
+      "text": "Categorie generiche come \"tooling\", \"preferences\", \"bug\" o \"learnings\" sono poco utili come valore del campo context nelle estrazioni retain, perché non descrivono specificamente il dominio del task; invece il context deve essere una descrizione mirata e sintetica con nomi propri di progetti, strumenti, versioni e path per migliorare la qualità delle estrazioni retain.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-14T14:05:39.164505+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5727178556129094,
+       "reranker": 0.6060987710952759,
+       "semantic": 0.7326627810396434,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "d48c3b98-4a9f-41c9-895f-deae9a46dff0",
+      "text": "Nel progetto Trinity è stato rilevato che il retain delle 01:39 aveva associato erroneamente all’issue ICH-162 i fatti `ca972bf5` (luna dice `retain` su 153/200) e `582f5a73` (il 70% degli errori deriva da due trappole), perché il gate li aveva salvati subito dopo un errore su ICH-162. | When: 7 ottobre 2026 | Una sessione futura su ICH-162 avrebbe potuto interpretare quei fatti come analisi pertinente all’issue.",
+      "type": "world",
+      "entities": null,
+      "context": "manutenzione delle memorie Hindsight e separazione del benchmark del retain gate da ICH-162",
+      "occurred_start": "2026-10-07T00:00:00+00:00",
+      "occurred_end": "2026-10-07T23:59:59+00:00",
+      "mentioned_at": "2026-10-07T00:48:18.842194+00:00",
+      "document_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1-486085d39231",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "97cd6d6023ab",
+       "source": "claude-code-hook",
+       "session_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1"
+      },
+      "chunk_id": "trinity-project_ce92ca68-c8dd-40c8-b740-176e85aeedd1-486085d39231_2",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:component",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5720139616442086,
+       "reranker": 0.5353593826293945,
+       "semantic": 0.7103345009784255,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "44e648bf-2c06-4687-b3e2-54bb878de39e",
+      "text": "Nel bank Hindsight `trinity-project` sono state salvate due memorie durevoli: il workaround per i lock di SmartGit e il meccanismo dei marker RETAIN/RECALL manuali. | When: 7 ottobre 2026 | Preservare manualmente fatti che il retain automatico aveva scartato",
+      "type": "world",
+      "entities": null,
+      "context": "workflow e hook Hindsight del plugin Trinity",
+      "occurred_start": "2026-10-07T00:00:00.020000+00:00",
+      "occurred_end": "2026-10-07T23:59:59.020000+00:00",
+      "mentioned_at": "2026-10-07T00:20:34.361782+00:00",
+      "document_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "b592654c23f3",
+       "source": "claude-code-hook",
+       "session_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694"
+      },
+      "chunk_id": "trinity-project_56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10_3",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:component",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5692065728127952,
+       "reranker": 0.5327318906784058,
+       "semantic": 0.7111994028091431,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "7b2e18ea-1d41-43ca-9733-c906af784732",
+      "text": "Nel progetto Trinity devono restare le righe `core-behavior.md:118-119` nella sezione \"Retain a fine task\": la regola stabilisce che `context` è una riga descrittiva del dominio e non una categoria secca, fornendo l'unica guida disponibile durante i salvataggi manuali. | Sono istruzioni necessarie per mantenere il formato corretto dei fatti salvati manualmente.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura del retain automatico e manuale di Hindsight nel progetto Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.523026+00:00",
+      "document_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "claude/ich-73-verifica-fattibilita-5df44e",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3"
+      },
+      "chunk_id": "trinity-project_899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5687755098817784,
+       "reranker": 0.5733180046081543,
+       "semantic": 0.7007497757896717,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "762f8b8e-44d6-4194-9e84-2d0cd15d3f75",
+      "text": "Il campo 'context' non è un metadato di filtraggio come 'tags' o 'metadata', ma un namespace gerarchico che guida l'LLM nell'estrazione e consolidamento dei fatti, mentre 'tags' sono filtri booleani usati al recall. | When: 2026-05-31 | Involving: utente, assistant | per distinguere il ruolo e l'uso di 'context' rispetto a 'tags' e 'metadata' nel sistema di estrazione e recall",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Trinity/master",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T01:29:06.701068+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780190946681",
+      "metadata": {},
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780190946681_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5662187218268764,
+       "reranker": 0.6036543846130371,
+       "semantic": 0.671752731308505,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "8d60aa8a-0fc3-416d-b5b3-999eba1b2245",
+      "text": "Nel repository Trinity, la configurazione del retain mantiene `retain_enabled: true` e `retain_every_n_turns: 3`; `retain_debug_in_context: true` mostra il blocco di debug a ogni valutazione e può essere riportato a `false` quando non serve più.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-06T22:06:53.294741+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5526488097536134,
+       "reranker": 0.5173091292381287,
+       "semantic": 0.7500421404838562,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "b455db90-48d1-485d-8001-0df76ca6cb11",
+      "text": "Da ora in poi ogni retain automatico avrà un context come `claude-code/scheduler/hindsight` invece di `claude-code/Trinity/master` | Aggiornamento delle convenzioni di retain automatico nel progetto",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/python/http/ai",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T02:39:55.103137+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780195195093",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "6188d134973d",
+       "source": "claude-code-hook",
+       "session_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574"
+      },
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780195195093_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5366376541656745,
+       "reranker": 0.5721043944358826,
+       "semantic": 0.7269942435019359,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Nel repository Trinity, i branch Git devono seguire la convenzione `<tipologia>/<issue>-<slug>`, usando esclusivamente le tipologie `improvement`, `fix`, `feature` e `docs`, perché SmartGit raggruppa i branch per cartella in base al prefisso prima di `/`. Esempio: `improvement/ICH-67-retain-gate`.\\n- (world) Nel repository Trinity, i branch devono usare sempre la convenzione `<tipologia>/<issue>-<slug>`. Le tipologie ammesse sono `improvement`, `fix`, `feature` e `docs`; il motivo è che SmartGit raggruppa i branch per cartella usando il prefisso prima di `/`. Esempio: `improvement/ICH-67-retain-gate`. | Involving: Utente | Standardizzare il naming dei branch e consentire il raggruppamento corretto in SmartGit.\\n- (world) Nel repository Trinity, i branch Git devono seguire la convenzione `<tipologia>/<issue>-<slug>`, con tipologie ammesse `improvement`, `fix`, `feature` e `docs`; il prefisso facilita il raggruppamento per cartella in SmartGit. Esempio: `improvement/ICH-67-retain-gate`. | Involving: user | Convenzione di naming condivisa per il repository Trinity.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

@@ -4,7 +4,7 @@ Copie redatte dei dataset di `hooks/hindsight/benchmark/` di Trinity al tag `leg
 
 Le finestre sono conversazioni reali di Claude Code dell'utente. Il repo `ichelema/hindsight-mod` è privato (controllato con `gh repo view` il 2026-10-17).
 
-`hs-golden/` contiene invece le registrazioni dell'hook del recall rilanciato con `HINDSIGHT_RECORD=1` (ICH-186), per il confronto di M5: metodo e numeri in `doc/baseline-legacy.md`.
+`hs-golden/` contiene invece le registrazioni dell'hook del recall rilanciato con `HINDSIGHT_RECORD=1` (ICH-186), per il confronto di M5: metodo e numeri in `doc/baseline-legacy.md`. Anche le 60 registrazioni dei prompt reali contengono testo dell'utente: l'utente le ha volute in git, redatte (2026-10-22).
 
 ## Contenuto
 
@@ -23,7 +23,7 @@ Le finestre sono conversazioni reali di Claude Code dell'utente. Il repo `ichele
 | `ich84/` | `retain_labels.jsonl`, `dedup_selection.json`, `README.txt` | 23 etichette del protocollo ICH-84 e selezione delle finestre (`dedup_selection.json`) | gitignorato |
 | `ich89/` | `retain_labels.jsonl`, `candidate_mix.json`, `README.txt` | 23 etichette rigenerate su bank production-like; `dedup_selection.json` è uguale a quello di `ich84/` | gitignorato |
 | `ich149/` | `content_compare.jsonl` | 42 confronti del contenuto salvato (gist, why, fatti) | gitignorato |
-| `hs-golden/` | `hindsight-recall/*.json` | 36 registrazioni dell'hook del recall sulle 18 domande gold, con un bank e con due: input, config, chiamate HTTP con le risposte, stdout | rilancio del 2026-10-21; tutte le 96 registrazioni in `~/.cache/trinity/hs-golden/` sulla VPS |
+| `hs-golden/` | `hindsight-recall/*.json` | 96 registrazioni dell'hook del recall: le 18 domande gold con un bank e con due, 60 prompt reali del log di debug; input, config, chiamate HTTP con le risposte, stdout | rilancio del 2026-10-21; originali in `~/.cache/trinity/hs-golden/` sulla VPS |
 | `hs-golden/` | `esiti.jsonl` | una riga per esecuzione del rilancio (114), senza testo: gruppo, id, durata, esito, file, chiamate HTTP | rilancio del 2026-10-21 |
 
 Le finestre di `ich84/` e `ich89/` stanno in `jev/windows.jsonl`. Per rilanciare i loro benchmark con `--evaluate`, copiale come `retain_windows.jsonl` in `benchmark/artifacts/`, insieme alle etichette (`retain_labels.jsonl`): `--evaluate` ignora `--artifacts`, che vale solo per `--compare-content`, e scrive lì anche `retain_gate_results.jsonl`.
@@ -45,7 +45,7 @@ I valori da cercare per le regole 6 e 8 (ID aziendale, dominio, nomi di macchina
 
 La redazione lavora sulle stringhe JSON già lette: ogni riga resta JSON valido, con lo stile e le fine riga dell'originale. Le righe senza redazioni restano identiche byte per byte. Lo script controlla con `assert` che, dopo la redazione, nessuna regola trovi più niente e che `id` e ordine delle righe non cambino.
 
-Residui controllati a mano: i pattern più larghi del legacy (`OUTCOME_SECRET_PATTERNS`) trovano solo riferimenti a variabili (`$LITELLM_MASTER_KEY`, `$(...)`) e il segnaposto `LA_TUA_CHIAVE`. I numeri di telefono non ci sono: un pattern di prova ha trovato solo timestamp e UUID.
+Residui controllati a mano: i pattern più larghi del legacy (`OUTCOME_SECRET_PATTERNS`) trovano solo riferimenti a variabili (`$LITELLM_MASTER_KEY`, `$(...)`) e il segnaposto `LA_TUA_CHIAVE`. I numeri di telefono non ci sono: un pattern di prova ha trovato solo timestamp e UUID. Nelle 96 registrazioni di `hs-golden/` (2026-10-22) `SECRET_PATTERNS` e `OUTCOME_SECRET_PATTERNS` non trovano niente, e il pattern dei telefoni trova solo un hash di commit di Trinity.
 
 Limiti:
 

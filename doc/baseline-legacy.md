@@ -173,15 +173,21 @@ Durate a cache calda, solo esecuzioni che arrivano al recall:
 
 - Tutte e 96: `~/.cache/trinity/hs-golden/hindsight-recall/<UTC>-<pid>.json` (file 0600, cartella 0700).
   I 18 record con due bank del giro completo, sostituiti, stanno in `~/.claude/tmp/ich186/scartati-multibank/`.
-- In git: `fixtures/hs-golden/hindsight-recall/`, le 36 registrazioni delle domande gold redatte con
-  `fixtures/redact.py`. 4 record cambiano: il dominio AD del PC di lavoro, citato in testi di memorie,
-  diventa `DOMAIN`.
+- In git: `fixtures/hs-golden/hindsight-recall/`, tutte e 96 redatte con `fixtures/redact.py`.
+  5 record cambiano. In `q08` e `q12`, con un bank e con due, il dominio AD del PC di lavoro, citato
+  in testi di memorie, diventa `DOMAIN`. In `q08`, ancora con un bank e con due, e in `r53` l'ID
+  aziendale diventa `user` (regola 6 di `fixtures/README.md`).
 - `fixtures/hs-golden/esiti.jsonl`: una riga per esecuzione, senza testo. Contiene gruppo, id della
   domanda (`q01`–`q18`, `r01`–`r60`), `cwd`, durata, esito, file, chiamate HTTP con le durate e due
   campi: `in_fixtures` (record in git) e `redatto_fixtures` (record cambiato da `redact.py`).
-- Le 60 registrazioni dei prompt reali contengono il testo dei prompt e restano fuori da git: il
-  confronto di M5 su questi casi si fa sulla VPS. In 3 di queste (`r21`, `r27`, `r59`) il recorder
-  ha sostituito per intero testi di memorie con `[REDACTED]` (`redacted: true`).
+- Le 60 registrazioni dei prompt reali contengono il testo dei prompt dell'utente. La issue le
+  voleva fuori da git; l'utente le ha volute in git, redatte (2026-10-22). La redazione toglie
+  segreti e valori aziendali, non i dati personali nel testo libero (`fixtures/README.md`, «Limiti»).
+  In 3 di queste (`r21`, `r27`, `r59`) il recorder ha sostituito per intero testi di memorie con
+  `[REDACTED]` (`redacted: true`). I 60 prompt hanno girato in sequenza nella stessa cache: in 24
+  registrazioni `state_before` e `state_after` contengono da 1 a 3 pending lasciati da altri prompt
+  reali del rilancio (memorie scelte e motivo del filtro). È lo stato che l'hook ha visto; nessun
+  pending viene dall'uso reale.
 
 Limiti: una sola sera e un solo server, con i bank di produzione di quel momento. Le durate di
 OpenAI, Voyage e Gemini (embedding dentro il server) cambiano nel tempo. I casi a più turni
@@ -210,9 +216,10 @@ bun analizza-recall.mjs out-finale
 bun misura-recorder.mjs 30
 ```
 
-Le registrazioni gold in `fixtures/hs-golden/`, dalla radice del repo, con una cartella che contiene
-solo loro (`<cartella>/hindsight-recall/*.json`):
+Le registrazioni in `fixtures/hs-golden/`, dalla radice del repo. La cache del rilancio contiene solo
+i 96 record finali; se contiene altro, serve una cartella con solo i record da mettere in git
+(`<cartella>/hindsight-recall/*.json`). Il comando, rifatto il 2026-10-22, dà gli stessi 96 file:
 
 ```bash
-python -I fixtures/redact.py "$TRINITY_PLUGIN_DIR/hooks/hindsight" . <cartella>
+python -I fixtures/redact.py "$TRINITY_PLUGIN_DIR/hooks/hindsight" . ~/.cache/trinity/hs-golden
 ```

@@ -1,0 +1,494 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13196,
+ "ppid": 13194,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:27:29.822095+00:00",
+ "session_id": "09aaaf49-e06f-4cd2-8361-be54dd6fd40d",
+ "stdin": {
+  "session_id": "09aaaf49-e06f-4cd2-8361-be54dd6fd40d",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "mi mostri il prompt del buttafuori per decidere"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 3758,
+ "http": [
+  {
+   "t_ms": 18,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "mi mostri il prompt del buttafuori per decidere",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:27:29.839164+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 696,
+   "response_body": {
+    "results": [
+     {
+      "id": "8b192201-9827-4681-82f6-313dd0f50948",
+      "text": "L’8 ottobre 2026 il prompt del retain gate Hindsight ha adottato la regola guida \"A wrong memory costs more than a missed one: when in doubt between retain and skip, choose skip.\"; `durable_claims` esclude `partial findings, hypotheses still open, plans and proposals, questions to the user, and descriptions of what was changed`. L’albero contiene 6 passi numerati, verifica il lavoro ancora aperto prima di `retain`, usa \"One settled, uncovered claim is enough; unsettled claims never are.\" e termina con `skip` per i casi non classificati. Il prompt mantiene 5 esempi e 1365 parole: l’esempio 2 resta un caso `retain` confermato da \"rilanciato 20 volte in CI: sempre verde\", mentre l’esempio 3 è un caso negativo `skip`/`intermediate_attempt` con due ipotesi e un piano in attesa di approvazione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-08T00:00:00+00:00",
+      "occurred_end": "2026-10-08T00:00:00.010000+00:00",
+      "mentioned_at": "2026-10-08T23:16:01.715201+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5473647828016964,
+       "reranker": 0.5113533735275269,
+       "semantic": 0.6221247911453247,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "9c08a2ab-3ec5-4a55-81f1-18ea8e8dca7b",
+      "text": "La mod Claude Code si chiama ancora `turn-forget`, ma dal 21 ottobre 2026 si trova in `~/.claude/mods/forget`, rinominata così per precedere `prismantis`. `/forget` senza argomenti apre una selezione interattiva dei turni: un hook `ui.render` su `UserMessage` disegna sopra ogni prompt un `Button` «[ ] turno N» dentro `<Box flexDirection=\"column\" alignItems=\"flex-start\">` ed esegue `await next(e)`. Il clic alterna la spunta, chiama `$.ui.invalidate('ui.render')` e compila `$.prompt.fill({ text: '/forget 3-5 8' })`; Invio esegue `/forget` con i turni selezionati, mentre `/forget` da solo chiude la selezione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-21T17:45:55.218805+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "knowledge:feature-work",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5299322161188492,
+       "reranker": 0.48187005519866943,
+       "semantic": 0.6259149499510217,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "e66b77c1-6e3e-471e-96ef-015063b9bf64",
+      "text": "Nel retain gate di Hindsight, la regola 6 (“ONE durable claim … is enough to retain”) spinge verso `retain` perché il prompt chiede di trovare fino a 3 claim prima di decidere e Luna riesce quasi sempre a identificarne una apparentemente durevole, anche nei riassunti di commit. | Ipotesi del 6 ottobre 2026: irrigidire la regola 6 con test espliciti, misurato il 7 ottobre 2026, ha ridotto gli errori di luna da sola (90 -> 73) ma non il risultato con Jev, quindi il prompt è rimasto invariato.",
+      "type": "world",
+      "entities": null,
+      "context": "analisi della precisione del retain gate Hindsight (GATE_PROMPT) nel plugin Trinity, benchmark dataset v2",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-06T23:39:31.473716+00:00",
+      "document_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1-1f9bf2b68317",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\hooks\\hindsight\\benchmark",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "c7d9b4a8c689",
+       "source": "claude-code-hook",
+       "session_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1"
+      },
+      "chunk_id": "trinity-project_ce92ca68-c8dd-40c8-b740-176e85aeedd1-1f9bf2b68317_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.522002770630178,
+       "reranker": 0.48856601119041443,
+       "semantic": 0.5877383105598883,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "e8e1e757-a34a-47f5-a053-6754f34065e0",
+      "text": "Metodo riusabile su Windows/MSYS2 per catturare il system prompt senza chiamare l'API: avviare un server locale `Bun.serve` su `127.0.0.1` che salva `body.system` e `body.messages` e risponde 400; eseguire `claude -p \"hi\" --settings <file>` con `{\"outputStyle\":\"<name>\",\"env\":{\"ANTHROPIC_BASE_URL\":\"http://127.0.0.1:<porta>\"}}`. Il valore di `outputStyle` deve essere il `name` del frontmatter; gli style di prova si trovano in `<cwd>/.claude/output-styles/`; non devono essere salvati gli header perché contengono le credenziali. Lo script è `$HOME/.claude/tmp/kci-test/kci-test.mjs` e la variabile `KCI_MODEL` consente di cambiare modello. | When: 2026-10-11 | Permette di ispezionare il prompt inviato senza effettuare una chiamata API e limita la cattura ai dati non sensibili.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.020000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.020000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.530156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:convention",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5190974237722445,
+       "reranker": 0.48223817348480225,
+       "semantic": 0.610425490451619,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "9660cd36-6cf3-4a24-9eaf-e850e93be4a1",
+      "text": "Il nuovo prompt mantiene sostanzialmente invariata la classificazione delle decisioni (62 retain / 4 skip / 1 uncertain contro 63 / 4 del prompt vecchio), ma aggiunge 1,6 s di latenza: p50 6,6 s, p95 9,6 s, massimo 12,2 s, con timeout di 20 s. Prima della pubblicazione su ICH-149 è necessaria una decisione sulla variante da adottare. | When: 7 ottobre 2026 | La scelta deve bilanciare copertura dei fatti durevoli, accuratezza e latenza.",
+      "type": "experience",
+      "entities": null,
+      "context": "Valutazione del retain gate Hindsight, Jev e benchmark ICH-162",
+      "occurred_start": "2026-10-07T00:00:00.020000+00:00",
+      "occurred_end": "2026-10-07T00:00:00.020000+00:00",
+      "mentioned_at": "2026-10-07T02:04:03.339884+00:00",
+      "document_id": "9fcf9aa5-0667-400c-9304-a6fc894fdd04-636230081bdb",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "80d91695a2d3",
+       "source": "claude-code-hook",
+       "session_id": "9fcf9aa5-0667-400c-9304-a6fc894fdd04"
+      },
+      "chunk_id": "trinity-project_9fcf9aa5-0667-400c-9304-a6fc894fdd04-636230081bdb_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48210563784357613,
+       "reranker": 0.4512127935886383,
+       "semantic": 0.6356303881296634,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 714,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nmi mostri il prompt del buttafuori per decidere\n\n## Memorie da classificare\n[0] (observation) L’8 ottobre 2026 il prompt del retain gate Hindsight ha adottato la regola guida \"A wrong memory costs more than a missed one: when in doubt between retain and skip, choose skip.\"; `durable_claims` esclude `partial findings, hypotheses still open, plans and proposals, questions to the user, and descriptions of what was changed`. L’albero contiene 6 passi numerati, verifica il lavoro ancora aperto prima di `retain`, usa \"One settled, uncovered claim is enough; unsettled claims never are.\" e termina con `skip` per i casi non classificati. Il prompt mantiene 5 esempi e 1365 parole: l’esempio 2 resta un caso `retain` confermato da \"rilanciato 20 volte in CI: sempre verde\", mentre l’esempio 3 è un caso negativo `skip`/`intermediate_attempt` con due ipotesi e un piano in attesa di approvazione.\n[1] (observation) La mod Claude Code si chiama ancora `turn-forget`, ma dal 21 ottobre 2026 si trova in `~/.claude/mods/forget`, rinominata così per precedere `prismantis`. `/forget` senza argomenti apre una selezione interattiva dei turni: un hook `ui.render` su `UserMessage` disegna sopra ogni prompt un `Button` «[ ] turno N» dentro `<Box flexDirection=\"column\" alignItems=\"flex-start\">` ed esegue `await next(e)`. Il clic alterna la spunta, chiama `$.ui.invalidate('ui.render')` e compila `$.prompt.fill({ text: '/forget 3-5 8' })`; Invio esegue `/forget` con i turni selezionati, mentre `/forget` da solo chiude la selezione.\n[2] (world) Nel retain gate di Hindsight, la regola 6 (“ONE durable claim … is enough to retain”) spinge verso `retain` perché il prompt chiede di trovare fino a 3 claim prima di decidere e Luna riesce quasi sempre a identificarne una apparentemente durevole, anche nei riassunti di commit. | Ipotesi del 6 ottobre 2026: irrigidire la regola 6 con test espliciti, misurato il 7 ottobre 2026, ha ridotto gli errori di luna da sola (90 -> 73) ma non il risultato con Jev, quindi il prompt è rimasto invariato."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 3043,
+   "response_body": {
+    "id": "chatcmpl-EbXCECviqCcKaWfC8VwkdYNuK3hkn",
+    "object": "chat.completion",
+    "created": 1792614450,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"low\",\"reason\":\"irrelevant\"},{\"index\":2,\"confidence\":\"medium\",\"reason\":\"specific_history\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 927,
+     "completion_tokens": 265,
+     "total_tokens": 1192,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 202,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) L’8 ottobre 2026 il prompt del retain gate Hindsight ha adottato la regola guida \\\"A wrong memory costs more than a missed one: when in doubt between retain and skip, choose skip.\\\"; `durable_claims` esclude `partial findings, hypotheses still open, plans and proposals, questions to the user, and descriptions of what was changed`. L’albero contiene 6 passi numerati, verifica il lavoro ancora aperto prima di `retain`, usa \\\"One settled, uncovered claim is enough; unsettled claims never are.\\\" e termina con `skip` per i casi non classificati. Il prompt mantiene 5 esempi e 1365 parole: l’esempio 2 resta un caso `retain` confermato da \\\"rilanciato 20 volte in CI: sempre verde\\\", mentre l’esempio 3 è un caso negativo `skip`/`intermediate_attempt` con due ipotesi e un piano in attesa di approvazione.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

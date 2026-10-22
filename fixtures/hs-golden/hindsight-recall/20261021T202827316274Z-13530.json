@@ -1,0 +1,824 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13530,
+ "ppid": 13529,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:28:27.316274+00:00",
+ "session_id": "2899e417-a486-4b44-81c4-594d04ff6dca",
+ "stdin": {
+  "session_id": "2899e417-a486-4b44-81c4-594d04ff6dca",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "adesso stmpa la tabella come prima in cui mostri i vari approci e dove viene fatta la recall si o no"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 3991,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "adesso stmpa la tabella come prima in cui mostri i vari approci e dove viene fatta la recall si o no",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:28:27.332411+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 725,
+   "response_body": {
+    "results": [
+     {
+      "id": "4843dbf9-c64c-4004-a23e-310ed46995ab",
+      "text": "Nel plugin Trinity, il blocco `<!-- RECALL:manual -->` … `<!-- /RECALL:manual -->`, introdotto nel commit `b592654` del 7 ottobre 2026 in `hooks/bin/inject-core-behavior.sh`, `core-behavior.md` e `README.md`, viene iniettato in `core-behavior.md` solo quando `recall_enabled` è attivo; quando `recall_enabled: false`, gli hook non iniettano le memorie ma mantengono nel contesto la regola per il recall manuale. Con la configurazione `recall_enabled: false` e `retain_enabled: true`, il contesto riceve solo il blocco Recall.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-07T00:00:00.020000+00:00",
+      "occurred_end": "2026-10-07T23:59:59.030000+00:00",
+      "mentioned_at": "2026-10-07T00:20:34.361782+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5457333677194182,
+       "reranker": 0.5037800669670105,
+       "semantic": 0.6457036330015622,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "07073e1b-a2fb-42f6-a08d-ec7c2fba2d75",
+      "text": "Sintesi degli approcci testati: reflect manuale con budget high produce 166 fatti reali e zero allucinazioni; refresh con recall_max_tokens 8000 elimina allucinazioni ma non recupera memorie; refresh con recall_max_tokens 40000 e include_chunks torna ad allucinare. | When: 2026-05-30 | Involving: user, assistant | Confronto degli esiti per valutare efficacia delle strategie di recupero dei fatti.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T03:22:13.834018+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780111333774",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780111333774_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5262259326544243,
+       "reranker": 0.5612584352493286,
+       "semantic": 0.6493501245200795,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "06822535-1d12-4263-b103-ff60080a4a4b",
+      "text": "L'11 agosto 2026 è stata implementata nel plugin Trinity la pipeline di recall automatico Hindsight: esegue un recall fresco a ogni prompt normale, senza cache dei risultati o delle classificazioni; bypassa il filtro per i risultati con `scores.reranker >= 0.8` e classifica una sola volta i candidati con `gpt-5.6-luna` nei livelli `low`, `medium` e `high`. I candidati `high` vengono iniettati, quelli `low` scartati; in presenza di `high` e `medium` vengono iniettati solo gli `high` senza porre domande. I soli `medium` sono salvati temporaneamente usando l'hash di `session_id + cwd`, con TTL di 900s, lock, operazioni atomiche e consumo singolo; Claude chiede quindi \"Ho delle memorie che potrebbero essere utili, le vuoi usare?\". Il consenso esplicito inietta i candidati, mentre la negazione o un nuovo prompt li elimina. Gli errori del classificatore sono gestiti in fail-open, iniettando i candidati originali. Il debug visibile è stato corretto nel commit locale `744d1ab` sul branch `improvement_recall_gpt`: con `recall_debug_in_context: true`, poiché `additionalContext` entra nel modello ma non appare nel terminale, l'hook aggiunge anche `systemMessage`, mostrando modello, routing, latenza, eventuali errori e il testo completo delle sole memorie iniettate, escludendo quelle `low` o `medium` non autorizzate. Con il debug disattivato, Claude riceve soltanto tipo e testo originale della memoria più il trailer consultivo, senza metadati diagnostici. I blocchi `Hindsight recall debug` sono rimossi dalle pipeline `retain` e `compose` tramite regex anti-feedback.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-11T00:00:00+00:00",
+      "occurred_end": "2026-08-11T23:59:59+00:00",
+      "mentioned_at": "2026-08-11T06:12:00.472819+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5237404510629802,
+       "reranker": 0.5268776416778564,
+       "semantic": 0.6387292312060882,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "8687f3b6-4bfa-4623-93f3-a05a446f1208",
+      "text": "Nel registro `llm-requests` del server Hindsight sono state tracciate 447 chiamate; nelle ultime 200, nella finestra 2026-08-14 00:42 → 06:55, risultano 144 chiamate `refresh_mental_model` con scope `reflect_tool_call`, 33 `retain` con scope `retain_extract_facts` e 23 `consolidation`, tutte con provider `openai-responses` e modello `gpt-5.6-luna`. Sullo storico completo, `provider=openai` e `operation=recall` restituiscono 0 risultati; non risultano chiamate a `gpt-4.1-mini`. | When: Venerdì 14 agosto 2026, finestra 00:42–06:55 | La verifica empirica conferma che recall non effettua chiamate LLM e che gli override vengono applicati.",
+      "type": "world",
+      "entities": null,
+      "context": "configurazione dei provider LLM e pipeline recall/retain/reflect/consolidation di Hindsight",
+      "occurred_start": "2026-08-14T00:42:00.020000+00:00",
+      "occurred_end": "2026-08-14T06:55:00.020000+00:00",
+      "mentioned_at": "2026-08-14T13:56:20.709696+00:00",
+      "document_id": "5da4067d-d6bd-4425-b480-805a66c3333d-341e7574876d",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "miboscol/ich-71-evaluate-gpt-56-luna-for-the-recall-query-analyzer",
+       "commit": "ea380906e5a9",
+       "source": "claude-code-hook",
+       "session_id": "5da4067d-d6bd-4425-b480-805a66c3333d"
+      },
+      "chunk_id": "trinity-project_5da4067d-d6bd-4425-b480-805a66c3333d-341e7574876d_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5129961879057877,
+       "reranker": 0.518016517162323,
+       "semantic": 0.6199042755279812,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "c6d5d4ac-64ef-40aa-9e72-16fa4eb0159d",
+      "text": "Il plugin Trinity condiziona il blocco di recall manuale alla configurazione `recall_enabled`: `hooks/bin/inject-core-behavior.sh` legge `recall_enabled` con `--get recall_enabled`, filtra il blocco tramite i marker `<!-- RECALL:manual -->` e `<!-- /RECALL:manual -->` e lo inietta in `core-behavior.md`; la modifica è nel commit `b592654` e riguarda `hooks/bin/inject-core-behavior.sh`, `core-behavior.md` e `README.md` (+23 righe). | When: 2026-10-07 | Con `recall_enabled: false` gli hook non devono iniettare le memorie, ma devono mantenere la regola per il recall manuale; con la configurazione corrente `recall_enabled: false`, `retain_enabled: true` il contesto riceve solo il blocco Recall.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow e hook Hindsight del plugin Trinity",
+      "occurred_start": "2026-10-07T00:20:34.361782+00:00",
+      "occurred_end": "2026-10-07T00:20:34.361782+00:00",
+      "mentioned_at": "2026-10-07T00:20:34.361782+00:00",
+      "document_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "b592654c23f3",
+       "source": "claude-code-hook",
+       "session_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694"
+      },
+      "chunk_id": "trinity-project_56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10_2",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5114986388871394,
+       "reranker": 0.47871044278144836,
+       "semantic": 0.6212982865122391,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "cf655a0d-d5bf-49e7-8f9e-b73a4bab2023",
+      "text": "Nel server Hindsight, il provider e il modello globali sono fallback per le tre sole operazioni LLM: Retain, Reflect e Consolidation; il recall non usa LLM, perché si basa su semantic search, BM25, graph traversal, temporal filtering e `dateparser` per la query analysis. | Chiarisce che la configurazione globale non rappresenta una quarta operazione LLM e che il recall è database-native.",
+      "type": "world",
+      "entities": null,
+      "context": "configurazione dei provider LLM e pipeline recall/retain/reflect/consolidation di Hindsight",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-14T13:56:20.689696+00:00",
+      "document_id": "5da4067d-d6bd-4425-b480-805a66c3333d-341e7574876d",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "miboscol/ich-71-evaluate-gpt-56-luna-for-the-recall-query-analyzer",
+       "commit": "ea380906e5a9",
+       "source": "claude-code-hook",
+       "session_id": "5da4067d-d6bd-4425-b480-805a66c3333d"
+      },
+      "chunk_id": "trinity-project_5da4067d-d6bd-4425-b480-805a66c3333d-341e7574876d_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49515555565751873,
+       "reranker": 0.49970996379852295,
+       "semantic": 0.6513762668185386,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "c6b71489-6524-4c5d-b3cd-5a9062de80be",
+      "text": "Il 10 agosto 2026 è stato deciso di non usare inline i gate testati per il recall automatico Hindsight: l’euristica locale ha ottenuto il 99% di recall senza risparmio, il gate LLM gpt-4.1-nano solo-prompt ha perso il 48% dei recall utili con un costo di circa 1s per prompt, l’aggiunta degli ultimi 2 scambi ha portato i falsi negativi al 62% e l’ibrido euristica→LLM ha raggiunto il 19% di falsi negativi. Anche un gate perfetto avrebbe risparmiato al massimo ~2s per prompt (200s su 100), mentre il cache-hit da proteggere costa 500ms.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-10T00:00:00.010000+00:00",
+      "occurred_end": "2026-08-10T23:59:59.010000+00:00",
+      "mentioned_at": "2026-08-10T19:15:04.949186+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4920989205072371,
+       "reranker": 0.4989842474460602,
+       "semantic": 0.6439786533098235,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "0360855a-1d2d-4d0d-8f60-88766cd794fc",
+      "text": "Dal commit `4e2b067` del 17/10/2026, `hooks/bin/inject-core-behavior.sh` legge `retain_enabled` e `recall_enabled` in puro bash, senza Python: la funzione `read_flags` usa il builtin `read` e una regex per riga, con la stessa precedenza di `hooks/hindsight/lib/hindsight_config.py` (default true -> `hindsight.config.json` del plugin -> override in `$CLAUDE_PROJECT_DIR/hindsight.config.json` -> env `HS_CFG_RETAIN_ENABLED` / `HS_CFG_RECALL_ENABLED`; `HS_CONFIG_FILE` forza un solo file). Solo il valore `true` scarta il blocco: con `retain_enabled` true imposta `RETAIN_DROP=1` e rimuove il blocco tra `<!-- RETAIN:manual -->` e `<!-- /RETAIN:manual -->`; con `recall_enabled` true imposta `RECALL_DROP=1` e rimuove il blocco tra `<!-- RECALL:manual -->` e `<!-- /RECALL:manual -->`. La parità con Python la controlla `hooks/hindsight/test_inject_core_behavior.py` (12 casi). | Prima le due chiamate `hindsight_config.py --get` più `cygpath`, `uname` e `dirname` costavano ~1,8 s su MSYS: l'hook (timeout 5 s, in parallelo agli altri SessionStart) è andato in timeout 5 volte a ottobre 2026 e quelle sessioni sono partite senza core-behavior.md. Ora l'hook gira in ~0,85 s su Windows e ~8 ms sulla VPS. I blocchi manuali evitano salvataggi duplicati quando il retain automatico è attivo e il Recall manuale quando l'hook `UserPromptSubmit` inietta già le memorie.",
+      "type": "world",
+      "entities": null,
+      "context": "iniezione condizionale di core-behavior.md e marker RETAIN/RECALL manual nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-07T00:17:36.505649+00:00",
+      "document_id": "acad1d5a-ac2e-4b58-95e2-2f854e1d0cc9",
+      "metadata": {},
+      "chunk_id": "trinity-project_acad1d5a-ac2e-4b58-95e2-2f854e1d0cc9_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:component",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4910941153580532,
+       "reranker": 0.4596156179904938,
+       "semantic": 0.6116109308120464,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "004ba2cd-b990-4547-873f-44004e55a579",
+      "text": "Le direzioni raccomandate per il gating del recall Hindsight sono: prefetch speculativo dall’hook Stop durante il tempo morto tra i turni, con zero falsi negativi per costruzione; modalità pull con stub a costo zero e tool MCP recall deciso da Claude, con rischio di compliance del modello; oppure un gate basato sul fingerprint semantico del bank mediante embedder locale ONNX, da calibrare offline sul debug log prima dell’implementazione. Le tre direzioni evitano un gate inline prompt-only; il prefetch è supportato da 3 frame convergenti sul prefetch nel loop ADHD.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-10T19:15:04.969186+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48525353429380197,
+       "reranker": 0.4916430115699768,
+       "semantic": 0.6758088477679084,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "02691cce-0218-481b-8e26-71e6cc48d2e7",
+      "text": "La verifica riproducibile delle chiamate LLM usa `GET /v1/default/banks/<bank>/llm-requests?limit=200` e richiede `HINDSIGHT_API_LLM_TRACE_ENABLED`. Su 447 chiamate tracciate risultano solo `refresh_mental_model` con scope `reflect_tool_call`, `retain` e `consolidation`, tutte su `openai-responses/gpt-5.6-luna`; `?provider=openai` e `?operation=recall` restituiscono 0 risultati. | When: 2026-08-14 | La prova conferma che il recall server-side non effettua chiamate LLM.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura LLM del server Hindsight e configurazione dei modelli in mise.toml nel progetto Trinity",
+      "occurred_start": "2026-08-14T00:00:00.030000+00:00",
+      "occurred_end": "2026-08-14T23:59:59.030000+00:00",
+      "mentioned_at": "2026-08-14T14:19:00.452277+00:00",
+      "document_id": "e5f47079-c48e-496f-a36d-3ae4b599d608",
+      "metadata": {},
+      "chunk_id": "trinity-project_e5f47079-c48e-496f-a36d-3ae4b599d608_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4758966508829334,
+       "reranker": 0.48056867718696594,
+       "semantic": 0.6182616082223669,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "513506be-cabb-4448-bbb2-a15e803cd5d7",
+      "text": "Test comparativo sui metodi di recupero dei fatti: reflect manuale con budget high produce 166 fatti reali senza allucinazioni; refresh con recall_max_tokens 8000 elimina le allucinazioni ma non recupera memorie; mentre refresh con recall_max_tokens 40000 includendo i chunk riporta allucinazioni.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T03:22:13.834018+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.45431980083507933,
+       "reranker": 0.48456528782844543,
+       "semantic": 0.6578496890619377,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 742,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nadesso stmpa la tabella come prima in cui mostri i vari approci e dove viene fatta la recall si o no\n\n## Memorie da classificare\n[0] (observation) Nel plugin Trinity, il blocco `<!-- RECALL:manual -->` … `<!-- /RECALL:manual -->`, introdotto nel commit `b592654` del 7 ottobre 2026 in `hooks/bin/inject-core-behavior.sh`, `core-behavior.md` e `README.md`, viene iniettato in `core-behavior.md` solo quando `recall_enabled` è attivo; quando `recall_enabled: false`, gli hook non iniettano le memorie ma mantengono nel contesto la regola per il recall manuale. Con la configurazione `recall_enabled: false` e `retain_enabled: true`, il contesto riceve solo il blocco Recall.\n[1] (experience) Sintesi degli approcci testati: reflect manuale con budget high produce 166 fatti reali e zero allucinazioni; refresh con recall_max_tokens 8000 elimina allucinazioni ma non recupera memorie; refresh con recall_max_tokens 40000 e include_chunks torna ad allucinare. | When: 2026-05-30 | Involving: user, assistant | Confronto degli esiti per valutare efficacia delle strategie di recupero dei fatti.\n[2] (observation) L'11 agosto 2026 è stata implementata nel plugin Trinity la pipeline di recall automatico Hindsight: esegue un recall fresco a ogni prompt normale, senza cache dei risultati o delle classificazioni; bypassa il filtro per i risultati con `scores.reranker >= 0.8` e classifica una sola volta i candidati con `gpt-5.6-luna` nei livelli `low`, `medium` e `high`. I candidati `high` vengono iniettati, quelli `low` scartati; in presenza di `high` e `medium` vengono iniettati solo gli `high` senza porre domande. I soli `medium` sono salvati temporaneamente usando l'hash di `session_id + cwd`, con TTL di 900s, lock, operazioni atomiche e consumo singolo; Claude chiede quindi \"Ho delle memorie che potrebbero essere utili, le vuoi usare?\". Il consenso esplicito inietta i candidati, mentre la negazione o un nuovo prompt li elimina. Gli errori del classificatore sono gestiti in fail-open, iniettando i candidati originali. Il debug visibile è stato corretto nel commit locale `744d1ab` sul branch `improvement_recall_gpt`: con `recall_debug_in_context: true`, poiché `additionalContext` entra nel modello ma non appare nel terminale, l'hook aggiunge anche `systemMessage`, mostrando modello, routing, latenza, eventuali errori e il testo completo delle sole memorie iniettate, escludendo quelle `low` o `medium` non autorizzate. Con il debug disattivato, Claude riceve soltanto tipo e testo originale della memoria più il trailer consultivo, senza metadati diagnostici. I blocchi `Hindsight recall debug` sono rimossi dalle pipeline `retain` e `compose` tramite regex anti-feedback."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 3248,
+   "response_body": {
+    "id": "chatcmpl-EbXDAirzvQjNlCDopu1KBpnGkn8YS",
+    "object": "chat.completion",
+    "created": 1792614508,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"specific_constraint\"},{\"index\":1,\"confidence\":\"high\",\"reason\":\"specific_history\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"directly_actionable\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1071,
+     "completion_tokens": 243,
+     "total_tokens": 1314,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 1068,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 180,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Nel plugin Trinity, il blocco `<!-- RECALL:manual -->` … `<!-- /RECALL:manual -->`, introdotto nel commit `b592654` del 7 ottobre 2026 in `hooks/bin/inject-core-behavior.sh`, `core-behavior.md` e `README.md`, viene iniettato in `core-behavior.md` solo quando `recall_enabled` è attivo; quando `recall_enabled: false`, gli hook non iniettano le memorie ma mantengono nel contesto la regola per il recall manuale. Con la configurazione `recall_enabled: false` e `retain_enabled: true`, il contesto riceve solo il blocco Recall.\\n- (experience) Sintesi degli approcci testati: reflect manuale con budget high produce 166 fatti reali e zero allucinazioni; refresh con recall_max_tokens 8000 elimina allucinazioni ma non recupera memorie; refresh con recall_max_tokens 40000 e include_chunks torna ad allucinare. | When: 2026-05-30 | Involving: user, assistant | Confronto degli esiti per valutare efficacia delle strategie di recupero dei fatti.\\n- (observation) L'11 agosto 2026 è stata implementata nel plugin Trinity la pipeline di recall automatico Hindsight: esegue un recall fresco a ogni prompt normale, senza cache dei risultati o delle classificazioni; bypassa il filtro per i risultati con `scores.reranker >= 0.8` e classifica una sola volta i candidati con `gpt-5.6-luna` nei livelli `low`, `medium` e `high`. I candidati `high` vengono iniettati, quelli `low` scartati; in presenza di `high` e `medium` vengono iniettati solo gli `high` senza porre domande. I soli `medium` sono salvati temporaneamente usando l'hash di `session_id + cwd`, con TTL di 900s, lock, operazioni atomiche e consumo singolo; Claude chiede quindi \\\"Ho delle memorie che potrebbero essere utili, le vuoi usare?\\\". Il consenso esplicito inietta i candidati, mentre la negazione o un nuovo prompt li elimina. Gli errori del classificatore sono gestiti in fail-open, iniettando i candidati originali. Il debug visibile è stato corretto nel commit locale `744d1ab` sul branch `improvement_recall_gpt`: con `recall_debug_in_context: true`, poiché `additionalContext` entra nel modello ma non appare nel terminale, l'hook aggiunge anche `systemMessage`, mostrando modello, routing, latenza, eventuali errori e il testo completo delle sole memorie iniettate, escludendo quelle `low` o `medium` non autorizzate. Con il debug disattivato, Claude riceve soltanto tipo e testo originale della memoria più il trailer consultivo, senza metadati diagnostici. I blocchi `Hindsight recall debug` sono rimossi dalle pipeline `retain` e `compose` tramite regex anti-feedback.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-recall-pending/1e310730e067c911d857203266474ed5.json": {
+   "size": 1666,
+   "mtime": 1792614493.4229364,
+   "content": {
+    "created_at": 1792614493.422693,
+    "session_id": "791eca70-ebd4-4405-b9dd-c5a639567ceb",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "d7af99ff-0bbd-484d-9971-75be87cc843f",
+      "text": "In Claude Code 2.1.296 un output style custom modifica il prompt in tre punti: nel campo `system` sostituisce la riga iniziale con `You are an interactive agent that helps users according to your \"Output Style\"...`; nel messaggio con `role=system` (`messages[1]`) aggiunge `# Output Style: <name>` seguito dal corpo del file; aggiunge inoltre il promemoria `<name> output style is active. Remember to follow the specific guidelines for this style.`. Questo comportamento è stato verificato solo in modalità `-p`, non nella sessione interattiva. | When: 2026-10-11 | Distingue le modifiche effettive apportate da un output style dal comportamento del flag `keep-coding-instructions`.",
+      "type": "world",
+      "entities": null,
+      "context": "comportamento degli output style di Claude Code e metodo per catturare il system prompt inviato all'API",
+      "occurred_start": "2026-10-11T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-11T23:59:59.010000+00:00",
+      "mentioned_at": "2026-10-11T01:53:13.520156+00:00",
+      "document_id": "2698f617-dc7b-47fa-baf3-8ca03168899f",
+      "metadata": {},
+      "chunk_id": "trinity-project_2698f617-dc7b-47fa-baf3-8ca03168899f_0",
+      "tags": [
+       "claude-code",
+       "knowledge:component",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7316378890835848,
+       "reranker": 0.6796875,
+       "semantic": 0.7257316218134694,
+       "keyword": 1.0
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-recall-pending/f1d7152fbfbe354bef4846c8c49b04b0.json": {
+   "size": 1858,
+   "mtime": 1792614482.9214852,
+   "content": {
+    "created_at": 1792614482.921272,
+    "session_id": "7c89272a-5594-4ed3-80d0-592cb1097ff8",
+    "cwd": "/mnt/data/AI/Claude/Trinity",
+    "memories": [
+     {
+      "id": "fd9477c7-6bce-4770-b74a-5cc939dd9b7c",
+      "text": "Con l'eseguibile nativo `gh` in MSYS2, senza `GH_CONFIG_DIR` viene usato `%APPDATA%\\GitHub CLI`, causando uno stato \"not logged in\" anche quando zsh è autenticata. Il percorso condiviso deve essere `export GH_CONFIG_DIR=\"$(cygpath -w \"$HOME/.config/gh\")\"`; poi va eseguito una sola volta da una nuova zsh: `gh auth login --hostname github.com --git-protocol ssh --web --insecure-storage`. Il file sparso `D:\\e\\msys64\\home\\Sphynx\\.config\\gh\\hosts.yml` può essere cancellato dopo la configurazione; il file principale era ancora quello stantio con `sphynx79`. | When: Contesto osservato il 15 agosto 2026 | Involving: Utente | Garantire un unico `hosts.yml` e uno stato autenticato condiviso tra le shell.",
+      "type": "world",
+      "entities": null,
+      "context": "Pulizia dei worktree Git nel progetto Trinity tra Windows/MSYS e server Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T20:25:20.921590+00:00",
+      "document_id": "d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "76711cbc195b",
+       "source": "claude-code-hook",
+       "session_id": "d8bc25d4-2265-4e47-a427-21844d03738e"
+      },
+      "chunk_id": "trinity-project_d8bc25d4-2265-4e47-a427-21844d03738e-963ca9c2052d_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5007533561085648,
+       "reranker": 0.5046748518943787,
+       "semantic": 0.6147457727638359,
+       "keyword": null
+      },
+      "attachments": null,
+      "route": "classifier_medium",
+      "confidence": "medium",
+      "classifier_reason": "plausible_but_uncertain"
+     }
+    ]
+   }
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

@@ -1,0 +1,685 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12892,
+ "ppid": 12891,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:26:46.461044+00:00",
+ "session_id": "7b844f92-d46c-4e68-9be5-a59c50b2c955",
+ "stdin": {
+  "session_id": "7b844f92-d46c-4e68-9be5-a59c50b2c955",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "non credo usi gpt-5.6-luna perche in  \"context_extraction_model\": \"gpt-4.1-nano\","
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2319,
+ "http": [
+  {
+   "t_ms": 20,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "non credo usi gpt-5.6-luna perche in  \"context_extraction_model\": \"gpt-4.1-nano\",",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:26:46.479987+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 790,
+   "response_body": {
+    "results": [
+     {
+      "id": "9ed5e195-1e7d-4150-b6a1-7939061dee3f",
+      "text": "ICH-73 ha rimosso il fallback `gpt-4.1-nano` per l'estrazione del context e i relativi helper da `hindsight-retain-worker.py`: `resolve_context()`, `infer_domains_llm()`, `domains_from_paths()`, `_domain_input()`, `_clean_domains()`, `_significant_segment()`, le costanti `_DOMAIN_*` e `OPENAI_URL`. In `hindsight_config.py:189-191` e `hindsight.config.json:51-53` sono state eliminate `context_extraction`, `context_extraction_strategy` e `context_extraction_model`; sono stati aggiornati anche `README.md:512` e `test_hindsight_retain_gate.py`. Il fallback era obsoleto perché il gate `gpt-5.6-luna` restituisce già `context` e, quando questo è vuoto, il fallback colpisce lo stesso provider/endpoint già fallito; gli esiti degeneri passano quindi al comportamento fail-closed con intervento umano.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-15T19:08:00.209971+00:00",
+      "occurred_end": "2026-08-15T19:08:00.209971+00:00",
+      "mentioned_at": "2026-08-15T19:08:00.209971+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.8674227531470976,
+       "reranker": 0.85546875,
+       "semantic": 0.7328036864282897,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "8728d3e1-0f6a-4fec-b0cd-950d7616cc36",
+      "text": "Correzione documentazione skills/hindsight/SKILL.md (2026-08-04): il modello LLM globale del server Hindsight è gpt-4.1-mini (HINDSIGHT_API_LLM_MODEL in mise.toml), non gpt-4.1-nano. All'epoca gpt-4.1-nano era usato dagli hook solo per il fallback context_extraction_model del retain (rimosso il 2026-08-15 con ICH-73, PR #55) e per il triage di /trinity:promote (oggi chiave promote_model = gpt-5.6-luna in hindsight.config.json). | When: 2026-08-04 | Involving: user",
+      "type": "world",
+      "entities": null,
+      "context": "troubleshooting avvio server Hindsight MCP con PostgreSQL embedded pg0 su Windows",
+      "occurred_start": "2026-08-04T00:00:00.030000+00:00",
+      "occurred_end": "2026-08-04T23:59:59.030000+00:00",
+      "mentioned_at": "2026-08-04T21:29:17.660519+00:00",
+      "document_id": "eb714df0-69e4-4c03-8561-25dfc7546056",
+      "metadata": {},
+      "chunk_id": "trinity-project_eb714df0-69e4-4c03-8561-25dfc7546056_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.8310674092475635,
+       "reranker": 0.84765625,
+       "semantic": 0.7084804984474334,
+       "keyword": 1.399999976158142
+      },
+      "attachments": null
+     },
+     {
+      "id": "718f43e5-24f3-4460-bdf7-45329cf64b37",
+      "text": "Il query-analyzer del recall usa `gpt-4.1-mini` tramite `$OPENAI_API_KEY` e limita le lingue a `it,en` mediante `HINDSIGHT_API_QUERY_ANALYZER_LANGUAGES`; il modello non è configurabile separatamente per questo componente. Nel progetto Trinity, refresh, retain e consolidation usano invece `gpt-5.6-luna` tramite provider `openai-responses`, configurato in `mise.toml:96-97`, `mise.toml:67-68` e `mise.toml:80-81`. Poiché il commit `ceee91f` ha riattivato il retain l'11 ottobre 2026, è probabile ma non ancora verificato che anche il retain automatico fallisca quando il credito OpenAI è esaurito.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-04T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-04T00:00:00.010000+00:00",
+      "mentioned_at": "2026-10-11T04:25:49.516988+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7817479576811596,
+       "reranker": 0.72265625,
+       "semantic": 0.7087862702842439,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "475e008d-be5b-44ff-9f29-d7c6492d12de",
+      "text": "Il triage di Trinity usa `gpt-5.6-luna` come `promote_model` in `hindsight.config.json:49` e nei DEFAULTS; il README è aggiornato a `README:518` e non cita più nano. La modifica mira a ridurre i falsi negativi del triage sui fatti tecnici d'ambiente.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-04T00:00:00.030000+00:00",
+      "occurred_end": "2026-08-15T00:13:51.432380+00:00",
+      "mentioned_at": "2026-08-15T00:29:23.494329+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7804621125607953,
+       "reranker": 0.78515625,
+       "semantic": 0.7207743740312572,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "79868461-9750-4768-aeee-41962be6aba3",
+      "text": "Nel plugin Trinity, il retain gate Hindsight resta su `gpt-5.6-luna` con reasoning di default, senza `reasoning_effort` in `api_json`, e con `GATE_PROMPT` invariato. La decisione deriva dal benchmark `retain_gate_jev_bench.py --dir jev2` su 199 finestre, di cui 66 da salvare: `gpt-5.6-luna` default ha ottenuto 32/11, contro 31/15 per `gpt-6-luna` default, 32/20 per `gpt-4.1-nano`, 33/20 per `gpt-5.6-luna` con reasoning_effort none + temperature 0 e 31/19 per `gpt-6-luna` none + T0; tutte le alternative hanno salvato più memorie sbagliate e Jev F1 doveva essere >= 0.47 a punteggi Jev fissi. | When: 7 ottobre 2026 | Il reasoning di default di luna offre la precisione necessaria al gate.",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello e del prompt del retain gate Hindsight nel plugin Trinity, benchmark luna/nano/Jev",
+      "occurred_start": "2026-10-07T00:01:22.597289+00:00",
+      "occurred_end": "2026-10-07T00:01:22.597289+00:00",
+      "mentioned_at": "2026-10-07T00:01:22.597289+00:00",
+      "document_id": "631c9136-ee37-4bd1-a2ba-5999e98c7302",
+      "metadata": {},
+      "chunk_id": "trinity-project_631c9136-ee37-4bd1-a2ba-5999e98c7302_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7679621502839619,
+       "reranker": 0.71875,
+       "semantic": 0.7095458469200946,
+       "keyword": 1.3000000715255737
+      },
+      "attachments": null
+     },
+     {
+      "id": "105548cf-93c1-437f-939d-12a034e4e890",
+      "text": "La chiave `promote_model` (aggiunta il 2026-08-15, inizialmente con default `gpt-4.1-nano`) seleziona il modello del triage di /trinity:promote: è definita nei default di `hooks/hindsight/lib/hindsight_config.py` (oggi riga 191, valore `gpt-5.6-luna`), dichiarata in `hindsight.config.json` (oggi riga 50, `gpt-5.6-luna`) e letta da `hooks/hindsight/ops/hindsight-promote.py` (oggi riga 203, con fallback hard-coded `gpt-4.1-nano` se la chiave manca). Si verifica con `hindsight_config.py --get promote_model` → `gpt-5.6-luna`. | When: dal 2026-08-15 | Involving: assistente",
+      "type": "experience",
+      "entities": null,
+      "context": "triage automatico delle memorie Hindsight e confronto dei modelli in hindsight-promote.py",
+      "occurred_start": "2026-08-15T00:03:21.130408+00:00",
+      "occurred_end": "2026-08-15T00:03:21.130408+00:00",
+      "mentioned_at": "2026-08-15T00:03:21.130408+00:00",
+      "document_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-a4be9caf75f0",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "81ec38ae5420",
+       "source": "claude-code-hook",
+       "session_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c"
+      },
+      "chunk_id": "trinity-project_f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-a4be9caf75f0_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7667324144119316,
+       "reranker": 0.7734375,
+       "semantic": 0.7124190542822798,
+       "keyword": 1.2000000476837158
+      },
+      "attachments": null
+     },
+     {
+      "id": "816a13a9-9ec2-4021-8c6c-5501d48842ae",
+      "text": "Per retain, reflect e consolidation viene usato **`gpt-5.6-luna`** tramite provider `openai-responses` (A/B 2026-08-09, ICH-60/62). Il query-analyzer globale del recall continua a usare **`gpt-4.1-mini`**, con chiavi da `$OPENAI_API_KEY` come indicato nei commenti di `mise.toml`. Il retain gate usa `gpt-5.6-luna` come decisore e TypeSafe `jev-latest` (`$TYPESAFE_API_KEY`) come secondo filtro solo per i `retain`: il salvataggio avviene se F1 ≥ `retain_jev_threshold`; un errore di Jev impedisce qualsiasi salvataggio. | Definisce la pipeline LLM e la regola di sicurezza che impedisce di salvare memorie quando il secondo filtro fallisce.",
+      "type": "world",
+      "entities": null,
+      "context": "Correzione delle memorie Hindsight sulla delega degli agenti `scoper` e `shipper` nella configurazione Claude Code di Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-08T16:56:03.583461+00:00",
+      "document_id": "25367958-1f3c-4455-bc22-a534cdfce8f7-e37812f1a25c",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "deed30e75d18",
+       "source": "claude-code-hook",
+       "session_id": "25367958-1f3c-4455-bc22-a534cdfce8f7"
+      },
+      "chunk_id": "trinity-project_25367958-1f3c-4455-bc22-a534cdfce8f7-e37812f1a25c_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7619967370853372,
+       "reranker": 0.7109375,
+       "semantic": 0.6949119593124357,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "1477532c-e586-43cd-9a70-a4829570171e",
+      "text": "Nel set di controllo del 15 agosto 2026, `gpt-4.1-nano` ha promosso 1/5 fatti palesemente trasversali, con 4 falsi negativi, mentre `gpt-5.6-luna` ha promosso 3/5, con 2 falsi negativi. Entrambi i modelli hanno classificato come `keep` i fatti sull'uso di `--cacert` invece di `-k` su PC aziendale e sull'uso di mise per evitare il crash di npx con Node MSYS2. Sui documenti reali la latenza media è stata 1.5s per nano e 2.8s per Luna; Luna costa circa 3x, pari a $0.0016 per un giro intero. Il cambio di modello mitiga i falsi negativi ma non corregge il tie-break del prompt in `hooks/hindsight/ops/hindsight-promote.py:45-57`; i falsi negativi sono più dannosi perché escludono silenziosamente i fatti dalla lista, mentre un falso positivo è visibile durante la review.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-15T00:03:21.130408+00:00",
+      "occurred_end": "2026-08-15T00:03:21.140408+00:00",
+      "mentioned_at": "2026-08-15T00:03:21.150408+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7577312396418986,
+       "reranker": 0.75390625,
+       "semantic": 0.7467289789536294,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "935d8857-de5b-4bba-b007-60c9bff9c19e",
+      "text": "Il 15 agosto 2026, nel set di controllo di Trinity con 5 fatti attesi tutti `promote`, il prompt corretto ha prodotto `gpt-4.1-nano` a 1/5, invariato rispetto al prompt precedente, e `gpt-5.6-luna` a 5/5 invece di 3/5. Il risultato conferma che la correzione del prompt aiuta Luna ma non rende superflua la selezione di Luna, perché Nano non segue stabilmente il criterio.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-15T00:29:23.504329+00:00",
+      "occurred_end": "2026-08-15T00:29:23.504329+00:00",
+      "mentioned_at": "2026-08-15T00:29:23.504329+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7551297912053967,
+       "reranker": 0.76171875,
+       "semantic": 0.7094799491608131,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "ddd2fa8b-09fb-416b-89dd-fd63ecc65e32",
+      "text": "Nel benchmark del retain gate, rimuovere il reasoning riduce la latenza da 5,0 s a 3,0 s ma porta `gpt-5.6-luna` a dire retain su 195/200 finestre; anche `gpt-4.1-nano` non filtra efficacemente e dice retain su 188/200. Un `GATE_PROMPT` più severo, con test repository, conclusione, fonte ed esempi negativi, riduce gli errori di luna da 90 a 73 ma fa perdere 10 memorie buone invece di 4; con Jev ottiene 28/11 contro 32/11 ed è stato scartato. | When: 7 ottobre 2026 | La riduzione degli errori non compensa la perdita di memorie corrette né il peggioramento del risultato Jev.",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello e del prompt del retain gate Hindsight nel plugin Trinity, benchmark luna/nano/Jev",
+      "occurred_start": "2026-10-07T00:01:22.607289+00:00",
+      "occurred_end": "2026-10-07T00:01:22.607289+00:00",
+      "mentioned_at": "2026-10-07T00:01:22.607289+00:00",
+      "document_id": "631c9136-ee37-4bd1-a2ba-5999e98c7302",
+      "metadata": {},
+      "chunk_id": "trinity-project_631c9136-ee37-4bd1-a2ba-5999e98c7302_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7512673210883475,
+       "reranker": 0.703125,
+       "semantic": 0.7093676751475141,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "f3bd22bb-f130-445e-a3ef-3f9f6520e95e",
+      "text": "Nel triage automatico di Hindsight, `gpt-4.1-nano` funziona con `temperature: 0.0`, mentre `gpt-5.6-luna` funziona omettendo `temperature`; l'A/B test ha prodotto 13/13 chiamate riuscite per ciascun modello, senza errori. | When: 15 agosto 2026 | La logica condizionale preserva la compatibilità con Luna senza rinunciare al determinismo di nano.",
+      "type": "world",
+      "entities": null,
+      "context": "Configurazione e prompt del triage automatico di Hindsight nel plugin Trinity",
+      "occurred_start": "2026-08-15T00:29:23.484329+00:00",
+      "occurred_end": "2026-08-15T00:29:23.484329+00:00",
+      "mentioned_at": "2026-08-15T00:29:23.484329+00:00",
+      "document_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-410e95d73a86",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-78",
+       "repo": "Trinity",
+       "branch": "miboscol/ich-78-evaluate-switching-context_extraction_model-to-gpt-56-luna",
+       "commit": "170537006524",
+       "source": "claude-code-hook",
+       "session_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c"
+      },
+      "chunk_id": "trinity-project_f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-410e95d73a86_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7435124096190223,
+       "reranker": 0.75,
+       "semantic": 0.6975013225526014,
+       "keyword": 1.0
+      },
+      "attachments": null
+     },
+     {
+      "id": "e82dafb9-8150-434b-9f11-451f95158fa3",
+      "text": "Nel triage di `promote.py` del progetto Trinity, `gpt-4.1-nano` funziona con `temperature: 0.0`, mentre `gpt-5.6-luna` funziona omettendo `temperature` e usando il valore predefinito 1; il condizionale è `if model != LUNA: payload[\"temperature\"] = 0.0`. | When: 15 agosto 2026 | Involving: Assistente | Il parametro `temperature` causa HTTP 400 sui modelli della famiglia GPT-5.",
+      "type": "experience",
+      "entities": null,
+      "context": "triage dei modelli OpenAI in promote.py del progetto Trinity",
+      "occurred_start": "2026-08-15T00:13:51.402380+00:00",
+      "occurred_end": "2026-08-15T00:13:51.402380+00:00",
+      "mentioned_at": "2026-08-15T00:13:51.402380+00:00",
+      "document_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-ec1fef04de08",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-78",
+       "repo": "Trinity",
+       "branch": "miboscol/ich-78-evaluate-switching-context_extraction_model-to-gpt-56-luna",
+       "commit": "d9b2cde1b79d",
+       "source": "claude-code-hook",
+       "session_id": "f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c"
+      },
+      "chunk_id": "trinity-project_f31fe0c3-c6b7-4539-bd53-5a68ea9ba52c-ec1fef04de08_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7396314556093708,
+       "reranker": 0.74609375,
+       "semantic": 0.6957699267795663,
+       "keyword": 1.100000023841858
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 810,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nnon credo usi gpt-5.6-luna perche in  \"context_extraction_model\": \"gpt-4.1-nano\",\n\n## Memorie da classificare\n[2] (observation) Il query-analyzer del recall usa `gpt-4.1-mini` tramite `$OPENAI_API_KEY` e limita le lingue a `it,en` mediante `HINDSIGHT_API_QUERY_ANALYZER_LANGUAGES`; il modello non è configurabile separatamente per questo componente. Nel progetto Trinity, refresh, retain e consolidation usano invece `gpt-5.6-luna` tramite provider `openai-responses`, configurato in `mise.toml:96-97`, `mise.toml:67-68` e `mise.toml:80-81`. Poiché il commit `ceee91f` ha riattivato il retain l'11 ottobre 2026, è probabile ma non ancora verificato che anche il retain automatico fallisca quando il credito OpenAI è esaurito."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1508,
+   "response_body": {
+    "id": "chatcmpl-EbXBXzbZphgUtLjqbI0VkBneQFthG",
+    "object": "chat.completion",
+    "created": 1792614407,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":2,\"confidence\":\"high\",\"reason\":\"directly_actionable\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 584,
+     "completion_tokens": 99,
+     "total_tokens": 683,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 62,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) ICH-73 ha rimosso il fallback `gpt-4.1-nano` per l'estrazione del context e i relativi helper da `hindsight-retain-worker.py`: `resolve_context()`, `infer_domains_llm()`, `domains_from_paths()`, `_domain_input()`, `_clean_domains()`, `_significant_segment()`, le costanti `_DOMAIN_*` e `OPENAI_URL`. In `hindsight_config.py:189-191` e `hindsight.config.json:51-53` sono state eliminate `context_extraction`, `context_extraction_strategy` e `context_extraction_model`; sono stati aggiornati anche `README.md:512` e `test_hindsight_retain_gate.py`. Il fallback era obsoleto perché il gate `gpt-5.6-luna` restituisce già `context` e, quando questo è vuoto, il fallback colpisce lo stesso provider/endpoint già fallito; gli esiti degeneri passano quindi al comportamento fail-closed con intervento umano.\\n- (world) Correzione documentazione skills/hindsight/SKILL.md (2026-08-04): il modello LLM globale del server Hindsight è gpt-4.1-mini (HINDSIGHT_API_LLM_MODEL in mise.toml), non gpt-4.1-nano. All'epoca gpt-4.1-nano era usato dagli hook solo per il fallback context_extraction_model del retain (rimosso il 2026-08-15 con ICH-73, PR #55) e per il triage di /trinity:promote (oggi chiave promote_model = gpt-5.6-luna in hindsight.config.json). | When: 2026-08-04 | Involving: user\\n- (observation) Il query-analyzer del recall usa `gpt-4.1-mini` tramite `$OPENAI_API_KEY` e limita le lingue a `it,en` mediante `HINDSIGHT_API_QUERY_ANALYZER_LANGUAGES`; il modello non è configurabile separatamente per questo componente. Nel progetto Trinity, refresh, retain e consolidation usano invece `gpt-5.6-luna` tramite provider `openai-responses`, configurato in `mise.toml:96-97`, `mise.toml:67-68` e `mise.toml:80-81`. Poiché il commit `ceee91f` ha riattivato il retain l'11 ottobre 2026, è probabile ma non ancora verificato che anche il retain automatico fallisca quando il credito OpenAI è esaurito.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}
