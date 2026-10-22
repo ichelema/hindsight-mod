@@ -1,17 +1,17 @@
 ---
 name: stato-e-roadmap
-description: stato al 2026-10-21 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 corrente e M1 avviata, Gate A approvato, baseline ICH-186 in PR, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
+description: stato al 2026-10-22 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa e M1 corrente, Gate A approvato, baseline ICH-186 unita, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
 metadata:
   type: project
 ---
 
-# Stato (2026-10-21)
+# Stato (2026-10-22)
 
 | Elemento | Stato |
 |---|---|
 | Piano | `PLAYBOOK.md` è il piano unico (commit `710a462`). Il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`); playbook v1, revisione e piano di semplificazione in `C:\Download` sono cancellati |
-| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». Milestone corrente: **M0** (resta ICH-186, baseline fatta il 2026-10-21 e in PR: al merge M0 è chiusa); M1 avviata: ICH-190 (Gate A, matrice approvata il 2026-10-21) e ICH-191 (spike, aperto) |
-| ICH-186 | Baseline del 2026-10-21 sulla VPS (`reference_baseline-legacy`, `doc/baseline-legacy.md`) |
+| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) In Progress, ICH-192 (ADR) e ICH-193 (spec per area) in Backlog |
+| ICH-186 | Done: baseline del 2026-10-21 sulla VPS, PR #8 unita il 2026-10-22 (`reference_baseline-legacy`, `doc/baseline-legacy.md`) |
 | ICH-170 | Done: benchmark Haiku contro luna (`reference_benchmark-ich170`) |
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
 | ICH-173 | Done: recorder `HINDSIGHT_RECORD=1`; le prime 96 registrazioni le ha fatte ICH-186 |

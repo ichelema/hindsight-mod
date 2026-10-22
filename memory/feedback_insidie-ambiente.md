@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM attivo, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
 metadata:
   type: feedback
 ---
@@ -52,6 +52,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `git show HEAD:<path>`, si applicano i fix in ordine, poi `git hash-object -w --path=<path>`,
   `git update-index --cacheinfo 100644,<sha>,<path>` e `git commit`. L'ultimo commit è
   `git add` dello stato finale. Il worktree resta sempre allo stato finale.
+- `git worktree remove` senza `--force` rifiuta solo file cambiati o non tracciati: i file
+  ignorati (`*.bak`, la copia di `fixtures/redact.local.json`) li cancella insieme alla cartella.
+  Guardali prima con `git -C <worktree> status --porcelain --ignored` (2026-10-22, ICH-186).
 
 ## Solo PC (Windows, MSYS2)
 
@@ -74,8 +77,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Sulla VPS `chezmoi diff` passa da `delta` (colori): per filtrarlo serve
   `chezmoi diff --use-builtin-diff --no-pager`. Sul PC `jq -r` scrive `\r\n`: per le impronte
   togli anche `\r`.
-- Il proxy LiteLLM (`127.0.0.1:4000`, servizio utente `litellm`) gira (verificato il 2026-10-21):
-  `gpt-bridge:reviewer` funziona, come nella review di ICH-190.
+- Il proxy LiteLLM (`127.0.0.1:4000`, servizio utente `litellm`) serve ai subagenti `gpt-bridge:*`.
+  La unit è `disabled`: dopo un riavvio della VPS resta spenta (riavvio del 2026-10-21 alle 19:47
+  UTC, riaccesa dall'utente il 2026-10-22). Si riaccende con `systemctl --user start litellm`;
+  `systemctl --user enable --now litellm` la fa ripartire anche al boot (linger attivo). Lo script
+  `~/.local/bin/litellm-start-proxy.sh` avvia anche il suo PostgreSQL sulla porta 5433; l'avviso
+  «Prisma Client Exception connect()» compare a ogni avvio ed è innocuo. Controllo:
+  `curl -s http://127.0.0.1:4000/health/liveliness` (HTTP 200).
 - La home sta sulla partizione di sistema (20 GB, circa 9 liberi): dati e log vanno in `/Dati`,
   collegamento a `/mnt/data` (246 GB).
 - `commands/workflow/1_create-worktree.md` di Trinity chiede il «percorso assoluto Windows»: sulla
