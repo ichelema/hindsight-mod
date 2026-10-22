@@ -8,10 +8,21 @@ headless e nella REPL con l'utente (fullscreen, sessioni da `a70fe31b` a `e5445b
 La mod di prova sta in `spike/ich-191/`, fuori da `~/.claude/mods`. Le prove headless sono sessioni
 `claude -p --plugin-dir spike/ich-191 --model haiku` avviate in `~/.claude/tmp/ich191-run`; quelle
 nella REPL usano `claude --plugin-dir spike/ich-191` nella stessa cartella. La mod scrive solo nel
-proprio `$.store`; verso Hindsight fa solo recall (lettura) sul bank `trinity-project` (§4). Nei 90
-transcript delle sessioni dello spike non c'è nessuna chiamata di scrittura agli strumenti
-`mcp__hindsight__*`, solo una `recall`. Il file dello store è
-`~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json` (permessi `0600`, §7).
+proprio `$.store`. Verso Hindsight il codice fa solo recall (lettura) sul bank `trinity-project`
+(§4). Il file dello store è `~/.claude/plugins/store/ich191-spike_inline-661f397b99e8.json`
+(permessi `0600`, §7).
+
+Le sessioni dello spike non hanno scritto nei bank di Hindsight:
+
+- nei 90 transcript delle sessioni dello spike il modello ha chiamato una sola volta uno strumento
+  `mcp__hindsight__*`, una `recall`;
+- il log del servizio `hindsight` non ha nessun retain durante le sessioni dello spike: il
+  2026-10-17 dalle 08:05 alle 08:19 UTC, il 2026-10-21 dalle 13:54 alle 14:20 (i due retain del
+  giorno sono delle 13:53:59 e delle 13:54:17) e il 2026-10-22 dalle 18:21 alle 20:46 (il primo
+  retain dopo le 18:11 è delle 21:07:56).
+
+Per le sessioni passate vale il log del server e non il codice di oggi, che è cambiato durante le
+prove.
 
 Il codice è cambiato durante le prove: il campo `at` di `turn-<sid>` e `end-<sid>` esiste solo
 nelle sessioni da `537ca819` in poi (`537ca819`, `e4a22098` e quella che ha spento il gate). Le
@@ -240,8 +251,9 @@ alterna l'ordine.
   risultati in 56 query su 57.
 - Il budget dopo il recall vale p50 9997 ms (minimo 9993): il recall non consuma il budget
   dell'hook.
-- La seconda richiesta con la stessa query è più veloce: lo spike per primo ha p50 788 ms e p95
-  1522 ms, per secondo 758 ms e 1285 ms. Il server ha una cache, per questo l'ordine si alterna.
+- Con la stessa query la seconda richiesta è stata più veloce della prima in 34 coppie su 57 e più
+  lenta in 22, una uguale; la mediana della differenza è −34 ms. L'effetto dell'ordine è compatibile
+  con una cache del server, ma la cache non è provata. Per questo l'ordine si alterna.
 - Confronto con il legacy: l'hook Python del recall sulla VPS dura p50 2820 ms, p95 4218 ms
   (`doc/baseline-legacy.md` §3). Nella mod il recall aggiunge al prompt circa il tempo della
   richiesta HTTP.
@@ -269,9 +281,11 @@ Prova: in `session.end` la mod salva una coda finta di 60 KB (`tail-<sid>`) e po
 - `e.reason` vale `other` in `-p`.
 - Nella REPL, con `/exit` (sessione `d955c3d9`): `e.reason` vale `prompt_input_exit`; `tail-` e
   `end-` sono salvati, 60 KB in 6 ms, `budgetMs` 1499.
-- Nella sessione `debba5f9` mancano `tail-` e `end-`: la chiusura non è registrata e `session.end`
-  non ha salvato niente. Il tipo `SessionEndReason` dice che `/exit`, ctrl+c e ctrl+d danno
-  `prompt_input_exit`, e che SIGINT, SIGTERM e SIGHUP danno `other`.
+- Anche la sessione `debba5f9` è finita con `/exit` alle 14:09:36 UTC (`prompt_input_exit`): coda
+  e marcatore salvati in 6 ms. Una versione precedente di questo documento la dava senza `tail-` ed
+  `end-`, ma la copia dello store del 2026-10-21 alle 14:19 UTC contiene tutti e due.
+- Il tipo `SessionEndReason` dice che `/exit`, ctrl+c e ctrl+d danno `prompt_input_exit`, e che
+  SIGINT, SIGTERM e SIGHUP danno `other`.
 
 **Altri modi di chiusura nella REPL** (2026-10-22, 2.1.308). Coda e marcatore sono salvati in tutti
 i casi, con `budgetMs` 1498–1500:
@@ -288,7 +302,6 @@ i casi, con `budgetMs` 1498–1500:
   `session.start`: nello store c'è `end-a9efa39f` ma non `start-a9efa39f`.
 
 Limiti: non provati la chiusura della finestra del terminale (SIGHUP) e uno store vicino a 4 MiB.
-La causa dell'assenza di `end-debba5f9` non è nota.
 
 ## 6. `claude -p` e subagenti
 
@@ -337,8 +350,9 @@ ha aggiunto a ICH-191 il 2026-10-22. Prove del 2026-10-22 con Claude Code 2.1.30
   (`$.http.fetch` non ha `signal`).
 - `turn.complete` scatta anche per un turno interrotto (`isAborted`): la mod decide se valutarlo
   (nel legacy c'è la logica `turn_incomplete`).
-- In una sessione REPL chiusa in un modo non registrato `session.end` non ha salvato niente (causa
-  non nota): la coda di fine sessione non deve essere l'unica copia di ciò che va salvato.
+- `session.end` ha salvato la coda in tutti i modi di chiusura provati. Non sono provati la
+  finestra chiusa (SIGHUP) e un crash, e con un crash nessun hook gira: la coda di fine sessione non
+  dovrebbe essere l'unica copia di ciò che va salvato.
 - `/clear` chiude la sessione con `reason: clear` e apre un id nuovo senza `session.start`: lo
   stato di una sessione deve nascere anche al primo evento con un id sconosciuto.
 - Fascia: la mod chiama sempre `next(e)` e aggiunge la domanda al disegno che riceve. Senza `next`
