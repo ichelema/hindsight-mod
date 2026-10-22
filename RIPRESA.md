@@ -4,12 +4,12 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-baseline · Milestone corrente: **M0 — Evidence** (ICH-186 in PR #8: al merge M0 è chiusa); M1 avviata (ICH-190 Done, ICH-191 In Progress)
+Ultimo aggiornamento: 2026-10-22 · Sessione: vps-interattiva-20261021-baseline · Milestone corrente: **M0 — Evidence** (ICH-186 in PR #8: al merge M0 è chiusa); M1 avviata (ICH-190 Done, ICH-191 In Progress)
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-186 fatta, PR #8 aperta** (https://github.com/ichelema/hindsight-mod/pull/8): report `doc/baseline-legacy.md`, script in `doc/baseline-legacy/`, 36 registrazioni gold redatte in `fixtures/hs-golden/`, tutte le 96 in `~/.cache/trinity/hs-golden/`. Gate luna + Jev su `jev2`: precisione 76,7%, copertura 49,3%; hook del recall sulla VPS p50 2820 ms, p95 4218 ms. Numeri e insidie: `memory/reference_baseline-legacy.md`.
+- **ICH-186 fatta, PR #8 aperta** (https://github.com/ichelema/hindsight-mod/pull/8): report `doc/baseline-legacy.md`, script in `doc/baseline-legacy/`, tutte le 96 registrazioni redatte in `fixtures/hs-golden/` (le 60 dei prompt reali per scelta dell'utente del 2026-10-22), gli originali in `~/.cache/trinity/hs-golden/`. Gate luna + Jev su `jev2`: precisione 76,7%, copertura 49,3%; hook del recall sulla VPS p50 2820 ms, p95 4218 ms. Numeri e insidie: `memory/reference_baseline-legacy.md`.
 - **Decisioni del 2026-10-21** (`PLAYBOOK.md` §1, us-01 D4): consenso sempre con i bottoni Sì / No nel pannello laterale (fascia sotto le 144 colonne) e casi in un config; domanda aperta senza TTL, scartata a fine sessione (INTENTIONAL CHANGE per l'ADR); la mod non legge il `hindsight.config.json` di Trinity (`/config` più un override per progetto, niente `HS_CFG_*`); strumenti e shim MCP nella mod dopo il retain, fuori solo server, backup, restore e tunnel.
 - **Solo VPS** (2026-10-21): l'utente lavora solo sulla VPS e usa il PC solo in emergenza. Spike e misure si fanno qui, con il server locale (`PLAYBOOK.md` §1).
 - **Git:** `master` più il branch `miboscol/ich-186-registra-la-baseline-del-legacy-dai-dati-esistenti-sulla-vps` con il worktree `.claude/worktrees/miboscol+ich-186-registra-la-baseline-del-legacy-dai-dati-esistenti-sulla-vps`. Dopo il merge GitHub cancella da solo il branch remoto; branch locale e worktree vanno tolti a mano.
@@ -19,7 +19,7 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-baseline 
 ## Prossimo passo: sessione interattiva con l'utente
 
 1. **Avvio:** `git pull`. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Non toglierlo finché l'utente lavora.
-2. **PR #8 (ICH-186):** l'utente non ha ancora risposto su un punto. Le 60 registrazioni dei prompt reali restano fuori da git, come dice la issue, oppure vanno in git redatte? Se le vuole in git: `python -I fixtures/redact.py "$TRINITY_PLUGIN_DIR/hooks/hindsight" . <cartella>` con solo quei record, `in_fixtures` aggiornato in `fixtures/hs-golden/esiti.jsonl`, report e README. Il merge lo fa l'utente; dopo: `git pull`, `git worktree remove` del worktree di ICH-186, `git branch -d` del branch.
+2. **PR #8 (ICH-186):** pronta per il merge, che fa l'utente; `master` ha in più solo `RIPRESA.md`, senza conflitti (`git merge-tree`, 2026-10-22). Dopo: `git pull`, `git worktree remove` del worktree di ICH-186, `git branch -d` del branch.
 3. **ICH-191 (resta aperta):** domanda 3 (fascia `AbovePrompt` con blast-radius e replay: serve codice che la disegni nello spike, poi la prova in un terminale vero) e domanda 4 (recall in `prompt.submit` sulla VPS, con il server locale): il riferimento del legacy sta in `doc/baseline-legacy.md` §3. Proponi all'utente le prove nate dal Gate A («Incertezze rimaste» nell'inventario): fermare `/exit`, attesa del clic in `prompt.submit`, pannello su richiesta sotto le 144 colonne, prefisso dei comandi della mod, `cwd` di `session.start`, permessi del file di `$.store`.
 4. **Poi ICH-192 (ADR), dopo ICH-191:** consenso (domanda aperta, niente TTL, config dei casi), modello del gate e di Jev (input: luna da solo circa 44%, Jev toglie 23–24 finestre da salvare, controprova di Haiku su `jev2`), outbox, lock e stato in `$.store`, redazione dei segreti, precedenza tra `/config` e il file di progetto. Dopo le ADR, ICH-193 (spec per area).
 5. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma; riferisci i suoi avvisi e scrivi qui che il loop è attivo.
@@ -47,10 +47,11 @@ Ultimo aggiornamento: 2026-10-21 · Sessione: vps-interattiva-20261021-baseline 
 - **Dal PC alla VPS:** `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`; se l'agente non risponde va riavviato (procedura in Hindsight).
 - **Lingue:** commit, documenti, issue e spec Linear in italiano (la lingua la decide il progetto Linear: senza `lang:en` vale l'italiano); prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-21, vps-interattiva-20261021-baseline)
+## Ultima sessione (2026-10-21 e 22, vps-interattiva-20261021-baseline)
 
 - ICH-186 sulla VPS: log di debug (righe del PC fino al 2026-09-28, 813 eventi di test e sonde esclusi), gate su `jev2` in tre giri da una copia del tag, rilancio dell'hook del recall con `HINDSIGHT_RECORD=1` (114 esecuzioni, nessuna scrittura sui bank). Commit `6a9ee0e`, PR #8.
 - Review avversaria con `trinity:reviewer` perché LiteLLM era spento: 7 rilievi minori corretti in `d22c213`. Il principale: i record gold con due bank contenevano i pending dei prompt reali e sono stati rilanciati in una cache propria.
+- 2026-10-22: l'utente ha voluto in git anche le 60 registrazioni dei prompt reali, redatte (`e0a0b48`, body della PR #8 rifatto con il template di `trinity:pr`, commento su ICH-186). La decisione sta in `PLAYBOOK.md` §1, riga «Baseline».
 - Hindsight: retain delle insidie del legacy (log della VPS, test nel log vero, `--evaluate` che ignora `--artifacts`, recorder).
 
 ---
