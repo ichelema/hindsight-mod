@@ -30,7 +30,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Clean room | Chi scrive il TypeScript non legge il Python (regola `deny` di lettura nel repo della mod); prompt, soglie e formati esatti stanno nelle specifiche | 2026-10-16 |
 | G1 | «Il Python sparisce» vale per il percorso degli hook e, dopo il retain, per gli strumenti manuali (`/promote`, `/reflect`, `/dream`, mission, mental model e knowledge pages, export/import, `hindsight-check.sh`, benchmark) e per lo shim MCP. Fino al loro passaggio restano in Trinity come sono. Dal 2026-10-16 al 2026-10-21 valeva solo per il percorso degli hook («G1 ridotto») | 2026-10-16; cambiata il 2026-10-21, ICH-190 |
 | Infrastruttura fuori | Restano fuori dalla mod il server Hindsight (con `mise.toml`), il backup notturno (`hs-db-dump.sh` e il timer), il restore (`hs-db-restore.sh`) e il tunnel SSH (`hindsight-ensure-up.sh`). Lo shim MCP entra nella mod: tool `mcp__hindsight-mod__*` | 2026-10-16; cambiata il 2026-10-21, ICH-190 |
-| Baseline | Dai dati che esistono già, in una sessione sulla VPS: log di debug dell'uso reale, benchmark del gate del legacy sulle 200 finestre di `jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1` su domande gold e prompt reali. Nessuna config cambia e nessun bank riceve scritture. Dal 2026-10-16 al 2026-10-21 valeva «1–2 progetti pilota, con recall e retain accesi solo lì» | 2026-10-16; cambiata il 2026-10-21, ICH-186 |
+| Baseline | Dai dati che esistono già, in una sessione sulla VPS: log di debug dell'uso reale, benchmark del gate del legacy sulle 200 finestre di `jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1` su domande gold e prompt reali. Nessuna config cambia e nessun bank riceve scritture. Tutte le registrazioni del rilancio vanno in git redatte, anche quelle dei prompt reali, che la issue teneva fuori. Dal 2026-10-16 al 2026-10-21 valeva «1–2 progetti pilota, con recall e retain accesi solo lì» | 2026-10-16; cambiata il 2026-10-21 e il 2026-10-22, ICH-186 |
 | Macchina di lavoro | L'utente lavora solo sulla VPS; il PC serve solo in emergenza. Baseline, spike e misure si fanno sulla VPS, dove il server è locale; via tunnel dal PC solo se il PC torna in uso | 2026-10-21 |
 | Legacy congelato | Il percorso hook non si semplifica: resta com'è come riferimento fino al passaggio, poi si toglie. Solo correzioni di bug che bloccano la baseline | 2026-10-16 |
 | Linear | Milestone M0–M6, label `adr`, `spike`, `evolve`, `ready-for-agent`, nessuno stato custom | 2026-10-16 |
@@ -43,7 +43,7 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Debug | Stessi dati di oggi, nel pannello di debug e mai nel contesto del modello | 2026-10-21, ICH-190 |
 | Matrice (Gate A) | Approvata: `doc/inventario-legacy.md`, sezione «Matrice approvata» | 2026-10-21, ICH-190 |
 
-Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`.
+Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`. Il legacy su `jev2` (ICH-186): `gpt-5.6-luna` + Jev ha precisione 76,7% e copertura 49,3%, mediana di 3 giri (`doc/baseline-legacy.md`).
 
 ## 2. Dove vive cosa
 
@@ -144,7 +144,7 @@ Issue: ICH-184 inventario, ICH-185 dataset, ICH-186 baseline, ICH-187 tipi API 1
 - Si parte dall'allegato A, già verificato, e lo si completa.
 - Non si deduce niente che non sia nel codice o in una traccia.
 
-**Baseline (ICH-186).** Si fa in una sessione sulla VPS, con i dati che esistono già: niente progetti pilota e niente giorni di raccolta. Il log di debug di Trinity (dal 2026-08-10 al 2026-10-15) dà i numeri dell'uso reale: recall, verdetti del gate, consensi, errori. Il benchmark del gate del legacy sulle 200 finestre etichettate di `fixtures/jev2` dà le decisioni con la risposta giusta. L'hook del recall, rilanciato con `HINDSIGHT_RECORD=1` sulle domande gold e su prompt reali del log, dà i casi e il p50/p95 della durata sulla VPS. Nessuna config cambia e nessun bank di produzione riceve scritture. Le conversazioni a più turni non hanno un dataset: consenso in chat e outbox cambiano con il Gate A. Vincoli e criteri di accettazione stanno nella issue.
+**Baseline (ICH-186).** Si fa in una sessione sulla VPS, con i dati che esistono già: niente progetti pilota e niente giorni di raccolta. Il log di debug di Trinity (dal 2026-08-10 al 2026-10-15) dà i numeri dell'uso reale: recall, verdetti del gate, consensi, errori. Il benchmark del gate del legacy sulle 200 finestre etichettate di `fixtures/jev2` dà le decisioni con la risposta giusta. L'hook del recall, rilanciato con `HINDSIGHT_RECORD=1` sulle domande gold e su prompt reali del log, dà i casi e il p50/p95 della durata sulla VPS. Nessuna config cambia e nessun bank di produzione riceve scritture. Le conversazioni a più turni non hanno un dataset: consenso in chat e outbox cambiano con il Gate A. Vincoli e criteri di accettazione stanno nella issue. Risultati del 2026-10-21: `doc/baseline-legacy.md`.
 
 **Gate di uscita.**
 - Inventario completo con le prove.
@@ -552,7 +552,7 @@ Nota: il commit `a0ed3ce` (16 ottobre) ha tolto lo Stop hook `hindsight-retain.s
 
 - Comando (`skills/hindsight/README.md`:174-177): `cd /e/AI/Claude/Trinity/hooks/hindsight && PYTHONUTF8=1 python -m unittest discover -s . -p 'test_*.py'`. Nessun task mise di test; Python 3.13 (MISE:19). Servono `bash` nel PATH; nessun server né chiave (mock HTTP, `HS_OPENAI_URL`, `ask_jev` patchato).
 - 252 metodi di test (contati, non eseguiti): `test_hindsight_retain_gate.py` 153, `test_hindsight_check_migrated.py` 34, `test_hindsight_recall_hook.py` 20, `test_hindsight_retain_gate_bench.py` 20, `test_hindsight_recall_filter.py` 16, `test_hindsight_recorder.py` 9; più 33 `subTest`, uno solo su Windows.
-- Registrazioni golden: nessuna. `~/.cache/trinity/hs-golden/` non esiste; nel repo non ce ne sono.
+- Registrazioni golden: nessuna al tag. `~/.cache/trinity/hs-golden/` non esisteva e nel repo non ce n'erano. Le prime sono della baseline (ICH-186, 2026-10-21), in `fixtures/hs-golden/` di questo repo.
 - Dataset: versionati `benchmark/gold_questions.json`, `benchmark/bench_corpus_*.json`; gitignorati (`.gitignore:10`) `benchmark/artifacts/jev2/` (`dataset.jsonl` e `retain_labels.jsonl`, 200 finestre; più `batch01..06.jsonl`), `artifacts/jev/retain_labels.jsonl` (120), `ich84/`, `ich89/`, `ich149/`.
 - Incongruenze: il README dice `rerank-2.5` anche per il server, che usa `voyage/rerank-3` (MISE:166-168); un commento in `mise.toml` dà `recall_min_reranker` 0.40, la config 0.45.
 

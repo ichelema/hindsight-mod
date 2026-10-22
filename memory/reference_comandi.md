@@ -57,7 +57,7 @@ conservare sono in ICH-185.
 |---|---|
 | `retain_gate_jev_bench.py --run`, poi `--report` | ricalibrare la soglia Jev 0.47 se cambia il modello del gate (ADR di ICH-192); chiavi `OPENAI_API_KEY`, `TYPESAFE_API_KEY` |
 | `hindsight_recall_result_filter_bench.py` | scelta del modello del filtro del recall (ADR di ICH-192) |
-| `hindsight_retain_gate_bench.py --build-corpus`, poi `--evaluate` | gate su finestre reali etichettate |
+| `hindsight_retain_gate_bench.py --build-corpus`, poi `--evaluate` | gate su finestre reali etichettate; `--evaluate` ignora `--artifacts` e legge e scrive in `benchmark/artifacts/` (come lanciarlo fuori da Trinity: `doc/baseline-legacy.md`) |
 | `hindsight_recall_quality_bench.py --banks <bank>` | qualità del recall (MRR, R@1, R@3) su bank reali |
 
 Strumenti temporanei di ICH-170: vedi `reference_benchmark-ich170`.

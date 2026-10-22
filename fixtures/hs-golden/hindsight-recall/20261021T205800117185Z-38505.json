@@ -1,0 +1,758 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 38505,
+ "ppid": 38487,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:58:00.117185+00:00",
+ "session_id": "bccd1cb3-f581-4132-a8ed-99729780cc03",
+ "stdin": {
+  "session_id": "bccd1cb3-f581-4132-a8ed-99729780cc03",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Dovendo riordinare i candidati del retrieval, quale modello ha surclassato quello locale per qualita' e velocita'?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {},
+ "exit_code": 0,
+ "duration_ms": 4184,
+ "http": [
+  {
+   "t_ms": 25,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Dovendo riordinare i candidati del retrieval, quale modello ha surclassato quello locale per qualita' e velocita'?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:00.141116+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1517,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 25,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Dovendo riordinare i candidati del retrieval, quale modello ha surclassato quello locale per qualita' e velocita'?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:00.141116+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 954,
+   "response_body": {
+    "results": [
+     {
+      "id": "55f506d1-6d43-47e2-a893-3dcba5623947",
+      "text": "Il 16 ottobre 2026 il benchmark del recall Hindsight dopo la migrazione sulla VPS Infomaniak ha mostrato prestazioni migliori rispetto al server locale, nonostante circa 60 ms di RTT del tunnel SSH `hindsight-vps`: la VPS ha registrato mediana di 857 ms, p90 di 1358 ms e massimo di 1464 ms, contro 1152 ms, 1443 ms e 1914 ms del server locale. Il numero medio di risultati è rimasto sostanzialmente invariato: 20.3 sulla VPS contro 20.2 in locale.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-16T00:00:00+00:00",
+      "occurred_end": "2026-10-16T23:59:59+00:00",
+      "mentioned_at": "2026-10-16T05:39:39.779915+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7366550821217627,
+       "reranker": 0.6777708530426025,
+       "semantic": 0.6295619794595835,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "9fe67d41-24d7-446f-aad5-9d283cfc7cb1",
+      "text": "Il reranker migliore è 'zerank-2' che supera 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore. | When: 2026-05-31 | Decisione tecnica per migliorare ranking semantico nel progetto",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/database/ml-models/vector-search",
+      "occurred_start": "2026-05-31T06:18:11.134439+00:00",
+      "occurred_end": "2026-05-31T06:18:11.134439+00:00",
+      "mentioned_at": "2026-05-31T06:18:14.002829+00:00",
+      "document_id": "cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780208293962",
+      "metadata": {},
+      "chunk_id": "trinity-project_cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780208293962_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7000204254151395,
+       "reranker": 0.7462398409843445,
+       "semantic": 0.6618598699569702,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "7478f073-a603-491f-8202-9692695ed229",
+      "text": "Il reranker migliore individuato è 'zerank-2', superiore a 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore nel progetto Trinity.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-31T06:18:11.134439+00:00",
+      "occurred_end": "2026-05-31T06:18:11.134439+00:00",
+      "mentioned_at": "2026-05-31T06:18:14.002829+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6603052354006069,
+       "reranker": 0.7039024233818054,
+       "semantic": 0.6998389184378946,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "a9916680-6b24-4eee-baaa-c783c1a92ddd",
+      "text": "La latenza mediana su singola query di gemini-embedding-001 è 238ms (281ms nel caso peggiore), più stabile e più veloce di zembed-1 (362ms mediana, 546ms peggiore), con un guadagno di 124ms sulla mediana. | When: 2026-07-27 | Involving: user | La stabilità e la bassa latenza sono cruciali perché l'embedding è nel percorso critico del recall a ogni prompt",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello di embedding per Hindsight nel plugin Trinity: benchmark vettoriale dei candidati al posto di zembed-1",
+      "occurred_start": "2026-07-27T00:31:33.795612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.795612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.795612+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5927319500106416,
+       "reranker": 0.6089733839035034,
+       "semantic": 0.6052955624285016,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "96e15b2b-9ce3-4b10-b257-840697bd6a70",
+      "text": "Durante il benchmark del 25 maggio 2026 nel progetto Trinity, Groq con il modello openai/gpt-oss-20b ha inferenza più veloce di gpt-4.1-nano (~2,8 secondi vs 4,5 secondi per retain).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-05-25T00:00:00+00:00",
+      "occurred_end": "2026-05-25T23:59:59+00:00",
+      "mentioned_at": "2026-05-30T04:30:19.181843+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "rate-limit",
+       "learning",
+       "project",
+       "benchmark",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "groq"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5812596774269856,
+       "reranker": 0.6213976144790649,
+       "semantic": 0.6214352475741369,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "0af75691-17f6-4c91-91cd-dce4ace950f9",
+      "text": "Risultati benchmark reranker (2026-07-27): voyage/rerank-2.5 MRR 0.867 R@1 0.733; cohere/rerank-v3.5 0.856/0.733; jina-reranker-v3 0.833/0.667; zerank-2 0.767/0.533; cohere/rerank-4-fast 0.633/0.267; cohere/rerank-4-pro 0.600/0.200; modello più costoso (cohere/rerank-4-pro) è risultato il peggiore probabilmente per taratura su documenti lunghi e non frammenti brevi. DECISIONE APPLICATA: voyage/rerank-2.5 è stato il reranker di produzione dal 2026-07-27 al 2026-10-04, quando è stato sostituito da voyage/rerank-3 (commit e73ce20; sempre provider litellm-sdk, HINDSIGHT_API_RERANKER_LITELLM_SDK_MODEL in mise.toml).",
+      "type": "world",
+      "entities": null,
+      "context": "migrazione dell'infrastruttura di retrieval di Hindsight nel plugin Trinity per il sunset di ZeroEntropy: scelta e taratura del reranker remoto",
+      "occurred_start": "2026-07-27T00:00:00.030000+00:00",
+      "occurred_end": "2026-07-27T00:00:00.030000+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.805556+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5648647616052564,
+       "reranker": 0.5803536772727966,
+       "semantic": 0.6603431701660156,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "e5c1f9be-668b-437e-8956-52b8cd5cca6a",
+      "text": "Il benchmark del reranker eseguito con `mise run rerank-bench` il 27 luglio 2026 ha confrontato vari modelli sullo stesso bank effimero usando 15 query del corpus rank-aware italiano. I risultati sono stati: `voyage/rerank-2.5` MRR 0.867 e R@1 0.733; `cohere/rerank-v3.5` 0.856 e 0.733; `jina-reranker-v3` 0.833 e 0.667; `zerank-2` 0.767 e 0.533; `cohere/rerank-4-fast` 0.633 e 0.267; `cohere/rerank-4-pro` 0.600 e 0.200. Il modello più costoso, `cohere/rerank-4-pro`, è risultato il peggiore, probabilmente perché tarato su documenti lunghi invece che su frammenti brevi. La selezione finale di Voyage è stata inoltre verificata tramite calibrazione degli score su 13 query reali, non solo tramite MRR.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-27T00:00:00.020000+00:00",
+      "occurred_end": "2026-07-27T00:00:00.030000+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.805556+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5470786228567472,
+       "reranker": 0.5582106113433838,
+       "semantic": 0.6383175469447656,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "a4042043-3b03-4f82-86c0-71aa9c2f396d",
+      "text": "Per il plugin Trinity di Hindsight è stato scelto il modello di embedding gemini-embedding-001 a 1536 dimensioni del provider Google, sostituendo zembed-1 di ZeroEntropy. | When: 2026-07-27 | Involving: user | gemini-embedding-001 pareggia le prestazioni di zembed-1 al massimo con meno dimensioni",
+      "type": "world",
+      "entities": null,
+      "context": "scelta del modello di embedding per Hindsight nel plugin Trinity: benchmark vettoriale dei candidati al posto di zembed-1",
+      "occurred_start": "2026-07-27T00:31:33.775612+00:00",
+      "occurred_end": "2026-07-27T00:31:33.775612+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.775612+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4505047510272138,
+       "reranker": 0.4628490209579468,
+       "semantic": 0.6059206308698845,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "c46cbfa9-b168-45b1-89e2-5f3455a688a0",
+      "text": "La qualità MRR/found@5 del recall single-bank al 20 giugno 2026 è stata: cross-encoder 0.630 (15/18); RRF più rerank client con cap=15, 0.333 (8/18, -47%); cap=50, 0.565 (13/18) con latenza simile al cross-encoder; cap=100, 0.593 (14/18) con latenza del rerank client di circa 1183 ms, pari o superiore all'attuale.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-20T00:00:00.020000+00:00",
+      "occurred_end": "2026-06-20T00:00:00.020000+00:00",
+      "mentioned_at": "2026-06-25T00:37:34.371481+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.44469824507165223,
+       "reranker": 0.46918410062789917,
+       "semantic": 0.6629805564880371,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "14f3de3c-0424-40f1-8505-a1808530e669",
+      "text": "Groq conviene usarlo solo con Dev Tier; per fact-extraction strutturata, un modello non reasoning veloce (nano) supera un modello reasoning veloce, perché produce risultati più efficaci e meno token inutili (dato del 25 maggio 2026).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-05-25T00:00:00.050000+00:00",
+      "occurred_end": "2026-05-25T23:59:59.050000+00:00",
+      "mentioned_at": "2026-05-30T04:30:19.231843+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "rate-limit",
+       "learning",
+       "project",
+       "benchmark",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "groq"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4382573196800092,
+       "reranker": 0.46852046251296997,
+       "semantic": 0.6158520441231718,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 1542,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Dovendo riordinare i candidati del retrieval, quale modello ha surclassato quello locale per qualita' e velocita'?",
+    "documents": [
+     "Il 16 ottobre 2026 il benchmark del recall Hindsight dopo la migrazione sulla VPS Infomaniak ha mostrato prestazioni migliori rispetto al server locale, nonostante circa 60 ms di RTT del tunnel SSH `hindsight-vps`: la VPS ha registrato mediana di 857 ms, p90 di 1358 ms e massimo di 1464 ms, contro 1152 ms, 1443 ms e 1914 ms del server locale. Il numero medio di risultati è rimasto sostanzialmente invariato: 20.3 sulla VPS contro 20.2 in locale.",
+     "Il reranker migliore è 'zerank-2' che supera 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore. | When: 2026-05-31 | Decisione tecnica per migliorare ranking semantico nel progetto",
+     "Il reranker migliore individuato è 'zerank-2', superiore a 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore nel progetto Trinity.",
+     "La latenza mediana su singola query di gemini-embedding-001 è 238ms (281ms nel caso peggiore), più stabile e più veloce di zembed-1 (362ms mediana, 546ms peggiore), con un guadagno di 124ms sulla mediana. | When: 2026-07-27 | Involving: user | La stabilità e la bassa latenza sono cruciali perché l'embedding è nel percorso critico del recall a ogni prompt",
+     "Durante il benchmark del 25 maggio 2026 nel progetto Trinity, Groq con il modello openai/gpt-oss-20b ha inferenza più veloce di gpt-4.1-nano (~2,8 secondi vs 4,5 secondi per retain).",
+     "Risultati benchmark reranker (2026-07-27): voyage/rerank-2.5 MRR 0.867 R@1 0.733; cohere/rerank-v3.5 0.856/0.733; jina-reranker-v3 0.833/0.667; zerank-2 0.767/0.533; cohere/rerank-4-fast 0.633/0.267; cohere/rerank-4-pro 0.600/0.200; modello più costoso (cohere/rerank-4-pro) è risultato il peggiore probabilmente per taratura su documenti lunghi e non frammenti brevi. DECISIONE APPLICATA: voyage/rerank-2.5 è stato il reranker di produzione dal 2026-07-27 al 2026-10-04, quando è stato sostituito da voyage/rerank-3 (commit e73ce20; sempre provider litellm-sdk, HINDSIGHT_API_RERANKER_LITELLM_SDK_MODEL in mise.toml)."
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 260,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.734375,
+      "index": 1
+     },
+     {
+      "relevance_score": 0.68359375,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.625,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.5390625,
+      "index": 4
+     },
+     {
+      "relevance_score": 0.515625,
+      "index": 5
+     },
+     {
+      "relevance_score": 0.482421875,
+      "index": 3
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 928
+    }
+   }
+  },
+  {
+   "t_ms": 1803,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nDovendo riordinare i candidati del retrieval, quale modello ha surclassato quello locale per qualita' e velocita'?\n\n## Memorie da classificare\n[0] (experience) Il reranker migliore è 'zerank-2' che supera 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore. | When: 2026-05-31 | Decisione tecnica per migliorare ranking semantico nel progetto\n[1] (observation) Il reranker migliore individuato è 'zerank-2', superiore a 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore nel progetto Trinity.\n[2] (observation) Il 16 ottobre 2026 il benchmark del recall Hindsight dopo la migrazione sulla VPS Infomaniak ha mostrato prestazioni migliori rispetto al server locale, nonostante circa 60 ms di RTT del tunnel SSH `hindsight-vps`: la VPS ha registrato mediana di 857 ms, p90 di 1358 ms e massimo di 1464 ms, contro 1152 ms, 1443 ms e 1914 ms del server locale. Il numero medio di risultati è rimasto sostanzialmente invariato: 20.3 sulla VPS contro 20.2 in locale."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 2380,
+   "response_body": {
+    "id": "chatcmpl-EbXfn7FVidDinc1HwLTkmzVLLprx0",
+    "object": "chat.completion",
+    "created": 1792616283,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"low\",\"reason\":\"irrelevant\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 662,
+     "completion_tokens": 122,
+     "total_tokens": 784,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 57,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [
+  {
+   "t_ms": 16,
+   "args": [
+    "git",
+    "rev-parse",
+    "--show-toplevel"
+   ],
+   "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+   "timeout": 3,
+   "output": "/mnt/data/AI/Claude/hindsight-mod\n",
+   "error": null
+  },
+  {
+   "t_ms": 18,
+   "args": [
+    "git",
+    "config",
+    "--get",
+    "remote.origin.url"
+   ],
+   "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+   "timeout": 3,
+   "output": "git@github.com:ichelema/hindsight-mod.git\n",
+   "error": null
+  },
+  {
+   "t_ms": 21,
+   "args": [
+    "git",
+    "rev-parse",
+    "--show-toplevel"
+   ],
+   "cwd": "/mnt/data/AI/Claude/Trinity",
+   "timeout": 3,
+   "output": "/mnt/data/AI/Claude/Trinity\n",
+   "error": null
+  },
+  {
+   "t_ms": 22,
+   "args": [
+    "git",
+    "config",
+    "--get",
+    "remote.origin.url"
+   ],
+   "cwd": "/mnt/data/AI/Claude/Trinity",
+   "timeout": 3,
+   "output": "git@github.com:ichelema/Trinity.git\n",
+   "error": null
+  }
+ ],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (experience) Il reranker migliore è 'zerank-2' che supera 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore. | When: 2026-05-31 | Decisione tecnica per migliorare ranking semantico nel progetto\\n- (observation) Il reranker migliore individuato è 'zerank-2', superiore a 'bge' con MRR 0.867 e R@1 0.733, risultando più veloce e di qualità superiore nel progetto Trinity.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

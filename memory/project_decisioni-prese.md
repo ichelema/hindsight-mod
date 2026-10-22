@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti), del 2026-10-22 (registrazioni dei prompt reali in git, redatte) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -56,6 +56,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   debug dell'uso reale (dal 2026-08-10 al 2026-10-15), benchmark del gate del legacy sulle 200
   finestre di `jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1` su domande gold e prompt
   reali. Nessuna config cambia e nessun bank riceve scritture. Metodo e vincoli nella issue.
+
+## 2026-10-22 (con l'utente: ICH-186)
+
+- **Registrazioni della baseline in git:** anche le 60 registrazioni dei prompt reali vanno in
+  `fixtures/hs-golden/`, redatte con `fixtures/redact.py`, mentre la issue le teneva fuori da git.
+  Così il confronto di M5 usa i casi reali dal repo e non dalla cache della VPS.
 
 ## Precedenti
 

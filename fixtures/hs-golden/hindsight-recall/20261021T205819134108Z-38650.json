@@ -1,0 +1,598 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 38650,
+ "ppid": 38649,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:58:19.134108+00:00",
+ "session_id": "5bf24e46-4eaf-43b6-a630-2407b3836678",
+ "stdin": {
+  "session_id": "5bf24e46-4eaf-43b6-a630-2407b3836678",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Dove risiede l'archivio dati incorporato e come se ne preleva una copia che resta valida anche se il servizio va in crash?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 1294,
+ "http": [
+  {
+   "t_ms": 18,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Dove risiede l'archivio dati incorporato e come se ne preleva una copia che resta valida anche se il servizio va in crash?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:19.150844+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1002,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 18,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Dove risiede l'archivio dati incorporato e come se ne preleva una copia che resta valida anche se il servizio va in crash?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:19.150844+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 784,
+   "response_body": {
+    "results": [
+     {
+      "id": "47b651f7-e826-4921-8b71-426e9a736758",
+      "text": "Il server locale dell'utente usa Arch Linux e ZFS e contiene una copia completa dei dati Trinity presenti sulla VPS. Le prove di ripristino e le eventuali istanze Hindsight di test con dati reali devono essere eseguite esclusivamente sul server locale, ripristinando dal file `.dump` e usando snapshot/rollback ZFS tra un test e l'altro. Non bisogna copiare a caldo `~/.pg0`, perché la copia può essere incoerente con il database acceso, né eseguire questi test sulla VPS di produzione. Regola verificata il 16 ottobre 2026.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-16T07:13:41.551807+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:decision",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5819985439256014,
+       "reranker": 0.53515625,
+       "semantic": 0.6528923912974506,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "36507da7-25a5-468a-a732-bcc0fd03dcad",
+      "text": "Sulla VPS Infomaniak, `/Dati` è un symlink a `/mnt/data` sulla partizione `/dev/sdb`, che dispone di 246 GB totali e 230 GB liberi; `/` e la home risiedono su `/dev/sda3`, con 20 GB totali e 8,9 GB liberi. Log e dati del loop devono essere salvati su `/Dati` e non nella home. Vincolo rilevato il 16 ottobre 2026.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-16T00:00:00.020000+00:00",
+      "occurred_end": "2026-10-16T00:00:00.020000+00:00",
+      "mentioned_at": "2026-10-16T09:13:37.404838+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:hindsight-mod",
+       "claude-code",
+       "knowledge:decision",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5519306324485125,
+       "reranker": 0.5078125,
+       "semantic": 0.6017202856207245,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "19fc682a-93d1-4e5e-825e-b95a9aa65d20",
+      "text": "Sulla VPS `infomaniak`, Hindsight, il Control Plane e i backup sono centralizzati tramite servizi `systemd --user` con linger attivo per l'utente `ichelema`, quindi i timer funzionano anche senza login. `hindsight.service` esegue `zsh -c 'exec mise -C /Dati/AI/Claude/Trinity exec -- hindsight-local-mcp --host 127.0.0.1 --port 8888'` con `Restart=always` ed `ExecStartPre` che verifica le variabili necessarie; `hindsight-cp.service` ascolta su `[::1]:9999`. I client locali usano questi servizi tramite l'hook SessionStart `hooks/hindsight/hindsight-ensure-up.sh`, che apre un tunnel SSH verso `hindsight-vps` solo quando è impostata `HINDSIGHT_SSH_TUNNEL=hindsight-vps`, con forwarding `-L 127.0.0.1:8888:127.0.0.1:8888 -L 127.0.0.1:9999:localhost:9999`; il tunnel funziona anche dal PC aziendale DOMAIN sulla porta 22. Chez­moi imposta la variabile in `~/.claude/settings.json` tramite il template `.chezmoitemplates/claude-settings.json` e il blocco `{{ if not (index . \"vps\") }}` su tutte le macchine tranne la VPS. La VPS è identificata dal flag `vps = true` nel blocco `[data]` del proprio `~/.config/chezmoi/chezmoi.toml` non versionato, non più dall'hostname `ov-beb073` (commit chezmoi `32625cb` del 17/10/2026), evitando che una nuova VPS o un hostname cambiato ricevano erroneamente il tunnel. Il sistema è in UTC: per pianificare orari italiani occorre specificare il fuso, ad esempio `OnCalendar=*-*-* 08..22/2:00:00 Europe/Rome`, verificabile con `systemd-analyze calendar`. Le variabili `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY`, `LINEAR_API_KEY` e `LITELLM_MASTER_KEY` esistono solo nella shell di login zsh e non nei servizi `systemd`; `TYPESAFE_API_KEY` non è presente sulla VPS. La CLI Linear di Trinity legge comunque la propria chiave dal file `.env` tramite `load_dotenv`. La VPS usa btrfs, con `/dev/sda3` montato su `/`, per il database Hindsight (PostgreSQL embedded in `~/.pg0`) e per i dump; non è presente ZFS. Il backup giornaliero è eseguito da `hindsight-backup.timer` e salva in `~/backups/hindsight` i file `hindsight-<timestamp>.dump`, `LATEST` e `.meta.json`, conservando gli ultimi 5 dump.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-16T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-16T23:59:59.020000+00:00",
+      "mentioned_at": "2026-10-16T09:59:23.210201+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "knowledge:component",
+       "claude-code",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5500287359922268,
+       "reranker": 0.498046875,
+       "semantic": 0.6143621389377757,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "357a7c0f-633a-402b-a1c4-5bbf553ffd1d",
+      "text": "La VPS `infomaniak` usa btrfs, con `/dev/sda3` montato su `/`, per il database Hindsight (PostgreSQL embedded in `~/.pg0`) e per i dump; sulla VPS non è presente ZFS. Il backup giornaliero è eseguito da `hindsight-backup.timer` (systemd --user) e salva in `~/backups/hindsight` i file `hindsight-<timestamp>.dump`, `LATEST` e `.meta.json`; il ripristino avviene con `mise run db-restore`. | When: Verificato il 16 ottobre 2026 | Descrive la topologia e il meccanismo di protezione dei dati Trinity/Hindsight lato VPS.",
+      "type": "world",
+      "entities": null,
+      "context": "backup e ripristino dei dati Hindsight/Trinity tra VPS Infomaniak (btrfs, pg_dump) e server locale Arch Linux con ZFS",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-16T07:13:41.541807+00:00",
+      "document_id": "d5d51f99-1310-47d3-bea6-687fa12b8888",
+      "metadata": {},
+      "chunk_id": "trinity-project_d5d51f99-1310-47d3-bea6-687fa12b8888_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:component",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5437650628124159,
+       "reranker": 0.5,
+       "semantic": 0.6198167985623123,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "5735fda0-63d1-483a-adbe-5cbefa3bd43d",
+      "text": "Sulla VPS sono attivi servizi `systemd --user` con linger: `hindsight.service` esegue `zsh -c 'exec mise -C /Dati/AI/Claude/Trinity exec -- hindsight-local-mcp --host 127.0.0.1 --port 8888'` con `Restart=always` e `ExecStartPre` che verifica `OPENAI_API_KEY`/`GEMINI_API_KEY` lette da `~/.zshenv`; `hindsight-cp.service` ascolta su `[::1]:9999`; `hindsight-backup.timer` esegue giornalmente `mise run db-dump` e conserva gli ultimi 5 dump in `~/backups/hindsight`. | Erogare Hindsight e il Control Plane centralizzati con backup automatici.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura di deploy di Hindsight nel progetto Trinity: server centralizzato sulla VPS Infomaniak e client via tunnel SSH su Windows/MSYS2 e Linux",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-16T02:22:02.033748+00:00",
+      "document_id": "628dd7b7-e3b4-4024-8658-bfa2705c1925",
+      "metadata": {},
+      "chunk_id": "trinity-project_628dd7b7-e3b4-4024-8658-bfa2705c1925_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:component",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.520190435047928,
+       "reranker": 0.478515625,
+       "semantic": 0.6182795351230962,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "cf0d5e99-3949-4ab8-825b-69d3df69b20e",
+      "text": "Il server locale dell'utente usa Arch Linux e ZFS e contiene una copia completa dei dati Trinity presenti sulla VPS. Le prove di ripristino e un'eventuale istanza Hindsight di test con dati reali devono essere eseguite sul server locale, ripristinando dal file `.dump` e usando snapshot/rollback ZFS tra un test e l'altro; non bisogna copiare a caldo `~/.pg0`, perché la copia può essere incoerente con il database acceso, né eseguire questi test sopra il server di produzione sulla VPS. | When: Regola operativa verificata il 16 ottobre 2026 | Involving: utente | Isola i test dal server di produzione e garantisce ripristini coerenti e reversibili.",
+      "type": "world",
+      "entities": null,
+      "context": "backup e ripristino dei dati Hindsight/Trinity tra VPS Infomaniak (btrfs, pg_dump) e server locale Arch Linux con ZFS",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-16T07:13:41.551807+00:00",
+      "document_id": "d5d51f99-1310-47d3-bea6-687fa12b8888",
+      "metadata": {},
+      "chunk_id": "trinity-project_d5d51f99-1310-47d3-bea6-687fa12b8888_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:decision",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5140279110583779,
+       "reranker": 0.47265625,
+       "semantic": 0.6275630780328241,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "dc95d679-254b-49d9-a241-cd28b7ab11f9",
+      "text": "Il database Postgres embedded si trova in C:/Users/user/.pg0, con credenziali 'hindsight' e porta 5432. | Per accesso e gestione del database di Hindsight.",
+      "type": "world",
+      "entities": null,
+      "context": "procedures",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:29:48.521871+00:00",
+      "document_id": "dc6c87b3-61ac-42ec-8660-09bdb33336d1",
+      "metadata": {},
+      "chunk_id": "trinity-project_dc6c87b3-61ac-42ec-8660-09bdb33336d1_0",
+      "tags": [
+       "project",
+       "postgres",
+       "claude-code",
+       "repo:Trinity",
+       "procedure",
+       "rebuild",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4944341239755382,
+       "reranker": 0.52734375,
+       "semantic": 0.5738808087671047,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "f262bcc3-3be7-4db9-9e29-bf671a79d5a9",
+      "text": "Il Postgres resta in esecuzione anche se l'API hindsight-local-mcp crasha, poiché i processi sono separati. | When: 2026-05-30T04:29:23.873758+00:00 | Involving: il sistema (Postgres e API hindsight-local-mcp) | Per garantire la continuità del database anche in caso di crash dell'API",
+      "type": "world",
+      "entities": null,
+      "context": "procedures",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:29:23.883758+00:00",
+      "document_id": "266560a8-a0bb-4350-a214-b9bbb57e662c",
+      "metadata": {},
+      "chunk_id": "trinity-project_266560a8-a0bb-4350-a214-b9bbb57e662c_0",
+      "tags": [
+       "backup",
+       "project",
+       "admin",
+       "postgres",
+       "claude-code",
+       "repo:Trinity",
+       "procedure",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49077158415761973,
+       "reranker": 0.5234375,
+       "semantic": 0.6091999826073676,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "b4b94831-c5ff-49d8-b8e4-51663071f19f",
+      "text": "La data directory effettiva di PostgreSQL embedded pg0 per hindsight-mcp è C:\\Users\\user\\.pg0\\instances\\hindsight-mcp\\data, con PostgreSQL versione 18.1.0 sulla porta 5432 | When: 2026-07-29 | Involving: user",
+      "type": "world",
+      "entities": null,
+      "context": "ubicazione log e data directory di PostgreSQL embedded pg0 per Hindsight su Windows DOMAIN: path reali e comandi diagnostici",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-07-29T03:19:48.827806+00:00",
+      "document_id": "f2f5e033-29f9-453b-93ff-636ff0b883d0",
+      "metadata": {},
+      "chunk_id": "trinity-project_f2f5e033-29f9-453b-93ff-636ff0b883d0_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4532900528291203,
+       "reranker": 0.46484375,
+       "semantic": 0.5850290729079545,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 1020,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Dove risiede l'archivio dati incorporato e come se ne preleva una copia che resta valida anche se il servizio va in crash?",
+    "documents": [
+     "Il server locale dell'utente usa Arch Linux e ZFS e contiene una copia completa dei dati Trinity presenti sulla VPS. Le prove di ripristino e le eventuali istanze Hindsight di test con dati reali devono essere eseguite esclusivamente sul server locale, ripristinando dal file `.dump` e usando snapshot/rollback ZFS tra un test e l'altro. Non bisogna copiare a caldo `~/.pg0`, perché la copia può essere incoerente con il database acceso, né eseguire questi test sulla VPS di produzione. Regola verificata il 16 ottobre 2026.",
+     "Sulla VPS Infomaniak, `/Dati` è un symlink a `/mnt/data` sulla partizione `/dev/sdb`, che dispone di 246 GB totali e 230 GB liberi; `/` e la home risiedono su `/dev/sda3`, con 20 GB totali e 8,9 GB liberi. Log e dati del loop devono essere salvati su `/Dati` e non nella home. Vincolo rilevato il 16 ottobre 2026.",
+     "Sulla VPS `infomaniak`, Hindsight, il Control Plane e i backup sono centralizzati tramite servizi `systemd --user` con linger attivo per l'utente `ichelema`, quindi i timer funzionano anche senza login. `hindsight.service` esegue `zsh -c 'exec mise -C /Dati/AI/Claude/Trinity exec -- hindsight-local-mcp --host 127.0.0.1 --port 8888'` con `Restart=always` ed `ExecStartPre` che verifica le variabili necessarie; `hindsight-cp.service` ascolta su `[::1]:9999`. I client locali usano questi servizi tramite l'hook SessionStart `hooks/hindsight/hindsight-ensure-up.sh`, che apre un tunnel SSH verso `hindsight-vps` solo quando è impostata `HINDSIGHT_SSH_TUNNEL=hindsight-vps`, con forwarding `-L 127.0.0.1:8888:127.0.0.1:8888 -L 127.0.0.1:9999:localhost:9999`; il tunnel funziona anche dal PC aziendale DOMAIN sulla porta 22. Chez­moi imposta la variabile in `~/.claude/settings.json` tramite il template `.chezmoitemplates/claude-settings.json` e il blocco `{{ if not (index . \"vps\") }}` su tutte le macchine tranne la VPS. La VPS è identificata dal flag `vps = true` nel blocco `[data]` del proprio `~/.config/chezmoi/chezmoi.toml` non versionato, non più dall'hostname `ov-beb073` (commit chezmoi `32625cb` del 17/10/2026), evitando che una nuova VPS o un hostname cambiato ricevano erroneamente il tunnel. Il sistema è in UTC: per pianificare orari italiani occorre specificare il fuso, ad esempio `OnCalendar=*-*-* 08..22/2:00:00 Europe/Rome`, verificabile con `systemd-analyze calendar`. Le variabili `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY`, `LINEAR_API_KEY` e `LITELLM_MASTER_KEY` esistono solo nella shell di login zsh e non nei servizi `systemd`; `TYPESAFE_API_KEY` non è presente sulla VPS. La CLI Linear di Trinity legge comunque la propria chiave dal file `.env` tramite `load_dotenv`. La VPS usa btrfs, con `/dev/sda3` montato su `/`, per il database Hindsight (PostgreSQL embedded in `~/.pg0`) e per i dump; non è presente ZFS. Il backup giornaliero è eseguito da `hindsight-backup.timer` e salva in `~/backups/hindsight` i file `hindsight-<timestamp>.dump`, `LATEST` e `.meta.json`, conservando gli ultimi 5 dump.",
+     "La VPS `infomaniak` usa btrfs, con `/dev/sda3` montato su `/`, per il database Hindsight (PostgreSQL embedded in `~/.pg0`) e per i dump; sulla VPS non è presente ZFS. Il backup giornaliero è eseguito da `hindsight-backup.timer` (systemd --user) e salva in `~/backups/hindsight` i file `hindsight-<timestamp>.dump`, `LATEST` e `.meta.json`; il ripristino avviene con `mise run db-restore`. | When: Verificato il 16 ottobre 2026 | Descrive la topologia e il meccanismo di protezione dei dati Trinity/Hindsight lato VPS.",
+     "Sulla VPS sono attivi servizi `systemd --user` con linger: `hindsight.service` esegue `zsh -c 'exec mise -C /Dati/AI/Claude/Trinity exec -- hindsight-local-mcp --host 127.0.0.1 --port 8888'` con `Restart=always` e `ExecStartPre` che verifica `OPENAI_API_KEY`/`GEMINI_API_KEY` lette da `~/.zshenv`; `hindsight-cp.service` ascolta su `[::1]:9999`; `hindsight-backup.timer` esegue giornalmente `mise run db-dump` e conserva gli ultimi 5 dump in `~/backups/hindsight`. | Erogare Hindsight e il Control Plane centralizzati con backup automatici.",
+     "Il server locale dell'utente usa Arch Linux e ZFS e contiene una copia completa dei dati Trinity presenti sulla VPS. Le prove di ripristino e un'eventuale istanza Hindsight di test con dati reali devono essere eseguite sul server locale, ripristinando dal file `.dump` e usando snapshot/rollback ZFS tra un test e l'altro; non bisogna copiare a caldo `~/.pg0`, perché la copia può essere incoerente con il database acceso, né eseguire questi test sopra il server di produzione sulla VPS. | When: Regola operativa verificata il 16 ottobre 2026 | Involving: utente | Isola i test dal server di produzione e garantisce ripristini coerenti e reversibili."
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 273,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.56640625,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.5078125,
+      "index": 5
+     },
+     {
+      "relevance_score": 0.48828125,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.478515625,
+      "index": 1
+     },
+     {
+      "relevance_score": 0.474609375,
+      "index": 4
+     },
+     {
+      "relevance_score": 0.474609375,
+      "index": 2
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 1695
+    }
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

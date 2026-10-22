@@ -1,0 +1,704 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 38614,
+ "ppid": 38613,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:58:14.038058+00:00",
+ "session_id": "af99641f-256d-4ac6-9b7c-b5907ec97a38",
+ "stdin": {
+  "session_id": "af99641f-256d-4ac6-9b7c-b5907ec97a38",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Cosa e' stato tolto dalla funzione che costruisce le etichette, perche' ogni conversazione finiva isolata in un compartimento suo?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 3872,
+ "http": [
+  {
+   "t_ms": 19,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Cosa e' stato tolto dalla funzione che costruisce le etichette, perche' ogni conversazione finiva isolata in un compartimento suo?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:14.056507+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 504,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 20,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Cosa e' stato tolto dalla funzione che costruisce le etichette, perche' ogni conversazione finiva isolata in un compartimento suo?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:14.056507+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1497,
+   "response_body": {
+    "results": [
+     {
+      "id": "a5230070-6052-4250-8e30-6734eec07c05",
+      "text": "Rimosso il tag session:<id> da build_tags nel worker hindsight-retain-worker.py per evitare che ogni sessione formasse un recinto separato. | When: 2026-05-31 | Involving: commit 7dbbc5f | Per evitare che le observation non si fondivano mai cross-sessione a causa di un tag ad alta cardinalità.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/hindsight/retain-pipeline",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T04:44:35.311346+00:00",
+      "document_id": "4e2c145a-5227-4606-b515-cd6831c99c6b",
+      "metadata": {},
+      "chunk_id": "trinity-project_4e2c145a-5227-4606-b515-cd6831c99c6b_0",
+      "tags": [
+       "learning",
+       "project",
+       "architecture",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7694817950295478,
+       "reranker": 0.8203125,
+       "semantic": 0.6458047032356262,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "f9ffc6d3-b800-4a35-a2c7-6d199c9646bd",
+      "text": "Nel commit 7dbbc5f (ieri/oggi) è stato rimosso anche il tag 'session:<id>' dalla funzione build_tags(). | When: 2026-05-30 | Involving: team di sviluppo",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/python/hindsight/code-generation",
+      "occurred_start": "2026-05-30T00:00:00.030000+00:00",
+      "occurred_end": "2026-05-30T00:00:00.030000+00:00",
+      "mentioned_at": "2026-05-31T05:37:26.289251+00:00",
+      "document_id": "cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780205846259",
+      "metadata": {},
+      "chunk_id": "trinity-project_cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780205846259_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6848234660383201,
+       "reranker": 0.73046875,
+       "semantic": 0.6554793510126692,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "c27c39ff-6a5d-415a-8e45-61c28ba7b1cb",
+      "text": "La funzione build_tags è stata modificata per emettere solo i tag [\"claude-code\", \"repo:Trinity\", \"branch:master\"] escludendo il tag session. | When: 2026-05-31 | Involving: assistant | Per evitare che il tag session avvelenasse la query di consolidamento e limitasse il matching delle observation.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/hindsight",
+      "occurred_start": "2026-05-31T03:45:04.682574+00:00",
+      "occurred_end": "2026-05-31T03:45:06.891651+00:00",
+      "mentioned_at": "2026-05-31T03:45:06.891651+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780199106891",
+      "metadata": {},
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780199106891_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6778636999660949,
+       "reranker": 0.72265625,
+       "semantic": 0.6444692611694336,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "35f332d4-ef32-44f5-acfc-e34be50a96f3",
+      "text": "I tag 'session:*' e 'commit:*' sono identificatori opachi di alta cardinalità senza valore semantico utile, inutili e dannosi per il filtro recall e la fusione nel recinto 'all_strict' in quanto frammentano il proof_count impedendo la fusione di observation gemelle tra sessioni o commit diversi. La rimozione di questi tag è strategica per semplificare il sistema di tagging nel progetto Trinity, favorendo la qualità del recall e della fusione. Restano da valutare per rimozione anche altri tag opachi come 'source:claude-code-hook', 'cwd:Main' e 'cwd:hindsight', mentre tag categoriali come 'hindsight', 'project', 'procedure', 'learning', 'architecture', 'tooling', 'repo:Trinity' devono essere mantenuti. Nel commit '74023dd' è stata rimossa la generazione dei tag 'cwd:' e 'source:' dalla funzione 'build_tags()' in hindsight-retain-worker.py con un docstring che dichiara la loro esclusione propositata per fragilità e ridondanza; nel commit '7dbbc5f' è stato rimosso anche il tag 'session:<id>'. I tag 'source:claude-code-hook' e 'cwd:<dir>' sono storici, presenti solo su documenti antecedenti a '74023dd' e non nei documenti recenti del repo Trinity. Il tag 'cwd:' era fragile per dipendenza dal nome variabile della directory di lavoro. La gestione dei tag semantici tramite LLM non migliora il recall e frammenta la fusione; perciò si è deciso di mantenere un set fisso di 3 tag semantici e non adottare tag come 'verbatim' o 'verbose' che non aggiungono valore alle observation. La sezione di oggi distingue due livelli di pulizia memoria: riga 121 per file-based, riga 122 per bank Hindsight, con cancellazione mirata di 'f79fc500' e applicazione della regola 'delete_document' solo dopo 'get_document'. Inoltre, alla riga 124 'In sospeso' erano ancora elencati '__pycache__/' e il commento 'recall_types' come aperti, ma entrambi sono stati decisi: si lascia rigenerare il pycache e si scarta il commento. Questa precisazione mantiene la nota accurata e riflette le decisioni attuali del progetto Trinity.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-30T00:00:00.020000+00:00",
+      "occurred_end": "2026-05-31T05:37:24.354172+00:00",
+      "mentioned_at": "2026-06-24T21:53:24.251638+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "postgres",
+       "tooling",
+       "claude-code",
+       "hindsight",
+       "project",
+       "procedure",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5999955640812407,
+       "reranker": 0.625,
+       "semantic": 0.5961332080443636,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "b60e2f0f-49c4-412e-8064-2b1179de3616",
+      "text": "La funzione `build_tags` è stata semplificata da 7 a 3 tag portabili: `claude-code`, `branch:master`, `session:abcd1234`, rimuovendo tag ridondanti o fragili come `source:claude-code-hook`, `cwd:Main`, `repo:Main` e `commit:06ac79…`. | When: 2026-05-30 | Involving: assistant | Il tag `repo` derivava da `git rev-parse --show-toplevel` e `os.path.basename(...)`, risultando fragile; i tag rimossi erano ridondanti o meglio conservati nei metadata.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-30T02:41:18.296871+00:00",
+      "occurred_end": "2026-05-30T02:41:18.296871+00:00",
+      "mentioned_at": "2026-05-30T02:41:19.847016+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780108879847",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780108879847_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5896379183070111,
+       "reranker": 0.62890625,
+       "semantic": 0.6389184594154358,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "15aa1f7d-2452-48da-966a-0c847493bc2d",
+      "text": "Nel progetto Trinity il retain automatico usa soltanto i tag `claude-code` e `repo:<name>`; `branch:<name>` non viene più generato da `build_tags()` e resta esclusivamente nei metadati. Il gate può aggiungere al massimo un ulteriore tag semantico scelto da un vocabolario chiuso a bassa cardinalità, che il worker unisce ai tag deterministici senza chiamate LLM aggiuntive; i tag liberi sono esclusi perché frammentano il consolidamento senza migliorare il recall.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-30T00:00:00.020000+00:00",
+      "occurred_end": "2026-08-15T17:16:00.497659+00:00",
+      "mentioned_at": "2026-08-15T17:28:55.217557+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5169904310232997,
+       "reranker": 0.53515625,
+       "semantic": 0.6287641712654883,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "e887160b-296a-43b7-9635-14cdf88117d8",
+      "text": "Nel progetto Trinity è stato rimosso il tag 'session:' perché avvelenava lo scope 'all_strict' utilizzato dal filtro di recall; questo fix è stato implementato nel commit 7dbbc5f. Questa modifica fa parte di una strategia più ampia per semplificare e migliorare la qualità del sistema di tagging eliminando identificatori opachi ad alta cardinalità e valore nullo.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-31T00:00:00.050000+00:00",
+      "occurred_end": "2026-05-31T00:00:00.050000+00:00",
+      "mentioned_at": "2026-05-31T04:19:09.902508+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.46486603311631897,
+       "reranker": 0.490234375,
+       "semantic": 0.6406166935334631,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "6893f0aa-ca15-4228-b3f1-3ee9d9299523",
+      "text": "La rimozione di `session:` dai tag non compromette la strategia chunked, poiché `session_id` viene ancora usato per `document_id`, metadati e throttling. | When: 2026-05-31 | Per mantenere la funzionalità senza influire sulla costruzione dei documenti chunked.",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/configuration",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T04:07:07.800554+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780200427780",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "7dbbc5f3b9fc",
+       "source": "claude-code-hook",
+       "session_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574"
+      },
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780200427780_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4598513749832212,
+       "reranker": 0.490234375,
+       "semantic": 0.6323923845525028,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "90c5f25f-9f90-463d-8fb9-9933f91df1d7",
+      "text": "Nel branch 'master' del progetto Trinity, è stato fatto il commit '7dbbc5f' che rimuove il tag 'session:<id>' dai tag del retain perché avvelenava lo scope di consolidation 'all_strict'. | When: 2026-05-31 | Involving: utente | Per evitare che il tag 'session:<id>' compromettesse la consolidazione 'all_strict'.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/obsidian/hindsight",
+      "occurred_start": "2026-05-31T05:07:42.685847+00:00",
+      "occurred_end": "2026-05-31T05:07:42.685847+00:00",
+      "mentioned_at": "2026-05-31T05:07:44.889040+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780204064889",
+      "metadata": {},
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780204064889_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.43421085063527476,
+       "reranker": 0.462890625,
+       "semantic": 0.6000582218135474,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 1518,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Cosa e' stato tolto dalla funzione che costruisce le etichette, perche' ogni conversazione finiva isolata in un compartimento suo?",
+    "documents": [
+     "Rimosso il tag session:<id> da build_tags nel worker hindsight-retain-worker.py per evitare che ogni sessione formasse un recinto separato. | When: 2026-05-31 | Involving: commit 7dbbc5f | Per evitare che le observation non si fondivano mai cross-sessione a causa di un tag ad alta cardinalità.",
+     "Nel commit 7dbbc5f (ieri/oggi) è stato rimosso anche il tag 'session:<id>' dalla funzione build_tags(). | When: 2026-05-30 | Involving: team di sviluppo",
+     "La funzione build_tags è stata modificata per emettere solo i tag [\"claude-code\", \"repo:Trinity\", \"branch:master\"] escludendo il tag session. | When: 2026-05-31 | Involving: assistant | Per evitare che il tag session avvelenasse la query di consolidamento e limitasse il matching delle observation.",
+     "I tag 'session:*' e 'commit:*' sono identificatori opachi di alta cardinalità senza valore semantico utile, inutili e dannosi per il filtro recall e la fusione nel recinto 'all_strict' in quanto frammentano il proof_count impedendo la fusione di observation gemelle tra sessioni o commit diversi. La rimozione di questi tag è strategica per semplificare il sistema di tagging nel progetto Trinity, favorendo la qualità del recall e della fusione. Restano da valutare per rimozione anche altri tag opachi come 'source:claude-code-hook', 'cwd:Main' e 'cwd:hindsight', mentre tag categoriali come 'hindsight', 'project', 'procedure', 'learning', 'architecture', 'tooling', 'repo:Trinity' devono essere mantenuti. Nel commit '74023dd' è stata rimossa la generazione dei tag 'cwd:' e 'source:' dalla funzione 'build_tags()' in hindsight-retain-worker.py con un docstring che dichiara la loro esclusione propositata per fragilità e ridondanza; nel commit '7dbbc5f' è stato rimosso anche il tag 'session:<id>'. I tag 'source:claude-code-hook' e 'cwd:<dir>' sono storici, presenti solo su documenti antecedenti a '74023dd' e non nei documenti recenti del repo Trinity. Il tag 'cwd:' era fragile per dipendenza dal nome variabile della directory di lavoro. La gestione dei tag semantici tramite LLM non migliora il recall e frammenta la fusione; perciò si è deciso di mantenere un set fisso di 3 tag semantici e non adottare tag come 'verbatim' o 'verbose' che non aggiungono valore alle observation. La sezione di oggi distingue due livelli di pulizia memoria: riga 121 per file-based, riga 122 per bank Hindsight, con cancellazione mirata di 'f79fc500' e applicazione della regola 'delete_document' solo dopo 'get_document'. Inoltre, alla riga 124 'In sospeso' erano ancora elencati '__pycache__/' e il commento 'recall_types' come aperti, ma entrambi sono stati decisi: si lascia rigenerare il pycache e si scarta il commento. Questa precisazione mantiene la nota accurata e riflette le decisioni attuali del progetto Trinity.",
+     "La funzione `build_tags` è stata semplificata da 7 a 3 tag portabili: `claude-code`, `branch:master`, `session:abcd1234`, rimuovendo tag ridondanti o fragili come `source:claude-code-hook`, `cwd:Main`, `repo:Main` e `commit:06ac79…`. | When: 2026-05-30 | Involving: assistant | Il tag `repo` derivava da `git rev-parse --show-toplevel` e `os.path.basename(...)`, risultando fragile; i tag rimossi erano ridondanti o meglio conservati nei metadata.",
+     "Nel progetto Trinity il retain automatico usa soltanto i tag `claude-code` e `repo:<name>`; `branch:<name>` non viene più generato da `build_tags()` e resta esclusivamente nei metadati. Il gate può aggiungere al massimo un ulteriore tag semantico scelto da un vocabolario chiuso a bassa cardinalità, che il worker unisce ai tag deterministici senza chiamate LLM aggiuntive; i tag liberi sono esclusi perché frammentano il consolidamento senza migliorare il recall."
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 272,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.84375,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.67578125,
+      "index": 1
+     },
+     {
+      "relevance_score": 0.6328125,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.57421875,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.546875,
+      "index": 4
+     },
+     {
+      "relevance_score": 0.46875,
+      "index": 5
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 1268
+    }
+   }
+  },
+  {
+   "t_ms": 1790,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nCosa e' stato tolto dalla funzione che costruisce le etichette, perche' ogni conversazione finiva isolata in un compartimento suo?\n\n## Memorie da classificare\n[1] (world) Nel commit 7dbbc5f (ieri/oggi) è stato rimosso anche il tag 'session:<id>' dalla funzione build_tags(). | When: 2026-05-30 | Involving: team di sviluppo\n[2] (experience) La funzione build_tags è stata modificata per emettere solo i tag [\"claude-code\", \"repo:Trinity\", \"branch:master\"] escludendo il tag session. | When: 2026-05-31 | Involving: assistant | Per evitare che il tag session avvelenasse la query di consolidamento e limitasse il matching delle observation."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 2081,
+   "response_body": {
+    "id": "chatcmpl-EbXg0k2KeeSwmqEEilj6UTffyMLCh",
+    "object": "chat.completion",
+    "created": 1792616296,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":1,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_history\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 543,
+     "completion_tokens": 89,
+     "total_tokens": 632,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 39,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (experience) Rimosso il tag session:<id> da build_tags nel worker hindsight-retain-worker.py per evitare che ogni sessione formasse un recinto separato. | When: 2026-05-31 | Involving: commit 7dbbc5f | Per evitare che le observation non si fondivano mai cross-sessione a causa di un tag ad alta cardinalità.\\n- (world) Nel commit 7dbbc5f (ieri/oggi) è stato rimosso anche il tag 'session:<id>' dalla funzione build_tags(). | When: 2026-05-30 | Involving: team di sviluppo\\n- (experience) La funzione build_tags è stata modificata per emettere solo i tag [\\\"claude-code\\\", \\\"repo:Trinity\\\", \\\"branch:master\\\"] escludendo il tag session. | When: 2026-05-31 | Involving: assistant | Per evitare che il tag session avvelenasse la query di consolidamento e limitasse il matching delle observation.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

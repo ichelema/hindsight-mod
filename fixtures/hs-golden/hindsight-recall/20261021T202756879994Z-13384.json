@@ -1,0 +1,563 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13384,
+ "ppid": 13383,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:27:56.879994+00:00",
+ "session_id": "6cf8bd2d-9da0-4efd-968c-60a022af4d40",
+ "stdin": {
+  "session_id": "6cf8bd2d-9da0-4efd-968c-60a022af4d40",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "fai cosi invia a llm lo stesso prompt del gate con dei test per far scattare uncertain, e poi quando li trovi me li dici e io li provo live"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2930,
+ "http": [
+  {
+   "t_ms": 18,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "fai cosi invia a llm lo stesso prompt del gate con dei test per far scattare uncertain, e poi quando li trovi me li dici e io li provo live",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:27:56.897726+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 815,
+   "response_body": {
+    "results": [
+     {
+      "id": "09a6c051-de33-4395-9356-b569caf72fbf",
+      "text": "Nel commit `1ce0bc4` del worktree è stato aggiornato `GATE_PROMPT` aggiungendo tre test per claim (`repository`, `conclusione`, `fonte`), 4 esempi inventati (3 `skip` e 1 `retain`), la Regola 6 che richiede una sola claim valida purché superi tutti e tre i test, e la rimozione di \"a provisional decision\" dalla Regola 3 di `uncertain` per eliminare il conflitto con il test di conclusione. | Ridurre i falsi positivi del retain gate distinguendo riassunti recuperabili dal repository, proposte o domande aperte e testo iniettato da comandi, hook e skill.",
+      "type": "world",
+      "entities": null,
+      "context": "benchmark di precisione del retain gate Hindsight nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-07T00:00:27.254576+00:00",
+      "document_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1-548deda37278",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\hooks\\hindsight\\benchmark",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "c7d9b4a8c689",
+       "source": "claude-code-hook",
+       "session_id": "ce92ca68-c8dd-40c8-b740-176e85aeedd1"
+      },
+      "chunk_id": "trinity-project_ce92ca68-c8dd-40c8-b740-176e85aeedd1-548deda37278_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:feature-work"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5154514896836947,
+       "reranker": 0.482421875,
+       "semantic": 0.7012836693187154,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "bee7b094-1210-4c8d-9b21-7266647c2d95",
+      "text": "Quando il modello risponde vuoto senza errore tecnico e il gate restituisce `retain` o `uncertain` senza `context`, il worker deve creare un pending, bloccare il prompt successivo e chiedere quale context usare; Claude può proporne uno oppure l'utente può inserirlo, dopodiché il retain viene inviato con il payload già preparato. | Involving: utente e Claude | Impedire il salvataggio automatico senza contesto e riutilizzare la meccanica `uncertain` già esistente.",
+      "type": "world",
+      "entities": null,
+      "context": "Design del gate di retain e issue ICH-73 nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T17:22:52.407799+00:00",
+      "document_id": "7b13503d-4852-4f78-add1-107777ade726-59e9b058f670",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "f1f411718b62",
+       "source": "claude-code-hook",
+       "session_id": "7b13503d-4852-4f78-add1-107777ade726"
+      },
+      "chunk_id": "trinity-project_7b13503d-4852-4f78-add1-107777ade726-59e9b058f670_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49604738913147844,
+       "reranker": 0.5,
+       "semantic": 0.6755598984825656,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "c56d743b-351a-4be2-878d-212d8260ff0b",
+      "text": "Nel progetto Trinity, F4 è un comportamento preesistente e documentato come limite noto della PR #56: quando uno stesso prompt contiene una domanda retain `uncertain` e una domanda recall `medium`, la risposta «sì» dà deterministicamente priorità al retain tramite POST, scarta la domanda medium e un secondo «sì» non trova più nulla. Il comportamento è coperto da `test_queued_uncertain_plus_recall_medium_same_prompt_yes_resolves_to_retain`; il commit `1bd7754` è stato pushato sulla PR #56 e la suite risulta verde con `58 + 18 + 16` test. L'ambiguità UX non è stata introdotta dalla PR #56.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-16T19:15:56.460870+00:00",
+      "occurred_end": "2026-08-16T19:15:56.460870+00:00",
+      "mentioned_at": "2026-08-16T19:15:56.490870+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48834672631215437,
+       "reranker": 0.48828125,
+       "semantic": 0.631241955235131,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "c0547515-0039-4ca1-a14c-a0451104bd12",
+      "text": "È stato aggiunto l'e2e `test_queued_uncertain_plus_recall_medium_same_prompt_yes_resolves_to_retain`: un unico prompt contiene simultaneamente una domanda retain uncertain e una medium; alla risposta «sì» prevale il retain tramite POST, la medium viene scartata e un secondo «sì» non trova più nulla. Il commit `1bd7754` è stato pushato sulla PR #56; la suite risulta verde con `58 + 18 + 16` test. | When: 16 agosto 2026 | Copre il finding F4 relativo alla gestione di retain e recall pending simultanei.",
+      "type": "experience",
+      "entities": null,
+      "context": "Meccanismo recall/retain della PR #56 di Hindsight e relativa suite di test",
+      "occurred_start": "2026-08-16T19:15:56.460870+00:00",
+      "occurred_end": "2026-08-16T19:15:56.460870+00:00",
+      "mentioned_at": "2026-08-16T19:15:56.460870+00:00",
+      "document_id": "630ba4a9-935d-47b9-966d-8b74e8a2333c-3e7f639ff8d0",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvments+ICH-86-review-fable",
+       "repo": "Trinity",
+       "branch": "improvments/ICH-86-review-fable",
+       "commit": "1bd77540f59e",
+       "source": "claude-code-hook",
+       "session_id": "630ba4a9-935d-47b9-966d-8b74e8a2333c"
+      },
+      "chunk_id": "trinity-project_630ba4a9-935d-47b9-966d-8b74e8a2333c-3e7f639ff8d0_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4772253049450149,
+       "reranker": 0.48046875,
+       "semantic": 0.6244003548860861,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "f000422c-e97e-472f-922c-26d52fb9e410",
+      "text": "Durante la verifica live del retain gate semantico pre-retain di ICH-67 sono stati verificati i quattro esiti: retain silenzioso, skip, uncertain con domanda e consenso; il retain silenzioso ha funzionato con `content` senza header, finestra limitata ai soli turni umani e `context` descrittivo prodotto dal gate. | When: 12 agosto 2026 | La verifica ha validato il comportamento del gate in sessioni reali e la configurazione attiva in produzione.",
+      "type": "world",
+      "entities": null,
+      "context": "stato di merge della PR #45 e chiusura della issue ICH-67 nel progetto Trinity",
+      "occurred_start": "2026-08-12T06:00:29.387489+00:00",
+      "occurred_end": "2026-08-12T06:00:29.387489+00:00",
+      "mentioned_at": "2026-08-12T06:00:29.387489+00:00",
+      "document_id": "2b8d1e8c-5174-4105-8642-8dd84585f97f-1a22f402b3ca",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvment-ICH-67",
+       "repo": "Trinity",
+       "branch": "improvment-ICH-67",
+       "commit": "1f91a98f184e",
+       "source": "claude-code-hook",
+       "session_id": "2b8d1e8c-5174-4105-8642-8dd84585f97f"
+      },
+      "chunk_id": "trinity-project_2b8d1e8c-5174-4105-8642-8dd84585f97f-1a22f402b3ca_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.46141565385458394,
+       "reranker": 0.466796875,
+       "semantic": 0.6819948743584839,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "54b886aa-98e1-4ef0-8a31-ffe984ece730",
+      "text": "Dal 15 agosto 2026 il gate di retention Hindsight è fail-closed: `retain` con context presente esegue una POST diretta; `skip` senza errori non esegue alcun retain; `uncertain` con context presente crea un pending e chiede «salvo?»; `gate.error` impedisce il retain e mostra un avviso non bloccante tramite `systemMessage`. Se `retain` o `uncertain` non hanno context e non c'è errore, il worker non salva automaticamente, crea un pending, blocca il prompt successivo e chiede un context proposto da Claude o inserito dall'utente, quindi riutilizza il payload preparato per il retain.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-15T19:08:00.219971+00:00",
+      "occurred_end": "2026-08-15T19:08:00.219971+00:00",
+      "mentioned_at": "2026-08-15T19:08:00.219971+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.46075188880018253,
+       "reranker": 0.45703125,
+       "semantic": 0.666341344554264,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "88cc4a80-0418-4973-94b4-7abb4b27d324",
+      "text": "La sessione ha registrato quattro attività completate: verifica live del retain gate ICH-67 su tutti gli esiti, ampliamento della regola `uncertain` del gate con sonda offline nel commit `a75c91a`, riduzione del blocco `uncertain` a una sola riga nel transcript e creazione delle issue ICH-72 e ICH-73 per la verifica della deduplicazione e la rimozione del fallback context. | When: 12 agosto 2026 | Sono decisioni e risultati di sviluppo rilevanti per la chiusura di ICH-67 e lo stato della PR #45.",
+      "type": "world",
+      "entities": null,
+      "context": "stato di merge della PR #45 e chiusura della issue ICH-67 nel progetto Trinity",
+      "occurred_start": "2026-08-12T06:00:29.417489+00:00",
+      "occurred_end": "2026-08-12T06:00:29.417489+00:00",
+      "mentioned_at": "2026-08-12T06:00:29.417489+00:00",
+      "document_id": "2b8d1e8c-5174-4105-8642-8dd84585f97f-1a22f402b3ca",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\.claude\\worktrees\\improvment-ICH-67",
+       "repo": "Trinity",
+       "branch": "improvment-ICH-67",
+       "commit": "1f91a98f184e",
+       "source": "claude-code-hook",
+       "session_id": "2b8d1e8c-5174-4105-8642-8dd84585f97f"
+      },
+      "chunk_id": "trinity-project_2b8d1e8c-5174-4105-8642-8dd84585f97f-1a22f402b3ca_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4594850445891961,
+       "reranker": 0.46484375,
+       "semantic": 0.6524383632875476,
+       "keyword": 0.5
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 834,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nfai cosi invia a llm lo stesso prompt del gate con dei test per far scattare uncertain, e poi quando li trovi me li dici e io li provo live\n\n## Memorie da classificare\n[0] (world) Nel commit `1ce0bc4` del worktree è stato aggiornato `GATE_PROMPT` aggiungendo tre test per claim (`repository`, `conclusione`, `fonte`), 4 esempi inventati (3 `skip` e 1 `retain`), la Regola 6 che richiede una sola claim valida purché superi tutti e tre i test, e la rimozione di \"a provisional decision\" dalla Regola 3 di `uncertain` per eliminare il conflitto con il test di conclusione. | Ridurre i falsi positivi del retain gate distinguendo riassunti recuperabili dal repository, proposte o domande aperte e testo iniettato da comandi, hook e skill.\n[1] (world) Quando il modello risponde vuoto senza errore tecnico e il gate restituisce `retain` o `uncertain` senza `context`, il worker deve creare un pending, bloccare il prompt successivo e chiedere quale context usare; Claude può proporne uno oppure l'utente può inserirlo, dopodiché il retain viene inviato con il payload già preparato. | Involving: utente e Claude | Impedire il salvataggio automatico senza contesto e riutilizzare la meccanica `uncertain` già esistente.\n[2] (observation) Nel progetto Trinity, F4 è un comportamento preesistente e documentato come limite noto della PR #56: quando uno stesso prompt contiene una domanda retain `uncertain` e una domanda recall `medium`, la risposta «sì» dà deterministicamente priorità al retain tramite POST, scarta la domanda medium e un secondo «sì» non trova più nulla. Il comportamento è coperto da `test_queued_uncertain_plus_recall_medium_same_prompt_yes_resolves_to_retain`; il commit `1bd7754` è stato pushato sulla PR #56 e la suite risulta verde con `58 + 18 + 16` test. L'ambiguità UX non è stata introdotta dalla PR #56."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 2095,
+   "response_body": {
+    "id": "chatcmpl-EbXCgp6x9DBsGMgdOGVuyVw9Uy1Oa",
+    "object": "chat.completion",
+    "created": 1792614478,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"medium\",\"reason\":\"plausible_but_uncertain\"},{\"index\":2,\"confidence\":\"low\",\"reason\":\"tangential\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 849,
+     "completion_tokens": 169,
+     "total_tokens": 1018,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 100,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (world) Nel commit `1ce0bc4` del worktree è stato aggiornato `GATE_PROMPT` aggiungendo tre test per claim (`repository`, `conclusione`, `fonte`), 4 esempi inventati (3 `skip` e 1 `retain`), la Regola 6 che richiede una sola claim valida purché superi tutti e tre i test, e la rimozione di \\\"a provisional decision\\\" dalla Regola 3 di `uncertain` per eliminare il conflitto con il test di conclusione. | Ridurre i falsi positivi del retain gate distinguendo riassunti recuperabili dal repository, proposte o domande aperte e testo iniettato da comandi, hook e skill.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

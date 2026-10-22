@@ -1,0 +1,467 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 38635,
+ "ppid": 38634,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:58:17.985364+00:00",
+ "session_id": "06a3222d-e33b-4837-8b5a-861ee6d27ea6",
+ "stdin": {
+  "session_id": "06a3222d-e33b-4837-8b5a-861ee6d27ea6",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 1075,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:18.001215+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 559,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 18,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:18.001215+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 799,
+   "response_body": {
+    "results": [
+     {
+      "id": "c5b7fc8e-f9c7-4503-81f7-5904e7a07331",
+      "text": "Secondo la pagina Pricing di Nia, il piano Free offre 50 query al mese, 20 ricerche web al mese, 3 indicizzazioni totali e 1 indice in parallelo; il piano Builder costa $15 al mese e offre 1.000 query, 200 ricerche web al mese, 50 indicizzazioni al mese e 5 indici in parallelo. Oracle e Deep Research nel piano Free funzionano solo con i crediti, mentre nel Builder sono disponibili 30 volte al mese. | Involving: Nia | Questi limiti influenzano la sostenibilità dell'uso di `nia_deep_research_agent`.",
+      "type": "world",
+      "entities": null,
+      "context": "Rimozione dell'agente Nia e dei relativi riferimenti nella cartella locale `C:\\Download\\deep-research-team`",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-10T03:14:31.862803+00:00",
+      "document_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "94c80b63ce90",
+       "source": "claude-code-hook",
+       "session_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30"
+      },
+      "chunk_id": "trinity-project_8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6086807892145327,
+       "reranker": 0.56640625,
+       "semantic": 0.6639022827148438,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "77a1b18c-a44d-4aea-b20c-f66035c555eb",
+      "text": "Il tool `nia_deep_research_agent` descritto in `nia-oracle.md` consuma crediti sul piano Free e il file lo spinge a indicizzare e cercare molto, anche in parallelo; per uso personale e saltuario è stato ritenuto necessario almeno il piano Builder, mentre in assenza di un account o di un server MCP Nia configurato è stato consigliato di scartare questo agente e non trasformarlo in skill. | Involving: Nia; `nia_deep_research_agent`; `nia-oracle.md` | Il piano Free si esaurisce rapidamente a causa dei limiti di indicizzazione e dei crediti.",
+      "type": "world",
+      "entities": null,
+      "context": "Rimozione dell'agente Nia e dei relativi riferimenti nella cartella locale `C:\\Download\\deep-research-team`",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-10T03:14:31.872803+00:00",
+      "document_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "94c80b63ce90",
+       "source": "claude-code-hook",
+       "session_id": "8dc54a77-ddd6-4d2b-b759-27166899bb30"
+      },
+      "chunk_id": "trinity-project_8dc54a77-ddd6-4d2b-b759-27166899bb30-da8dd8d587db_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5541094082329409,
+       "reranker": 0.515625,
+       "semantic": 0.670128465008303,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "3227ea0c-4767-49f0-afb4-89a9ac78e0c9",
+      "text": "Il modello openai/gpt-oss-20b è inutilizzabile sul free tier (limite 8000 TPM) per Hindsight perché ogni chiamata di fact-extraction prenota input più max_completion_tokens (~4700 token), superando il limite TPM e causando HTTP 429 con backoff; si possono sostenere solo circa 1,7 retain al minuto prima che alcune estrazioni vengano perse (dato del 25 maggio 2026).",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-05-25T00:00:00.010000+00:00",
+      "occurred_end": "2026-05-25T23:59:59.020000+00:00",
+      "mentioned_at": "2026-05-30T04:30:19.201843+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "rate-limit",
+       "learning",
+       "project",
+       "benchmark",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "groq"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5261663891142057,
+       "reranker": 0.5625,
+       "semantic": 0.6623079381997634,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "acc20a84-ced1-482e-87e0-c6e8f114c17d",
+      "text": "Sul free tier (limite 8000 TPM), il modello openai/gpt-oss-20b è inutilizzabile per Hindsight perché ogni chiamata di fact-extraction prenota input + max_completion_tokens (~4700 token) contro il limite di 8000 al minuto | When: 2026-05-25 | Involving: openai/gpt-oss-20b, Hindsight | Perché ogni chiamata prenota più token di quanti ne permetta il limite TPM",
+      "type": "world",
+      "entities": null,
+      "context": "learnings",
+      "occurred_start": "2026-05-25T00:00:00.010000+00:00",
+      "occurred_end": "2026-05-25T23:59:59.010000+00:00",
+      "mentioned_at": "2026-05-30T04:30:19.191843+00:00",
+      "document_id": "c3d209bc-437b-4e94-9c49-c5bec232d024",
+      "metadata": {},
+      "chunk_id": "trinity-project_c3d209bc-437b-4e94-9c49-c5bec232d024_0",
+      "tags": [
+       "rate-limit",
+       "learning",
+       "project",
+       "benchmark",
+       "claude-code",
+       "repo:Trinity",
+       "hindsight",
+       "groq"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4932809897945678,
+       "reranker": 0.52734375,
+       "semantic": 0.6803706288337708,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 817,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Perche' la fascia gratuita di quel provider d'inferenza fulmineo non regge la nostra memoria, e quali opzioni invece tengono?",
+    "documents": [
+     "Secondo la pagina Pricing di Nia, il piano Free offre 50 query al mese, 20 ricerche web al mese, 3 indicizzazioni totali e 1 indice in parallelo; il piano Builder costa $15 al mese e offre 1.000 query, 200 ricerche web al mese, 50 indicizzazioni al mese e 5 indici in parallelo. Oracle e Deep Research nel piano Free funzionano solo con i crediti, mentre nel Builder sono disponibili 30 volte al mese. | Involving: Nia | Questi limiti influenzano la sostenibilità dell'uso di `nia_deep_research_agent`.",
+     "Il tool `nia_deep_research_agent` descritto in `nia-oracle.md` consuma crediti sul piano Free e il file lo spinge a indicizzare e cercare molto, anche in parallelo; per uso personale e saltuario è stato ritenuto necessario almeno il piano Builder, mentre in assenza di un account o di un server MCP Nia configurato è stato consigliato di scartare questo agente e non trasformarlo in skill. | Involving: Nia; `nia_deep_research_agent`; `nia-oracle.md` | Il piano Free si esaurisce rapidamente a causa dei limiti di indicizzazione e dei crediti.",
+     "Il modello openai/gpt-oss-20b è inutilizzabile sul free tier (limite 8000 TPM) per Hindsight perché ogni chiamata di fact-extraction prenota input più max_completion_tokens (~4700 token), superando il limite TPM e causando HTTP 429 con backoff; si possono sostenere solo circa 1,7 retain al minuto prima che alcune estrazioni vengano perse (dato del 25 maggio 2026).",
+     "Sul free tier (limite 8000 TPM), il modello openai/gpt-oss-20b è inutilizzabile per Hindsight perché ogni chiamata di fact-extraction prenota input + max_completion_tokens (~4700 token) contro il limite di 8000 al minuto | When: 2026-05-25 | Involving: openai/gpt-oss-20b, Hindsight | Perché ogni chiamata prenota più token di quanti ne permetta il limite TPM"
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 257,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.482421875,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.48046875,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.45703125,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.3828125,
+      "index": 1
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 654
+    }
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

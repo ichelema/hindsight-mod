@@ -1,0 +1,979 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12258,
+ "ppid": 12257,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:25:24.281201+00:00",
+ "session_id": "d3f90302-13db-404c-9c8d-6a58a76a1b0b",
+ "stdin": {
+  "session_id": "d3f90302-13db-404c-9c8d-6a58a76a1b0b",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Perche' sovrascrivere lo stesso documento a ogni salvataggio automatico ci faceva perdere informazione?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2453,
+ "http": [
+  {
+   "t_ms": 16,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Perche' sovrascrivere lo stesso documento a ogni salvataggio automatico ci faceva perdere informazione?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:25:24.296406+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 806,
+   "response_body": {
+    "results": [
+     {
+      "id": "9f3cf47a-3c8d-4a7c-a32a-a1e766e7b768",
+      "text": "L'upsert di Hindsight sullo stesso document_id sostituisce i fatti anziché fondere, causando perdita di testo dei turni intermedi. | Involving: Hindsight | Perché l'upsert non fonde i fatti ma li sostituisce, portando alla perdita di informazioni.",
+      "type": "world",
+      "entities": null,
+      "context": "architecture",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:25:58.118677+00:00",
+      "document_id": "53837e3b-96aa-470d-9c41-5b479a7611d6",
+      "metadata": {},
+      "chunk_id": "trinity-project_53837e3b-96aa-470d-9c41-5b479a7611d6_0",
+      "tags": [
+       "learning",
+       "architecture",
+       "claude-code",
+       "hindsight",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.750814396041289,
+       "reranker": 0.80078125,
+       "semantic": 0.6881247348711065,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "6f8c0cca-236f-4c03-9609-a673c404097f",
+      "text": "Il fix principale consiste nel passare da document_id = session_id (mutabile, upsert distruttivo) a document_id = session_id-<timestamp_ms> (immutabile), trasformando ogni fetta in un record nuovo e impedendo la perdita di informazioni. | When: 2026-05-30 | Involving: user | Per evitare sovrascritture distruttive e perdita di dati nel retain chunked",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-30T01:39:15.811083+00:00",
+      "occurred_end": "2026-05-30T01:39:15.811083+00:00",
+      "mentioned_at": "2026-05-30T01:39:17.340891+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780105157340",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780105157340_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7507741522041924,
+       "reranker": 0.80078125,
+       "semantic": 0.640270171189624,
+       "keyword": 0.699999988079071
+      },
+      "attachments": null
+     },
+     {
+      "id": "7714b9ce-3713-42a9-8ff6-6a6c95f792f3",
+      "text": "La causa radice del fallimento dei test aggiunti era che `self.transcript()` scrive sempre nello stesso file: le nuove asserzioni sovrascrivevano il transcript prima del `consent(\"si\")` finale. Le asserzioni sono state quindi spostate dopo quella scrittura.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-15T00:00:00.010000+00:00",
+      "occurred_end": "2026-08-15T23:59:59.010000+00:00",
+      "mentioned_at": "2026-08-15T19:08:00.209971+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7318798687390761,
+       "reranker": 0.73828125,
+       "semantic": 0.6394463181495667,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "789f95d7-4c65-43e8-916a-760da91b7fc0",
+      "text": "L'upsert di Hindsight sullo stesso document_id sostituisce i fatti anziché fonderli, causando la perdita di testo dei turni intermedi.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:25:58.118677+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "learning",
+       "architecture",
+       "claude-code",
+       "hindsight",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.7141893035514699,
+       "reranker": 0.76171875,
+       "semantic": 0.7119925022125244,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "283d52a8-1e04-4106-91a1-92abba52f03b",
+      "text": "Il fix principale adottato consiste nel modificare il sistema in modo che document_id non sia più uguale a session_id (mutabile e con upsert distruttivo), ma venga impostato come 'session_id-<timestamp_ms>', rendendo il document_id immutabile e creando un nuovo record per ogni fetta, impedendo la perdita di informazioni durante il retain chunked.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-30T01:39:15.811083+00:00",
+      "occurred_end": "2026-05-30T01:39:15.811083+00:00",
+      "mentioned_at": "2026-05-30T01:39:17.340891+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6958394581404711,
+       "reranker": 0.7421875,
+       "semantic": 0.6493009328842163,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "dd26f1f9-53d7-4036-9089-26544bd6aef3",
+      "text": "Il progetto Main ha deciso il 30 maggio 2026 di modificare il sistema di memoria Hindsight passando dal retain automatico in modalità 'upsert' a 'chunked' per migliorare la conservazione dei fatti e prevenire la perdita di informazioni durante l'upsert.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-05-30T04:25:58.108677+00:00",
+      "occurred_end": "2026-05-30T04:25:58.108677+00:00",
+      "mentioned_at": "2026-05-30T04:25:58.108677+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "learning",
+       "architecture",
+       "claude-code",
+       "hindsight",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6482641370350334,
+       "reranker": 0.69140625,
+       "semantic": 0.5940088871712167,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "3b916bcd-46d7-4733-bbcc-25735a33fe7f",
+      "text": "Progetto Main ha deciso il 30 maggio 2026 di modificare il sistema di memoria Hindsight passando dal retain automatico in modalità 'upsert' a 'chunked'. | When: 2026-05-30 | Involving: trinity-project (AI agent) | Per migliorare la conservazione dei fatti e prevenire la perdita di informazioni durante l'upsert.",
+      "type": "world",
+      "entities": null,
+      "context": "architecture",
+      "occurred_start": "2026-05-30T04:25:58.108677+00:00",
+      "occurred_end": "2026-05-30T04:25:58.108677+00:00",
+      "mentioned_at": "2026-05-30T04:25:58.108677+00:00",
+      "document_id": "53837e3b-96aa-470d-9c41-5b479a7611d6",
+      "metadata": {},
+      "chunk_id": "trinity-project_53837e3b-96aa-470d-9c41-5b479a7611d6_0",
+      "tags": [
+       "learning",
+       "architecture",
+       "claude-code",
+       "hindsight",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6262890815423204,
+       "reranker": 0.66796875,
+       "semantic": 0.5692517757415771,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "3048dc62-86b4-4acf-a027-88b8f97ed018",
+      "text": "La regola della skill per la daily è append/patch e mai replace, preservando tutto il contenuto esistente e aggiungendo solo in coda per mantenere la cronologia e il contenuto originale senza sovrascriverlo.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T18:35:38.835059+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6010980978004704,
+       "reranker": 0.640625,
+       "semantic": 0.6487480998039246,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "9b81ce34-c5b0-4e02-a422-c84c19b97377",
+      "text": "La documentazione file-based della mod gpt-bridge non deve essere riletta a ogni sessione: la procedura approvata prevede di cancellare il file conservando un backup `.bak`, rimuovere la riga dall'indice e salvare nel bank un unico fatto contenente solo i gotcha non ancora presenti. Questa scelta riduce il contesto di avvio di 5,8 KB. | When: 2026-10-09 | La scheda completa è già rappresentata nel bank e la lettura in blocco a ogni sessione è superflua.",
+      "type": "world",
+      "entities": null,
+      "context": "Migrazione della documentazione e comportamento operativo della mod gpt-bridge nel progetto Trinity",
+      "occurred_start": "2026-10-09T00:00:00+00:00",
+      "occurred_end": "2026-10-09T00:00:00+00:00",
+      "mentioned_at": "2026-10-09T18:29:59.049128+00:00",
+      "document_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d-8b477e6f8b88",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "44a6147a764e",
+       "source": "claude-code-hook",
+       "session_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d"
+      },
+      "chunk_id": "trinity-project_bb05aa06-f7d2-40f3-9778-17b31c04348d-8b477e6f8b88_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:decision",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5822834052984185,
+       "reranker": 0.54296875,
+       "semantic": 0.615109920501709,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "d6a1117b-035f-4001-b9bf-9df135a6e1f6",
+      "text": "La correzione di un documento nel bank Hindsight avviene tramite upsert con `POST /v1/default/banks/<bank>/memories` usando lo stesso `document_id`; tuttavia, in hindsight-api 0.9.1, reinviare lo stesso `document_id` con contenuto identico è un no-op lato server e non ri-estrae i fatti. Per forzare la rigenerazione dei fatti bisogna cancellare il documento o l'intero bank.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-17T18:01:03.036128+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5709797637989568,
+       "reranker": 0.5703125,
+       "semantic": 0.657260855599592,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "fb62b553-0a4d-4ebf-b3ca-3ac371068865",
+      "text": "Durante dream, le daily note sono READ-ONLY e i bank Hindsight `obsidian` sono OFF-LIMITS perché sincronizzati dal plugin Obsidian e in sola lettura: non vanno usati per retain, update, delete o `policy-migrate`. Apply può modificare solo directory memoria, report, state file e bank Hindsight; ogni azione deve essere flaggata dall'utente, con unica eccezione `mm-refresh`, e ogni sovrascrittura o cancellazione di file richiede prima un `.bak`. | Sono vincoli operativi permanenti per evitare modifiche non autorizzate o perdita di dati.",
+      "type": "world",
+      "entities": null,
+      "context": "audit e applicazione della memoria Hindsight nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-09T19:14:21.767569+00:00",
+      "document_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d-d2e3565becf7",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "44a6147a764e",
+       "source": "claude-code-hook",
+       "session_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d"
+      },
+      "chunk_id": "trinity-project_bb05aa06-f7d2-40f3-9778-17b31c04348d-d2e3565becf7_3",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:convention",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.566372940251006,
+       "reranker": 0.52734375,
+       "semantic": 0.5785902393704521,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "14a40cd6-339e-49a2-bd25-35ed65fb8283",
+      "text": "Su Windows, nello script `hooks/inject-core-behavior.sh:45-46`, quando `retain_enabled` è `true`, l'iniezione a inizio sessione rimuove per intero il blocco delimitato da `<!-- RETAIN:manual -->` a `<!-- /RETAIN:manual -->`; questo elimina non solo \"salva a fine task\", ma anche le regole di formato per `context` e `tags`, causando un buco nei salvataggi manuali salvo caricamento della skill `hindsight` per altri motivi. | La rimozione del blocco evita salvataggi doppi con il gate automatico, ma rimuove erroneamente anche le istruzioni di formattazione necessarie.",
+      "type": "world",
+      "entities": null,
+      "context": "architettura del retain automatico e manuale di Hindsight nel progetto Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-15T16:57:23.533026+00:00",
+      "document_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity\\.claude\\worktrees\\ich-73-verifica-fattibilita-5df44e",
+       "repo": "Trinity",
+       "branch": "claude/ich-73-verifica-fattibilita-5df44e",
+       "commit": "1a2c452847a6",
+       "source": "claude-code-hook",
+       "session_id": "899dd3c3-0362-472e-bc77-1aef1f96edb3"
+      },
+      "chunk_id": "trinity-project_899dd3c3-0362-472e-bc77-1aef1f96edb3-cd64a07a1c16_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5619190848338642,
+       "reranker": 0.56640625,
+       "semantic": 0.6194074153900146,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "f8d2fe39-c43a-48b5-90f5-4101630ea957",
+      "text": "Il bug di perdita informazioni è stato risolto implementando la modalità retain chunked basata su sliding window e documenti immutabili timestamped per garantire la conservazione stabile delle informazioni durante le sessioni.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-30T02:01:42.276978+00:00",
+      "occurred_end": "2026-05-30T02:01:42.276978+00:00",
+      "mentioned_at": "2026-05-30T02:01:43.956506+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5603379203746198,
+       "reranker": 0.59765625,
+       "semantic": 0.6754498481750488,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "60ebc9ab-2ebc-4484-bca8-dc09bb25677a",
+      "text": "Il bug di perdita informazioni è stato risolto implementando la modalità retain chunked basata su sliding window e documenti immutabili timestamped. | When: 2026-05-30 | Involving: user | Per garantire la conservazione stabile delle informazioni durante le sessioni",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-30T02:01:42.276978+00:00",
+      "occurred_end": "2026-05-30T02:01:42.276978+00:00",
+      "mentioned_at": "2026-05-30T02:01:43.956506+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780106503946",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780106503946_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5493509023280587,
+       "reranker": 0.5859375,
+       "semantic": 0.6528772918655114,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "422e2797-7b5a-45df-b71e-bd6f427ba6fc",
+      "text": "Nel progetto Trinity, per rimuovere regole obsolete da una knowledge page Hindsight bisogna intervenire sul documento sorgente, perché il refresh in modalità \"full\" rilegge anche `original_text`. La procedura è: individuare il documento con `GET /v1/default/banks/trinity-project/documents?limit=500`, recuperare i dettagli con `GET /documents/<id>` (il parametro `q` filtra solo l'id), salvare un backup del JSON, sostituirlo con un retain usando lo stesso `document_id` e poi eseguire `POST /mental-models/<id>/refresh`, verificando infine il testo risultante. Il retain con lo stesso `document_id` fa upsert, cancella il documento precedente e i relativi fatti e li riestrae. Al 17 ottobre 2026, le regole obsolete provenivano dal documento `d453fa90-52ff-4468-8bbd-560df4a06e1d` del 2026-05-30, un vecchio `CLAUDE.md`, e includevano il divieto di push automatici con richiesta di conferma e l'obbligo di mostrare l'output completo dopo ogni comando senza silenziare gli errori.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-17T00:00:00+00:00",
+      "occurred_end": "2026-10-17T00:00:00+00:00",
+      "mentioned_at": "2026-10-16T23:13:59.126740+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:component",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5488043657310662,
+       "reranker": 0.50390625,
+       "semantic": 0.6183261275291443,
+       "keyword": 1.0
+      },
+      "attachments": null
+     },
+     {
+      "id": "e2694430-8fb2-4193-8e4f-ebb5d914e1bc",
+      "text": "Il sistema utilizza `retain_mode: chunked` per costruire i documenti da salvare, con una finestra scorrevole di circa 4 turni e ogni fetta immutabile con id `session_id-<timestamp>`. | When: 2026-05-31 | Per evitare perdita di dati intermedi e mantenere la consistenza dei documenti.",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/configuration",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T04:07:07.780554+00:00",
+      "document_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780200427780",
+      "metadata": {
+       "cwd": "D:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "7dbbc5f3b9fc",
+       "source": "claude-code-hook",
+       "session_id": "a2d70246-64c4-4bd8-a45b-ef0aa3064574"
+      },
+      "chunk_id": "trinity-project_a2d70246-64c4-4bd8-a45b-ef0aa3064574-1780200427780_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5203154778449104,
+       "reranker": 0.5546875,
+       "semantic": 0.648698051235022,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "a5a043d6-9a52-4ec2-91e3-719512e3fdc7",
+      "text": "A56 fonde i due documenti mantenendo i contenuti e correggendo la causa di `EnterWorktree`; A57 elimina il secondo file e la relativa riga dell'indice. | Il nuovo testo conserva tutti i contenuti del secondo file senza perdita di informazioni.",
+      "type": "world",
+      "entities": null,
+      "context": "Architettura dei plugin Trinity e sincronizzazione di skill, comandi e impostazioni tramite my-bazar; procedure Git worktree su Windows/MSYS2",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-09T18:21:07.916222+00:00",
+      "document_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d-ba1f7e9b5e49",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "432c5c913d79",
+       "source": "claude-code-hook",
+       "session_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d"
+      },
+      "chunk_id": "trinity-project_bb05aa06-f7d2-40f3-9778-17b31c04348d-ba1f7e9b5e49_3",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:decision"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5201880474235006,
+       "reranker": 0.484375,
+       "semantic": 0.6321117470297741,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "61b811ed-cbd3-40cf-9048-dcaf07d5206e",
+      "text": "Nel progetto Trinity, il sistema utilizza la modalità retain_mode: chunked per salvare documenti mediante una finestra scorrevole di circa 4 turni, con ogni fetta immutabile identificata da 'session_id-<timestamp>', per evitare perdita di dati intermedi e mantenere la consistenza dei documenti durante la sessione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-31T04:07:07.780554+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5166512843389603,
+       "reranker": 0.55078125,
+       "semantic": 0.6365987441896656,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "0bf229d8-4ded-495c-be9b-7b139e4454d9",
+      "text": "La modalità 'chunked' nel sistema Hindsight salva ogni fetta come documento separato e immutabile, eliminando la perdita di testo dei turni intermedi e garantendo la conservazione integrale della conversazione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:25:58.128677+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "learning",
+       "architecture",
+       "claude-code",
+       "hindsight",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5164138041341395,
+       "reranker": 0.55078125,
+       "semantic": 0.6388512849807739,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "c5938dbc-ca1f-47de-b868-053909da2154",
+      "text": "L'operazione `hs-retain` usa `curl -X POST <API>/banks/<bank>/memories` con `{\"items\": [{\"content\": \"<testo>\", \"context\": \"<dominio>\", \"tags\": [...], \"document_id\": \"dream:<YYYY-MM-DD>:<An>\"}], \"async\": false}`; deve verificare `\"success\": true` in modalità sincrona, fino a ~90s. Il `document_id` deterministico consente l'upsert sui retry invece di duplicare; i tag devono essere esclusivamente universali (`claude-code`, `repo:<nome già nel bank>`), mai semantici. | Standardizzare il salvataggio affidabile nella memoria Hindsight evitando duplicati e tassonomie di tag non autorizzate.",
+      "type": "world",
+      "entities": null,
+      "context": "audit e applicazione della memoria Hindsight nel plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-09T19:14:21.777569+00:00",
+      "document_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d-d2e3565becf7",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "44a6147a764e",
+       "source": "claude-code-hook",
+       "session_id": "bb05aa06-f7d2-40f3-9778-17b31c04348d"
+      },
+      "chunk_id": "trinity-project_bb05aa06-f7d2-40f3-9778-17b31c04348d-d2e3565becf7_2",
+      "tags": [
+       "repo:Trinity",
+       "claude-code",
+       "knowledge:convention",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5139310014502111,
+       "reranker": 0.478515625,
+       "semantic": 0.5771320370278356,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "a49ff36d-ebf4-427e-a789-1a9d5cb7214c",
+      "text": "La modalità chunked salva ogni fetta come documento separato e immutabile, eliminando la perdita di testo dei turni intermedi. | Involving: sistema Hindsight | Per garantire la conservazione di tutte le parti della conversazione senza perdita.",
+      "type": "world",
+      "entities": null,
+      "context": "architecture",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-05-30T04:25:58.128677+00:00",
+      "document_id": "53837e3b-96aa-470d-9c41-5b479a7611d6",
+      "metadata": {},
+      "chunk_id": "trinity-project_53837e3b-96aa-470d-9c41-5b479a7611d6_0",
+      "tags": [
+       "learning",
+       "architecture",
+       "claude-code",
+       "hindsight",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5054262763866046,
+       "reranker": 0.5390625,
+       "semantic": 0.6428826046849077,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "bf9b533f-e7ab-4b53-a73a-e4f28dc2e521",
+      "text": "Per il salvataggio dopo la pressione di «Sì», è stato proposto di aggiungere al worker il flag `--consent yes|no <session_id>` e di invocarlo dalla mod tramite `$.process.run`, invece di riscrivere la POST in TypeScript. | La logica è già centralizzata in Python dentro `handle_retain_consent`: sceglie il context, esegue la POST a Hindsight, rimette la memoria in attesa se la POST fallisce e scrive i log di debug; duplicarla nella mod potrebbe causare divergenze.",
+      "type": "world",
+      "entities": null,
+      "context": "Mod Claude Code per il consenso human-in-the-loop del retain Hindsight",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-08T23:33:01.449428+00:00",
+      "document_id": "d1b74c85-30d8-4240-b9ba-5e1d01ae9f84-5caab3b6b2f5",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity\\hooks\\hindsight",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "b507444c9897",
+       "source": "claude-code-hook",
+       "session_id": "d1b74c85-30d8-4240-b9ba-5e1d01ae9f84"
+      },
+      "chunk_id": "trinity-project_d1b74c85-30d8-4240-b9ba-5e1d01ae9f84-5caab3b6b2f5_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.500578750038103,
+       "reranker": 0.466796875,
+       "semantic": 0.591996431350708,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 822,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nPerche' sovrascrivere lo stesso documento a ogni salvataggio automatico ci faceva perdere informazione?\n\n## Memorie da classificare\n[2] (observation) La causa radice del fallimento dei test aggiunti era che `self.transcript()` scrive sempre nello stesso file: le nuove asserzioni sovrascrivevano il transcript prima del `consent(\"si\")` finale. Le asserzioni sono state quindi spostate dopo quella scrittura."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1630,
+   "response_body": {
+    "id": "chatcmpl-EbXADXe8RfmH0gnFTJARn4A4Tx1aw",
+    "object": "chat.completion",
+    "created": 1792614325,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_history\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 466,
+     "completion_tokens": 77,
+     "total_tokens": 543,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 42,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (world) L'upsert di Hindsight sullo stesso document_id sostituisce i fatti anziché fondere, causando perdita di testo dei turni intermedi. | Involving: Hindsight | Perché l'upsert non fonde i fatti ma li sostituisce, portando alla perdita di informazioni.\\n- (experience) Il fix principale consiste nel passare da document_id = session_id (mutabile, upsert distruttivo) a document_id = session_id-<timestamp_ms> (immutabile), trasformando ogni fetta in un record nuovo e impedendo la perdita di informazioni. | When: 2026-05-30 | Involving: user | Per evitare sovrascritture distruttive e perdita di dati nel retain chunked\\n- (observation) La causa radice del fallimento dei test aggiunti era che `self.transcript()` scrive sempre nello stesso file: le nuove asserzioni sovrascrivevano il transcript prima del `consent(\\\"si\\\")` finale. Le asserzioni sono state quindi spostate dopo quella scrittura.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

@@ -1,0 +1,688 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 38768,
+ "ppid": 38767,
+ "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:58:36.645888+00:00",
+ "session_id": "d7eafe74-aae3-43dd-adaa-350fe2fca68d",
+ "stdin": {
+  "session_id": "d7eafe74-aae3-43dd-adaa-350fe2fca68d",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/hindsight-mod",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Quale modulo di ri-ordinamento eseguito in locale era lentissimo (decine di secondi) e l'abbiamo accantonato?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-multibank/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-multibank/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 3633,
+ "http": [
+  {
+   "t_ms": 18,
+   "thread": "Thread-1 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/hindsight-mod/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Quale modulo di ri-ordinamento eseguito in locale era lentissimo (decine di secondi) e l'abbiamo accantonato?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:36.662838+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 490,
+   "response_body": {
+    "results": [],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 18,
+   "thread": "Thread-2 (_work)",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Quale modulo di ri-ordinamento eseguito in locale era lentissimo (decine di secondi) e l'abbiamo accantonato?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:58:36.662838+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 814,
+   "response_body": {
+    "results": [
+     {
+      "id": "00f31ac6-aecb-44a5-83ac-9aefac93a0ab",
+      "text": "Nel progetto Trinity, il 9 agosto 2026 è stata valutata la feature 0.9.0 dei cap per-budget dei candidati del reranker (`HINDSIGHT_API_RERANKER_MAX_CANDIDATES_LOW`, `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_MID`, `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_HIGH`) e si è deciso di lasciarla disattivata. I numeri upstream non erano trasferibili al setup reale: le latenze locali dichiarate di 62ms sono risultate pari a 222ms e la valutazione del cap è stata deludente. La decisione è documentata come commento nel file `mise.toml` e nel PR https://github.com/ichelema/Trinity/pull/26.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-08-09T00:00:00+00:00",
+      "occurred_end": "2026-08-09T00:00:00.060000+00:00",
+      "mentioned_at": "2026-08-09T05:21:08.901200+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.679513507843221,
+       "reranker": 0.6765626668930054,
+       "semantic": 0.6351294489320622,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "344706e2-b8da-452a-b747-ffee82ed4a64",
+      "text": "Il metodo adottato nel progetto Trinity per valutare ogni nuovo knob Hindsight consiste nel misurare prima la baseline sul setup reale, testare le configurazioni candidate su un server effimero con env override senza modificare il mise.toml di produzione, quindi registrare decisione e numeri come commento nel mise.toml accanto al knob. I numeri upstream non vengono considerati trasferibili: le latenze locali dichiarate di 62ms sono risultate pari a 222ms e il cap per-budget del reranker è stato lasciato disattivato dopo una valutazione deludente.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-09T05:21:08.901200+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6254428372048961,
+       "reranker": 0.6347029209136963,
+       "semantic": 0.6236705594161011,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "d9fc42f7-8a3a-4618-9b19-c36d4340d800",
+      "text": "I benchmark reali del 20 giugno 2026 hanno misurato per il single-bank una latenza mediana totale di 2571 ms, di cui 964 ms per il reranking cross-encoder, con p95 di 2.36 s per questa fase; sostituendo il reranking con RRF passthrough la POST scende a circa 1581 ms.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-20T00:00:00.010000+00:00",
+      "occurred_end": "2026-06-20T00:00:00.010000+00:00",
+      "mentioned_at": "2026-06-25T00:37:34.361481+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5465707811884978,
+       "reranker": 0.5766660571098328,
+       "semantic": 0.6216077023265475,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "ed2ff8e3-deaa-442d-bda2-3f23f6acd33f",
+      "text": "Benchmark reali hanno mostrato che la latenza median per single-bank è di 2571ms totali, con 964ms per il reranking cross-encoder (p95 2.36s, fase più variabile); eliminando il reranking cross-encoder con rrf la POST scende a circa 1581ms. | When: 2026-06-20 | Involving: team progetto Trinity | Misurare l'impatto della sostituzione del rerank cross-encoder con rrf passthrough sulla latenza",
+      "type": "world",
+      "entities": null,
+      "context": "Hindsight recall: rrf passthrough + rerank client DEGRADA il recall vs cross-encoder server su pool ampio",
+      "occurred_start": "2026-06-20T00:00:00.010000+00:00",
+      "occurred_end": "2026-06-20T00:00:00.010000+00:00",
+      "mentioned_at": "2026-06-25T00:37:34.361481+00:00",
+      "document_id": "b652b14e-f669-44cd-9fae-bfb9cc3c0531",
+      "metadata": {},
+      "chunk_id": "trinity-project_b652b14e-f669-44cd-9fae-bfb9cc3c0531_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5301134651183276,
+       "reranker": 0.559302568435669,
+       "semantic": 0.6301936474615619,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "ff60e00d-8790-4d1d-b903-d300ddebf8a9",
+      "text": "Nel progetto Trinity è stata valutata la sostituzione del rerank cross-encoder server-side con `rrf passthrough server + un rerank client globale`, con l'obiettivo di ridurre da N+1 a 1 le chiamate di rerank cloud nel multi-bank e abilitare `recall_min_rerank_score` sul single-bank di Trinity a costo quasi zero. La decisione è stata di non implementare la PR `skip_rerank` in `hindsight_api`: i benchmark mostrano un peggioramento del recall rispetto al cross-encoder server, mentre con pool ampi la latenza del rerank client annulla il vantaggio. Un test A/B con MID=40 del 2026-08-09 ha inoltre mostrato che ridurre la fase di rerank da 0.60 a 0.46s riduce la mediana totale soltanto di circa 0.1s, perché la pipeline è dominata dal parallel retrieval (~1.1s, di cui il graph retrieval impiega 0.6-0.7s), non dal rerank remoto Voyage.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-06-20T00:00:00+00:00",
+      "occurred_end": "2026-08-09T00:00:00.010000+00:00",
+      "mentioned_at": "2026-08-09T03:30:58.728637+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5086038232317773,
+       "reranker": 0.5292713046073914,
+       "semantic": 0.6257229783718281,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "cfc9cda2-f8ce-43db-ac3e-8e09187e1d32",
+      "text": "Dopo l'import il recall era lento (4-9 secondi contro timeout hook di 10s) a causa di statistiche obsolete del planner Postgres dopo inserimento massivo (165.519 righe in memory_links senza ANALYZE); un VACUUM ANALYZE di 6 secondi ha ridotto il tempo del graph da 1,869s a 0,55s e il recall da 3964ms a 1659ms di mediana. | When: 2026-07-27 | Involving: user | Importante eseguire VACUUM ANALYZE dopo import-bank massivo per ottimizzare performance",
+      "type": "world",
+      "entities": null,
+      "context": "procedura operativa di cambio del modello di embedding in Hindsight su Windows/MSYS2: export/import dei bank, vincoli sulla dimensione dei vettori e verifica post-migrazione",
+      "occurred_start": "2026-07-27T00:00:00.080000+00:00",
+      "occurred_end": "2026-07-27T23:59:59.080000+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.855634+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_3",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4655100058592664,
+       "reranker": 0.47827473282814026,
+       "semantic": 0.6012678563216991,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "182e8d05-a1af-448d-bfa2-4c652bc4a330",
+      "text": "Conclusione: l'approccio rrf passthrough + rerank client è dominato; a pool piccolo è veloce ma perde recall su query parafrasate oltre la top-N RRF; a pool ~100 la qualità si avvicina ma la latenza del rerank client è pari o superiore al cross-encoder server, annullando il guadagno. | When: 2026-06-20 | Involving: team progetto Trinity | Decisione basata su benchmark di qualità e latenza per ottimizzare il sistema di reranking",
+      "type": "world",
+      "entities": null,
+      "context": "Hindsight recall: rrf passthrough + rerank client DEGRADA il recall vs cross-encoder server su pool ampio",
+      "occurred_start": "2026-06-20T00:00:00.030000+00:00",
+      "occurred_end": "2026-06-20T00:00:00.030000+00:00",
+      "mentioned_at": "2026-06-25T00:37:34.381481+00:00",
+      "document_id": "b652b14e-f669-44cd-9fae-bfb9cc3c0531",
+      "metadata": {},
+      "chunk_id": "trinity-project_b652b14e-f669-44cd-9fae-bfb9cc3c0531_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.46515765423295335,
+       "reranker": 0.490770161151886,
+       "semantic": 0.6190437816433657,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "41df09fc-7305-4934-91fb-31d6cda288b2",
+      "text": "Una conferma empirica del 3 luglio 2026 mostra che, sullo stesso recall multi-bank, lo _rerank_score calcolato dal client e scores.reranker fornito dal server differiscono al massimo di 0.009, indicando che il rerank client zerank-2 ricalcola sostanzialmente lo stesso valore già restituito dal server. Questo supporta la decisione di eliminare il doppio rerank client-side.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-07-03T03:27:21.527673+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.46467483301281665,
+       "reranker": 0.48623865842819214,
+       "semantic": 0.6087988148687868,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "0af75691-17f6-4c91-91cd-dce4ace950f9",
+      "text": "Risultati benchmark reranker (2026-07-27): voyage/rerank-2.5 MRR 0.867 R@1 0.733; cohere/rerank-v3.5 0.856/0.733; jina-reranker-v3 0.833/0.667; zerank-2 0.767/0.533; cohere/rerank-4-fast 0.633/0.267; cohere/rerank-4-pro 0.600/0.200; modello più costoso (cohere/rerank-4-pro) è risultato il peggiore probabilmente per taratura su documenti lunghi e non frammenti brevi. DECISIONE APPLICATA: voyage/rerank-2.5 è stato il reranker di produzione dal 2026-07-27 al 2026-10-04, quando è stato sostituito da voyage/rerank-3 (commit e73ce20; sempre provider litellm-sdk, HINDSIGHT_API_RERANKER_LITELLM_SDK_MODEL in mise.toml).",
+      "type": "world",
+      "entities": null,
+      "context": "migrazione dell'infrastruttura di retrieval di Hindsight nel plugin Trinity per il sunset di ZeroEntropy: scelta e taratura del reranker remoto",
+      "occurred_start": "2026-07-27T00:00:00.030000+00:00",
+      "occurred_end": "2026-07-27T00:00:00.030000+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.805556+00:00",
+      "document_id": "ffc5109e-2a13-4d02-902c-6c790835b483",
+      "metadata": {},
+      "chunk_id": "trinity-project_ffc5109e-2a13-4d02-902c-6c790835b483_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4442210112382305,
+       "reranker": 0.4564019739627838,
+       "semantic": 0.6267988868593841,
+       "keyword": null
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 834,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.voyageai.com/v1/rerank",
+   "timeout": 6.0,
+   "request_body": {
+    "model": "rerank-2.5",
+    "query": "Quale modulo di ri-ordinamento eseguito in locale era lentissimo (decine di secondi) e l'abbiamo accantonato?",
+    "documents": [
+     "Nel progetto Trinity, il 9 agosto 2026 è stata valutata la feature 0.9.0 dei cap per-budget dei candidati del reranker (`HINDSIGHT_API_RERANKER_MAX_CANDIDATES_LOW`, `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_MID`, `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_HIGH`) e si è deciso di lasciarla disattivata. I numeri upstream non erano trasferibili al setup reale: le latenze locali dichiarate di 62ms sono risultate pari a 222ms e la valutazione del cap è stata deludente. La decisione è documentata come commento nel file `mise.toml` e nel PR https://github.com/ichelema/Trinity/pull/26.",
+     "Il metodo adottato nel progetto Trinity per valutare ogni nuovo knob Hindsight consiste nel misurare prima la baseline sul setup reale, testare le configurazioni candidate su un server effimero con env override senza modificare il mise.toml di produzione, quindi registrare decisione e numeri come commento nel mise.toml accanto al knob. I numeri upstream non vengono considerati trasferibili: le latenze locali dichiarate di 62ms sono risultate pari a 222ms e il cap per-budget del reranker è stato lasciato disattivato dopo una valutazione deludente.",
+     "I benchmark reali del 20 giugno 2026 hanno misurato per il single-bank una latenza mediana totale di 2571 ms, di cui 964 ms per il reranking cross-encoder, con p95 di 2.36 s per questa fase; sostituendo il reranking con RRF passthrough la POST scende a circa 1581 ms.",
+     "Benchmark reali hanno mostrato che la latenza median per single-bank è di 2571ms totali, con 964ms per il reranking cross-encoder (p95 2.36s, fase più variabile); eliminando il reranking cross-encoder con rrf la POST scende a circa 1581ms. | When: 2026-06-20 | Involving: team progetto Trinity | Misurare l'impatto della sostituzione del rerank cross-encoder con rrf passthrough sulla latenza",
+     "Nel progetto Trinity è stata valutata la sostituzione del rerank cross-encoder server-side con `rrf passthrough server + un rerank client globale`, con l'obiettivo di ridurre da N+1 a 1 le chiamate di rerank cloud nel multi-bank e abilitare `recall_min_rerank_score` sul single-bank di Trinity a costo quasi zero. La decisione è stata di non implementare la PR `skip_rerank` in `hindsight_api`: i benchmark mostrano un peggioramento del recall rispetto al cross-encoder server, mentre con pool ampi la latenza del rerank client annulla il vantaggio. Un test A/B con MID=40 del 2026-08-09 ha inoltre mostrato che ridurre la fase di rerank da 0.60 a 0.46s riduce la mediana totale soltanto di circa 0.1s, perché la pipeline è dominata dal parallel retrieval (~1.1s, di cui il graph retrieval impiega 0.6-0.7s), non dal rerank remoto Voyage.",
+     "Dopo l'import il recall era lento (4-9 secondi contro timeout hook di 10s) a causa di statistiche obsolete del planner Postgres dopo inserimento massivo (165.519 righe in memory_links senza ANALYZE); un VACUUM ANALYZE di 6 secondi ha ridotto il tempo del graph da 1,869s a 0,55s e il recall da 3964ms a 1659ms di mediana. | When: 2026-07-27 | Involving: user | Importante eseguire VACUUM ANALYZE dopo import-bank massivo per ottimizzare performance"
+    ]
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 255,
+   "response_body": {
+    "object": "list",
+    "data": [
+     {
+      "relevance_score": 0.703125,
+      "index": 0
+     },
+     {
+      "relevance_score": 0.6953125,
+      "index": 1
+     },
+     {
+      "relevance_score": 0.56640625,
+      "index": 3
+     },
+     {
+      "relevance_score": 0.5546875,
+      "index": 2
+     },
+     {
+      "relevance_score": 0.50390625,
+      "index": 4
+     },
+     {
+      "relevance_score": 0.44140625,
+      "index": 5
+     }
+    ],
+    "model": "rerank-2.5",
+    "usage": {
+     "total_tokens": 1143
+    }
+   }
+  },
+  {
+   "t_ms": 1089,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nQuale modulo di ri-ordinamento eseguito in locale era lentissimo (decine di secondi) e l'abbiamo accantonato?\n\n## Memorie da classificare\n[0] (observation) Nel progetto Trinity, il 9 agosto 2026 è stata valutata la feature 0.9.0 dei cap per-budget dei candidati del reranker (`HINDSIGHT_API_RERANKER_MAX_CANDIDATES_LOW`, `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_MID`, `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_HIGH`) e si è deciso di lasciarla disattivata. I numeri upstream non erano trasferibili al setup reale: le latenze locali dichiarate di 62ms sono risultate pari a 222ms e la valutazione del cap è stata deludente. La decisione è documentata come commento nel file `mise.toml` e nel PR https://github.com/ichelema/Trinity/pull/26.\n[1] (observation) Il metodo adottato nel progetto Trinity per valutare ogni nuovo knob Hindsight consiste nel misurare prima la baseline sul setup reale, testare le configurazioni candidate su un server effimero con env override senza modificare il mise.toml di produzione, quindi registrare decisione e numeri come commento nel mise.toml accanto al knob. I numeri upstream non vengono considerati trasferibili: le latenze locali dichiarate di 62ms sono risultate pari a 222ms e il cap per-budget del reranker è stato lasciato disattivato dopo una valutazione deludente."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 2543,
+   "response_body": {
+    "id": "chatcmpl-EbXgM4INYKgfcGC0iqeN9uY8y6Fik",
+    "object": "chat.completion",
+    "created": 1792616318,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"low\",\"reason\":\"tangential\"},{\"index\":1,\"confidence\":\"low\",\"reason\":\"tangential\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 717,
+     "completion_tokens": 118,
+     "total_tokens": 835,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 68,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/2218720d6c0d7b25.json": {
+   "size": 91,
+   "mtime": 1792616280.1374457,
+   "content": [
+    "/mnt/data/AI/Claude/hindsight-mod",
+    "hindsight-mod",
+    "github.com/ichelema/hindsight-mod"
+   ]
+  },
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792616280.141022,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

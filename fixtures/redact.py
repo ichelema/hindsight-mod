@@ -1,6 +1,9 @@
 """Copia e redige i dataset etichettati del benchmark legacy in fixtures/ (ICH-185).
 
 Uso: python -I fixtures/redact.py <Trinity>/hooks/hindsight <radice del repo>
+     python -I fixtures/redact.py <Trinity>/hooks/hindsight <radice del repo> <cartella hs-golden>
+Con il terzo argomento redige le registrazioni di HINDSIGHT_RECORD (ICH-186) in fixtures/hs-golden/
+al posto dei dataset.
 Redige solo le stringhe dentro il JSON, cosi' ogni riga resta JSON valido;
 le righe senza cambiamenti restano byte per byte come l'originale.
 I valori aziendali (ID, dominio, nomi di macchina) stanno in fixtures/redact.local.json,
@@ -93,6 +96,22 @@ def dump(orig: str, o, r) -> str:
             return json.dumps(r, ensure_ascii=False, separators=sep)
     raise ValueError("stile JSON non riconosciuto")
 
+
+if len(sys.argv) > 3:
+    # Record del recorder (<script>/<UTC>-<pid>.json, indent=1): un record senza redazioni resta identico.
+    n = 0
+    for src in sorted(Path(sys.argv[3]).glob("*/*.json")):
+        dst = OUT / "hs-golden" / src.parent.name / src.name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        raw = src.read_text(encoding="utf-8")
+        o = json.loads(raw); r = redact(o)
+        dst.write_text(raw if r == o else json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+        bad = [h for t in strings(r) for h in leftovers(t)]
+        assert not bad, (dst, bad[:5])
+        n += r != o
+        print(f"OK hs-golden/{src.parent.name}/{src.name} redatto={r != o}")
+    print(f"PASS: {n} registrazioni redatte")
+    sys.exit()
 
 changed = 0
 for d, names in FILES.items():

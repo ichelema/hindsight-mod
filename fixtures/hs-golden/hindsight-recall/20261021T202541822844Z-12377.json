@@ -1,0 +1,637 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 12377,
+ "ppid": 12376,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:25:41.822844+00:00",
+ "session_id": "c4714f8e-e418-46bb-95cb-02394bb2c9b0",
+ "stdin": {
+  "session_id": "c4714f8e-e418-46bb-95cb-02394bb2c9b0",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Per incastonare uno schizzo dentro un appunto, in quale formato nativo va trasformato il file appena esportato?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2683,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Per incastonare uno schizzo dentro un appunto, in quale formato nativo va trasformato il file appena esportato?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:25:41.839151+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 813,
+   "response_body": {
+    "results": [
+     {
+      "id": "90d6d7b2-ae3e-434f-a814-8781eab8b744",
+      "text": "Dalla versione 0.5.7 del plugin Trinity, la conversione automatica di un diagramma Excalidraw dal canvas MCP al formato nativo Obsidian (.excalidraw.md) avviene tramite un hook PreToolUse configurato nel plugin stesso.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-14T00:00:00+00:00",
+      "occurred_end": "2026-06-14T23:59:59+00:00",
+      "mentioned_at": "2026-06-14T18:57:05.953009+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "obsidian",
+       "repo:Trinity",
+       "excalidraw",
+       "hook",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5903884910689776,
+       "reranker": 0.625,
+       "semantic": 0.6233558391564847,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "299e4cca-e577-41cd-a8b9-91a8ca7e251b",
+      "text": "Quando si esegue il tool MCP export_scene, l'hook hooks/excalidraw/excalidraw-to-obsidian.rb genera automaticamente, accanto al file .excalidraw, il corrispondente file .excalidraw.md convertito nel formato Obsidian.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-06-14T00:00:00.010000+00:00",
+      "occurred_end": "2026-06-14T23:59:59.010000+00:00",
+      "mentioned_at": "2026-06-14T18:57:05.963009+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "obsidian",
+       "repo:Trinity",
+       "excalidraw",
+       "hook",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5534892104121253,
+       "reranker": 0.5859375,
+       "semantic": 0.6354531021821318,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "601c0221-5b9c-491e-a32c-304b95f01698",
+      "text": "Le note `.md` che incorporano un disegno Excalidraw devono essere salvate nella cartella `Excalidraw/` del Vault, accanto al file `.excalidraw.md`; se contengono `![[Excalidraw/...]]`, il loro path deve essere `Excalidraw/<nome-nota>.md`, non `Reference/`, `Evergreen/` o altre cartelle.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-07T00:20:34.371782+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.542595869583257,
+       "reranker": 0.5078125,
+       "semantic": 0.628966902042464,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "334c28c0-ef7b-42ee-a1ee-113802225e09",
+      "text": "La conversione di un diagramma Excalidraw dal canvas MCP al formato nativo Obsidian (.excalidraw.md) è ora automatica tramite hook PreToolUse nel plugin Trinity dalla versione 0.5.7. | When: 2026-06-14 | Involving: plugin Trinity | Per automatizzare la conversione dei diagrammi Excalidraw in formato Obsidian senza intervento manuale.",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/excalidraw: conversione automatica diagrammi verso Obsidian",
+      "occurred_start": "2026-06-14T00:00:00+00:00",
+      "occurred_end": "2026-06-14T23:59:59+00:00",
+      "mentioned_at": "2026-06-14T18:57:05.953009+00:00",
+      "document_id": "94d12284-f2c6-4832-a401-5e1120261eb1",
+      "metadata": {},
+      "chunk_id": "trinity-project_94d12284-f2c6-4832-a401-5e1120261eb1_0",
+      "tags": [
+       "obsidian",
+       "repo:Trinity",
+       "excalidraw",
+       "hook",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.538729498100442,
+       "reranker": 0.5703125,
+       "semantic": 0.602004820287661,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "00ec4e51-1bfd-4fb8-a920-700810f81710",
+      "text": "Le note `.md` che incorporano un disegno Excalidraw devono essere salvate nella cartella `Excalidraw/` del Vault, accanto al file `.excalidraw.md`. Se una nota contiene `![[Excalidraw/...]]`, il suo path deve essere `Excalidraw/<nome-nota>.md`; non usare `Reference/`, `Evergreen/` o altre cartelle per queste note. | Mantiene affiancati il disegno e la nota che lo incorpora e applica la convenzione di archiviazione del progetto.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow e hook Hindsight del plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-07T00:20:34.371782+00:00",
+      "document_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "b592654c23f3",
+       "source": "claude-code-hook",
+       "session_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694"
+      },
+      "chunk_id": "trinity-project_56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:convention"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5384220552018473,
+       "reranker": 0.50390625,
+       "semantic": 0.6271633248274515,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "ac44da29-6a29-473f-9a62-df1a03de4189",
+      "text": "Quando si chiama il tool MCP export_scene, l'hook hooks/excalidraw/excalidraw-to-obsidian.rb genera automaticamente accanto al file .excalidraw anche il file .excalidraw.md convertito. | When: 2026-06-14 | Involving: hook hooks/excalidraw/excalidraw-to-obsidian.rb, tool MCP export_scene | Per produrre automaticamente il file convertito in formato Obsidian durante l'export della scena MCP.",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/excalidraw: conversione automatica diagrammi verso Obsidian",
+      "occurred_start": "2026-06-14T00:00:00.010000+00:00",
+      "occurred_end": "2026-06-14T23:59:59.010000+00:00",
+      "mentioned_at": "2026-06-14T18:57:05.963009+00:00",
+      "document_id": "94d12284-f2c6-4832-a401-5e1120261eb1",
+      "metadata": {},
+      "chunk_id": "trinity-project_94d12284-f2c6-4832-a401-5e1120261eb1_0",
+      "tags": [
+       "obsidian",
+       "repo:Trinity",
+       "excalidraw",
+       "hook",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5092100735791553,
+       "reranker": 0.5390625,
+       "semantic": 0.6033687771370709,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "e8d214fd-1696-4cc6-9203-f5bf75b6a915",
+      "text": "In Obsidian, il Vault è una cartella su disco con note `.md`; gli internal link usano `[[folder/Nota]]` o `[[folder/Nota|Alias]]`, i block reference `[[folder/Nota#^blockid]]`, il frontmatter è YAML delimitato da `---`, i backlink/Graph sono generati dai wikilink, i Canvas sono file `.canvas` JSON e i disegni Excalidraw sono file `.excalidraw.md`. | Costituisce il vocabolario e i formati fondamentali per lavorare sul Vault.",
+      "type": "world",
+      "entities": null,
+      "context": "workflow e hook Hindsight del plugin Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-07T00:20:34.361782+00:00",
+      "document_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "b592654c23f3",
+       "source": "claude-code-hook",
+       "session_id": "56cb3e32-9f78-4cef-830d-44e1d2aba694"
+      },
+      "chunk_id": "trinity-project_56cb3e32-9f78-4cef-830d-44e1d2aba694-7efdfdc85f10_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:concept"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5008577256635534,
+       "reranker": 0.46875,
+       "semantic": 0.6017472923322772,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "3713b319-3a51-4087-985d-fcf4915bdb40",
+      "text": "In Obsidian, il Vault è una cartella su disco contenente note `.md`; gli internal link usano `[[folder/Nota]]` o `[[folder/Nota|Alias]]`, i block reference usano `[[folder/Nota#^blockid]]`, il frontmatter YAML è delimitato da `---`, i backlink e il Graph sono generati dai wikilink, i Canvas sono file `.canvas` JSON e i disegni Excalidraw sono file `.excalidraw.md`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-07T00:20:34.361782+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4987708184732885,
+       "reranker": 0.466796875,
+       "semantic": 0.608172608396127,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "6fb43f55-067d-43ec-9f9c-402785ee9c40",
+      "text": "Per creare, salvare, convertire, correggere o incorporare disegni Excalidraw nel Vault, è necessario leggere prima `references/excalidraw-obsidian-format.md` e applicarla come fonte operativa; la skill deve mantenere solo il puntatore alla reference, senza duplicarne il contenuto. | La reference definisce formato `.excalidraw.md`, frontmatter, blocco `%%`, JSON Drawing, conversione da canvas live ed embed Obsidian.",
+      "type": "world",
+      "entities": null,
+      "context": "gestione del consenso differito nei hook Claude Code del plugin Hindsight",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-16T22:52:18.203742+00:00",
+      "document_id": "bc9c524f-dd9e-40dc-b266-bed7ae64dc28-82921c5a3758",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "de02cf2541ee",
+       "source": "claude-code-hook",
+       "session_id": "bc9c524f-dd9e-40dc-b266-bed7ae64dc28"
+      },
+      "chunk_id": "trinity-project_bc9c524f-dd9e-40dc-b266-bed7ae64dc28-82921c5a3758_1",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48118447158931504,
+       "reranker": 0.484375,
+       "semantic": 0.621983941374776,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "bdf0bdbb-7839-4971-81d0-d618bd28c85a",
+      "text": "La conversione trasforma shape.label.text in un elemento text separato con containerId e boundElements; arrow.start/end in arrow.startBinding/endBinding; arrow.label.text in arrow.text; genera la sezione ## Text Elements allineata con gli ID; aggiunge i %% attorno al blocco Drawing. | When: 2026-06-14 | Involving: plugin Trinity, hook di conversione | Per mantenere la struttura e la semantica del diagramma convertito in formato Obsidian.",
+      "type": "world",
+      "entities": null,
+      "context": "claude-code/excalidraw: conversione automatica diagrammi verso Obsidian",
+      "occurred_start": "2026-06-14T00:00:00.030000+00:00",
+      "occurred_end": "2026-06-14T23:59:59.030000+00:00",
+      "mentioned_at": "2026-06-14T18:57:05.983009+00:00",
+      "document_id": "94d12284-f2c6-4832-a401-5e1120261eb1",
+      "metadata": {},
+      "chunk_id": "trinity-project_94d12284-f2c6-4832-a401-5e1120261eb1_0",
+      "tags": [
+       "obsidian",
+       "repo:Trinity",
+       "excalidraw",
+       "hook",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.42618669207117305,
+       "reranker": 0.451171875,
+       "semantic": 0.5974792776238297,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 831,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nPer incastonare uno schizzo dentro un appunto, in quale formato nativo va trasformato il file appena esportato?\n\n## Memorie da classificare\n[0] (observation) Dalla versione 0.5.7 del plugin Trinity, la conversione automatica di un diagramma Excalidraw dal canvas MCP al formato nativo Obsidian (.excalidraw.md) avviene tramite un hook PreToolUse configurato nel plugin stesso.\n[1] (observation) Quando si esegue il tool MCP export_scene, l'hook hooks/excalidraw/excalidraw-to-obsidian.rb genera automaticamente, accanto al file .excalidraw, il corrispondente file .excalidraw.md convertito nel formato Obsidian.\n[2] (observation) Le note `.md` che incorporano un disegno Excalidraw devono essere salvate nella cartella `Excalidraw/` del Vault, accanto al file `.excalidraw.md`; se contengono `![[Excalidraw/...]]`, il loro path deve essere `Excalidraw/<nome-nota>.md`, non `Reference/`, `Evergreen/` o altre cartelle."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1852,
+   "response_body": {
+    "id": "chatcmpl-EbXAVexxSYVmlZ8UPfvOOg8yhGjxJ",
+    "object": "chat.completion",
+    "created": 1792614343,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"low\",\"reason\":\"tangential\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 627,
+     "completion_tokens": 135,
+     "total_tokens": 762,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 69,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Dalla versione 0.5.7 del plugin Trinity, la conversione automatica di un diagramma Excalidraw dal canvas MCP al formato nativo Obsidian (.excalidraw.md) avviene tramite un hook PreToolUse configurato nel plugin stesso.\\n- (observation) Quando si esegue il tool MCP export_scene, l'hook hooks/excalidraw/excalidraw-to-obsidian.rb genera automaticamente, accanto al file .excalidraw, il corrispondente file .excalidraw.md convertito nel formato Obsidian.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

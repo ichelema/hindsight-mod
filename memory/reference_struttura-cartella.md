@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, fixtures, hindsight-mod, CLAUDE_FABLE.md)
+description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, doc/baseline-legacy.md, fixtures, hindsight-mod, CLAUDE_FABLE.md)
 metadata:
   type: reference
 ---
@@ -23,7 +23,8 @@ metadata:
 | `doc/` | documentazione esterna: PDF sull'architettura dei function hooks; `doc/claude-mod/` e `doc/claude-code-mods-documentazione/` sono basi di conoscenza sulle mod, fuori da git (`.gitignore`): si copiano a mano, sulla VPS ci sono dal 2026-10-16 |
 | `doc/api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-<versione>.d.ts`), mappa degli endpoint usati. Vedi `doc/api/endpoints.md` |
 | `doc/inventario-legacy.md` | **inventario del legacy** Hindsight di Trinity al tag `legacy-baseline` (ICH-184): una riga per file, hook, funzione, chiave di config e comportamento, con chiamanti reali, destino, proposta e prova; la tabella «Stato del lavoro» dice quali parti mancano |
-| `fixtures/` | dataset etichettati del benchmark legacy, redatti (ICH-185): `jev2` (200 finestre), `jev` (120), `ich84`, `ich89`, `ich149`, più `gold_questions.json` e i corpus versionati; origine, regole di redazione e file esclusi in `fixtures/README.md`, script `fixtures/redact.py` |
+| `doc/baseline-legacy.md` | **baseline del legacy** (ICH-186): numeri dell'uso reale dal log di debug, gate su `jev2`, durata dell'hook del recall sulla VPS, con metodo e comandi; gli script stanno in `doc/baseline-legacy/` |
+| `fixtures/` | dataset etichettati del benchmark legacy, redatti (ICH-185): `jev2` (200 finestre), `jev` (120), `ich84`, `ich89`, `ich149`, più `gold_questions.json` e i corpus versionati; `hs-golden/`: registrazioni redatte dell'hook del recall (domande gold e prompt reali) ed esiti del rilancio (ICH-186); origine, regole di redazione e file esclusi in `fixtures/README.md`, script `fixtures/redact.py` |
 | `docs/agents/issue-tracker.md` | config delle skill di Matt per Linear (ICH-189): CLI, ID di team, progetto e label, relazioni `blocks`, label di triage, default dei ticket nuovi (Todo, priorità media); in italiano. Il rimando sta in `CLAUDE.md`, sezione «Agent skills» |
 | `docs/adr/` | da creare: ADR (ICH-192) |
 | `hindsight-mod/` | **codice della mod** (G2), da creare in M2; struttura in `PLAYBOOK.md` §7 |

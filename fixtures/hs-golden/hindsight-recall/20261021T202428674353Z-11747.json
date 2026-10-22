@@ -1,0 +1,696 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 11747,
+ "ppid": 11746,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:24:28.674353+00:00",
+ "session_id": "19a15763-a235-4ea3-82fc-955f7c89df11",
+ "stdin": {
+  "session_id": "19a15763-a235-4ea3-82fc-955f7c89df11",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Dopo aver abbandonato Google per la vettorizzazione, su quale servizio query-aware ci appoggiamo ora in produzione?"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 5564,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "Dopo aver abbandonato Google per la vettorizzazione, su quale servizio query-aware ci appoggiamo ora in produzione?",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:24:28.690743+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 784,
+   "response_body": {
+    "results": [
+     {
+      "id": "216936e3-16cf-4c05-b643-55d9e8c075a4",
+      "text": "Il provider LLM di produzione è OpenAI gpt-4.1-nano, confermato dal recall. | When: 2026-05-31 | Involving: OpenAI | Decisione di progetto per LLM in produzione",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/database/ml-models/vector-search",
+      "occurred_start": "2026-05-31T06:18:11.114439+00:00",
+      "occurred_end": "2026-05-31T06:18:11.114439+00:00",
+      "mentioned_at": "2026-05-31T06:18:13.982829+00:00",
+      "document_id": "cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780208293962",
+      "metadata": {},
+      "chunk_id": "trinity-project_cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780208293962_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6754625561227785,
+       "reranker": 0.7200526595115662,
+       "semantic": 0.6229775323258371,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "1320f2f2-6346-45ae-942d-8a1b6b2b30df",
+      "text": "Dal 27 maggio 2026 la memoria in produzione usa l'embedder 'zembed-1' di ZeroEntropy, con conferma tramite i tag 'zeroentropy' e 'embeddings' presenti nel bank.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-27T00:00:00.060000+00:00",
+      "occurred_end": "2026-05-27T00:00:00.060000+00:00",
+      "mentioned_at": "2026-05-30T05:14:10.233537+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6264746169626161,
+       "reranker": 0.6691358089447021,
+       "semantic": 0.6381257556751833,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "cbe56cca-b397-4ea7-a16f-849f6be8bde8",
+      "text": "Nel progetto Trinity, il reranker di produzione è stato migrato da ZeroEntropy `zerank-2` a `voyage/rerank-2.5` tramite `litellm-sdk`, una libreria in-process che non richiede un proxy LiteLLM. La scelta, applicata il 27 luglio 2026 dopo il sunset di ZeroEntropy, è stata basata sulla calibrazione degli score su 13 query reali anziché sull'MRR: Voyage ha mostrato una finestra utile più ampia e una distinzione migliore tra query forti, deboli e fuori dominio rispetto a Jina. `voyage/rerank-2.5` è rimasto in produzione fino al 4 ottobre 2026, quando è stato sostituito da `voyage/rerank-3` con il commit `e73ce20`; la configurazione usa `HINDSIGHT_API_RERANKER_LITELLM_SDK_MODEL` in `mise.toml`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-27T00:00:00.030000+00:00",
+      "occurred_end": "2026-07-27T00:00:00.030000+00:00",
+      "mentioned_at": "2026-07-27T00:31:33.815556+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5421093586027994,
+       "reranker": 0.5509106516838074,
+       "semantic": 0.6277165260652914,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "718f43e5-24f3-4460-bdf7-45329cf64b37",
+      "text": "Il query-analyzer del recall usa `gpt-4.1-mini` tramite `$OPENAI_API_KEY` e limita le lingue a `it,en` mediante `HINDSIGHT_API_QUERY_ANALYZER_LANGUAGES`; il modello non è configurabile separatamente per questo componente. Nel progetto Trinity, refresh, retain e consolidation usano invece `gpt-5.6-luna` tramite provider `openai-responses`, configurato in `mise.toml:96-97`, `mise.toml:67-68` e `mise.toml:80-81`. Poiché il commit `ceee91f` ha riattivato il retain l'11 ottobre 2026, è probabile ma non ancora verificato che anche il retain automatico fallisca quando il credito OpenAI è esaurito.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-10-04T00:00:00.010000+00:00",
+      "occurred_end": "2026-10-04T00:00:00.010000+00:00",
+      "mentioned_at": "2026-10-11T04:25:49.516988+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5375029179646829,
+       "reranker": 0.49687209725379944,
+       "semantic": 0.610476553440094,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "4b751b13-a8fc-43bb-92da-6d40821312ae",
+      "text": "Nel progetto Trinity la strategia di ranking semantico è guidata dal modello embedding query-aware 'zembed-1' combinato con il reranker 'zerank-2'; i tag sono ora ubiqui e neutri rispetto al ranking, non influenzandolo.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-31T06:18:11.154439+00:00",
+      "occurred_end": "2026-05-31T06:18:11.154439+00:00",
+      "mentioned_at": "2026-05-31T06:18:14.022829+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.49568688215852624,
+       "reranker": 0.5284092426300049,
+       "semantic": 0.6353583931922913,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "53e72872-18b8-4644-9d46-eca7e6b4a46d",
+      "text": "Gli embeddings usano **Google `gemini-embedding-001`** (1536d, cloud, multilingue) tramite `$GEMINI_API_KEY`. Il reranker usa **`voyage/rerank-3`** via `litellm-sdk` e `$VOYAGE_API_KEY`, con cap piatto di 100 candidati; la catena di failover è fail-open (`HINDSIGHT_API_RERANKER_1_PROVIDER = \"rrf\"`), quindi se Voyage non risponde il recall ripiega su RRF invece di restituire HTTP 500. La degradazione viene segnalata da `hindsight-failcheck.sh`, tramite il marker scritto da `hindsight-recall.sh` quando i risultati arrivano senza `scores.reranker`. | Mantiene il recall operativo durante i guasti del reranker, rendendo comunque osservabile la degradazione.",
+      "type": "world",
+      "entities": null,
+      "context": "Correzione delle memorie Hindsight sulla delega degli agenti `scoper` e `shipper` nella configurazione Claude Code di Trinity",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-08T16:56:03.593461+00:00",
+      "document_id": "25367958-1f3c-4455-bc22-a534cdfce8f7-e37812f1a25c",
+      "metadata": {
+       "cwd": "E:\\AI\\Claude\\Trinity",
+       "repo": "Trinity",
+       "branch": "master",
+       "commit": "deed30e75d18",
+       "source": "claude-code-hook",
+       "session_id": "25367958-1f3c-4455-bc22-a534cdfce8f7"
+      },
+      "chunk_id": "trinity-project_25367958-1f3c-4455-bc22-a534cdfce8f7-e37812f1a25c_1",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4932878843180283,
+       "reranker": 0.4602327048778534,
+       "semantic": 0.6549229621887207,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "3df97ff3-581b-4010-936f-074702a7ce48",
+      "text": "Nel progetto Trinity si è passati a utilizzare localmente l'embedding bge-m3 a 1024 dimensioni, per poi adottare la configurazione finale con embedding provider Google Gemini gemini-embedding-001 a 1536 dimensioni, configurato in mise.toml alle righe 82 e 88.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-29T00:00:00.010000+00:00",
+      "occurred_end": "2026-07-29T00:00:00.010000+00:00",
+      "mentioned_at": "2026-07-29T00:00:00.010000+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "gemini",
+       "config",
+       "repo:Trinity",
+       "hindsight",
+       "multilingual",
+       "embeddings",
+       "project",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48928735438276416,
+       "reranker": 0.4983556866645813,
+       "semantic": 0.6462215781211853,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "c1aa61e3-c21c-4e03-9ff2-f230a4d4ce7e",
+      "text": "L'embedding di produzione nel plugin Trinity è gemini-embedding-001 a 1536 dimensioni, fornito da Google, configurato in mise.toml alle righe 82 e 88. | When: 2026-07-29 | Involving: user | Configurazione corrente di embedding",
+      "type": "world",
+      "entities": null,
+      "context": "stato corrente reranker/embedding Hindsight nel plugin Trinity dopo migrazione ZeroEntropy → Voyage + Gemini",
+      "occurred_start": "2026-07-29T00:00:00.010000+00:00",
+      "occurred_end": "2026-07-29T00:00:00.010000+00:00",
+      "mentioned_at": "2026-07-29T00:00:00.010000+00:00",
+      "document_id": "81f3d538-0bbb-4466-aaae-8e809d116645",
+      "metadata": {},
+      "chunk_id": "trinity-project_81f3d538-0bbb-4466-aaae-8e809d116645_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4875409216633665,
+       "reranker": 0.5000188946723938,
+       "semantic": 0.6458285432304656,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "596809e8-19e8-4875-8487-774d094bc36c",
+      "text": "Nel progetto Trinity, dopo un benchmark comparativo del 25 maggio 2026, il provider LLM di produzione per Hindsight resta OpenAI gpt-4.1-nano con circa 4,5 secondi per retain, 2,9 fatti per documento, 100% hit-rate nel recall, circa 0,004 dollari per run e zero errori. | When: 2026-05-25 | Involving: user | Decisione di mantenere OpenAI gpt-4.1-nano come provider LLM di produzione dopo benchmark",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/Main/master",
+      "occurred_start": "2026-05-25T00:00:00+00:00",
+      "occurred_end": "2026-05-25T00:00:00+00:00",
+      "mentioned_at": "2026-05-30T03:00:47.178019+00:00",
+      "document_id": "58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780110047178",
+      "metadata": {},
+      "chunk_id": "trinity-project_58cf2fa7-d82e-472b-9b05-2b3394becb4e-1780110047178_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4823013405196019,
+       "reranker": 0.5156006217002869,
+       "semantic": 0.5997745990753174,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "5934f623-5422-4321-b5be-42e48bb21463",
+      "text": "Il modello di ranking resta guidato dalla semantica (embedding query-aware di zembed-1 e reranker zerank-2) e non dai tag, che sono ora ubiqui e neutri sul ranking. | When: 2026-05-31 | Conferma della strategia di ranking semantico nel progetto Trinity",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/database/ml-models/vector-search",
+      "occurred_start": "2026-05-31T06:18:11.154439+00:00",
+      "occurred_end": "2026-05-31T06:18:11.154439+00:00",
+      "mentioned_at": "2026-05-31T06:18:14.022829+00:00",
+      "document_id": "cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780208293962",
+      "metadata": {},
+      "chunk_id": "trinity-project_cf7aeb7e-eab4-4975-9fd7-a52d534db59c-1780208293962_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.48110278123509287,
+       "reranker": 0.5128623843193054,
+       "semantic": 0.6425534699825376,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "896d865d-cf31-4acf-9206-44ab4bd42e03",
+      "text": "Il provider LLM per `retain`, `reflect` e `consolidation` è `openai-responses/gpt-5.6-luna`; il modello globale `gpt-4.1-mini` resta assegnato al query-analyzer del recall, autenticato tramite `$OPENAI_API_KEY`.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-05-31T06:18:11.114439+00:00",
+      "occurred_end": "2026-08-09T23:59:59+00:00",
+      "mentioned_at": "2026-10-08T16:56:03.583461+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4677848439637925,
+       "reranker": 0.49184682965278625,
+       "semantic": 0.6275043487548828,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     },
+     {
+      "id": "8b696e90-1b4b-4579-9b8b-91a3d21700e6",
+      "text": "Per la migrazione degli embedding di Hindsight in Trinity, ZeroEntropy è stato sostituito da Gemini con vettori di 1536 dimensioni e il reranker è stato sostituito da `Voyage rerank-2.5`. Poiché la dimensione del vettore è una proprietà delle tabelle del database, il database locale con vettori di dimensione 1280 non consente l'avvio del server con il codice aggiornato; occorrono il restore del dump Windows già migrato e `VACUUM ANALYZE`.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-27T00:00:00.060000+00:00",
+      "occurred_end": "2026-07-27T23:59:59.060000+00:00",
+      "mentioned_at": "2026-08-14T04:33:25.890938+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "hindsight",
+       "procedure",
+       "postgres",
+       "claude-code",
+       "rebuild",
+       "project"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.45222407435501566,
+       "reranker": 0.4546257555484772,
+       "semantic": 0.6488965153694153,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "86174093-c763-4c3b-a711-ddc3087c7925",
+      "text": "Nel file `.mise.toml` è stato aggiunto il blocco `HINDSIGHT_API_CONSOLIDATION_LLM_*` con provider openai, modello `gpt-4.1-mini`, chiave da `OPENAI_API_KEY` e timeout 180, documentando il razionale dell'A/B testing. | When: 2026-06-02 | Involving: user, assistant | Configurazione per la produzione della consolidation su gpt-4.1-mini",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/hindsight",
+      "occurred_start": "2026-06-02T13:17:16.429785+00:00",
+      "occurred_end": "2026-06-02T13:17:26.407138+00:00",
+      "mentioned_at": "2026-06-02T13:17:26.407138+00:00",
+      "document_id": "fa51f18f-4f7c-47db-9b3e-12629d0b9b30-1780406246407",
+      "metadata": {},
+      "chunk_id": "trinity-project_fa51f18f-4f7c-47db-9b3e-12629d0b9b30-1780406246407_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.43031501999361854,
+       "reranker": 0.4582231044769287,
+       "semantic": 0.5708800554275513,
+       "keyword": 0.10000000149011612
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 802,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nDopo aver abbandonato Google per la vettorizzazione, su quale servizio query-aware ci appoggiamo ora in produzione?\n\n## Memorie da classificare\n[0] (experience) Il provider LLM di produzione è OpenAI gpt-4.1-nano, confermato dal recall. | When: 2026-05-31 | Involving: OpenAI | Decisione di progetto per LLM in produzione\n[1] (observation) Dal 27 maggio 2026 la memoria in produzione usa l'embedder 'zembed-1' di ZeroEntropy, con conferma tramite i tag 'zeroentropy' e 'embeddings' presenti nel bank.\n[2] (observation) Nel progetto Trinity, il reranker di produzione è stato migrato da ZeroEntropy `zerank-2` a `voyage/rerank-2.5` tramite `litellm-sdk`, una libreria in-process che non richiede un proxy LiteLLM. La scelta, applicata il 27 luglio 2026 dopo il sunset di ZeroEntropy, è stata basata sulla calibrazione degli score su 13 query reali anziché sull'MRR: Voyage ha mostrato una finestra utile più ampia e una distinzione migliore tra query forti, deboli e fuori dominio rispetto a Jina. `voyage/rerank-2.5` è rimasto in produzione fino al 4 ottobre 2026, quando è stato sostituito da `voyage/rerank-3` con il commit `e73ce20`; la configurazione usa `HINDSIGHT_API_RERANKER_LITELLM_SDK_MODEL` in `mise.toml`."
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 4762,
+   "response_body": {
+    "id": "chatcmpl-EbX9KjYdGl78u6C8GwkFss8FGbZpi",
+    "object": "chat.completion",
+    "created": 1792614270,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"low\",\"reason\":\"irrelevant\"},{\"index\":1,\"confidence\":\"medium\",\"reason\":\"plausible_but_uncertain\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"directly_actionable\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 721,
+     "completion_tokens": 463,
+     "total_tokens": 1184,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 395,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (observation) Nel progetto Trinity, il reranker di produzione è stato migrato da ZeroEntropy `zerank-2` a `voyage/rerank-2.5` tramite `litellm-sdk`, una libreria in-process che non richiede un proxy LiteLLM. La scelta, applicata il 27 luglio 2026 dopo il sunset di ZeroEntropy, è stata basata sulla calibrazione degli score su 13 query reali anziché sull'MRR: Voyage ha mostrato una finestra utile più ampia e una distinzione migliore tra query forti, deboli e fuori dominio rispetto a Jina. `voyage/rerank-2.5` è rimasto in produzione fino al 4 ottobre 2026, quando è stato sostituito da `voyage/rerank-3` con il commit `e73ce20`; la configurazione usa `HINDSIGHT_API_RERANKER_LITELLM_SDK_MODEL` in `mise.toml`.\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

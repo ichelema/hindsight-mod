@@ -1,0 +1,652 @@
+{
+ "version": 1,
+ "script": "hindsight-recall",
+ "argv": [],
+ "pid": 13374,
+ "ppid": 13373,
+ "cwd": "/mnt/data/AI/Claude/Trinity",
+ "platform": "linux",
+ "started_at": "2026-10-21T20:27:54.212320+00:00",
+ "session_id": "80fdf14e-82a6-482e-bd42-314d15fd3933",
+ "stdin": {
+  "session_id": "80fdf14e-82a6-482e-bd42-314d15fd3933",
+  "transcript_path": "",
+  "cwd": "/mnt/data/AI/Claude/Trinity",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "mi cerchi se ci sono altri plugin e settaggi in cui escluderla"
+ },
+ "config": {
+  "api_url": "http://127.0.0.1:8888/v1/default/banks/trinity-project",
+  "bank": {
+   "api_base": "http://127.0.0.1:8888/v1/default",
+   "core_bank": "trinity-project",
+   "retain_bank": "auto",
+   "recall_banks": [
+    "auto",
+    "core"
+   ],
+   "promote_exclude_banks": [
+    "obsidian"
+   ]
+  },
+  "recall_enabled": true,
+  "retain_enabled": false,
+  "failcheck_enabled": true,
+  "failcheck_window_hours": 24,
+  "failcheck_timeout": 3,
+  "failcheck_page_limit": 100,
+  "recall_budget": "mid",
+  "recall_max_tokens": 2048,
+  "recall_max_results": 3,
+  "recall_max_results_multibank": 5,
+  "recall_per_bank_candidates": 6,
+  "recall_min_rerank_score": 0.6,
+  "recall_min_semantic": null,
+  "recall_min_keyword": null,
+  "recall_min_reranker": 0.45,
+  "recall_min_final": null,
+  "recall_types": [
+   "observation",
+   "world",
+   "experience"
+  ],
+  "recall_include_entities": false,
+  "recall_min_prompt_chars": 24,
+  "recall_max_prompt_chars": 1500,
+  "recall_tags": [
+   "claude-code"
+  ],
+  "recall_tags_match": "any",
+  "recall_result_filter_enabled": true,
+  "recall_result_filter_model": "gpt-5.6-luna",
+  "recall_result_filter_timeout": 10,
+  "recall_result_filter_threshold": 0.8,
+  "recall_pending_dir": "/home/ichelema/.claude/tmp/ich186/cache-recall/trinity/hs-recall-pending",
+  "recall_pending_ttl": 900,
+  "recall_timeout": 10,
+  "recall_rerank_timeout": 6,
+  "retain_overlap_turns": 1,
+  "retain_tool_calls": false,
+  "retain_every_n_turns": 3,
+  "retain_max_files": 15,
+  "retain_max_cmds": 10,
+  "retain_window_max_chars": 10000,
+  "retain_gate_model": "gpt-5.6-luna",
+  "retain_gate_timeout": 20,
+  "retain_jev_enabled": true,
+  "retain_jev_threshold": 0.47,
+  "retain_jev_timeout": 5,
+  "retain_debug_in_context": false,
+  "promote_model": "gpt-5.6-luna",
+  "reflect_budget": "high",
+  "reflect_max_tokens": 4096,
+  "mental_model_max_tokens": 1024,
+  "mental_models_inject_on_start": true,
+  "mental_models_inject_ids": [
+   "user-profile",
+   "project-conventions"
+  ],
+  "mental_models_inject_max_chars": 9500,
+  "mental_models": [
+   {
+    "id": "user-profile",
+    "name": "Profilo e preferenze dell'utente",
+    "source_query": "Chi è l'utente? Riassumi il suo ruolo, le preferenze di strumenti e linguaggi, lo stile di comunicazione e l'ambiente di lavoro. Non includere regole operative o convenzioni di progetto, che vanno in un modello separato. Rispondi con al massimo 12 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> preferenza concreta'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "project-conventions",
+    "name": "Convenzioni e procedure di progetto",
+    "source_query": "Quali sono le convenzioni operative concrete dell'utente nei suoi progetti (scripting, shell, path, pacchetti, Git, test, sicurezza)? Rispondi con al massimo 15 voci in elenco puntato, una riga ciascuna, ogni voce nella forma 'ambito -> regola concreta (comando/file/percorso)'. Niente introduzione, niente conclusione, niente sotto-sezioni.",
+    "tags": [
+     "claude-code"
+    ]
+   },
+   {
+    "id": "recurring-learnings",
+    "name": "Apprendimenti ricorrenti e criticità",
+    "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a questo progetto e alla sua toolchain? Raggruppa per area (es. MSYS2/Windows, Linux, Hindsight, toolchain esterna). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/variabile)'. Annota per quale OS/shell vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+    "tags": [
+     "claude-code"
+    ]
+   }
+  ],
+  "mental_model_inject_banks": [
+   "auto",
+   "core"
+  ],
+  "knowledge_pages": [
+   {
+    "name": "Feature Work",
+    "source_query": "Quali feature, iniziative o enhancement sono in corso o pianificati in questo progetto? Per ogni voce indica: obiettivo, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:feature-work"
+    ]
+   },
+   {
+    "name": "Decisions",
+    "source_query": "Quali decisioni tecniche vincolanti sono state prese in questo progetto, e perché? Per ogni voce indica: la scelta fatta, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:decision"
+    ]
+   },
+   {
+    "name": "Conventions",
+    "source_query": "Quali convenzioni operative segue questo progetto? Naming, struttura dei file, testing, error handling, stile di codice, pattern ricorrenti. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:convention"
+    ]
+   },
+   {
+    "name": "Components",
+    "source_query": "Quali sono i moduli, file, servizi o sottosistemi principali di questo progetto? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:component"
+    ]
+   },
+   {
+    "name": "Concepts",
+    "source_query": "Quali concetti di dominio, astrazioni chiave o termini di vocabolario specifici del progetto deve conoscere un nuovo contributore? Per ogni voce indica: termine -> definizione concreta e dove si usa nel codice. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+    "tags": [
+     "knowledge:concept"
+    ]
+   }
+  ],
+  "debug_log_enabled": true,
+  "debug_log_file": "/home/ichelema/.claude/tmp/ich186/out-recall/debug.log",
+  "recall_debug_in_context": false,
+  "_api_url_explicit": false
+ },
+ "keys_present": {
+  "OPENAI_API_KEY": true,
+  "TYPESAFE_API_KEY": true,
+  "VOYAGE_API_KEY": true
+ },
+ "state_before": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "exit_code": 0,
+ "duration_ms": 2597,
+ "http": [
+  {
+   "t_ms": 17,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall",
+   "timeout": 10.0,
+   "request_body": {
+    "query": "mi cerchi se ci sono altri plugin e settaggi in cui escluderla",
+    "budget": "mid",
+    "max_tokens": 2048,
+    "tags": [
+     "claude-code"
+    ],
+    "tags_match": "any",
+    "query_timestamp": "2026-10-21T20:27:54.229107+00:00",
+    "types": [
+     "observation",
+     "world",
+     "experience"
+    ],
+    "include": {
+     "entities": null
+    },
+    "min_scores": {
+     "reranker": 0.45
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 694,
+   "response_body": {
+    "results": [
+     {
+      "id": "5cc9cee1-fa26-41ed-9f3e-95fe265f659d",
+      "text": "Nel funnel di promozione Hindsight del plugin Trinity si possono escludere bank dalla scansione/triage automatica tramite il campo \"promote_exclude_banks\" nel blocco \"bank\" di hindsight.config.json, che contiene una lista di sottostringhe con match case-insensitive sul bank_id. | When: 2026-06-27 | Involving: utente del progetto Trinity | per escludere automaticamente alcuni bank dalla scansione/triage nel funnel di promozione Hindsight",
+      "type": "world",
+      "entities": null,
+      "context": "funnel di promozione Hindsight progetto→core nel plugin Trinity: esclusione bank via promote_exclude_banks in hindsight.config.json e list_project_banks() in hindsight-promote.py",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-27T04:22:23.351169+00:00",
+      "document_id": "1abf74ff-16cc-4c9c-b37d-a14e605af20c",
+      "metadata": {},
+      "chunk_id": "trinity-project_1abf74ff-16cc-4c9c-b37d-a14e605af20c_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.6051304003929133,
+       "reranker": 0.6356674432754517,
+       "semantic": 0.6340683262429637,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "43a7cf89-2a4c-4ca9-ba28-5605a58bfcd3",
+      "text": "La funzione list_project_banks() legge bankcfg.get(\"promote_exclude_banks\", []) e scarta i bank il cui id contiene una delle sottostringhe, escludendo sempre il core_bank; se la lista è assente o vuota non esclude nulla per retrocompatibilità. | When: 2026-06-27 | Involving: utente del progetto Trinity | per implementare l'esclusione automatica di bank nel funnel di promozione",
+      "type": "world",
+      "entities": null,
+      "context": "funnel di promozione Hindsight progetto→core nel plugin Trinity: esclusione bank via promote_exclude_banks in hindsight.config.json e list_project_banks() in hindsight-promote.py",
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-06-27T04:22:23.361169+00:00",
+      "document_id": "1abf74ff-16cc-4c9c-b37d-a14e605af20c",
+      "metadata": {},
+      "chunk_id": "trinity-project_1abf74ff-16cc-4c9c-b37d-a14e605af20c_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.577281157468064,
+       "reranker": 0.6064128279685974,
+       "semantic": 0.6268373692188298,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "14075018-2fbc-452a-aafe-cfb1de6309bb",
+      "text": "Il 27 giugno 2026 è stato configurato promote_exclude_banks con il valore [\"obsidian\"] per escludere il bank Obsidian_Sinapsi dal funnel perché le note Daily intere generavano candidati-diario non trasversali, inadatti al core. | When: 2026-06-27 | Involving: utente del progetto Trinity | per evitare che il bank Obsidian_Sinapsi generasse candidati-diario non trasversali nel funnel di promozione",
+      "type": "experience",
+      "entities": null,
+      "context": "funnel di promozione Hindsight progetto→core nel plugin Trinity: esclusione bank via promote_exclude_banks in hindsight.config.json e list_project_banks() in hindsight-promote.py",
+      "occurred_start": "2026-06-27T00:00:00.020000+00:00",
+      "occurred_end": "2026-06-27T00:00:00.020000+00:00",
+      "mentioned_at": "2026-06-27T04:22:23.371169+00:00",
+      "document_id": "1abf74ff-16cc-4c9c-b37d-a14e605af20c",
+      "metadata": {},
+      "chunk_id": "trinity-project_1abf74ff-16cc-4c9c-b37d-a14e605af20c_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5693169088574225,
+       "reranker": 0.5981153249740601,
+       "semantic": 0.620321787614929,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "b7bd1a4a-5ad3-46b8-9786-f777ed9d0cb7",
+      "text": "La registrazione del plugin yt-extract come plugin separato è stata rimossa dai settings globali e locali (~/.claude/settings.json e E:/AI/Claude/Trinity/.claude/settings.local.json), e il plugin è stato disinstallato con il comando 'claude plugin uninstall yt-extract@yt-extract'. Dopo la disinstallazione, il comando 'claude plugin list' mostra solo 'trinity@skills-dir' come plugin caricato.",
+      "type": "observation",
+      "entities": null,
+      "context": "",
+      "occurred_start": "2026-07-03T00:00:00.020000+00:00",
+      "occurred_end": "2026-07-03T23:59:59.020000+00:00",
+      "mentioned_at": "2026-07-03T01:38:22.408162+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5568186387017011,
+       "reranker": 0.5827065706253052,
+       "semantic": 0.640290279397079,
+       "keyword": 0.6000000238418579
+      },
+      "attachments": null
+     },
+     {
+      "id": "b96c1965-88d7-4a6b-b8e3-b33f1b1102cb",
+      "text": "Nel file '0-config.lua' è stato rimosso 'text' dalla lista dei filetype esclusi, così which-key e altri plugin torneranno attivi anche sui file '.txt' e '.md'. | When: 2026-06-02 | Involving: utente | Per rendere which-key e altri plugin attivi coerentemente anche su file '.txt' e '.md'.",
+      "type": "experience",
+      "entities": null,
+      "context": "claude-code/lua/neovim/vim",
+      "occurred_start": "2026-06-02T11:04:13.860555+00:00",
+      "occurred_end": "2026-06-02T11:04:16.708970+00:00",
+      "mentioned_at": "2026-06-02T11:04:16.708970+00:00",
+      "document_id": "c0702de2-8c03-4a1b-b626-ed9a4bf7c8de-1780398256708",
+      "metadata": {},
+      "chunk_id": "trinity-project_c0702de2-8c03-4a1b-b626-ed9a4bf7c8de-1780398256708_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5416370748890211,
+       "reranker": 0.5767912268638611,
+       "semantic": 0.6124970864501974,
+       "keyword": 0.4000000059604645
+      },
+      "attachments": null
+     },
+     {
+      "id": "8c691a20-75e5-4beb-a73d-44de7cf436f0",
+      "text": "Verificato il 27 giugno 2026 che con 3 bank sul server (trinity-project core, Obsidian_Sinapsi, PluginPilot), list_project_banks() restituisce solo [\"PluginPilot\"] escludendo correttamente core_bank e Obsidian_Sinapsi. | When: 2026-06-27 | Involving: utente del progetto Trinity | per confermare il corretto funzionamento dell'esclusione automatica dei bank nel funnel di promozione",
+      "type": "experience",
+      "entities": null,
+      "context": "funnel di promozione Hindsight progetto→core nel plugin Trinity: esclusione bank via promote_exclude_banks in hindsight.config.json e list_project_banks() in hindsight-promote.py",
+      "occurred_start": "2026-06-27T00:00:00.040000+00:00",
+      "occurred_end": "2026-06-27T00:00:00.040000+00:00",
+      "mentioned_at": "2026-06-27T04:22:23.391169+00:00",
+      "document_id": "1abf74ff-16cc-4c9c-b37d-a14e605af20c",
+      "metadata": {},
+      "chunk_id": "trinity-project_1abf74ff-16cc-4c9c-b37d-a14e605af20c_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5336396494113044,
+       "reranker": 0.5606333613395691,
+       "semantic": 0.6351495356991474,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     },
+     {
+      "id": "e2c32101-b266-4b30-beb3-4dd8a62687f9",
+      "text": "La distribuzione chezmoi delle mod esclude `.claude-plugin/types` tramite la regola in `.chezmoiignore.tmpl`; su una macchina nuova i tipi devono essere rigenerati eseguendo `claude plugin validate` nella cartella della mod.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-10-09T06:29:37.717298+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5199135797724522,
+       "reranker": 0.48123204708099365,
+       "semantic": 0.6038989368586785,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "d674e53f-e693-4cea-940c-8be21aced2cd",
+      "text": "Nel repo Trinity, il plugin ponytail copiato in hooks/ponytail/ è stato snellito per supportare SOLO Claude Code: sono stati rimossi i rami Codex/Copilot/Qoder (detection host isCodex/isCopilot/isQoder in ponytail-runtime.js, logica isQoder in ponytail-mode-tracker.js, dead code getHideStatus/getQuietStartup in ponytail-config.js) e il parametro mode dalla firma writeHookOutput(event, context). I file .js attivi non contengono residui multi-host (grep isCodex|isCopilot|isQoder = 0), mentre i .bak conservano l'originale; un eventuale riallineamento all'upstream GitHub DietrichGebert/ponytail richiede di riapplicare le personalizzazioni. È stato verificato che writeHookOutput gestisce SessionStart=stdout raw e SubagentStart=JSON hookSpecificOutput. | When: 18 agosto 2026 | Il plugin deve supportare esclusivamente Claude Code.",
+      "type": "world",
+      "entities": null,
+      "context": "snellimento del plugin ponytail nel repo Trinity per supporto esclusivo Claude Code",
+      "occurred_start": "2026-08-18T19:11:51.043709+00:00",
+      "occurred_end": "2026-08-18T19:11:51.043709+00:00",
+      "mentioned_at": "2026-08-18T19:11:51.043709+00:00",
+      "document_id": "842709e6-58f3-4d2d-8380-bcd5620e2985",
+      "metadata": {},
+      "chunk_id": "trinity-project_842709e6-58f3-4d2d-8380-bcd5620e2985_0",
+      "tags": [
+       "claude-code",
+       "repo:Trinity",
+       "knowledge:decision",
+       "knowledge:component"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.5081897464888319,
+       "reranker": 0.5105249285697937,
+       "semantic": 0.6046039586787185,
+       "keyword": 0.30000001192092896
+      },
+      "attachments": null
+     },
+     {
+      "id": "0ba7d00a-14fd-4ff8-a097-98665d2f9799",
+      "text": "Nel repository dotfiles sono state escluse intenzionalmente dalla configurazione XML, clipboard e wilder perché opzionali o di impatto minore; `foldballoon.vim` è considerato codice morto. I backup `vimfiles\\vimrc.bak` e `.gitconfig.bak` possono essere cancellati dopo aver verificato il corretto funzionamento della configurazione.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-13T05:27:48.063088+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4827910059253309,
+       "reranker": 0.48792564868927,
+       "semantic": 0.6379822682733023,
+       "keyword": null
+      },
+      "attachments": null
+     },
+     {
+      "id": "a9686f33-4ef3-4f4e-aec8-e9955274ab40",
+      "text": "La directory `~/.claude/skills/trinity` è una junction/symlink al repository `E:\\AI\\Claude\\Trinity`, che contiene `.claude-plugin/` e `.mcp.json`; Claude Code carica `.mcp.json` come plugin e rende i server MCP disponibili in ogni progetto con prefisso `plugin:trinity:<nome>`. Questa ereditarietà non deriva da un plugin installato dal marketplace: Trinity non compare in `enabledPlugins` di `~/.claude/settings.json` né in `plugins/installed_plugins.json`, che dal 1 ottobre 2026 contengono solo i plugin LSP ufficiali `*-lsp@claude-plugins-official` e le mod inline.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": null,
+      "occurred_end": null,
+      "mentioned_at": "2026-08-08T17:19:18.785277+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4821841170771766,
+       "reranker": 0.48618778586387634,
+       "semantic": 0.571533424510558,
+       "keyword": 0.5
+      },
+      "attachments": null
+     },
+     {
+      "id": "252c5b12-9b66-46a1-8ba2-368d0abfbb41",
+      "text": "La registrazione del plugin yt-extract separato è stata rimossa dai settings globali e locali (~/.claude/settings.json e E:/AI/Claude/Trinity/.claude/settings.local.json) e il plugin è stato disinstallato con il comando claude plugin uninstall yt-extract@yt-extract; ora claude plugin list mostra solo trinity@skills-dir caricato. | When: 2026-07-03 | Involving: utente, plugin yt-extract, plugin Trinity | per evitare conflitti e riflettere l'incorporazione come skill nativa",
+      "type": "world",
+      "entities": null,
+      "context": "plugin Trinity (Claude Code skills-dir): incorporazione del plugin yt-extract come skill nativa namespace trinity:, con modifiche a settings, scheduler di update e test end-to-end",
+      "occurred_start": "2026-07-03T00:00:00.020000+00:00",
+      "occurred_end": "2026-07-03T23:59:59.020000+00:00",
+      "mentioned_at": "2026-07-03T01:38:22.408162+00:00",
+      "document_id": "18796036-6992-44a2-8d55-4cff0d09517d",
+      "metadata": {},
+      "chunk_id": "trinity-project_18796036-6992-44a2-8d55-4cff0d09517d_0",
+      "tags": [
+       "repo:Trinity",
+       "claude-code"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4794273390364959,
+       "reranker": 0.5017171502113342,
+       "semantic": 0.6090876874599574,
+       "keyword": 0.800000011920929
+      },
+      "attachments": null
+     },
+     {
+      "id": "ddd99c06-6264-4c32-bfa5-7b25adeb90eb",
+      "text": "Tutti i plugin marketplace sono stati disinstallati, con le liste enabledPlugins e extraKnownMarketplaces vuote, per usare solo i plugin vendorizzati localmente evitando dipendenze dal marketplace.",
+      "type": "observation",
+      "entities": null,
+      "context": null,
+      "occurred_start": "2026-07-31T00:00:00.030000+00:00",
+      "occurred_end": "2026-07-31T23:59:59.030000+00:00",
+      "mentioned_at": "2026-07-31T04:31:15.755272+00:00",
+      "document_id": null,
+      "metadata": {},
+      "chunk_id": null,
+      "tags": [
+       "claude-code",
+       "repo:Trinity"
+      ],
+      "source_fact_ids": null,
+      "scores": {
+       "final": 0.4570689905969137,
+       "reranker": 0.4679262936115265,
+       "semantic": 0.6677896579441329,
+       "keyword": 0.20000000298023224
+      },
+      "attachments": null
+     }
+    ],
+    "trace": null,
+    "entities": null,
+    "chunks": null,
+    "source_facts": null,
+    "source_facts_truncated": null
+   }
+  },
+  {
+   "t_ms": 712,
+   "thread": "MainThread",
+   "method": "POST",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "timeout": 10.0,
+   "request_body": {
+    "model": "gpt-5.6-luna",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.\n\nLivelli:\n- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.\n- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.\n- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.\n\nRegole:\n1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.\n2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.\n3. Una memoria sullo stesso strumento ma su un problema diverso è low.\n4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.\n5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite."
+     },
+     {
+      "role": "user",
+      "content": "## Prompt corrente\nmi cerchi se ci sono altri plugin e settaggi in cui escluderla\n\n## Memorie da classificare\n[0] (world) Nel funnel di promozione Hindsight del plugin Trinity si possono escludere bank dalla scansione/triage automatica tramite il campo \"promote_exclude_banks\" nel blocco \"bank\" di hindsight.config.json, che contiene una lista di sottostringhe con match case-insensitive sul bank_id. | When: 2026-06-27 | Involving: utente del progetto Trinity | per escludere automaticamente alcuni bank dalla scansione/triage nel funnel di promozione Hindsight\n[1] (world) La funzione list_project_banks() legge bankcfg.get(\"promote_exclude_banks\", []) e scarta i bank il cui id contiene una delle sottostringhe, escludendo sempre il core_bank; se la lista è assente o vuota non esclude nulla per retrocompatibilità. | When: 2026-06-27 | Involving: utente del progetto Trinity | per implementare l'esclusione automatica di bank nel funnel di promozione\n[2] (experience) Il 27 giugno 2026 è stato configurato promote_exclude_banks con il valore [\"obsidian\"] per escludere il bank Obsidian_Sinapsi dal funnel perché le note Daily intere generavano candidati-diario non trasversali, inadatti al core. | When: 2026-06-27 | Involving: utente del progetto Trinity | per evitare che il bank Obsidian_Sinapsi generasse candidati-diario non trasversali nel funnel di promozione"
+     }
+    ],
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "recall_result_classification",
+      "schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "classifications": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "index": {
+            "type": "integer"
+           },
+           "confidence": {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "enum": [
+             "directly_actionable",
+             "generic_or_redundant",
+             "irrelevant",
+             "plausible_but_uncertain",
+             "specific_constraint",
+             "specific_history",
+             "specific_preference",
+             "tangential"
+            ]
+           }
+          },
+          "required": [
+           "index",
+           "confidence",
+           "reason"
+          ]
+         }
+        }
+       },
+       "required": [
+        "classifications"
+       ]
+      },
+      "strict": true
+     }
+    }
+   },
+   "status": 200,
+   "error": null,
+   "elapsed_ms": 1885,
+   "response_body": {
+    "id": "chatcmpl-EbXCdsVGVPZX1YFrR3zgm8CxtTIaw",
+    "object": "chat.completion",
+    "created": 1792614475,
+    "model": "gpt-5.6-luna",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"classifications\":[{\"index\":0,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":1,\"confidence\":\"high\",\"reason\":\"directly_actionable\"},{\"index\":2,\"confidence\":\"high\",\"reason\":\"specific_history\"}]}",
+       "refusal": null,
+       "annotations": []
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 722,
+     "completion_tokens": 138,
+     "total_tokens": 860,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 73,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+   }
+  }
+ ],
+ "subprocess": [],
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## Hindsight persistent memory (advisory, source: fresh)\\n\\n- (world) Nel funnel di promozione Hindsight del plugin Trinity si possono escludere bank dalla scansione/triage automatica tramite il campo \\\"promote_exclude_banks\\\" nel blocco \\\"bank\\\" di hindsight.config.json, che contiene una lista di sottostringhe con match case-insensitive sul bank_id. | When: 2026-06-27 | Involving: utente del progetto Trinity | per escludere automaticamente alcuni bank dalla scansione/triage nel funnel di promozione Hindsight\\n- (world) La funzione list_project_banks() legge bankcfg.get(\\\"promote_exclude_banks\\\", []) e scarta i bank il cui id contiene una delle sottostringhe, escludendo sempre il core_bank; se la lista è assente o vuota non esclude nulla per retrocompatibilità. | When: 2026-06-27 | Involving: utente del progetto Trinity | per implementare l'esclusione automatica di bank nel funnel di promozione\\n- (experience) Il 27 giugno 2026 è stato configurato promote_exclude_banks con il valore [\\\"obsidian\\\"] per escludere il bank Obsidian_Sinapsi dal funnel perché le note Daily intere generavano candidati-diario non trasversali, inadatti al core. | When: 2026-06-27 | Involving: utente del progetto Trinity | per evitare che il bank Obsidian_Sinapsi generasse candidati-diario non trasversali nel funnel di promozione\\n\\nUse as consultative context. Verify mutable facts against the repo.\"}}\n",
+ "exception": null,
+ "state_after": {
+  "hs-repo-cache/d876a3eb8bec677b.json": {
+   "size": 73,
+   "mtime": 1792614255.880007,
+   "content": [
+    "/mnt/data/AI/Claude/Trinity",
+    "Trinity",
+    "github.com/ichelema/trinity"
+   ]
+  }
+ },
+ "transcripts": {},
+ "redacted": false
+}

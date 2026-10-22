@@ -1,6 +1,6 @@
 ---
 name: stato-e-roadmap
-description: stato al 2026-10-21 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 corrente e M1 avviata, Gate A approvato, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
+description: stato al 2026-10-21 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 corrente e M1 avviata, Gate A approvato, baseline ICH-186 in PR, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
 metadata:
   type: project
 ---
@@ -10,10 +10,11 @@ metadata:
 | Elemento | Stato |
 |---|---|
 | Piano | `PLAYBOOK.md` è il piano unico (commit `710a462`). Il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`); playbook v1, revisione e piano di semplificazione in `C:\Download` sono cancellati |
-| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». Milestone corrente: **M0** (resta ICH-186); M1 avviata: ICH-190 (Gate A, matrice approvata il 2026-10-21) e ICH-191 (spike, aperto) |
+| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». Milestone corrente: **M0** (resta ICH-186, baseline fatta il 2026-10-21 e in PR: al merge M0 è chiusa); M1 avviata: ICH-190 (Gate A, matrice approvata il 2026-10-21) e ICH-191 (spike, aperto) |
+| ICH-186 | Baseline del 2026-10-21 sulla VPS (`reference_baseline-legacy`, `doc/baseline-legacy.md`) |
 | ICH-170 | Done: benchmark Haiku contro luna (`reference_benchmark-ich170`) |
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
-| ICH-173 | Done: recorder `HINDSIGHT_RECORD=1`, ancora 0 registrazioni; serve alla baseline (ICH-186) |
+| ICH-173 | Done: recorder `HINDSIGHT_RECORD=1`; le prime 96 registrazioni le ha fatte ICH-186 |
 | Server Hindsight | `hindsight-api-slim` 1.0.0, solo sulla VPS (verificato il 2026-10-16: pacchetto e `info.version` di `/openapi.json`) |
 | Contratto API in `doc/api/` | Allineato al server con ICH-187; versione e differenze in `doc/api/endpoints.md` |
 | Consenso (`spec/retain/us-01`) | D4 (2026-10-21): pannello laterale con Sì / No, casi configurabili, durata della domanda; D1 (fascia sopra il prompt) resta come ripiego sotto le 144 colonne; D2 superata dall'opzione B; specifiche in ICH-193 |
