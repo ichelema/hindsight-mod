@@ -10,7 +10,7 @@ metadata:
 | Elemento | Stato |
 |---|---|
 | Piano | `PLAYBOOK.md` è il piano unico (commit `710a462`). Il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`); playbook v1, revisione e piano di semplificazione in `C:\Download` sono cancellati |
-| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) In Progress, ICH-192 (ADR) e ICH-193 (spec per area) in Backlog |
+| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) con le risposte in `doc/spike-ich191.md`, in review nella PR con `Fixes ICH-191`, ICH-192 (ADR) e ICH-193 (spec per area) in Backlog |
 | ICH-186 | Done: baseline del 2026-10-21 sulla VPS, PR #8 unita il 2026-10-22 (`reference_baseline-legacy`, `doc/baseline-legacy.md`) |
 | ICH-170 | Done: benchmark Haiku contro luna (`reference_benchmark-ich170`) |
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
