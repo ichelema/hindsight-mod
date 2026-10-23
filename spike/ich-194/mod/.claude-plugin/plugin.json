@@ -1,0 +1,6 @@
+{
+  "name": "ich194-bench",
+  "version": "0.0.1",
+  "description": "Benchmark usa-e-getta di ICH-194: Haiku e luna su gate e filtro, Jev; esegue le chiamate e ne salva l'esito grezzo",
+  "author": { "name": "Ichelema", "url": "" }
+}
