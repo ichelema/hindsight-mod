@@ -16,8 +16,10 @@ dove finiscono i dati. Oggi sono le `PROJECT_BLOCKED_KEYS`: `api_url`, `bank`,
 `recall_pending_dir`, `debug_log_file`, `mental_model_inject_banks`. La mod toglie `api_url` e
 `recall_pending_dir`; l'elenco esatto delle chiavi bloccate lo fissa la spec.
 
-**Dove sta il file (2026-10-23):** alla radice git del progetto (`$.session.repo()`). Fuori da un
-repo git, nella radice del progetto della sessione (`$.session.root()`). All'avvio
+**Dove sta il file (2026-10-23):** alla radice git del progetto, cioè il campo `root` di
+`$.session.repo()`. In un worktree quel campo vale la radice del working tree principale, quindi
+la mod legge il file del repo principale. Fuori da un repo git, il file sta nella radice del
+progetto della sessione (`$.session.root()`). All'avvio
 `$.session.root()` è la cartella di avvio di Claude Code (spike ICH-191, `doc/spike-ich191.md`
 §7), ma i tipi di Claude Code 2.1.309 dicono che segue anche `/cd` e i cambi di worktree. La mod
 segue questi valori: dopo `/cd` config e bank seguono la cartella dove la sessione lavora. Il nome

@@ -76,7 +76,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Ultimi turni della sessione:** si perdono come oggi, niente coda di fine sessione (ADR 0012).
 - **Redazione:** dialogo del retain (insieme stretto), prompt del recall e debug, oltre agli esiti
   dei comandi (ADR 0013).
-- **File di config del progetto:** alla radice git, fuori da git nella cartella di avvio; vince su
+- **File di config del progetto:** alla radice git, fuori da git in `$.session.root()` (segue
+  anche `/cd`); vince su
   `/config` tranne le chiavi bloccate (ADR 0005).
 - **Meccanismi approvati:** gate a fine turno senza processi né outbox (0010); `$.store` con una
   chiave per sessione o per domanda, senza lock (0011).

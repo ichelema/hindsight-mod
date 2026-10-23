@@ -41,7 +41,9 @@ zero. Ogni scostamento dalla logica richiede una ADR approvata.
 La mod gira dentro il processo Claude Code. La mod:
 
 - disegna l'interfaccia fuori dal contesto del modello (pannello del consenso,
-  fascia sopra il prompt sotto le 144 colonne, riga di stato, toast);
+  sempre per il recall; per salvataggio e ritiro la fascia sopra il prompt sotto
+  la soglia del pannello, 144 colonne o 110 dopo la prima apertura, ADR 0008;
+  riga di stato, toast);
 - non dipende da processi esterni per il ciclo prompt → turno;
 - usa `$.model.complete` per i modelli Anthropic, se le ADR lo decidono.
 
