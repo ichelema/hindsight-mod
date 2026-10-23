@@ -35,13 +35,15 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Legacy congelato | Il percorso hook non si semplifica: resta com'è come riferimento fino al passaggio, poi si toglie. Solo correzioni di bug che bloccano la baseline | 2026-10-16 |
 | Linear | Milestone M0–M6, label `adr`, `spike`, `evolve`, `ready-for-agent`, nessuno stato custom | 2026-10-16 |
 | Skill di Matt Pocock | Le 26 skill 1.2.3 sono in Trinity (`skills/mattpocock-skills/`, commit `5fd4174`) | 2026-10-16 |
-| Consenso | Sempre con i bottoni Sì / No, mai in chat, per salvataggio, ritiro e memorie medium del recall: pannello laterale con il contenuto; sotto le 144 colonne la fascia sopra il prompt (D1, ora ripiego). I casi in cui chiedere stanno in un config per tipo di memoria, con i default di oggi. La domanda del recall vale fino al prompt dopo; quelle di salvataggio e ritiro restano aperte finché l'utente risponde e a fine sessione si scartano, con avvisi. Senza interfaccia il consenso salta e non salva | `spec/retain/us-01-domanda-consenso.md` D1 e D4; 2026-10-21, ICH-190 |
+| Consenso | Sempre con i bottoni Sì / No, mai in chat, per salvataggio, ritiro e memorie medium del recall: pannello laterale con il contenuto; sotto la soglia del pannello (144 colonne, 110 dopo il primo clic su «Apri il pannello») la fascia sopra il prompt, con i tasti `s` e `n`. I casi in cui chiedere stanno in un config per tipo di memoria, con i default di oggi. La domanda del recall trattiene il prompt fino al clic, al massimo 60 s (2026-10-23; prima «fino al prompt dopo»); quelle di salvataggio e ritiro restano aperte finché l'utente risponde e a fine sessione si scartano, con avvisi. Senza interfaccia il consenso salta e non salva | ADR 0006, 0007, 0008; `spec/retain/us-01-domanda-consenso.md` D1 e D4; 2026-10-21, ICH-190; 2026-10-23, ICH-192 |
 | Priorità | Una memoria sbagliata costa più di una memoria persa | `memory/project_decisioni-prese.md` |
 | Lingua | Prompt dei modelli in inglese; issue e spec Linear in italiano (la lingua la decide il progetto Linear: senza label `lang:en` vale l'italiano); documenti di lavoro in italiano | idem |
 | Nome della mod | `hindsight-mod`, come il progetto (prima `trinity-memory`); i tool che la mod registra si chiamano `mcp__hindsight-mod__<nome>`. `spec/spec.md` (ICH-171, storico) tiene il nome vecchio | 2026-10-21, ICH-190 |
-| Config della mod | Config globale in `/config` più un file di override per progetto, con il paletto di `PROJECT_BLOCKED_KEYS`. La mod non legge il `hindsight.config.json` di Trinity e non legge override dall'ambiente; i default sono i valori effettivi di oggi | 2026-10-21, ICH-190 |
-| Debug | Stessi dati di oggi, nel pannello di debug e mai nel contesto del modello | 2026-10-21, ICH-190 |
+| Config della mod | Config globale in `/config` più un file di override per progetto, con il paletto di `PROJECT_BLOCKED_KEYS`; il file del progetto vince su `/config` e sta alla radice git (fuori da git, nella cartella di avvio). La mod non legge il `hindsight.config.json` di Trinity e non legge override dall'ambiente; i default sono i valori effettivi di oggi | ADR 0005; 2026-10-21, ICH-190; radice git 2026-10-23, ICH-192 |
+| Debug | Stessi dati di oggi, nel pannello di debug e mai nel contesto del modello | ADR 0009; 2026-10-21, ICH-190 |
 | Matrice (Gate A) | Approvata: `doc/inventario-legacy.md`, sezione «Matrice approvata» | 2026-10-21, ICH-190 |
+| ADR del primo rilascio | 15 ADR in `docs/adr/`. Gate a fine turno senza processi né outbox (0010); stato in `$.store` con una chiave per sessione o per domanda, senza lock (0011); gli ultimi turni della sessione non si valutano, come oggi (0012); redazione dei segreti estesa a dialogo, prompt del recall e debug (0013) | 2026-10-23, ICH-192 |
+| Modelli | Prima il benchmark (ICH-194): Haiku contro luna su gate (`jev2`, con e senza Jev) e filtro (18 domande gold); la scelta resta all'utente (ADR 0014, proposta). La soglia di Jev si ricalibra anche se resta luna: scelta su metà di `jev2`, controllata sull'altra, massima precisione a copertura non inferiore a oggi (ADR 0015). ICH-193 aspetta il risultato | 2026-10-23, ICH-192 |
 
 Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`. Il legacy su `jev2` (ICH-186): `gpt-5.6-luna` + Jev ha precisione 76,7% e copertura 49,3%, mediana di 3 giri (`doc/baseline-legacy.md`).
 
@@ -72,7 +74,7 @@ CON LA MOD · dentro Claude Code
                                           └─► gate + JEV a fine turno
                                               └─► Sì / No nel pannello
  la domanda resta aperta · niente token · un clic
- fine sessione ─► coda salvata, valutata alla sessione dopo
+ fine sessione ─► gli ultimi turni non si valutano, come oggi (ADR 0012)
 ```
 
 | Beneficio | Oggi | Con la mod | Prova |
@@ -80,8 +82,7 @@ CON LA MOD · dentro Claude Code
 | Nessun processo per prompt | bash + python avviati a ogni prompt, insidie MSYS2 (`PYTHONUTF8`, path) | Codice nel processo di Claude Code, uguale su Windows e Linux | B.A |
 | Gate a fine turno | Worker staccato; esito atteso fino a 3 s al prompt successivo | `turn.complete`; `$` resta usabile dopo il ritorno dell'hook | B.B, B.G |
 | Consenso senza rumore | 22 `uncertain` su 184 eventi del gate (6–9 ottobre); domanda in chat, un prompt per rispondere, ogni altro prompt scarta la memoria | Bottoni che non toccano la conversazione | B.E |
-| Nessun turno perso | Fino a 3 turni persi a fine sessione | Coda salvata in `$.store` entro 1,5 s e valutata alla sessione dopo (da provare in ICH-191) | B.B, B.G |
-| Modelli dall'abbonamento (se approvato in ADR) | OpenAI con `OPENAI_API_KEY` sul PC | `$.model.complete` con le credenziali della sessione | B.D |
+| Modelli dall'abbonamento (se il benchmark di ICH-194 e l'ADR 0014 li scelgono) | OpenAI con `OPENAI_API_KEY` sul PC | `$.model.complete` con le credenziali della sessione | B.D |
 | Pannello di debug (ICH-165) | `*_debug_in_context` sporca il contesto; log JSONL | Pane per turno: candidate, punteggi, verdetti, testo iniettato, tempi | B.E |
 | Riga di stato | Il failcheck inietta avvisi | `$.ui.status`: tunnel, pending, ultimo retain | B.E |
 | Impostazioni (ICH-172) | `hindsight.config.json` a mano | `userConfig` in `/config`, chiavi `sensitive` nel secure storage | B.F |
@@ -186,6 +187,7 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
   - redazione dei segreti: è un cambiamento voluto, perché oggi si redige solo l'output dei comandi Bash;
   - ricalibrazione della soglia JEV 0.47 se cambia il modello del gate;
   - precedenza tra `/config` (`userConfig`) e il file di override della mod nel progetto.
+- **Esito (2026-10-23):** 15 ADR in `docs/adr/`, 14 accettate. L'ADR 0014 (modelli) resta proposta fino al benchmark di ICH-194, che blocca ICH-193. Gli ultimi turni della sessione non si valutano, come oggi (ADR 0012): niente coda di fine sessione.
 
 **Gate C — specifiche (ICH-193).**
 - Specifiche per area (fondamenta, knowledge page e failcheck, recall, retain, UI), con prompt, soglie e payload esatti come li vuole la clean room.
@@ -204,7 +206,7 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
   - controllo delle contraddizioni;
   - consenso e ritiri;
   - idempotenza (`document_id` stabile);
-  - coda di fine sessione.
+  - ultimi turni della sessione non valutati, come oggi (ADR 0012).
 - **Recall:**
   - soglia di 24 caratteri e taglio a 1500;
   - multi-bank e rerank, sia del server sia del client in multi-bank;
@@ -360,7 +362,7 @@ Si lavora prima in serie. Dopo l'issue pilota, in parallelo solo su issue indipe
 
 **Casi che non devono mancare**
 
-- [ ] Finestra di 4 turni ogni 3 prompt valutati; turno incompleto (prompt accodato, interruzione); coda di fine sessione.
+- [ ] Finestra di 4 turni ogni 3 prompt valutati; turno incompleto (prompt accodato, interruzione); ultimi turni della sessione non valutati (ADR 0012).
 - [ ] Gate e JEV:
   - verdetti `retain`, `skip`, `uncertain`;
   - JEV sopra e sotto 0.47, e in errore.

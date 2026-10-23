@@ -1,0 +1,32 @@
+---
+status: accepted
+date: 2026-10-23
+---
+
+# Config della mod: `/config` più un file alla radice git del progetto
+
+La mod ha una config globale in `/config` (`userConfig`, con le chiavi segrete come `sensitive`) e
+un file di override per progetto. La mod non legge il `hindsight.config.json` di Trinity e non
+accetta override dall'ambiente (`HS_CFG_*` e nomi legacy). I default sono i valori effettivi di
+oggi: i `DEFAULTS` del legacy più le 20 chiavi che il file di Trinity cambia (decisioni del
+2026-10-21, ICH-190).
+
+**Precedenza:** come oggi, il file del progetto vince su `/config`, tranne le chiavi che decidono
+dove finiscono i dati. Oggi sono le `PROJECT_BLOCKED_KEYS`: `api_url`, `bank`,
+`recall_pending_dir`, `debug_log_file`, `mental_model_inject_banks`. La mod toglie `api_url` e
+`recall_pending_dir`; l'elenco esatto delle chiavi bloccate lo fissa la spec.
+
+**Dove sta il file (2026-10-23):** alla radice git del progetto (`$.session.repo()`). Fuori da un
+repo git, nella cartella di avvio di Claude Code (`$.session.root()`). Il nome del file lo fissa
+la spec.
+
+**Perché la radice git:** il bank di Hindsight dipende già dal repo (lo slug viene dal remote git),
+quindi config e bank seguono la stessa regola. Da una sottocartella del repo vale lo stesso file.
+
+**Rispetto al legacy:** oggi il file è `hindsight.config.json` in `CLAUDE_PROJECT_DIR`, cioè nella
+cartella di avvio. Sulla VPS nessun progetto ha questo file (controllato il 2026-10-23), quindi il
+cambio non tocca configurazioni esistenti. La lettura della config è un meccanismo (REPLACE nella
+matrice di `doc/inventario-legacy.md`).
+
+**Opzioni scartate:** la cartella di avvio, come oggi e come `.claude/settings.json` di Claude
+Code; prima la cartella di avvio e poi la radice git.

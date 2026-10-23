@@ -86,7 +86,8 @@ Punti aperti da decidere:
 - comportamento senza mod attiva.
 
 Punti chiusi il 2026-10-21 (D4): nei run `-p` e nei subagenti il consenso salta
-senza salvare; scadenza della domanda aperta.
+senza salvare; scadenza della domanda aperta. Il 2026-10-23 le ADR 0006, 0007 e
+0008 di ICH-192 hanno fissato consenso, durata, pannello, fascia e tasti.
 
 ## Decisioni
 
@@ -159,13 +160,15 @@ senza salvare; scadenza della domanda aperta.
   (oppure `drop`; incerto = gate incerto o context mancante);
   `invalidate.contradicted` `ask` (oppure `keep`). Mancano apposta: salvare un
   incerto senza chiedere e ritirare senza chiedere.
-- **Durata:** la domanda del recall vale fino al prompt dopo. Le domande di
+- **Durata:** la domanda del recall trattiene il prompt fino al clic, al massimo
+  60 s (2026-10-23, ADR 0007; prima «fino al prompt dopo»). Le domande di
   salvataggio e ritiro restano aperte finché l'utente risponde, in fila. A fine
   sessione le domande senza risposta si scartano, con avvisi: riga di stato,
-  pannello su `/exit` (da provare), avviso alla sessione dopo per le chiusure che
-  la mod non vede. Niente TTL di 900 s.
-- **Cambio di logica:** domanda aperta e niente TTL vanno nell'ADR di ICH-192
-  (INTENTIONAL CHANGE in `doc/inventario-legacy.md`).
+  pannello su `/exit` (provato nello spike ICH-191), avviso alla sessione dopo
+  per le chiusure che la mod non vede. Niente TTL di 900 s.
+- **Cambio di logica:** domanda aperta, niente TTL e attesa del recall stanno
+  nell'ADR 0007 (INTENTIONAL CHANGE in `doc/inventario-legacy.md`). Soglie del
+  pannello, fascia e tasti `s` / `n`: ADR 0008.
 
 ## Specifiche approvate
 
