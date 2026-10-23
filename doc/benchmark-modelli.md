@@ -2,32 +2,43 @@
 
 Misure del 2026-10-23, tra le 18:34 e le 18:50 UTC, sulla VPS `infomaniak`, con Claude Code 2.1.309.
 Il benchmark gira dentro la mod usa-e-getta `spike/ich-194/mod`, caricata con `--plugin-dir` in
-sessioni `claude -p`. I testi di prompt, schemi e domande di Jev vengono dal tag `legacy-baseline`
-(commit `2e58aaf`). Nessuna chiamata ai bank di Hindsight. Dati per finestra e per domanda in
-`doc/benchmark-modelli/`: solo id, numeri ed etichette.
+sessioni `claude -p`. La variante «Haiku via API» (19:28–19:35 UTC) è stata aggiunta su richiesta
+dell'utente ed è fuori dal vincolo dell'issue (niente chiave API Anthropic). I testi di prompt,
+schemi e domande di Jev vengono dal tag `legacy-baseline` (commit `2e58aaf`). Nessuna chiamata ai
+bank di Hindsight. Dati per finestra e per domanda in `doc/benchmark-modelli/`: solo id, numeri ed
+etichette.
 
-| Misura (mediana di 3 giri) | luna (`gpt-5.6-luna`) | Haiku (`claude-haiku-5-5`, effort `low`) |
-|---|---|---|
-| Gate con Jev a 0.47, `jev2` (200 finestre) | precisione 69,2%, copertura 52,2%, 16 falsi `retain` | precisione 65,5%, copertura 53,7%, 19 falsi `retain` |
-| Gate senza Jev | precisione 43,6%, copertura 86,6% | precisione 44,1%, copertura 85,1% |
-| Latenza del gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s |
-| Risposte non valide / errori tecnici (600 chiamate) | 0 / 0 | 9 / 0 |
-| Soglia di Jev candidata (ADR 0015) | 0.49 | 0.44 |
-| Filtro, 18 domande gold: pertinenti tra le iniettate | 28 su 41 (68%) | 29 su 37 (78%) |
-| Filtro: pertinenti perse, medium proposte | 4, 1 | 3, 4 |
-| Latenza del filtro p50 / p95 | 1,9 / 3,4 s | 2,6 / 4,3 s |
+| Misura (mediana di 3 giri) | luna (`gpt-5.6-luna`) | Haiku in abbonamento (`$.model.complete`) | Haiku via API (schema nativo) |
+|---|---|---|---|
+| Gate con Jev a 0.47, `jev2` (200 finestre) | 69,2% / 52,2%, 16 falsi `retain` | 65,5% / 53,7%, 19 falsi | 74,4% / 43,3%, 10 falsi |
+| Gate senza Jev | 43,6% / 86,6% | 44,1% / 85,1% | 46,7% / 64,2% |
+| Latenza del gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s | 2,2 / 3,1 s |
+| Risposte non valide / errori tecnici (600 chiamate) | 0 / 0 | 9 / 0 | 3 / 0 |
+| Soglia di Jev candidata (ADR 0015) | 0.49 | 0.44 | 0.42 |
+| Su tutto `jev2` alla soglia candidata | 76,2% / 47,8%, 10 falsi | 66,2% / 64,2%, 22 falsi | 69,8% / 55,2%, 16 falsi |
+| Filtro, 18 domande gold: pertinenti tra le iniettate | 28 su 41 (68%) | 29 su 37 (78%) | 27 su 33 (82%) |
+| Filtro: pertinenti perse, medium proposte | 4, 1 | 3, 4 | 5, 2 |
+| Latenza del filtro p50 / p95 | 1,9 / 3,4 s | 2,6 / 4,3 s | 1,5 / 3,5 s |
+| Costo per chiamata del gate (§6) | fino a 0,0012 $ | quota dell'abbonamento | 0,00068 $ |
+
+Precisione `retain` / copertura.
 
 In breve:
 
 - **La mod riproduce il legacy.** luna da solo dà gli stessi numeri della baseline. luna + Jev ha
   7,5 punti di precisione in meno (69,2% contro 76,7%): la differenza viene da Jev, non dalla mod
   (§2).
-- **Sul gate luna è un po' più preciso su `jev2`.** Senza Jev la precisione è 44,1% (Haiku) contro
-  43,6% (luna); con Jev 65,5% contro 69,2%, con 1,5 punti di copertura in più per Haiku. Il vantaggio di ICH-170
-  (72,2% contro 54,9% su `jev`) non si ripete. Haiku è più veloce di circa 1 s e varia di più tra i
-  giri.
+- **Sul gate luna è un po' più preciso di Haiku in abbonamento su `jev2`.** Senza Jev la precisione
+  è 44,1% (Haiku) contro 43,6% (luna); con Jev 65,5% contro 69,2%, con 1,5 punti di copertura in più
+  per Haiku. Il vantaggio di ICH-170 (72,2% contro 54,9% su `jev`) non si ripete. Haiku è più
+  veloce di circa 1 s e varia di più tra i giri.
 - **Sul filtro Haiku inietta meno memorie e più pertinenti**, ma è più lento e propone più medium.
 - **Nessun limite d'uso:** 654 chiamate a Haiku senza un rifiuto.
+- **Haiku via API con lo schema nativo si comporta in un altro modo:** è più prudente (precisione
+  74,4%, copertura 43,3% con Jev), ragiona molto meno e risponde in metà tempo. Richiede una chiave
+  API Anthropic (§3, §6).
+- **Alla soglia candidata di ciascuno luna resta avanti.** luna + Jev 0.49 dà 76,2% / 47,8% con 10
+  falsi; Haiku via API dà 74,4% / 43,3% con 10 falsi a 0.47 e 69,8% / 55,2% con 16 falsi a 0.42.
 
 ## 1. Metodo
 
@@ -67,6 +78,14 @@ lavorato da `LEGACY.md`, `testi.ts` e vettori. Il codice è diviso così:
 - **Filtro:** i primi 3 risultati registrati del recall, con il bypass a `scores.reranker >= 0.8`.
   Gli altri vanno al classificatore: luna con lo schema strict `recall_result_classification`,
   Haiku con `FILTER_PROMPT` più lo schema come testo.
+
+- **Haiku via API (variante):** POST a `https://api.anthropic.com/v1/messages` con `$.http.fetch`,
+  `claude-haiku-5-5`, `max_tokens: 4096`, `output_config.effort: "low"` e
+  `output_config.format` con lo schema JSON. System e messaggio user sono gli stessi della variante
+  in abbonamento, schema come testo compreso. L'API rifiuta `maxItems` (errore 400): lo schema
+  inviato non lo ha e la mod lo controlla nella risposta. Manca il blocco di identità che
+  `$.model.complete` mette prima del system. La chiave stava in un file `0600` fuori dal repo, è
+  passata solo a queste sessioni come `ICH194_ANTHROPIC_API_KEY` ed è stata cancellata a fine giro.
 
 **Timeout del legacy.** Haiku ha `timeoutMs` nella richiesta. Il fetch della mod non ha timeout:
 per luna (20 s nel gate, 10 s nel filtro) e per Jev (5 s) il timeout si applica dopo, sulla
@@ -143,12 +162,20 @@ due usano lo stesso Jev.
 | Haiku + Jev 0.47 | 2 | 61% (36/59) | 53,7% | 23 | 21 | 84 | 2 | 0 | 4,7 / 6,6 s |
 | Haiku + Jev 0.47 | 3 | 65,5% (36/55) | 53,7% | 19 | 11 | 73 | 4 | 0 | 4,6 / 6,4 s |
 | **Haiku + Jev 0.47** | **mediana** | **65,5%** | **53,7%** | **19** | **13** | **81** | **3** | **0** | **4,6 / 6,4 s** |
+| Haiku API da solo | 1 | 45,3% (43/95) | 64,2% | 52 | 18 | 0 | 2 | 0 | 2,3 / 3,3 s |
+| Haiku API da solo | 2 | 46,7% (43/92) | 64,2% | 49 | 23 | 0 | 0 | 0 | 2,2 / 3,1 s |
+| Haiku API da solo | 3 | 48,4% (44/91) | 65,7% | 47 | 22 | 0 | 1 | 0 | 2,2 / 3,1 s |
+| **Haiku API da solo** | **mediana** | **46,7%** | **64,2%** | **49** | **22** | **0** | **1** | **0** | **2,2 / 3,1 s** |
+| Haiku API + Jev 0.47 | 1 | 69,8% (30/43) | 44,8% | 13 | 18 | 52 | 2 | 0 | 2,3 / 3,3 s |
+| Haiku API + Jev 0.47 | 2 | 75,7% (28/37) | 41,8% | 9 | 23 | 55 | 0 | 0 | 2,2 / 3,1 s |
+| Haiku API + Jev 0.47 | 3 | 74,4% (29/39) | 43,3% | 10 | 22 | 52 | 1 | 0 | 2,2 / 3,1 s |
+| **Haiku API + Jev 0.47** | **mediana** | **74,4%** | **43,3%** | **10** | **22** | **52** | **1** | **0** | **2,2 / 3,1 s** |
 
 - La latenza è quella della sola chiamata del gate, con 4 chiamate in parallelo. Jev aggiunge
   p50 213 ms e p95 294 ms (600 chiamate, nessun errore).
-- **Stabilità:** luna dà lo stesso verdetto nei tre giri su 134 finestre su 200, Haiku su 125. La
-  precisione di Haiku + Jev va dal 61,0% al 69,1% tra i giri; quella di luna + Jev dal 68,6% al
-  69,4%.
+- **Stabilità:** luna dà lo stesso verdetto nei tre giri su 134 finestre su 200, Haiku su 125,
+  Haiku via API su 112. La precisione di Haiku + Jev va dal 61,0% al 69,1% tra i giri, quella di
+  Haiku via API + Jev dal 69,8% al 75,7%, quella di luna + Jev dal 68,6% al 69,4%.
 - **Risposte non valide di Haiku:** 9 su 600 (3, 2 e 4 per giro), ognuna `gate_error` senza
   salvataggio. Tre sono JSON rotto: virgolette doppie non escapate dentro una stringa di
   `durable_claims`, quando la claim cita codice o una stringa. Sei rispettano il JSON ma non lo
@@ -157,6 +184,12 @@ due usano lo stesso Jev.
   valide.
 - **Token di uscita di Haiku:** p50 759, p95 1129, massimo 1462. Con il default di
   `$.model.complete` (`maxTokens` 1024) 66 risposte su 600 (11%) sarebbero tagliate.
+- **Haiku via API:** 3 risposte non valide su 600, tutte con più di 5 `durable_claims` (l'API non
+  applica `maxItems`); con lo schema nativo non ci sono più errori di JSON. I token di uscita sono
+  p50 311 contro 759 in abbonamento, e il thinking compare in 3 risposte su 600: la variante API
+  ragiona molto meno. È anche più prudente: nel giro 1, 46 finestre che Haiku in abbonamento metteva
+  `retain` diventano `skip`. Le due varianti differiscono in tre cose insieme (schema imposto,
+  quantità di thinking, blocco di identità di Claude Code): il benchmark non dice quale pesa di più.
 - **ICH-170 non si ripete.** Su `jev` (117 finestre) Haiku con l'addendum aveva 72,2% contro 54,9%
   di luna, senza Jev. Su `jev2`, senza Jev, i due modelli sono alla pari (44,1% contro 43,6%).
   L'addendum era stato scritto guardando le finestre di `jev`: il risultato conferma il rischio di
@@ -178,6 +211,8 @@ La soglia scelta si controlla sull'altra metà.
 | **luna + Jev 0.49 (candidata)** | 70,8% / 47,1% (6 falsi) | 83,3% / 51,5% (3 falsi) | 76,2% / 47,8% (10 falsi) |
 | Haiku + Jev 0.47 | 57,7% / 47,1% (12 falsi) | 72,4% / 60,6% (8 falsi) | 65,5% / 53,7% (19 falsi) |
 | **Haiku + Jev 0.44 (candidata)** | 62,9% / 55,9% (13 falsi) | 70,0% / 69,7% (10 falsi) | 66,2% / 64,2% (22 falsi) |
+| Haiku API + Jev 0.47 | 72,2% / 38,2% (5 falsi) | 76,2% / 48,5% (5 falsi) | 74,4% / 43,3% (10 falsi) |
+| **Haiku API + Jev 0.42 (candidata)** | 69,6% / 47,1% (7 falsi) | 70,0% / 63,6% (9 falsi) | 69,8% / 55,2% (16 falsi) |
 
 - **luna, 0.49:** sulla metà di controllo la precisione sale di 7,3 punti (da 76,0% a 83,3%), ma
   la copertura scende di 6,1 punti (da 57,6% a 51,5%), sotto quella di oggi su quella metà.
@@ -185,9 +220,12 @@ La soglia scelta si controlla sull'altra metà.
   a 0.44 Haiku ha 62,9% di precisione, 0,4 punti sotto luna + Jev 0.47 (63,3%), con 8,8 punti di
   copertura in più. Sul controllo Haiku a 0.44 ha 6 punti di precisione in meno di luna + Jev 0.47
   e 12,1 punti di copertura in più.
+- **Haiku via API, 0.42:** a 0.47 la copertura sulla selezione (38,2%) resta sotto il minimo; la
+  regola di scelta dà 0.42. Sul controllo dà 70,0% / 63,6%: 6 punti di precisione in
+  meno di luna + Jev 0.47 e 6 di copertura in più.
 - **Rumore:** ogni metà ha 33 o 34 finestre da salvare. Una finestra vale circa 3 punti di
-  copertura e da 3 a 5 punti di precisione. Le differenze tra 0.44, 0.47 e 0.49 stanno dentro
-  poche finestre.
+  copertura e da 3 a 5 punti di precisione. Le differenze tra 0.42, 0.44, 0.47 e 0.49 stanno
+  dentro poche finestre.
 - La curva completa a passi di 0,05 è in `doc/benchmark-modelli/riepilogo.json`
   (`soglia_jev.<modello>.curva`).
 
@@ -208,26 +246,48 @@ consenso; il resto cade.
 | Haiku | 1 | 29 / 37 | 3 | 2 (3) | 0 |
 | Haiku | 2 | 31 / 39 | 1 | 2 (4) | 0 |
 | Haiku | 3 | 28 / 36 | 4 | 2 (5) | 0 |
+| Haiku API | 1 | 27 / 33 | 5 | 0 (0) | 0 |
+| Haiku API | 2 | 27 / 33 | 5 | 2 (2) | 0 |
+| Haiku API | 3 | 27 / 33 | 5 | 1 (2) | 0 |
 | senza filtro (tutti i primi 3) | — | 32 / 54 | 0 | 0 | — |
 
 - Mediane: luna inietta 41 memorie, di cui 28 pertinenti (68%), e ne perde 4; Haiku ne inietta 37,
   di cui 29 pertinenti (78%), e ne perde 3. Nessuna medium proposta è pertinente, per nessuno dei
-  due modelli.
+  tre modelli.
 - In 4 domande nessuno dei primi 3 risultati è pertinente: nessun filtro può iniettare qualcosa di
   utile.
-- Latenza del classificatore p50 / p95: luna 1,9 / 3,4 s, Haiku 2,6 / 4,3 s (54 chiamate per
-  modello). Haiku è più lento qui, al contrario del gate.
+- Haiku via API inietta 33 memorie, di cui 27 pertinenti (82%), e ne perde 5, uguale in tutti e
+  tre i giri.
+- Latenza del classificatore p50 / p95: luna 1,9 / 3,4 s, Haiku 2,6 / 4,3 s, Haiku via API
+  1,5 / 3,5 s (54 chiamate per modello). Haiku in abbonamento è il più lento qui, al contrario del
+  gate.
 - Nessuna risposta non valida e nessun fail-open.
 - Il risultato è indicativo (ADR 0014): 18 domande, un solo bank, risultati del recall registrati
   il 2026-10-21.
 
-## 6. Limiti dell'abbonamento
+## 6. Limiti d'uso e costi
 
 654 chiamate a `$.model.complete` (600 del gate, 54 del filtro), fino a 4 in parallelo, in circa
 13 minuti: nessun `api-error`, nessun `aborted`, nessuna risposta vuota. Nessun limite d'uso
 visibile a questo volume; i limiti dell'abbonamento restano non documentati. Prova del 2026-10-23,
 prima del benchmark: `prompt.submit` ha aspettato 73 s (60 chiamate a Haiku in serie) ed è arrivato
 in fondo senza errori; ogni lavoro del benchmark ha aspettato fino a 80 s.
+
+Token e costo delle 600 chiamate del gate e delle 54 del filtro, dai campi `usage` delle risposte:
+
+| | Gate: ingresso / uscita | Costo del gate | Filtro: ingresso / uscita | Costo del filtro |
+|---|---|---|---|---|
+| luna | 1,68 M (1,44 M dalla cache) / 0,31 M (0,18 M di ragionamento) | fino a 0,71 $ | 37 k / 9 k | fino a 0,02 $ |
+| Haiku via API | 3,12 M / 0,19 M | 0,41 $ | 88 k / 10 k | 0,01 $ |
+
+- **Haiku via API:** listino ufficiale di Haiku 5.5, 0,10 $ per milione in ingresso e 0,50 $ in
+  uscita. Nessuna richiesta usa la cache dei prompt di Anthropic (`cache_control` assente).
+- **luna:** 0,20 $ e 1,20 $ per milione secondo siti di terze parti; OpenAI non pubblica il listino
+  di `gpt-5.6-luna` in una pagina che ho trovato. Il costo «fino a» non applica lo sconto sui token
+  in cache, che sono l'86% dell'ingresso.
+- Haiku riceve la stessa finestra di luna ma quasi il doppio dei token in ingresso. Il suo prompt
+  contiene anche lo schema e l'addendum, e il tokenizer è diverso: il benchmark non separa le due
+  cause.
 
 ## 7. Limiti del benchmark
 
@@ -236,10 +296,12 @@ in fondo senza errori; ogni lavoro del benchmark ha aspettato fino a 80 s.
 - Le due metà di `jev2` non sono un holdout pulito: le regole del prompt di luna sono state scritte
   guardando esempi di tutto il dataset (ADR 0015). I numeri delle metà sono piccoli (§4).
 - Nessuna memoria esistente: duplicati, `covered_by` e contraddizioni non sono misurati.
-- Il prompt di Haiku è quello di ICH-170 con lo schema come testo; nessuna variante è stata
-  provata (fuori scope).
+- Il prompt di Haiku è quello di ICH-170 con lo schema come testo; nessuna variante del prompt è
+  stata provata (fuori scope). La variante via API cambia insieme schema, thinking e blocco di
+  identità.
 - La latenza è misurata intorno alla chiamata nella mod, con 4 chiamate in parallelo per
-  fornitore e tre fornitori insieme; non è la latenza di un turno reale.
+  fornitore e tre fornitori insieme; non è la latenza di un turno reale. La variante via API ha
+  girato da sola, dopo gli altri: la sua latenza non subisce il carico degli altri fornitori.
 - Il filtro usa i risultati registrati del recall, non un recall nuovo; 18 domande e un bank.
 
 ## 8. Comandi
@@ -260,6 +322,9 @@ bun spike/ich-194/bench.ts esegui ~/.claude/tmp/ich194/giro
 bun spike/ich-194/bench.ts analizza ~/.claude/tmp/ich194/giro ~/.claude/tmp/ich186/out-gate
 ```
 
+I lavori `haikuapi` (variante via API) partono solo se esiste `~/.config/ich194/anthropic.key`
+(permessi `0600`); senza il file `esegui` li salta. Cancella il file a fine giro.
+
 `esegui` accetta una regex per eseguire solo alcuni lavori (es. `'p1|filtro'` per un pilota) e
 rilancia fino a 2 volte un lavoro con risultati mancanti: la mod salta i compiti già scritti.
 `analizza` riscrive `doc/benchmark-modelli/`; il secondo argomento (uscite della baseline ICH-186,
@@ -276,8 +341,8 @@ PYTHONUTF8=1 "$(mise -C "$TRINITY_PLUGIN_DIR" which python)" -I spike/ich-194/es
 
 | File | Contenuto |
 |---|---|
-| `doc/benchmark-modelli/gate.jsonl` | una riga per giro, modello e finestra (1200): verdetto, motivo, latenza, errore, risposta non valida, punteggio e latenza di Jev, token di uscita di Haiku |
-| `doc/benchmark-modelli/filtro.jsonl` | una riga per giro, modello e domanda (108): latenza, esito, e per ogni candidato indice, pertinenza, bypass e classe |
+| `doc/benchmark-modelli/gate.jsonl` | una riga per giro, modello e finestra (1800, `modello` `luna`, `haiku` o `haikuapi`): verdetto, motivo, latenza, errore, risposta non valida, punteggio e latenza di Jev, token di uscita di Haiku |
+| `doc/benchmark-modelli/filtro.jsonl` | una riga per giro, modello e domanda (162): latenza, esito, e per ogni candidato indice, pertinenza, bypass e classe |
 | `doc/benchmark-modelli/riepilogo.json` | tutte le metriche di questo rapporto, con la curva delle soglie |
 | `fixtures/jev2/split.json` | le due metà di `jev2` (ADR 0015) |
 | `spike/ich-194/` | mod, codice del benchmark, test, testi e fatti del legacy (`LEGACY.md`) |

@@ -25,14 +25,18 @@ all'utente, che porta l'ADR ad `accepted`.
 
 **Risultati di ICH-194 (2026-10-23)**, mediana di 3 giri, rapporto in `doc/benchmark-modelli.md`:
 
-| | luna | Haiku |
-|---|---|---|
-| Gate con Jev a 0.47 su `jev2` | precisione 69,2%, copertura 52,2%, 16 falsi `retain` | precisione 65,5%, copertura 53,7%, 19 falsi `retain` |
-| Gate senza Jev | 43,6% / 86,6% | 44,1% / 85,1% |
-| Latenza del gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s |
-| Risposte non valide su 600 | 0 | 9 (3 JSON rotto per virgolette non escapate, 6 con più di 5 `durable_claims`) |
-| Filtro, 18 domande gold: pertinenti tra le iniettate, perse | 28 su 41, 4 | 29 su 37, 3 |
-| Latenza del filtro p50 / p95 | 1,9 / 3,4 s | 2,6 / 4,3 s |
+| | luna | Haiku in abbonamento | Haiku via API (variante) |
+|---|---|---|---|
+| Gate con Jev a 0.47 su `jev2` | 69,2% / 52,2%, 16 falsi `retain` | 65,5% / 53,7%, 19 falsi | 74,4% / 43,3%, 10 falsi |
+| Gate senza Jev | 43,6% / 86,6% | 44,1% / 85,1% | 46,7% / 64,2% |
+| Gate alla soglia di Jev candidata, intero `jev2` | 0.49: 76,2% / 47,8%, 10 falsi | 0.44: 66,2% / 64,2%, 22 falsi | 0.42: 69,8% / 55,2%, 16 falsi |
+| Latenza del gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s | 2,2 / 3,1 s |
+| Risposte non valide su 600 | 0 | 9 (3 JSON rotto per virgolette non escapate, 6 con più di 5 `durable_claims`) | 3 (più di 5 `durable_claims`) |
+| Filtro, 18 domande gold: pertinenti tra le iniettate, perse | 28 su 41, 4 | 29 su 37, 3 | 27 su 33, 5 |
+| Latenza del filtro p50 / p95 | 1,9 / 3,4 s | 2,6 / 4,3 s | 1,5 / 3,5 s |
+| Costo di 600 chiamate del gate | fino a 0,71 $ | quota dell'abbonamento | 0,41 $ |
+
+Valori come precisione `retain` / copertura.
 
 - La mod riproduce il legacy: luna da solo dà i numeri della baseline. luna + Jev ha 7,5 punti di
   precisione in meno della baseline (69,2% contro 76,7%) perché `jev-latest` (oggi `jev-1.14.0`) è
@@ -44,7 +48,13 @@ all'utente, che porta l'ADR ad `accepted`.
 - Sul filtro Haiku inietta meno memorie e più pertinenti, ma è più lento.
 - 654 chiamate a Haiku con `$.model.complete`: nessun limite d'uso, nessun errore. Le risposte del
   gate arrivano a 1462 token di uscita: serve un `maxTokens` sopra il default di 1024.
-- Soglie di Jev candidate: luna 0.49, Haiku 0.44 (ADR 0015).
+- Soglie di Jev candidate: luna 0.49, Haiku 0.44, Haiku via API 0.42 (ADR 0015).
+- **Haiku via API** (variante chiesta dall'utente, fuori dal vincolo «nessuna chiave Anthropic»):
+  `$.http.fetch` verso l'API Messages con lo schema in `output_config.format` (senza `maxItems`,
+  che l'API rifiuta) ed effort `low`. È più prudente e più veloce di Haiku in abbonamento e ragiona
+  molto meno (token di uscita p50 311 contro 759). Alla soglia candidata di ciascuno resta sotto
+  luna + Jev 0.49. Schema imposto, quantità di thinking e blocco di identità di Claude Code cambiano
+  insieme: il benchmark non dice quale causa pesa di più.
 
 **Conseguenze della scelta:**
 
@@ -54,6 +64,8 @@ all'utente, che porta l'ADR ad `accepted`.
   risposta e, se non è valida, non salva.
 - Se Haiku vince sia il gate sia il filtro, la mod non usa più `OPENAI_API_KEY`. Altrimenti la chiave
   OpenAI va in `userConfig` come `sensitive`. `TYPESAFE_API_KEY` serve finché resta Jev.
+- Haiku via API chiede una chiave API Anthropic in `userConfig` come `sensitive`. La chiave non va
+  esportata come `ANTHROPIC_API_KEY`: Claude Code userebbe l'API anche per la sessione.
 - Un cambio di modello è un cambio di logica: la soglia di Jev si ricalibra (ADR 0015).
 
 **Opzione scartata:** primo rilascio con i modelli di oggi (luna e Jev) e Haiku come issue
