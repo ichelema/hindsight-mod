@@ -1,23 +1,23 @@
 ---
 name: stato-e-roadmap
-description: stato al 2026-10-22 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa e M1 corrente, Gate A approvato, baseline ICH-186 unita, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
+description: stato al 2026-10-23 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa e M1 corrente, Gate A approvato, 15 ADR di ICH-192 in PR, benchmark ICH-194 prima delle spec, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
 metadata:
   type: project
 ---
 
-# Stato (2026-10-22)
+# Stato (2026-10-23)
 
 | Elemento | Stato |
 |---|---|
 | Piano | `PLAYBOOK.md` è il piano unico (commit `710a462`). Il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`); playbook v1, revisione e piano di semplificazione in `C:\Download` sono cancellati |
-| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) Done il 2026-10-22 (PR #9, risposte in `doc/spike-ich191.md`), ICH-192 (ADR) e ICH-193 (spec per area) in Backlog |
+| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) Done il 2026-10-22 (PR #9, risposte in `doc/spike-ich191.md`), ICH-192 (ADR): 15 ADR in `docs/adr/` il 2026-10-23, in PR; ICH-194 (benchmark di Haiku e luna su gate e filtro) in Todo, bloccata da ICH-192; ICH-193 (spec per area) bloccata da ICH-194 |
 | ICH-186 | Done: baseline del 2026-10-21 sulla VPS, PR #8 unita il 2026-10-22 (`reference_baseline-legacy`, `doc/baseline-legacy.md`) |
 | ICH-170 | Done: benchmark Haiku contro luna (`reference_benchmark-ich170`) |
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
 | ICH-173 | Done: recorder `HINDSIGHT_RECORD=1`; le prime 96 registrazioni le ha fatte ICH-186 |
 | Server Hindsight | `hindsight-api-slim` 1.0.0, solo sulla VPS (verificato il 2026-10-16: pacchetto e `info.version` di `/openapi.json`) |
 | Contratto API in `doc/api/` | Allineato al server con ICH-187; versione e differenze in `doc/api/endpoints.md` |
-| Consenso (`spec/retain/us-01`) | D4 (2026-10-21): pannello laterale con Sì / No, casi configurabili, durata della domanda; D1 (fascia sopra il prompt) resta come ripiego sotto le 144 colonne; D2 superata dall'opzione B; specifiche in ICH-193 |
+| Consenso (`spec/retain/us-01`) | D4 (2026-10-21) e ADR 0006-0008 (2026-10-23): pannello laterale con Sì / No, casi configurabili, domanda del recall che trattiene il prompt fino al clic (al massimo 60 s), fascia sotto la soglia del pannello con i tasti `s` / `n`; D2 superata dall'opzione B; specifiche in ICH-193 |
 | Mod `hindsight-mod/` | Non ancora creata (M2) |
 
 La roadmap sta in `PLAYBOOK.md` §6; cosa fare adesso sta su Linear. Questa memoria tiene solo la

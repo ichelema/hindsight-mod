@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti), del 2026-10-22 (registrazioni dei prompt reali in git, redatte) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti), del 2026-10-22 (registrazioni dei prompt reali in git, redatte), del 2026-10-23 (ADR di ICH-192: recall che aspetta il clic, tasti s/n, benchmark prima dei modelli, soglia Jev, ultimi turni persi, redazione estesa, config alla radice git) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -63,12 +63,30 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `fixtures/hs-golden/`, redatte con `fixtures/redact.py`, mentre la issue le teneva fuori da git.
   Così il confronto di M5 usa i casi reali dal repo e non dalla cache della VPS.
 
+## 2026-10-23 (con l'utente: ICH-192, ADR in `docs/adr/`)
+
+- **Recall medium:** la mod trattiene il prompt finché l'utente clicca Sì / No, al massimo 60 s;
+  sostituisce «la domanda del recall vale fino al prompt dopo» (ADR 0007).
+- **Tasti della fascia:** `s` = Sì, `n` = No; mai `1`/`2` (blast-radius) né cifre (ADR 0008).
+- **Soglia del pannello:** l'utente voleva 120 colonne; la fissa Claude Code (144, poi 110 dopo il
+  primo clic su «Apri il pannello»); la mod chiude il pannello da sola dopo la risposta (ADR 0008).
+- **Modelli:** prima il benchmark (ICH-194), anche per il filtro; ICH-193 aspetta (ADR 0014, proposta).
+- **Soglia di Jev:** scelta su metà di `jev2`, controllata sull'altra; massima precisione con
+  copertura non inferiore a oggi; anche se resta luna (ADR 0015).
+- **Ultimi turni della sessione:** si perdono come oggi, niente coda di fine sessione (ADR 0012).
+- **Redazione:** dialogo del retain (insieme stretto), prompt del recall e debug, oltre agli esiti
+  dei comandi (ADR 0013).
+- **File di config del progetto:** alla radice git, fuori da git nella cartella di avvio; vince su
+  `/config` tranne le chiavi bloccate (ADR 0005).
+- **Meccanismi approvati:** gate a fine turno senza processi né outbox (0010); `$.store` con una
+  chiave per sessione o per domanda, senza lock (0011).
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
   produzione `GATE_PROMPT` **in inglese** + addendum alla regola 3 sul lavoro non concluso (testo
-  esatto in `spec/spec.md` §5.2). Con l'opzione B è un cambiamento di logica: si decide nell'ADR
-  di ICH-192, con la controprova sulle 200 finestre di `jev2`.
+  esatto in `spec/spec.md` §5.2). Con l'opzione B è un cambiamento di logica: dal 2026-10-23
+  lo decide l'ADR 0014 dopo il benchmark di ICH-194 sulle 200 finestre di `jev2`.
 - **Priorità dell'utente:** una memoria sbagliata costa più di una memoria persa. A parità di
   condizioni vince la variante più precisa.
 - **Lingua:** prompt dei modelli in inglese; issue e spec Linear, documenti di lavoro e risposte

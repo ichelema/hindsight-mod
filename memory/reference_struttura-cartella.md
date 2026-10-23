@@ -26,6 +26,6 @@ metadata:
 | `doc/baseline-legacy.md` | **baseline del legacy** (ICH-186): numeri dell'uso reale dal log di debug, gate su `jev2`, durata dell'hook del recall sulla VPS, con metodo e comandi; gli script stanno in `doc/baseline-legacy/` |
 | `fixtures/` | dataset etichettati del benchmark legacy, redatti (ICH-185): `jev2` (200 finestre), `jev` (120), `ich84`, `ich89`, `ich149`, più `gold_questions.json` e i corpus versionati; `hs-golden/`: registrazioni redatte dell'hook del recall (domande gold e prompt reali) ed esiti del rilancio (ICH-186); origine, regole di redazione e file esclusi in `fixtures/README.md`, script `fixtures/redact.py` |
 | `docs/agents/issue-tracker.md` | config delle skill di Matt per Linear (ICH-189): CLI, ID di team, progetto e label, relazioni `blocks`, label di triage, default dei ticket nuovi (Todo, priorità media); in italiano. Il rimando sta in `CLAUDE.md`, sezione «Agent skills» |
-| `docs/adr/` | da creare: ADR (ICH-192) |
+| `docs/adr/` | **ADR del primo rilascio** (ICH-192, 2026-10-23): `0001`-`0015`, formato breve della skill `domain-modeling` (frontmatter `status` e `date`); 0014 (modelli) resta `proposed` fino al benchmark di ICH-194 |
 | `hindsight-mod/` | **codice della mod** (G2), da creare in M2; struttura in `PLAYBOOK.md` §7 |
 | `spike/` | mod usa-e-getta degli spike, caricate con `--plugin-dir` e mai installate in `~/.claude/mods`. `spike/ich-191/`: Gate B, risultati in `doc/spike-ich191.md` |
