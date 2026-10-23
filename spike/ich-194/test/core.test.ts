@@ -2,11 +2,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import {
-  ADDENDUM_HAIKU, ANCORA_REGOLA_3, GATE_SYSTEM_HAIKU, contenutoOpenAI, corpoGateLuna, corpoJev, f1, messaggioGate,
-  pertinente, preparaFiltro, promptDelRecall, senzaRecinto, valutaFiltro, valutaGate, valutaJev,
+  ADDENDUM_HAIKU, ANCORA_REGOLA_3, GATE_SYSTEM_HAIKU, contenutoOpenAI, corpoGateLuna, corpoJev, erroreSchema, f1,
+  messaggioGate, pertinente, preparaFiltro, promptDelRecall, senzaRecinto, valutaFiltro, valutaFiltroHaiku, valutaGate,
+  valutaGateHaiku, valutaJev,
   type Classificazione, type Probabilita,
 } from '../core'
-import { GATE_PROMPT, JEV_THRESHOLD } from '../testi'
+import { GATE_PROMPT, GATE_SCHEMA, JEV_THRESHOLD } from '../testi'
 
 const RADICE = new URL('../../../', import.meta.url).pathname
 const V = JSON.parse(readFileSync(new URL('./vettori-legacy.json', import.meta.url), 'utf8'))
@@ -55,6 +56,38 @@ describe('gate: validazione e verdetto come il legacy', () => {
       expect(resto).toEqual(atteso)
     })
   }
+})
+
+describe('schema scritto nel prompt di Haiku', () => {
+  const valido: string = V.gate_validazione.casi.find((c: { nome: string }) => c.nome === 'retain_valido').risposta_modello
+  const con = (f: (o: Record<string, unknown>) => void) => {
+    const o = JSON.parse(valido) as Record<string, unknown>
+    f(o)
+    return JSON.stringify(o)
+  }
+  const respinta = (testo: string) => expect(valutaGateHaiku(testo)).toMatchObject({ action: 'skip', reason: 'gate_error' })
+
+  test('la risposta valida passa schema e regole', () => {
+    expect(erroreSchema(JSON.parse(valido), GATE_SCHEMA)).toBeNull()
+    expect(valutaGateHaiku(valido).error).toBeNull()
+  })
+  test('maxItems: 5 claims passano, 6 no', () => {
+    expect(valutaGateHaiku(con(o => (o.durable_claims = Array(5).fill('x')))).error).toBeNull()
+    respinta(con(o => (o.durable_claims = Array(6).fill('x'))))
+  })
+  test('chiave in più, campo mancante, indice non intero, valore fuori enum', () => {
+    respinta(con(o => (o.extra = 1)))
+    respinta(con(o => delete o.contradicted)) // il legacy lo accetterebbe; lo schema di Haiku lo vuole
+    respinta(con(o => (o.covered_by = [1.5])))
+    respinta(con(o => (o.action = 'maybe')))
+  })
+  test('filtro: lo schema vale anche lì', () => {
+    const q01 = V.filtro.casi[0] as { risposta_finta: string }
+    expect(valutaFiltroHaiku(q01.risposta_finta, [0, 1, 2])).toBeInstanceOf(Map)
+    const extra = JSON.parse(q01.risposta_finta) as { classifications: Record<string, unknown>[] }
+    extra.classifications[0]!.nota = 'x'
+    expect(valutaFiltroHaiku(JSON.stringify(extra), [0, 1, 2])).toMatchObject({ errore: expect.stringContaining('schema') })
+  })
 })
 
 describe('contenuto della risposta OpenAI', () => {

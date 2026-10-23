@@ -160,6 +160,53 @@ export function senzaRecinto(testo: string): { testo: string; recinto: boolean }
   return m ? { testo: m[1]!, recinto: true } : { testo, recinto: false }
 }
 
+// Per Haiku lo schema strict non lo applica il fornitore: lo controlla la mod (ADR 0014). Copre solo le
+// parole chiave che usano GATE_SCHEMA e FILTER_SCHEMA. Restituisce il primo errore, o null.
+type Schema = {
+  type?: string
+  properties?: Record<string, Schema>
+  required?: string[]
+  additionalProperties?: boolean
+  items?: Schema
+  maxItems?: number
+  enum?: unknown[]
+}
+export function erroreSchema(v: unknown, s: Schema, via = '$'): string | null {
+  if (s.enum && !s.enum.includes(v)) return `${via}: fuori enum`
+  if (s.type === 'object') {
+    if (!oggetto(v)) return `${via}: non oggetto`
+    for (const k of s.required ?? []) if (!(k in v)) return `${via}.${k}: mancante`
+    if (s.additionalProperties === false) for (const k of Object.keys(v)) if (!s.properties?.[k]) return `${via}.${k}: non ammesso`
+    for (const [k, p] of Object.entries(s.properties ?? {})) {
+      const e = k in v ? erroreSchema(v[k], p, `${via}.${k}`) : null
+      if (e) return e
+    }
+  } else if (s.type === 'array') {
+    if (!Array.isArray(v)) return `${via}: non array`
+    if (s.maxItems !== undefined && v.length > s.maxItems) return `${via}: più di ${s.maxItems} elementi`
+    for (const [i, x] of v.entries()) {
+      const e = s.items ? erroreSchema(x, s.items, `${via}[${i}]`) : null
+      if (e) return e
+    }
+  } else if (s.type === 'string' && typeof v !== 'string') return `${via}: non stringa`
+  else if (s.type === 'integer' && !Number.isInteger(v)) return `${via}: non intero`
+  return null
+}
+
+const nelloSchema = (testo: string, schema: object): string | null => {
+  try {
+    return erroreSchema(JSON.parse(testo), schema as Schema)
+  } catch {
+    return 'risposta non JSON'
+  }
+}
+
+// Gate di Haiku: prima lo schema scritto nel prompt, poi le regole del legacy.
+export function valutaGateHaiku(testo: string): EsitoGate {
+  const e = nelloSchema(testo, T.GATE_SCHEMA)
+  return e ? erroreGate(`schema: ${e}`) : valutaGate(testo)
+}
+
 // Jev ---------------------------------------------------------------------------------------------
 
 export const corpoJev = (finestra: string) => ({
@@ -256,6 +303,12 @@ export function valutaFiltro(contenuto: string, attesi: number[]): Map<number, C
     out.set(c.index, { confidence: c.confidence as Classificazione['confidence'], reason: c.reason })
   }
   return out
+}
+
+// Filtro di Haiku: prima lo schema scritto nel prompt, poi le regole del legacy.
+export function valutaFiltroHaiku(contenuto: string, attesi: number[]): Map<number, Classificazione> | { errore: string } {
+  const e = nelloSchema(contenuto, T.FILTER_SCHEMA)
+  return e ? { errore: `schema: ${e}` } : valutaFiltro(contenuto, attesi)
 }
 
 // Pertinenza delle domande gold (LEGACY.md): regex sul testo abbassato, almeno max(1, min_hits) pattern.
