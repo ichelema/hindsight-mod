@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-23
 ---
 
@@ -56,21 +56,41 @@ Valori come precisione `retain` / copertura.
   luna + Jev 0.49. Schema imposto, quantità di thinking e blocco di identità di Claude Code cambiano
   insieme: il benchmark non dice quale causa pesa di più.
 
+**Decisione dell'utente (2026-10-23)**, dopo il benchmark:
+
+- **gate:** `gpt-5.6-luna` + Jev con soglia 0.49 (ADR 0015), con `$.http.fetch` e lo schema strict
+  di OpenAI come oggi;
+- **filtro del recall:** `claude-haiku-5-5` via API Anthropic (`/v1/messages`) con `$.http.fetch`,
+  effort `low`, schema in `output_config.format` e scritto nel prompt, come nel benchmark
+  (`httpFiltroHaikuApi` in `spike/ich-194/core.ts`). Lo schema del filtro non ha `maxItems`: l'API
+  lo applica intero.
+
+Nel gate luna + Jev 0.49 salva più memorie giuste a parità di memorie sbagliate. Nel filtro Haiku
+via API mette meno memorie non pertinenti nel prompt (6 contro 13 di luna) e ha la p50 più bassa
+(1,5 s contro 1,9 s), con una memoria pertinente persa in più (5 contro 4). L'utente accetta una
+chiave API Anthropic solo per il filtro: cambia la decisione del 2026-10-21 che la escludeva
+(`doc/inventario-legacy.md`, punto 3).
+
 **Conseguenze della scelta:**
 
-- Haiku passa da `$.model.complete` con le credenziali della sessione: nessuna chiave API
-  Anthropic e nessun `claude -p`. I limiti d'uso dell'abbonamento non sono documentati.
-- `$.model.complete` non accetta uno schema JSON: la mod scrive lo schema nel prompt, valida la
-  risposta e, se non è valida, non salva.
-- Se Haiku vince sia il gate sia il filtro, la mod non usa più `OPENAI_API_KEY`. Altrimenti la chiave
-  OpenAI va in `userConfig` come `sensitive`. `TYPESAFE_API_KEY` serve finché resta Jev.
-- Haiku via API chiede una chiave API Anthropic in `userConfig` come `sensitive`. La chiave non va
-  esportata come `ANTHROPIC_API_KEY`: Claude Code userebbe l'API anche per la sessione.
-- Un cambio di modello è un cambio di logica: la soglia di Jev si ricalibra (ADR 0015).
+- Tre chiavi in `userConfig` come `sensitive`: OpenAI per il gate, TypeSafe per Jev, Anthropic per
+  il filtro. La chiave Anthropic non va esportata come `ANTHROPIC_API_KEY`: Claude Code userebbe
+  l'API anche per la sessione.
+- `$.model.complete` non serve né al gate né al filtro.
+- Il filtro controlla la risposta come il legacy (numero e indici delle classificazioni,
+  `confidence`, `reason`); ogni errore o risposta non valida dà il fail-open di oggi.
+- `$.http.fetch` non ha timeout: il timeout del filtro (10 s) si applica con `Promise.race`, come
+  per luna.
+- La soglia 0.49 è misurata con `jev-1.14.0`; `jev-latest` può cambiare versione (ADR 0015).
 
-**Opzione scartata:** primo rilascio con i modelli di oggi (luna e Jev) e Haiku come issue
-`evolve` dopo il rilascio.
+**Opzioni scartate:**
 
-**Rispetto al legacy:** righe ancora aperte in `doc/inventario-legacy.md`: `OPENAI_API_KEY`,
-`TYPESAFE_API_KEY` e i valori di `retain_gate_model` e `recall_result_filter_model`. `api_json` e
-`ask_jev` restano PRESERVE come ripiego.
+- Haiku in abbonamento (`$.model.complete`): nel gate meno preciso di luna, nel filtro più lento
+  (p50 2,6 s);
+- Haiku via API nel gate: a parità di memorie sbagliate salva meno memorie giuste di luna + Jev 0.49;
+- primo rilascio con i modelli di oggi (luna e Jev) e Haiku come issue `evolve` dopo il rilascio.
+
+**Rispetto al legacy:** `retain_gate_model` resta `gpt-5.6-luna`; `recall_result_filter_model`
+diventa `claude-haiku-5-5`, con la chiamata all'API Anthropic. `OPENAI_API_KEY` e
+`TYPESAFE_API_KEY` passano a `userConfig` (REDESIGN in `doc/inventario-legacy.md`). `api_json`
+resta per il gate, `ask_jev` per Jev.

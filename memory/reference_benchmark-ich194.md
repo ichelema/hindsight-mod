@@ -20,6 +20,8 @@ sulla VPS, Claude Code 2.1.309, mediana di 3 giri.
 | Soglia Jev candidata (ADR 0015) | 0.49 | 0.44 | 0.42 |
 | Costo di una chiamata del gate | fino a 0,0012 $ | quota dell'abbonamento | 0,00068 $ |
 
+Scelta dell'utente (2026-10-23): gate luna + Jev 0.49, filtro Haiku via API (ADR 0014 e 0015).
+
 Fatti:
 
 - **`jev-latest` cambia.** Il 2026-10-23 risponde `jev-1.14.0` ed è più permissivo del 2026-10-21:

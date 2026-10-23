@@ -23,6 +23,9 @@ etichette.
 
 Precisione `retain` / copertura.
 
+**Scelta dell'utente (2026-10-23):** gate con luna + Jev a 0.49, filtro con Haiku via API (ADR 0014
+e 0015).
+
 In breve:
 
 - **La mod riproduce il legacy.** luna da solo dà gli stessi numeri della baseline. luna + Jev ha

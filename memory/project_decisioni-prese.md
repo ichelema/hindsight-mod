@@ -1,6 +1,6 @@
 ---
 name: decisioni-prese
-description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti), del 2026-10-22 (registrazioni dei prompt reali in git, redatte), del 2026-10-23 (ADR di ICH-192: recall che aspetta il clic, tasti s/n, benchmark prima dei modelli, soglia Jev, ultimi turni persi, redazione estesa, config alla radice git) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
+description: decisioni del 2026-10-16 (opzione B, passaggio una funzione alla volta, ICH-171 cancellata, clean room, G1 sul percorso hook, tunnel e shim fuori, baseline pilota, legacy congelato, loop autonomo sulla VPS), del 2026-10-21 (Gate A: nome hindsight-mod, matrice approvata, consenso nel pannello, config della mod, strumenti nella mod; solo VPS; baseline dai dati esistenti), del 2026-10-22 (registrazioni dei prompt reali in git, redatte), del 2026-10-23 (ADR di ICH-192: recall che aspetta il clic, tasti s/n, benchmark prima dei modelli, soglia Jev, poi gate luna + Jev 0.49 e filtro Haiku via API, ultimi turni persi, redazione estesa, config alla radice git) e quelle precedenti (priorità, lingua, G2, gate su Haiku come proposta da ADR)
 metadata:
   type: project
 ---
@@ -70,7 +70,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Tasti della fascia:** `s` = Sì, `n` = No; mai `1`/`2` (blast-radius) né cifre (ADR 0008).
 - **Soglia del pannello:** l'utente voleva 120 colonne; la fissa Claude Code (144, poi 110 dopo il
   primo clic su «Apri il pannello»); la mod chiude il pannello da sola dopo la risposta (ADR 0008).
-- **Modelli:** prima il benchmark (ICH-194), anche per il filtro; ICH-193 aspetta (ADR 0014, proposta).
+- **Modelli:** prima il benchmark (ICH-194), anche per il filtro. Dopo il benchmark: gate
+  `gpt-5.6-luna` + Jev con soglia 0.49; filtro del recall `claude-haiku-5-5` via API Anthropic con
+  schema nativo, perché mette meno memorie non pertinenti nel prompt ed è più veloce. L'utente
+  accetta una chiave API Anthropic solo per il filtro (ADR 0014 e 0015, accettate).
 - **Soglia di Jev:** scelta su metà di `jev2`, controllata sull'altra; massima precisione con
   copertura non inferiore a oggi; anche se resta luna (ADR 0015).
 - **Ultimi turni della sessione:** si perdono come oggi, niente coda di fine sessione (ADR 0012).
@@ -87,14 +90,16 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
   produzione `GATE_PROMPT` **in inglese** + addendum alla regola 3 sul lavoro non concluso (testo
   esatto in `spec/spec.md` §5.2). Con l'opzione B è un cambiamento di logica: dal 2026-10-23
-  lo decide l'ADR 0014 dopo il benchmark di ICH-194 sulle 200 finestre di `jev2`.
+  lo decide l'ADR 0014 dopo il benchmark di ICH-194 sulle 200 finestre di `jev2`. Il benchmark
+  ha tenuto luna nel gate (2026-10-23).
 - **Priorità dell'utente:** una memoria sbagliata costa più di una memoria persa. A parità di
   condizioni vince la variante più precisa.
 - **Lingua:** prompt dei modelli in inglese; issue e spec Linear, documenti di lavoro e risposte
   all'utente in italiano. Dal 2026-10-21 le issue sono in italiano: la lingua la decide il progetto
   Linear (skill `linear`), e senza la label `lang:en` vale l'italiano.
-- **Niente API key Anthropic, niente `claude -p`, niente processi nuovi** per le chiamate ai
-  modelli Anthropic: solo `$.model.complete` dentro la mod.
+- **Niente `claude -p` e niente processi nuovi** per le chiamate ai modelli Anthropic. Fino al
+  2026-10-23 valeva anche «niente API key Anthropic, solo `$.model.complete`»; dal 2026-10-23 il
+  filtro del recall usa la chiave API Anthropic con `$.http.fetch` dentro la mod (ADR 0014).
 - **Progetto unico fuori da Trinity** (G2, 2026-10-10): il repo `ichelema/hindsight-mod` (percorsi
   in `CLAUDE.md`) contiene progettazione e codice della mod (`hindsight-mod/`). L'utente vuole progettarla e
   svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal

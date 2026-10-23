@@ -74,7 +74,7 @@ in ogni file, nessun modulo client condiviso.
 
 | Servizio | Chiave | Dove | Destino |
 |---|---|---|---|
-| OpenAI (`gpt-5.6-luna`) | `OPENAI_API_KEY` | `lib/hindsight_recall_filter.py` (`api_json`, usato dal gate e dal filtro del recall), `ops/hindsight-promote.py` | modello del gate e del filtro: ADR di ICH-192 (ICH-171 cancellata) |
+| OpenAI (`gpt-5.6-luna`) | `OPENAI_API_KEY` | `lib/hindsight_recall_filter.py` (`api_json`, usato dal gate e dal filtro del recall), `ops/hindsight-promote.py` | resta per il gate; il filtro passa ad Haiku via API Anthropic (ADR 0014) |
 | TypeSafe Jev | `TYPESAFE_API_KEY` | `lib/hindsight_retain_gate.py` (`ask_jev`) | resta esterna |
 | Voyage rerank | `VOYAGE_API_KEY` | `lib/hindsight_multibank.py` | resta esterna |
 

@@ -39,6 +39,9 @@ vale circa 3 punti di copertura. `jev-latest` è cambiato tra il 2026-10-21 e il
 `jev-1.14.0`): una soglia scelta su una versione può non valere sulla successiva. Il valore finale
 dipende dal modello che l'utente sceglie nell'ADR 0014.
 
+**Valore scelto (2026-10-23):** 0.49, con luna nel gate (ADR 0014). Il valore è misurato con
+`jev-1.14.0`.
+
 **Perché:** una memoria sbagliata costa più di una memoria persa, ma la copertura di oggi (49,3% su
 `jev2`) è già bassa.
 
