@@ -93,8 +93,10 @@ senza salvare; scadenza della domanda aperta. Il 2026-10-23 le ADR 0006, 0007 e
 
 ### D1 — La domanda appare nella fascia `AbovePrompt` con i pulsanti Sì / No
 
-- **Stato:** dal 2026-10-21 la fascia è il ripiego sotto le 144 colonne; la
-  domanda principale sta nel pannello laterale (D4).
+- **Stato:** dal 2026-10-21 la fascia è il ripiego; la domanda principale sta nel
+  pannello laterale (D4). Dal 2026-10-23 la fascia vale solo per salvataggio e
+  ritiro, sotto la soglia del pannello: 144 colonne, 110 dopo la prima apertura
+  della persona (ADR 0008). La domanda del recall va sempre nel pannello (ADR 0007).
 - **Decisione:** la mod disegna la domanda di consenso nella fascia
   `AbovePrompt` (sopra il prompt), con due pulsanti: **Sì** e **No**.
 - **Motivo:** la fascia è visibile sia durante il turno sia a turno finito
@@ -152,8 +154,11 @@ senza salvare; scadenza della domanda aperta. Il 2026-10-23 le ADR 0006, 0007 e
   recall. Senza interfaccia (`claude -p`, subagenti) la domanda salta e la mod
   non salva niente.
 - **Interfaccia:** pannello laterale con il contenuto (memorie da usare, salvare
-  o ritirare) e sotto i bottoni Sì / No. Sotto le 144 colonne la mod usa la
-  fascia di D1, con l'inizio della memoria, Sì / No e «Apri il pannello».
+  o ritirare) e sotto i bottoni Sì / No. Per salvataggio e ritiro, sotto la
+  soglia del pannello (144 colonne, 110 dopo la prima apertura; ADR 0008) la mod
+  usa la fascia di D1, con l'inizio della memoria, Sì / No e «Apri il pannello».
+  La domanda del recall apre il pannello mentre parte il prompt, quindi compare a
+  ogni larghezza e non usa mai la fascia (ADR 0007).
 - **Casi:** un config per tipo di memoria, con i default di oggi:
   `recall.high` `use` (oppure `ask`); `recall.medium` `ask` (oppure `use`,
   `drop`); `retain.sure` `save` (oppure `ask`); `retain.uncertain` `ask`

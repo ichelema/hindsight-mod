@@ -9,8 +9,8 @@ INTENTIONAL CHANGE. Decisioni del 2026-10-21 (ICH-190) e del 2026-10-23 (ICH-192
 
 **Oggi:**
 
-- un prompt diverso da sì/no scarta la domanda di salvataggio o di ritiro, con un avviso
-  (W:1607-1623);
+- un prompt diverso da sì/no scarta la domanda di salvataggio (W:1607-1623) o di ritiro
+  (G:892-897, W:1662-1671), con un avviso;
 - la domanda scade dopo 900 s (`RETAIN_PENDING_TTL`, G:649 e G:746); anche il ritiro usa lo stesso
   TTL (G:881), e i ritiri rinviati scadono (W:889-917, W:933);
 - con sole memorie medium, Claude risponde senza memorie e chiude con la domanda; le memorie entrano
@@ -39,8 +39,8 @@ INTENTIONAL CHANGE. Decisioni del 2026-10-21 (ICH-190) e del 2026-10-23 (ICH-192
 - Con i bottoni la risposta non costa un prompt. Un prompt nuovo quindi non è più una risposta
   implicita, e il TTL serviva solo al canale in chat.
 - Per il recall, l'attesa fa servire le memorie al prompt per cui il recall le ha trovate. Il costo
-  è un'attesa in circa 1 prompt su 11: nel log di debug 70 prompt su 758 con il filtro avevano solo
-  memorie medium.
+  è un'attesa in circa 1 prompt su 21: nell'uso reale ci sono state 26 domande sulle memorie
+  medium su 541 recall con il filtro (`doc/baseline-legacy.md` §1, senza gli eventi dei test).
 
 **Opzione scartata (recall):** domanda aperta fino al prompt dopo, con le memorie nel prompt
 successivo, che può parlare d'altro.

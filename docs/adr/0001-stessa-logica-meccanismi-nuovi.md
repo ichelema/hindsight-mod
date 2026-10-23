@@ -23,5 +23,5 @@ in chat) sono il problema che la mod risolve.
 
 **Conseguenze:** la parità con il legacy si misura sulla logica (decisioni e chiamate a Hindsight),
 non sui meccanismi. Le differenze di logica ammesse sono solo quelle marcate INTENTIONAL CHANGE in
-una ADR: 0007 (durata delle domande) e 0013 (redazione dei segreti); 0014 e 0015 se cambiano
-modello o soglia.
+una ADR: 0007 (durata delle domande) e 0013 (redazione dei segreti); 0006 quando l'utente sceglie
+un valore non di default nel config del consenso; 0014 e 0015 se cambiano modello o soglia.

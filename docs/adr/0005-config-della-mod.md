@@ -17,8 +17,11 @@ dove finiscono i dati. Oggi sono le `PROJECT_BLOCKED_KEYS`: `api_url`, `bank`,
 `recall_pending_dir`; l'elenco esatto delle chiavi bloccate lo fissa la spec.
 
 **Dove sta il file (2026-10-23):** alla radice git del progetto (`$.session.repo()`). Fuori da un
-repo git, nella cartella di avvio di Claude Code (`$.session.root()`). Il nome del file lo fissa
-la spec.
+repo git, nella radice del progetto della sessione (`$.session.root()`). All'avvio
+`$.session.root()` è la cartella di avvio di Claude Code (spike ICH-191, `doc/spike-ich191.md`
+§7), ma i tipi di Claude Code 2.1.309 dicono che segue anche `/cd` e i cambi di worktree. La mod
+segue questi valori: dopo `/cd` config e bank seguono la cartella dove la sessione lavora. Il nome
+del file e il momento in cui la mod lo rilegge li fissa la spec.
 
 **Perché la radice git:** il bank di Hindsight dipende già dal repo (lo slug viene dal remote git),
 quindi config e bank seguono la stessa regola. Da una sottocartella del repo vale lo stesso file.
