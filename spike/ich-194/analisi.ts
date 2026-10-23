@@ -102,12 +102,28 @@ export function medianaGiri(giri: MetricheGate[]): MetricheGate {
   return Object.fromEntries(k.map(c => [c, mediana(giri.map(g => g[c]))])) as MetricheGate
 }
 
+// Rapporti esatti (da 0 a 1) su una metà, mediana dei giri: la scelta della soglia non usa arrotondamenti.
+export function medianeEsatte(giri: RigaGate[][], ids: Set<string>, attese: Map<string, Azione>, regola: RegolaJev) {
+  const r = giri.map(g => {
+    const righe = g.filter(x => ids.has(x.id)).map(x => conJev(x, regola))
+    const retain = righe.filter(x => x.verdetto === 'retain')
+    const tp = retain.filter(x => attese.get(x.id) === 'retain').length
+    const daSalvare = righe.filter(x => attese.get(x.id) === 'retain').length
+    return { precisione: retain.length ? tp / retain.length : null, copertura: daSalvare ? tp / daSalvare : null, retain: retain.length }
+  })
+  return { precisione: mediana(r.map(x => x.precisione)), copertura: mediana(r.map(x => x.copertura)), retain: mediana(r.map(x => x.retain)) }
+}
+
+// Nella curva precisione e copertura sono percentuali con un decimale, come nel rapporto.
 export type PuntoSoglia = { soglia: number; precisione: number | null; copertura: number | null; retain: number | null }
 export type SceltaSoglia = { soglia: number | null; copertura_minima: number | null; curva: PuntoSoglia[] }
 
+const EPS = 1e-12
+const r1 = (x: number | null) => (x === null ? null : Math.round(x * 1000) / 10)
+
 // ADR 0015: sulla metà data, per ogni soglia della griglia, mediana dei giri di precisione e copertura;
-// vince la precisione più alta con copertura >= copertura_minima; a parità la copertura più alta, poi
-// la soglia più bassa.
+// vince la precisione più alta con copertura >= copertura_minima (rapporto esatto, da 0 a 1); a parità
+// la copertura più alta, poi la soglia più bassa.
 export function scegliSoglia(
   giri: RigaGate[][],
   ids: Set<string>,
@@ -116,17 +132,19 @@ export function scegliSoglia(
   timeout_ms: number,
   griglia: number[] = Array.from({ length: 101 }, (_, i) => i / 100),
 ): SceltaSoglia {
-  const curva = griglia.map(soglia => {
-    const m = giri.map(g => metricheGate(g.filter(r => ids.has(r.id)).map(r => conJev(r, { soglia, timeout_ms })), attese))
-    return { soglia, precisione: mediana(m.map(x => x.precisione)), copertura: mediana(m.map(x => x.copertura)), retain: mediana(m.map(x => x.retain)) }
-  })
-  let best: PuntoSoglia | undefined
-  for (const p of curva) {
+  const esatte = griglia.map(soglia => ({ soglia, ...medianeEsatte(giri, ids, attese, { soglia, timeout_ms }) }))
+  let best: (typeof esatte)[number] | undefined
+  for (const p of esatte) {
     if (p.precisione === null || p.copertura === null) continue
-    if (copertura_minima !== null && p.copertura < copertura_minima) continue
-    if (!best || p.precisione > best.precisione! || (p.precisione === best.precisione && p.copertura > best.copertura!)) best = p
+    if (copertura_minima !== null && p.copertura < copertura_minima - EPS) continue
+    const pari = best && Math.abs(p.precisione - best.precisione!) <= EPS
+    if (!best || p.precisione > best.precisione! + EPS || (pari && p.copertura > best.copertura! + EPS)) best = p
   }
-  return { soglia: best?.soglia ?? null, copertura_minima, curva }
+  return {
+    soglia: best?.soglia ?? null,
+    copertura_minima: r1(copertura_minima),
+    curva: esatte.map(p => ({ soglia: p.soglia, precisione: r1(p.precisione), copertura: r1(p.copertura), retain: p.retain })),
+  }
 }
 
 // Filtro del recall --------------------------------------------------------------------------------

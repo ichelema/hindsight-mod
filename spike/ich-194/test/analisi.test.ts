@@ -87,20 +87,39 @@ describe('scegliSoglia', () => {
   const ids = new Set(Object.keys(f1))
 
   test('copertura minima 100: la soglia più bassa che toglie solo y', () => {
-    const s = scegliSoglia([giro, giro, giro], ids, attese, 100, 5000)
+    const s = scegliSoglia([giro, giro, giro], ids, attese, 1, 5000)
     expect(s.soglia).toBe(0.31)
     expect(s.curva.find(p => p.soglia === 0.31)).toEqual({ soglia: 0.31, precisione: 66.7, copertura: 100, retain: 3 })
   })
   test('copertura minima 50: precisione 100 con la sola p', () => {
-    expect(scegliSoglia([giro], ids, attese, 50, 5000).soglia).toBe(0.71)
+    expect(scegliSoglia([giro], ids, attese, 0.5, 5000).soglia).toBe(0.71)
   })
   test('copertura minima irraggiungibile: nessuna soglia', () => {
-    expect(scegliSoglia([giro], new Set(['x', 'y']), attese, 10, 5000).soglia).toBeNull()
+    expect(scegliSoglia([giro], new Set(['x', 'y']), attese, 0.1, 5000).soglia).toBeNull()
+  })
+  test('sceglie sul rapporto esatto, non sul valore arrotondato', () => {
+    // A 0.1: 29/36 = 80,56%, copertura 100%. A 0.2: 25/31 = 80,65%, copertura 86%. Arrotondate sono
+    // entrambe 80,6%: con gli arrotondamenti vincerebbe 0.1 per la copertura più alta.
+    const att = new Map<string, Azione>()
+    const g: RigaGate[] = []
+    const aggiungi = (pref: string, n: number, attesa: Azione, f1: number) => {
+      for (let i = 0; i < n; i++) {
+        att.set(`${pref}${i}`, attesa)
+        g.push(riga(`${pref}${i}`, 'retain', { jev: { f1, latenza_ms: 1 } }))
+      }
+    }
+    aggiungi('a', 25, 'retain', 0.5)
+    aggiungi('b', 4, 'retain', 0.15)
+    aggiungi('c', 6, 'skip', 0.5)
+    aggiungi('d', 1, 'skip', 0.15)
+    const s = scegliSoglia([g], new Set(att.keys()), att, 0.5, 5000, [0.1, 0.2])
+    expect(s.curva.map(p => p.precisione)).toEqual([80.6, 80.6])
+    expect(s.soglia).toBe(0.2)
   })
   test('mediana dei giri', () => {
     // Nel secondo giro p diventa uncertain: la copertura mediana resta 100 solo se 2 giri su 3 la salvano.
     const giro2 = giro.map(r => (r.id === 'p' ? riga('p', 'uncertain') : r))
-    const s = scegliSoglia([giro, giro2, giro], ids, attese, 100, 5000)
+    const s = scegliSoglia([giro, giro2, giro], ids, attese, 1, 5000)
     expect(s.soglia).toBe(0.31)
   })
 })
