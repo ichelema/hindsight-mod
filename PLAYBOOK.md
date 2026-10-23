@@ -43,9 +43,9 @@ Ricostruire la memoria Hindsight di Trinity, oggi hook Bash + Python in `hooks/h
 | Debug | Stessi dati di oggi, nel pannello di debug e mai nel contesto del modello | ADR 0009; 2026-10-21, ICH-190 |
 | Matrice (Gate A) | Approvata: `doc/inventario-legacy.md`, sezione «Matrice approvata» | 2026-10-21, ICH-190 |
 | ADR del primo rilascio | 15 ADR in `docs/adr/`. Gate a fine turno senza processi né outbox (0010); stato in `$.store` con una chiave per sessione o per domanda, senza lock (0011); gli ultimi turni della sessione non si valutano, come oggi (0012); redazione dei segreti estesa a dialogo, prompt del recall e debug (0013) | 2026-10-23, ICH-192 |
-| Modelli | Prima il benchmark (ICH-194): Haiku contro luna su gate (`jev2`, con e senza Jev) e filtro (18 domande gold); la scelta resta all'utente (ADR 0014, proposta). La soglia di Jev si ricalibra anche se resta luna: scelta su metà di `jev2`, controllata sull'altra, massima precisione a copertura non inferiore a oggi (ADR 0015). ICH-193 aspetta il risultato | 2026-10-23, ICH-192 |
+| Modelli | Prima il benchmark (ICH-194): Haiku contro luna su gate (`jev2`, con e senza Jev) e filtro (18 domande gold); la scelta resta all'utente (ADR 0014, proposta). La soglia di Jev si ricalibra anche se resta luna: scelta su metà di `jev2`, controllata sull'altra, massima precisione a copertura non inferiore a oggi (ADR 0015). Scelta dopo il benchmark: gate `gpt-5.6-luna` + Jev a 0.49, filtro `claude-haiku-5-5` via API Anthropic con una chiave solo per il filtro (ADR 0014 e 0015, accettate) | 2026-10-23, ICH-192; scelta 2026-10-23, ICH-194 |
 
-Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`. Il legacy su `jev2` (ICH-186): `gpt-5.6-luna` + Jev ha precisione 76,7% e copertura 49,3%, mediana di 3 giri (`doc/baseline-legacy.md`).
+Input già misurato per le ADR: benchmark ICH-170, Haiku 5.5 `low` + addendum con precisione 72,2% contro 54,9% di `gpt-5.6-luna` su 117 finestre (p50 2,7 s contro 4,4 s). Il prompt è stato messo a punto sulle stesse finestre: serve una controprova sulle 200 di `jev2`. Il legacy su `jev2` (ICH-186): `gpt-5.6-luna` + Jev ha precisione 76,7% e copertura 49,3%, mediana di 3 giri (`doc/baseline-legacy.md`). Benchmark di ICH-194 (2026-10-23, `doc/benchmark-modelli.md`): con Jev luna 69,2% / 52,2%, Haiku 65,5% / 53,7%, Haiku via API con schema nativo (variante fuori vincolo) 74,4% / 43,3%; `jev-latest` è più permissivo del 2026-10-21; soglie candidate 0.49 (luna), 0.44 (Haiku) e 0.42 (Haiku via API).
 
 ## 2. Dove vive cosa
 
@@ -82,7 +82,7 @@ CON LA MOD · dentro Claude Code
 | Nessun processo per prompt | bash + python avviati a ogni prompt, insidie MSYS2 (`PYTHONUTF8`, path) | Codice nel processo di Claude Code, uguale su Windows e Linux | B.A |
 | Gate a fine turno | Worker staccato; esito atteso fino a 3 s al prompt successivo | `turn.complete`; `$` resta usabile dopo il ritorno dell'hook | B.B, B.G |
 | Consenso senza rumore | 22 `uncertain` su 184 eventi del gate (6–9 ottobre); domanda in chat, un prompt per rispondere, ogni altro prompt scarta la memoria | Bottoni che non toccano la conversazione | B.E |
-| Modelli dall'abbonamento (se il benchmark di ICH-194 e l'ADR 0014 li scelgono) | OpenAI con `OPENAI_API_KEY` sul PC | `$.model.complete` con le credenziali della sessione | B.D |
+| Modelli scelti dal benchmark (ICH-194, ADR 0014) | OpenAI con `OPENAI_API_KEY` dalla shell del PC | gate su luna e filtro su Haiku via API Anthropic, con `$.http.fetch` e le chiavi da `userConfig` | B.D |
 | Pannello di debug (ICH-165) | `*_debug_in_context` sporca il contesto; log JSONL | Pane per turno: candidate, punteggi, verdetti, testo iniettato, tempi | B.E |
 | Riga di stato | Il failcheck inietta avvisi | `$.ui.status`: tunnel, pending, ultimo retain | B.E |
 | Impostazioni (ICH-172) | `hindsight.config.json` a mano | `userConfig` in `/config`, chiavi `sensitive` nel secure storage | B.F |
@@ -187,7 +187,7 @@ Se un requisito non è supportato, si decide un compromesso e lo si fa approvare
   - redazione dei segreti: è un cambiamento voluto, perché oggi si redige solo l'output dei comandi Bash;
   - ricalibrazione della soglia JEV 0.47 se cambia il modello del gate;
   - precedenza tra `/config` (`userConfig`) e il file di override della mod nel progetto.
-- **Esito (2026-10-23):** 15 ADR in `docs/adr/`, 14 accettate. L'ADR 0014 (modelli) resta proposta fino al benchmark di ICH-194, che blocca ICH-193. Gli ultimi turni della sessione non si valutano, come oggi (ADR 0012): niente coda di fine sessione.
+- **Esito (2026-10-23):** 15 ADR in `docs/adr/`, 14 accettate. L'ADR 0014 (modelli) resta proposta fino al benchmark di ICH-194, che blocca ICH-193; dopo il benchmark l'utente la accetta il 2026-10-23. Gli ultimi turni della sessione non si valutano, come oggi (ADR 0012): niente coda di fine sessione.
 
 **Gate C — specifiche (ICH-193).**
 - Specifiche per area (fondamenta, knowledge page e failcheck, recall, retain, UI), con prompt, soglie e payload esatti come li vuole la clean room.

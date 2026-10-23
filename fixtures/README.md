@@ -15,6 +15,7 @@ Le finestre sono conversazioni reali di Claude Code dell'utente. Il repo `ichele
 | `jev2/` | `dataset.jsonl` | le 200 finestre scelte, con `full` (finestra completa con tool call e risultati) e `content` (vista del gate); il rebuild di `windows.jsonl` parte da qui | gitignorato |
 | `jev2/` | `windows.jsonl` | le 200 finestre come le vede il gate (input di `hindsight_retain_gate_bench.py`: `--compare-content` lo legge dalla cartella di `--artifacts`, `--evaluate` solo come `benchmark/artifacts/retain_windows.jsonl`) | gitignorato |
 | `jev2/` | `retain_labels.jsonl` | 200 etichette gold: `expected_action`, `trap`, `decided_by`, `gist`, `why` | gitignorato |
+| `jev2/` | `split.json` | divisione stabile delle 200 finestre in due metà da 100, bilanciate tra `retain` e `skip`: `selezione` per scegliere la soglia di Jev, `controllo` per controllarla (ADR 0015) | ICH-194, `bun spike/ich-194/bench.ts dividi` |
 | `jev2/` | `labels_merged.json` | etichette dei due annotatori A e B per finestra | gitignorato |
 | `jev2/` | `LABELING.md`, `REVISIONE.md` | istruzioni di etichettatura e revisione delle etichette | gitignorato |
 | `jev/` | `windows.jsonl` | 120 finestre; è lo stesso file (SHA-256 uguale) di `ich84/retain_windows.jsonl` e `ich89/retain_windows.jsonl` | gitignorato |

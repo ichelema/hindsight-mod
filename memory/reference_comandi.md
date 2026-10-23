@@ -61,3 +61,9 @@ conservare sono in ICH-185.
 | `hindsight_recall_quality_bench.py --banks <bank>` | qualità del recall (MRR, R@1, R@3) su bank reali |
 
 Strumenti temporanei di ICH-170: vedi `reference_benchmark-ich170`.
+
+## Benchmark dei modelli dentro una mod (ICH-194)
+
+Sulla VPS, dalla radice del repo: `bun test spike/ich-194/test`, poi
+`bun spike/ich-194/bench.ts prepara|esegui|analizza ~/.claude/tmp/ich194/giro` (circa 16 minuti per
+3 giri). Dettagli in `doc/benchmark-modelli.md` §8.

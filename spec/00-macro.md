@@ -45,7 +45,8 @@ La mod gira dentro il processo Claude Code. La mod:
   la soglia del pannello, 144 colonne o 110 dopo la prima apertura, ADR 0008;
   riga di stato, toast);
 - non dipende da processi esterni per il ciclo prompt → turno;
-- usa `$.model.complete` per i modelli Anthropic, se le ADR lo decidono.
+- chiama i modelli con `$.http.fetch`: luna + Jev nel gate, Haiku via API Anthropic nel filtro
+  (ADR 0014).
 
 ## 3. Milestone
 
