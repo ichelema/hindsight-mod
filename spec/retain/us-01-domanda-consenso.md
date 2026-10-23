@@ -86,14 +86,17 @@ Punti aperti da decidere:
 - comportamento senza mod attiva.
 
 Punti chiusi il 2026-10-21 (D4): nei run `-p` e nei subagenti il consenso salta
-senza salvare; scadenza della domanda aperta.
+senza salvare; scadenza della domanda aperta. Il 2026-10-23 le ADR 0006, 0007 e
+0008 di ICH-192 hanno fissato consenso, durata, pannello, fascia e tasti.
 
 ## Decisioni
 
 ### D1 — La domanda appare nella fascia `AbovePrompt` con i pulsanti Sì / No
 
-- **Stato:** dal 2026-10-21 la fascia è il ripiego sotto le 144 colonne; la
-  domanda principale sta nel pannello laterale (D4).
+- **Stato:** dal 2026-10-21 la fascia è il ripiego; la domanda principale sta nel
+  pannello laterale (D4). Dal 2026-10-23 la fascia vale solo per salvataggio e
+  ritiro, sotto la soglia del pannello: 144 colonne, 110 dopo la prima apertura
+  della persona (ADR 0008). La domanda del recall va sempre nel pannello (ADR 0007).
 - **Decisione:** la mod disegna la domanda di consenso nella fascia
   `AbovePrompt` (sopra il prompt), con due pulsanti: **Sì** e **No**.
 - **Motivo:** la fascia è visibile sia durante il turno sia a turno finito
@@ -151,21 +154,26 @@ senza salvare; scadenza della domanda aperta.
   recall. Senza interfaccia (`claude -p`, subagenti) la domanda salta e la mod
   non salva niente.
 - **Interfaccia:** pannello laterale con il contenuto (memorie da usare, salvare
-  o ritirare) e sotto i bottoni Sì / No. Sotto le 144 colonne la mod usa la
-  fascia di D1, con l'inizio della memoria, Sì / No e «Apri il pannello».
+  o ritirare) e sotto i bottoni Sì / No. Per salvataggio e ritiro, sotto la
+  soglia del pannello (144 colonne, 110 dopo la prima apertura; ADR 0008) la mod
+  usa la fascia di D1, con l'inizio della memoria, Sì / No e «Apri il pannello».
+  La domanda del recall apre il pannello mentre parte il prompt, quindi compare a
+  ogni larghezza e non usa mai la fascia (ADR 0007).
 - **Casi:** un config per tipo di memoria, con i default di oggi:
   `recall.high` `use` (oppure `ask`); `recall.medium` `ask` (oppure `use`,
   `drop`); `retain.sure` `save` (oppure `ask`); `retain.uncertain` `ask`
   (oppure `drop`; incerto = gate incerto o context mancante);
   `invalidate.contradicted` `ask` (oppure `keep`). Mancano apposta: salvare un
   incerto senza chiedere e ritirare senza chiedere.
-- **Durata:** la domanda del recall vale fino al prompt dopo. Le domande di
+- **Durata:** la domanda del recall trattiene il prompt fino al clic, al massimo
+  60 s (2026-10-23, ADR 0007; prima «fino al prompt dopo»). Le domande di
   salvataggio e ritiro restano aperte finché l'utente risponde, in fila. A fine
   sessione le domande senza risposta si scartano, con avvisi: riga di stato,
-  pannello su `/exit` (da provare), avviso alla sessione dopo per le chiusure che
-  la mod non vede. Niente TTL di 900 s.
-- **Cambio di logica:** domanda aperta e niente TTL vanno nell'ADR di ICH-192
-  (INTENTIONAL CHANGE in `doc/inventario-legacy.md`).
+  pannello su `/exit` (provato nello spike ICH-191), avviso alla sessione dopo
+  per le chiusure che la mod non vede. Niente TTL di 900 s.
+- **Cambio di logica:** domanda aperta, niente TTL e attesa del recall stanno
+  nell'ADR 0007 (INTENTIONAL CHANGE in `doc/inventario-legacy.md`). Soglie del
+  pannello, fascia e tasti `s` / `n`: ADR 0008.
 
 ## Specifiche approvate
 

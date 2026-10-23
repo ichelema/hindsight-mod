@@ -1,0 +1,40 @@
+---
+status: accepted
+date: 2026-10-23
+---
+
+# Redazione dei segreti nel retain, nel recall e nel debug
+
+INTENTIONAL CHANGE.
+
+**Oggi** (`lib/hindsight_secrets.py`, W:575-613):
+
+- in produzione il legacy filtra solo gli esiti dei comandi Bash nella finestra del retain, prima
+  di gate, Jev e POST, con l'insieme largo `OUTCOME_SECRET_PATTERNS`: la riga con un segreto si
+  scarta, e un comando con un segreto diventa un segnaposto;
+- il dialogo non si filtra, per scelta del legacy («il dialogo no»);
+- il prompt del recall va in chiaro a Hindsight, a Voyage e al filtro;
+- il log di debug non è redatto.
+
+**Con la mod,** prima di ogni uscita dalla macchina e di ogni scrittura di debug:
+
+1. **Retain.** Gli esiti dei comandi tengono la regola di oggi (insieme largo, riga scartata). Il
+   dialogo, cioè i prompt dell'utente e il testo di Claude, passa dall'insieme stretto
+   `SECRET_PATTERNS`: il testo trovato si sostituisce con un segnaposto (`[REDACTED]`). Vale per gate,
+   Jev, recall dei candidati e POST a Hindsight.
+2. **Recall.** Il prompt passa dall'insieme stretto prima di Hindsight, Voyage e filtro.
+3. **Debug.** Pannello di debug (ADR 0009) e log della mod mostrano i testi già redatti.
+
+L'insieme stretto trova solo forme esplicite: chiavi private PEM, header `Authorization`,
+`password=` e simili con almeno 8 caratteri, token GitHub e Slack, chiavi `sk-ant-`, JWT. Quindi
+raramente cambia un testo normale. Pattern e segnaposto esatti li copia la spec (clean room, ADR
+0003).
+
+**Perché:** oggi una chiave incollata in un prompt può finire in una memoria, che Hindsight tiene
+per sempre e reinietta in sessioni future, e nell'audit log del server.
+
+**Opzioni scartate:** come oggi (solo gli esiti dei comandi); tutto il retain ma il prompt del
+recall in chiaro.
+
+**Rispetto al legacy:** la riga `lib/hindsight_secrets.py` di `doc/inventario-legacy.md` passa da
+PRESERVE (?) a PRESERVE dei pattern, con la redazione estesa di questa ADR.
