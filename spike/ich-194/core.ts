@@ -175,10 +175,11 @@ export function erroreSchema(v: unknown, s: Schema, via = '$'): string | null {
   if (s.enum && !s.enum.includes(v)) return `${via}: fuori enum`
   if (s.type === 'object') {
     if (!oggetto(v)) return `${via}: non oggetto`
-    for (const k of s.required ?? []) if (!(k in v)) return `${via}.${k}: mancante`
-    if (s.additionalProperties === false) for (const k of Object.keys(v)) if (!s.properties?.[k]) return `${via}.${k}: non ammesso`
+    // Object.hasOwn: un campo come `constructor` non deve passare perché sta nel prototipo.
+    for (const k of s.required ?? []) if (!Object.hasOwn(v, k)) return `${via}.${k}: mancante`
+    if (s.additionalProperties === false) for (const k of Object.keys(v)) if (!Object.hasOwn(s.properties ?? {}, k)) return `${via}.${k}: non ammesso`
     for (const [k, p] of Object.entries(s.properties ?? {})) {
-      const e = k in v ? erroreSchema(v[k], p, `${via}.${k}`) : null
+      const e = Object.hasOwn(v, k) ? erroreSchema(v[k], p, `${via}.${k}`) : null
       if (e) return e
     }
   } else if (s.type === 'array') {

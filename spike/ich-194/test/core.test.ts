@@ -77,6 +77,7 @@ describe('schema scritto nel prompt di Haiku', () => {
   })
   test('chiave in più, campo mancante, indice non intero, valore fuori enum', () => {
     respinta(con(o => (o.extra = 1)))
+    respinta(con(o => (o.constructor = 'campo in più con il nome di una proprietà del prototipo')))
     respinta(con(o => delete o.contradicted)) // il legacy lo accetterebbe; lo schema di Haiku lo vuole
     respinta(con(o => (o.covered_by = [1.5])))
     respinta(con(o => (o.action = 'maybe')))
@@ -87,6 +88,9 @@ describe('schema scritto nel prompt di Haiku', () => {
     const extra = JSON.parse(q01.risposta_finta) as { classifications: Record<string, unknown>[] }
     extra.classifications[0]!.nota = 'x'
     expect(valutaFiltroHaiku(JSON.stringify(extra), [0, 1, 2])).toMatchObject({ errore: expect.stringContaining('schema') })
+    const proto = JSON.parse(q01.risposta_finta) as Record<string, unknown>
+    proto.toString = 'x'
+    expect(valutaFiltroHaiku(JSON.stringify(proto), [0, 1, 2])).toMatchObject({ errore: expect.stringContaining('schema') })
   })
 })
 
