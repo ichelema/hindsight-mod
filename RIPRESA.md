@@ -4,29 +4,27 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-23 · Sessione: vps-interattiva-20261023-ich192 · Milestone corrente: **M1 — Design & Feasibility** (ICH-192 in PR #10; ICH-194 in Todo, bloccata da ICH-192; ICH-193 bloccata da ICH-194)
+Ultimo aggiornamento: 2026-10-23 · Sessione: vps-interattiva-20261023-ich192 · Milestone corrente: **M1 — Design & Feasibility** (ICH-192 Done; ICH-194 in Todo e libera; ICH-193 bloccata da ICH-194)
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-192 in PR #10** (https://github.com/ichelema/hindsight-mod/pull/10), da unire: 15 ADR in `docs/adr/`, 14 `accepted`; la 0014 (modelli) resta `proposed` fino al benchmark. Inventario (4 righe aperte su 18), `PLAYBOOK.md`, us-01, `spec/00-macro.md` e memorie allineati. Branch `miboscol/ich-192-write-the-adrs-for-the-first-release`, worktree `.claude/worktrees/miboscol+ich-192-write-the-adrs-for-the-first-release`.
+- **ICH-192 Done:** PR #10 unita (`827d7ff`), worktree e branch locale rimossi. 15 ADR in `docs/adr/`, 14 `accepted`; la 0014 (modelli) resta `proposed` fino al benchmark. Inventario (4 righe aperte su 18), `PLAYBOOK.md`, us-01, `spec/00-macro.md` e memorie allineati.
 - **Decisioni dell'utente del 2026-10-23** (`memory/project_decisioni-prese.md`): il prompt del recall aspetta il clic sulle medium (al massimo 60 s); tasti `s` / `n`; prima il benchmark dei modelli, anche per il filtro; soglia di Jev scelta su metà di `jev2`; ultimi turni della sessione persi come oggi; redazione su retain, recall e debug; file di config alla radice git; soglia del pannello 144 / 110 (120 non è possibile).
-- **ICH-194** (benchmark di Haiku e luna su gate e filtro, dentro una mod): creata in Todo con `ready-for-agent`; due passi, prima l'Architect copia dal legacy i testi esatti, poi la mod di benchmark in clean room.
+- **ICH-194** (benchmark di Haiku e luna su gate e filtro, dentro una mod): in Todo con `ready-for-agent`, senza blocchi aperti; due passi, prima l'Architect copia dal legacy i testi esatti, poi la mod di benchmark in clean room.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
-- **Git:** solo `master` più il branch della PR #10. Dopo il merge GitHub cancella da solo il branch remoto; branch locali e worktree vanno tolti a mano.
-- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-194 è bloccata da ICH-192 e chiede le chiavi OpenAI e TypeSafe nell'ambiente della sessione.
+- **Git:** solo `master`, nessun worktree. Dopo il merge GitHub cancella da solo il branch remoto; branch locali e worktree vanno tolti a mano.
+- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-194 chiede le chiavi OpenAI e TypeSafe nell'ambiente della sessione, che il loop sotto systemd non ha.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef`. Al tag recall e retain automatici sono spenti (`hindsight.config.json`:10-11).
 
 ## Prossimo passo
 
 1. **Avvio:** `git pull`. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`.
-2. **Se la PR #10 è unita:** `git pull`, `git worktree remove` del worktree di ICH-192 (contiene solo copie `*.bak` ignorate: `PLAYBOOK.md.bak`, `doc/inventario-legacy.md.bak`, `spec/00-macro.md.bak`, `spec/retain/us-01-domanda-consenso.md.bak`), `git branch -d`. Se non è unita: chiedi all'utente.
-3. **ICH-194:** branch `miboscol/ich-194-misurare-haiku-e-luna-su-gate-e-filtro-con-un-benchmark` e worktree. Sessione interattiva: servono `OPENAI_API_KEY` e `TYPESAFE_API_KEY` nella shell di login e `$.model.complete` per Haiku. Alla fine aggiorna le ADR 0014 e 0015 con i numeri; la scelta del modello è dell'utente. Poi ICH-193 (spec per area).
-4. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
+2. **ICH-194:** branch `miboscol/ich-194-misurare-haiku-e-luna-su-gate-e-filtro-con-un-benchmark` e worktree. Sessione interattiva: servono `OPENAI_API_KEY` e `TYPESAFE_API_KEY` nella shell di login e `$.model.complete` per Haiku. Alla fine aggiorna le ADR 0014 e 0015 con i numeri; la scelta del modello è dell'utente. Poi ICH-193 (spec per area).
+3. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
 ## In attesa dell'utente, fuori dalle PR
 
-- **Merge della PR #10** (ICH-192).
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures. I vecchi commit della #5 (`72270ea`, `79b0cea`, `8408747`) restano raggiungibili per SHA su GitHub (repo privato).
 - **Dopo il loop** (`LOOP.md` §10): `OnFailure=` con `avviso` per `hindsight.service` e il backup; porte 3389 e 5355 aperte sulla VPS con il firewall spento.
@@ -51,7 +49,7 @@ Ultimo aggiornamento: 2026-10-23 · Sessione: vps-interattiva-20261023-ich192 ·
 ## Ultima sessione (2026-10-23, vps-interattiva-20261023-ich192)
 
 - ICH-192 con l'utente: otto domande una alla volta, poi i meccanismi approvati. 15 ADR e documenti allineati in `64ba45c` e `25536ba`; memoria delle API in `5093f0a`.
-- Review di `gpt-bridge:reviewer` in due giri (0 blocking; 3 major e 4 minor, poi 2 allineamenti e 1 minor), corretti in `c6d794c` e `a52a983`. PR #10 aperta.
+- Review di `gpt-bridge:reviewer` in due giri (0 blocking; 3 major e 4 minor, poi 2 allineamenti e 1 minor), corretti in `c6d794c` e `a52a983`. PR #10 unita dall'utente (`827d7ff`), worktree e branch rimossi.
 - Linear: creata ICH-194, con i blocchi ICH-192 → ICH-194 → ICH-193.
 - Hindsight: retain dei fatti su soglie del pannello, tasti a lettera e `$.session.root()` che segue `/cd`.
 
