@@ -48,6 +48,16 @@ async function esegui($: EngineInterface, out: string, c: Compito) {
   await $.fs.write(`${out}/${c.chiave}.json`, JSON.stringify({ chiave: c.chiave, inizio, latenza_ms, ...esito }) + '\n')
 }
 
+// $.fs.write non è atomica: un file scritto a metà da una sessione interrotta si rifà.
+async function giàFatto($: EngineInterface, file: string) {
+  try {
+    JSON.parse(await $.fs.read(file))
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function lavora($: EngineInterface, percorso: string) {
   const lavoro = JSON.parse(await $.fs.read(percorso)) as Lavoro
   const t0 = performance.now()
@@ -57,7 +67,7 @@ async function lavora($: EngineInterface, percorso: string) {
   let falliti = 0
   const operaio = async () => {
     for (let c = coda.shift(); c; c = coda.shift()) {
-      if (await $.fs.exists(`${lavoro.out}/${c.chiave}.json`)) {
+      if (await giàFatto($, `${lavoro.out}/${c.chiave}.json`)) {
         saltati++
         continue
       }

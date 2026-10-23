@@ -2,16 +2,18 @@
 //   dividi                 divisione stabile di jev2 in fixtures/jev2/split.json
 //   prepara <dir> [giri]   file dei lavori in <dir>/lavori (default 3 giri)
 //   esegui <dir> [regex]   lancia i lavori nella mod con claude -p: catene luna, haiku e jev in parallelo
-//   analizza <dir>         metriche; scrive doc/benchmark-modelli/ (solo id, numeri ed etichette)
+//   analizza <dir> [base]  metriche; scrive doc/benchmark-modelli/ (solo id, numeri ed etichette); con
+//                          [base] = out-gate della baseline ICH-186 rifà la controprova su Jev (§2)
 // <dir> sta fuori dal repo (es. ~/.claude/tmp/ich194/giro): le risposte grezze contengono testo.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import {
-  conJev, dividi, medianaGiri, metricheFiltro, metricheGate, percentile, scegliSoglia,
+  conJev, dividi, medianaGiri, medianeEsatte, metricheFiltro, metricheGate, percentile, scegliSoglia,
   type Azione, type Candidato, type Etichetta, type MetricheGate, type RigaGate,
 } from './analisi'
 import {
   contenutoOpenAI, httpFiltroLuna, httpGateLuna, httpJev, pertinente, preparaFiltro, promptDelRecall, richiestaFiltroHaiku,
-  richiestaGateHaiku, senzaRecinto, valutaFiltro, valutaGate, valutaJev, type Classificazione, type Http,
+  richiestaGateHaiku, senzaRecinto, valutaFiltro, valutaFiltroHaiku, valutaGate, valutaGateHaiku, valutaJev,
+  type Classificazione, type Http,
   type RichiestaModello,
 } from './core'
 import * as T from './testi'
@@ -29,6 +31,16 @@ const JEV_REGOLA = { soglia: T.JEV_THRESHOLD, timeout_ms: T.JEV_TIMEOUT_S * 1000
 
 const jsonl = <T>(p: string): T[] => readFileSync(p, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as T)
 const leggi = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T
+// Un risultato scritto a metà (sessione interrotta durante $.fs.write) conta come mancante.
+const completo = (p: string) => {
+  try {
+    leggi(p)
+    return true
+  } catch {
+    return false
+  }
+}
+const pct1 = (n: number, d: number) => (d ? Math.round((1000 * n) / d) / 10 : null)
 
 type Finestra = { id: string; content: string }
 type Compito = { chiave: string; http?: Http; modello?: RichiestaModello }
@@ -104,7 +116,7 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
     const catena = (n: string) => (n.includes('luna') ? 'luna' : n.includes('haiku') ? 'haiku' : 'jev')
     const uno = async (nome: string) => {
       const lavoro = leggi<Lavoro>(`${dir}/lavori/${nome}.json`)
-      const mancanti = () => lavoro.compiti.filter(c => !existsSync(`${lavoro.out}/${c.chiave}.json`)).length
+      const mancanti = () => lavoro.compiti.filter(c => !completo(`${lavoro.out}/${c.chiave}.json`)).length
       for (let tentativo = 1; tentativo <= 3 && mancanti(); tentativo++) {
         const t0 = Date.now()
         let codice: number | string
@@ -130,8 +142,8 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
     if (!esiti.every(Boolean)) process.exitCode = 1
   },
 
-  analizza([dir]) {
-    if (!dir) throw new Error('uso: analizza <dir>')
+  analizza([dir, base]) {
+    if (!dir) throw new Error('uso: analizza <dir> [out-gate della baseline]')
     const R = `${dir}/risultati`
     const etichette = jsonl<Etichetta>(`${JEV2}/retain_labels.jsonl`)
     const attese = new Map<string, Azione>(etichette.map(e => [e.id, e.expected_action]))
@@ -177,7 +189,8 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
           const c = contenuto(x, T.GATE_TIMEOUT_S * 1000, modello === 'haiku')
           const base = { id, latenza_ms: x.latenza_ms, jev: jev.get(id) }
           if ('errore' in c) return { ...base, verdetto: 'skip', motivo: 'gate_error', errore: c.errore }
-          const e = valutaGate(c.contenuto)
+          // Haiku: lo schema scritto nel prompt lo controlla la mod; luna ha lo schema strict del fornitore.
+          const e = modello === 'haiku' ? valutaGateHaiku(c.contenuto) : valutaGate(c.contenuto)
           const extra = { ...(c.recinto ? { recinto: true } : {}), ...(c.out !== undefined ? { token_uscita: c.out } : {}) }
           if (e.error) return { ...base, ...extra, verdetto: 'skip', motivo: 'gate_error', errore: 'non_valida', non_valida: true }
           return { ...base, ...extra, verdetto: e.action, motivo: e.reason }
@@ -210,7 +223,8 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
     const rifSel = suMetà(perGiro.luna!, metà.selezione, T.JEV_THRESHOLD)
     const rifCtl = suMetà(perGiro.luna!, metà.controllo, T.JEV_THRESHOLD)
     const soglie = Object.fromEntries((['luna', 'haiku'] as const).map(m => {
-      const s = scegliSoglia(perGiro[m]!, metà.selezione, attese, rifSel.copertura, JEV_REGOLA.timeout_ms)
+      const minima = medianeEsatte(perGiro.luna!, metà.selezione, attese, JEV_REGOLA).copertura
+      const s = scegliSoglia(perGiro[m]!, metà.selezione, attese, minima, JEV_REGOLA.timeout_ms)
       return [m, {
         soglia: s.soglia,
         selezione: s.soglia === null ? null : suMetà(perGiro[m]!, metà.selezione, s.soglia),
@@ -229,7 +243,7 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       const giriFiltro = giri.map(g => gold.map(c => {
         const x = grezzo(`filtro-${modello}-g${g}`, c.id)
         const co = contenuto(x, T.FILTER_TIMEOUT_S * 1000, modello === 'haiku')
-        const v = 'errore' in co ? co : valutaFiltro(co.contenuto, c.filtro.candidati)
+        const v = 'errore' in co ? co : (modello === 'haiku' ? valutaFiltroHaiku : valutaFiltro)(co.contenuto, c.filtro.candidati)
         const fallito = !(v instanceof Map)
         const candidati: Candidato[] = c.filtro.validi.map((r, i) => ({
           id: String(i), pertinente: pertinente(r.text, c.gold.expected, c.gold.min_hits), bypass: c.filtro.bypass.includes(i),
@@ -243,6 +257,33 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       filtro[modello] = { per_giro: m, mediana: Object.fromEntries(Object.keys(m[0]!).map(k => [k, m.map(x => x[k as keyof typeof x]).sort((a, b) => a - b)[Math.ceil(m.length / 2) - 1]])), p50_ms: percentile(lat, 50), p95_ms: percentile(lat, 95) }
     }
 
+    // Controprova della §2: il Jev di oggi (stesso giro) sulle finestre che luna ha messo retain nella
+    // baseline ICH-186, cioè dove la baseline ha chiamato Jev.
+    const versioniJev: Record<string, number> = {}
+    for (const g of giri) for (const { id } of etichette) {
+      const x = grezzo(`jev-g${g}`, id)
+      try {
+        const v = String((JSON.parse(x.text ?? '') as { model?: unknown }).model)
+        versioniJev[v] = (versioniJev[v] ?? 0) + 1
+      } catch {}
+    }
+    const jevDiOggi = base ? giri.map(g => {
+      const f1 = new Map(righeGate.filter(r => r.modello === 'luna' && r.giro === g).map(r => [r.id, r.jev?.f1]))
+      const passa = (id: string) => (f1.get(id) ?? -1) >= T.JEV_THRESHOLD
+      const chiamate = jsonl<{ id: string; predicted: string; reason: string }>(`${base}/risultati-${g}.jsonl`)
+        .filter(r => r.predicted === 'retain' || r.reason === 'jev_rejected')
+      const diverse = chiamate.filter(r => passa(r.id) !== (r.predicted === 'retain'))
+      const oggiPassa = diverse.filter(r => passa(r.id))
+      const salvate = chiamate.filter(r => passa(r.id))
+      const tp = salvate.filter(r => attese.get(r.id) === 'retain').length
+      return {
+        giro: g, coppie: chiamate.length, decisioni_diverse: diverse.length, oggi_passa_allora_respinta: oggiPassa.length,
+        di_cui_da_scartare: oggiPassa.filter(r => attese.get(r.id) === 'skip').length,
+        oggi_respinge_allora_passava: diverse.length - oggiPassa.length,
+        precisione: pct1(tp, salvate.length), copertura: pct1(tp, etichette.filter(e => e.expected_action === 'retain').length),
+      }
+    }) : null
+
     const riepilogo = {
       giri: giri.length,
       gate,
@@ -250,6 +291,8 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       riproduzione_baseline: {
         baseline: { precisione: 76.7, copertura: 49.3 },
         mod: { precisione: gate['luna + Jev 0.47']!.mediana.precisione, copertura: gate['luna + Jev 0.47']!.mediana.copertura },
+        versioni_jev: versioniJev,
+        jev_di_oggi_sui_verdetti_di_luna_della_baseline: jevDiOggi,
       },
       stabilita_stesso_verdetto_nei_giri: stabilita,
       soglia_jev: { riferimento_luna_047: { selezione: rifSel, controllo: rifCtl }, ...soglie },
