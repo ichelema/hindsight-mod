@@ -21,6 +21,22 @@ Precisione e copertura hanno le definizioni di ICH-170 e ICH-186: le `uncertain`
 dalla precisione e contano come mancate nella copertura. Il valore scelto aggiorna questa ADR e
 la spec: cambiare la soglia è un cambio di logica.
 
+**Soglie candidate (ICH-194, 2026-10-23).** Divisione in `fixtures/jev2/split.json`: selezione con
+34 finestre da salvare e 66 da scartare, controllo con 33 e 67. Mediana di 3 giri; riferimento
+luna + Jev 0.47 sulla selezione: copertura 47,1%. Rapporto in `doc/benchmark-modelli.md` §4.
+
+| Configurazione | Selezione | Controllo | Intero `jev2` |
+|---|---|---|---|
+| luna + Jev 0.47 (oggi) | 63,3% / 47,1% | 76,0% / 57,6% | 69,2% / 52,2% |
+| luna + Jev **0.49** | 70,8% / 47,1% | 83,3% / 51,5% | 76,2% / 47,8% |
+| Haiku + Jev 0.47 | 59,3% / 47,1% | 72,4% / 60,6% | 66,1% / 55,2% |
+| Haiku + Jev **0.44** | 63,9% / 58,8% | 70,0% / 69,7% | 66,7% / 65,7% |
+
+Valori come precisione `retain` / copertura. Ogni metà ha 33 o 34 finestre da salvare: una finestra
+vale circa 3 punti di copertura. `jev-latest` è cambiato tra il 2026-10-21 e il 2026-10-23 (oggi
+`jev-1.14.0`): una soglia scelta su una versione può non valere sulla successiva. Il valore finale
+dipende dal modello che l'utente sceglie nell'ADR 0014.
+
 **Perché:** una memoria sbagliata costa più di una memoria persa, ma la copertura di oggi (49,3% su
 `jev2`) è già bassa.
 

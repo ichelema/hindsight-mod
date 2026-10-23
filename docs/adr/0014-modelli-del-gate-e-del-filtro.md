@@ -23,6 +23,28 @@ all'utente, che porta l'ADR ad `accepted`.
 - Haiku non è mai stato misurato su `jev2` né insieme a Jev;
 - gli strumenti di ICH-170 non esistono più.
 
+**Risultati di ICH-194 (2026-10-23)**, mediana di 3 giri, rapporto in `doc/benchmark-modelli.md`:
+
+| | luna | Haiku |
+|---|---|---|
+| Gate con Jev a 0.47 su `jev2` | precisione 69,2%, copertura 52,2%, 16 falsi `retain` | precisione 66,1%, copertura 55,2%, 19 falsi `retain` |
+| Gate senza Jev | 43,6% / 86,6% | 44,5% / 88,1% |
+| Latenza del gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s |
+| Risposte non valide su 600 | 0 | 3 (virgolette non escapate in `durable_claims`) |
+| Filtro, 18 domande gold: pertinenti tra le iniettate, perse | 28 su 41, 4 | 29 su 37, 3 |
+| Latenza del filtro p50 / p95 | 1,9 / 3,4 s | 2,6 / 4,3 s |
+
+- La mod riproduce il legacy: luna da solo dà i numeri della baseline. luna + Jev ha 7,5 punti di
+  precisione in meno della baseline (69,2% contro 76,7%) perché `jev-latest` (oggi `jev-1.14.0`) è
+  diventato più permissivo dal 2026-10-21; il Jev di oggi sui verdetti di luna della baseline dà
+  70,0% / 52,2%.
+- Sul gate i due modelli sono alla pari su `jev2`: il vantaggio di ICH-170 non si ripete. Haiku è
+  più veloce e varia di più tra i giri (precisione con Jev dal 61,0% al 69,6%).
+- Sul filtro Haiku inietta meno memorie e più pertinenti, ma è più lento.
+- 654 chiamate a Haiku con `$.model.complete`: nessun limite d'uso, nessun errore. Le risposte del
+  gate arrivano a 1462 token di uscita: serve un `maxTokens` sopra il default di 1024.
+- Soglie di Jev candidate: luna 0.49, Haiku 0.44 (ADR 0015).
+
 **Conseguenze della scelta:**
 
 - Haiku passa da `$.model.complete` con le credenziali della sessione: nessuna chiave API

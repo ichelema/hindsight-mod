@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
 metadata:
   type: feedback
 ---
@@ -19,6 +19,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `.claude/worktrees/review+<nome>/` (commit `e25c82c` dei dotfiles, dove chezmoi gestisce la mod).
   La mod divide il comando su `|`, `;` e `&&` anche dentro le virgolette: un `grep 'a\|rm -rf'`
   finisce in coda come un `rm`. Per cercare testo così usa il tool Grep.
+  Un comando in coda, se l'utente lo approva, parte **intero e più tardi**, mentre il lavoro è già
+  andato avanti: il 2026-10-23 (ICH-194) un `rm -rf ~/.claude/tmp/ich194/prova-lavori; bun … prepara …`
+  è partito durante un pilota, ha cancellato log e risultati in corso e ha rifatto `prepara`. Anche
+  un `rm -rf` su `~/.claude/tmp/…` dentro un comando composto è finito in coda. Non mettere un `rm`
+  insieme ad altri passi; se un comando è in coda e lo rifai in un altro modo, chiedi all'utente di
+  rispondere «No».
 - **Bash dei subagenti `gpt-bridge:*` in auto mode** (verificato il 2026-10-21, Claude Code
   2.1.306): la mod risponde da sola al `turn.step` (curl a LiteLLM), quindi il classificatore
   server-side non vede le loro tool call e le nega (`server_not_requested`: «the request that

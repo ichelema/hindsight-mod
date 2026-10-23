@@ -1,6 +1,6 @@
 ---
 name: benchmark-ich170
-description: tabella delle varianti Haiku vs Luna su 117 finestre, lezioni, strumenti del benchmark (non esistono più, da ricostruire)
+description: tabella delle varianti Haiku vs Luna su 117 finestre, lezioni, strumenti del benchmark di allora (persi; ricostruiti in spike/ich-194)
 metadata:
   type: reference
 ---
@@ -36,8 +36,9 @@ Lezioni:
 Riferimento del legacy su `jev2` (ICH-186, `reference_baseline-legacy`): `gpt-5.6-luna` + Jev 0.47
 ha precisione 76,7% e copertura 49,3% (mediana di 3 giri); luna senza Jev circa 44%.
 
-Strumenti del benchmark: **non esistono più** (2026-10-16: assenti sul PC e sulla VPS). Per la
-controprova su `jev2` (ADR di ICH-192) vanno ricostruiti; com'erano fatti:
+Strumenti del benchmark: **non esistono più** (2026-10-16: assenti sul PC e sulla VPS). La
+controprova su `jev2` li ha ricostruiti dentro una mod in `spike/ich-194/` (ICH-194,
+`reference_benchmark-ich194`). Com'erano fatti quelli di ICH-170:
 
 - `~/.claude/tmp/haiku-bench/bench.py` — `prep <variante>` crea `cases.<variante>.json` con
   l'input di produzione (`evaluate_retain`); `score <file>` valida le risposte con
