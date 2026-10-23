@@ -4,23 +4,24 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-23 · Sessione: vps-interattiva-20261023-ich192 · Milestone corrente: **M1 — Design & Feasibility** (ICH-192 Done; ICH-194 in Todo e libera; ICH-193 bloccata da ICH-194)
+Ultimo aggiornamento: 2026-10-23 · Sessione: vps-interattiva-20261023-ich194 · Milestone corrente: **M1 — Design & Feasibility** (ICH-194 Done; ICH-193 senza blocchi, in Backlog)
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-192 Done:** PR #10 unita (`827d7ff`), worktree e branch locale rimossi. 15 ADR in `docs/adr/`, 14 `accepted`; la 0014 (modelli) resta `proposed` fino al benchmark. Inventario (4 righe aperte su 18), `PLAYBOOK.md`, us-01, `spec/00-macro.md` e memorie allineati.
-- **Decisioni dell'utente del 2026-10-23** (`memory/project_decisioni-prese.md`): il prompt del recall aspetta il clic sulle medium (al massimo 60 s); tasti `s` / `n`; prima il benchmark dei modelli, anche per il filtro; soglia di Jev scelta su metà di `jev2`; ultimi turni della sessione persi come oggi; redazione su retain, recall e debug; file di config alla radice git; soglia del pannello 144 / 110 (120 non è possibile).
-- **ICH-194** (benchmark di Haiku e luna su gate e filtro, dentro una mod): in Todo con `ready-for-agent`, senza blocchi aperti; due passi, prima l'Architect copia dal legacy i testi esatti, poi la mod di benchmark in clean room.
+- **ICH-194 Done:** PR #11 unita (`c487e5c`), worktree e branch rimossi. Rapporto in `doc/benchmark-modelli.md`; mod e strumenti in `spike/ich-194/`; testi esatti del legacy in `spike/ich-194/testi.ts` e `LEGACY.md`, che servono anche a ICH-193.
+- **Modelli scelti dall'utente (2026-10-23):** gate `gpt-5.6-luna` + Jev a 0.49 (misurata con `jev-1.14.0`); filtro del recall `claude-haiku-5-5` via API Anthropic con schema nativo. ADR 0014 accettata, valore nell'ADR 0015: 15 ADR su 15 `accepted`. Inventario: restano aperte 2 righe (`load_transcript`, `retain_consent_context`).
+- **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh` (age, dotfiles `c457491`); mai `ANTHROPIC_API_KEY`.
+- **ICH-193** (spec per area, Gate C): nessun blocco aperto, stato Backlog, senza label, titolo e descrizione in inglese. Si fa con `/trinity:to-spec`, poi `/trinity:to-tickets` crea le issue M2–M6. Le spec le approva l'utente: lavoro interattivo.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
 - **Git:** solo `master`, nessun worktree. Dopo il merge GitHub cancella da solo il branch remoto; branch locali e worktree vanno tolti a mano.
-- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-194 chiede le chiavi OpenAI e TypeSafe nell'ambiente della sessione, che il loop sotto systemd non ha.
+- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Non ha lavoro: ICH-193 chiede decisioni dell'utente.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef`. Al tag recall e retain automatici sono spenti (`hindsight.config.json`:10-11).
 
 ## Prossimo passo
 
 1. **Avvio:** `git pull`. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`.
-2. **ICH-194:** branch `miboscol/ich-194-misurare-haiku-e-luna-su-gate-e-filtro-con-un-benchmark` e worktree. Sessione interattiva: servono `OPENAI_API_KEY` e `TYPESAFE_API_KEY` nella shell di login e `$.model.complete` per Haiku. Alla fine aggiorna le ADR 0014 e 0015 con i numeri; la scelta del modello è dell'utente. Poi ICH-193 (spec per area).
+2. **ICH-193:** portala in Todo, traduci titolo e descrizione in italiano, poi branch `miboscol/ich-193-…` (il `branchName` di Linear) e worktree. `/trinity:to-spec` per area (fondamenta, recall, retain, diagnostica, UI) con prompt, soglie e payload esatti da `spike/ich-194/testi.ts`, dalle ADR e da `doc/inventario-legacy.md`.
 3. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
 ## In attesa dell'utente, fuori dalle PR
@@ -40,18 +41,17 @@ Ultimo aggiornamento: 2026-10-23 · Sessione: vps-interattiva-20261023-ich192 ·
 - **Loop:** dalle 07 alle 14 (ora italiana) anche il loop riscrive questo file e lavora su `master`; quando l'utente lavora, `loop-pausa`. Log: `~/.local/state/hindsight-mod-loop/esiti.log` e `journalctl --user -u hindsight-mod-loop`.
 - **Linear:** body lunghi con `--variables @file.json`; nelle mutation l'`id` UUID; vale `docs/agents/issue-tracker.md`.
 - **zsh:** una variabile con spazi non si divide in parole; `====` all'inizio di una parola è un'espansione (usa `'----'`).
-- **Prototipi e spike:** `spike/ich-191/` si carica da `~/.claude/tmp/ich191-run` con `claude --plugin-dir /Dati/AI/Claude/hindsight-mod/spike/ich-191` (comandi in `doc/spike-ich191.md`). Per `tsc` servono i tipi copiati in `spike/ich-191/.claude-plugin/types/`.
-- **Cancellazioni e push forzati:** Blast Radius mette in coda l'intero comando se contiene `rm -r`, `rm -f` o `--force`: l'utente risponde a mano. Non aggirarlo.
+- **Spike:** `spike/ich-191/` si carica con `claude --plugin-dir` (comandi in `doc/spike-ich191.md`); `spike/ich-194/` con i comandi del rapporto §8. Per `tsc` servono i tipi copiati in `.claude-plugin/types/` di ciascuna mod. `bench.ts` di ICH-194 legge la chiave Anthropic da `~/.config/ich194/anthropic.key`, non dall'ambiente.
+- **Cancellazioni e push forzati:** Blast Radius mette in coda l'intero comando se contiene `rm -r`, `rm -f` o `--force`: l'utente risponde a mano. Non aggirarlo, e non mettere `rm` nei comandi composti.
 - **Worktree:** mai `git worktree prune`. `git worktree remove` cancella anche i file ignorati del worktree: guardali prima.
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-23, vps-interattiva-20261023-ich192)
+## Ultima sessione (2026-10-23, vps-interattiva-20261023-ich194)
 
-- ICH-192 con l'utente: otto domande una alla volta, poi i meccanismi approvati. 15 ADR e documenti allineati in `64ba45c` e `25536ba`; memoria delle API in `5093f0a`.
-- Review di `gpt-bridge:reviewer` in due giri (0 blocking; 3 major e 4 minor, poi 2 allineamenti e 1 minor), corretti in `c6d794c` e `a52a983`. PR #10 unita dall'utente (`827d7ff`), worktree e branch rimossi.
-- Linear: creata ICH-194, con i blocchi ICH-192 → ICH-194 → ICH-193.
-- Hindsight: retain dei fatti su soglie del pannello, tasti a lettera e `$.session.root()` che segue `/cd`.
+- ICH-194: testi esatti del legacy dall'Architect (`02c535a`), mod di benchmark in clean room (`646b2d8`), 3 giri di luna e Haiku in abbonamento, poi la variante Haiku via API chiesta dall'utente (`13a2b8b`). Review `gpt-bridge:reviewer` in tre giri: correzioni da `e506e85` a `e52504e`, nessun finding sulla variante.
+- Risultati: luna + Jev 0.49 dà 76,2% / 47,8% su `jev2`; nel filtro Haiku via API inietta 27 pertinenti su 33, p50 1,5 s. Scelta dell'utente in `af17e07`; PR #11 unita (`c487e5c`).
+- Chiave Anthropic nei dotfiles (`c457491`). Hindsight: retain della scelta dei modelli e del limite di `maxItems` nell'API Anthropic.
 
 ---
 

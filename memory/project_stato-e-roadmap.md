@@ -1,6 +1,6 @@
 ---
 name: stato-e-roadmap
-description: stato al 2026-10-23 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa e M1 corrente, Gate A approvato, 15 ADR di ICH-192 unite (PR #10), benchmark ICH-194 misurato e in PR, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
+description: stato al 2026-10-23 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa e M1 corrente, Gate A approvato, 15 ADR di ICH-192 unite (PR #10), benchmark ICH-194 Done (PR #11) con modelli scelti, ICH-171 cancellata, server 1.0.0 sulla VPS) e dove sta la roadmap
 metadata:
   type: project
 ---
@@ -10,7 +10,7 @@ metadata:
 | Elemento | Stato |
 |---|---|
 | Piano | `PLAYBOOK.md` è il piano unico (commit `710a462`). Il piano rev. 2 è rimosso (ultima versione nel commit `502cfa2`); playbook v1, revisione e piano di semplificazione in `C:\Download` sono cancellati |
-| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) Done il 2026-10-22 (PR #9, risposte in `doc/spike-ich191.md`), ICH-192 (ADR) Done il 2026-10-23 (PR #10, 15 ADR in `docs/adr/`, la 0014 `proposed`); ICH-194 (benchmark di Haiku e luna su gate e filtro) misurato il 2026-10-23 (`doc/benchmark-modelli.md`, `reference_benchmark-ich194`), in PR #11; l'utente ha scelto gate luna + Jev 0.49 e filtro Haiku via API (ADR 0014 accettata, ADR 0015); ICH-193 (spec per area) bloccata da ICH-194 |
+| Linear | Progetto «Hindsight-mod», milestone «M0 — Evidence» … «M6 — Release». **M0 chiusa** il 2026-10-22 (merge della PR #8, ICH-186 Done). Milestone corrente: **M1 — Design & Feasibility**: ICH-190 Done (Gate A, matrice approvata il 2026-10-21), ICH-191 (spike) Done il 2026-10-22 (PR #9, risposte in `doc/spike-ich191.md`), ICH-192 (ADR) Done il 2026-10-23 (PR #10, 15 ADR in `docs/adr/`, la 0014 accettata dopo ICH-194); ICH-194 (benchmark di Haiku e luna su gate e filtro) misurato il 2026-10-23 (`doc/benchmark-modelli.md`, `reference_benchmark-ich194`), Done il 2026-10-23 (PR #11 unita, `c487e5c`): l'utente ha scelto gate luna + Jev 0.49 e filtro Haiku via API (ADR 0014 accettata, ADR 0015); ICH-193 (spec per area) senza blocchi aperti, in Backlog |
 | ICH-186 | Done: baseline del 2026-10-21 sulla VPS, PR #8 unita il 2026-10-22 (`reference_baseline-legacy`, `doc/baseline-legacy.md`) |
 | ICH-170 | Done: benchmark Haiku contro luna (`reference_benchmark-ich170`) |
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
