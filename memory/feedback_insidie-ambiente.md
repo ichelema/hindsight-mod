@@ -76,10 +76,14 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Negli script e nei servizi systemd il `PATH` non ha mise né `~/.local/bin`:
   `export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"`. L'alias `claude` di zsh
   (`--system-prompt-file`, `--disallowedTools`) negli script non vale: le opzioni vanno ripetute.
-- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY`, `LINEAR_API_KEY`, `TYPESAFE_API_KEY` e
-  `OPENROUTER_API_KEY` esistono solo nella shell di login zsh, da `~/.config/zsh/api-keys.zsh`
-  (cifrato con age nei dotfiles): i servizi systemd non li vedono. In uno script:
-  `source ~/.config/zsh/api-keys.zsh`.
+- `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `GEMINI_API_KEY`, `LINEAR_API_KEY`, `TYPESAFE_API_KEY`,
+  `OPENROUTER_API_KEY` e `HINDSIGHT_ANTHROPIC_API_KEY` esistono solo nella shell zsh, da
+  `~/.config/zsh/api-keys.zsh` (cifrato con age nei dotfiles, caricato da `~/.zshenv`): i servizi
+  systemd non li vedono. In uno script: `source ~/.config/zsh/api-keys.zsh`. Per aggiungere una
+  chiave: `chezmoi edit --apply ~/.config/zsh/api-keys.zsh`, poi commit e push con `chezmoi git`.
+- La chiave API Anthropic del filtro (ADR 0014) si chiama `HINDSIGHT_ANTHROPIC_API_KEY`, mai
+  `ANTHROPIC_API_KEY`: con quel nome ogni Claude Code avviato da zsh userebbe l'API a pagamento al
+  posto dell'abbonamento.
 - Sulla VPS `chezmoi diff` passa da `delta` (colori): per filtrarlo serve
   `chezmoi diff --use-builtin-diff --no-pager`. Sul PC `jq -r` scrive `\r\n`: per le impronte
   togli anche `\r`.
