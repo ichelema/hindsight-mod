@@ -29,8 +29,8 @@ luna + Jev 0.47 sulla selezione: copertura 47,1%. Rapporto in `doc/benchmark-mod
 |---|---|---|---|
 | luna + Jev 0.47 (oggi) | 63,3% / 47,1% | 76,0% / 57,6% | 69,2% / 52,2% |
 | luna + Jev **0.49** | 70,8% / 47,1% | 83,3% / 51,5% | 76,2% / 47,8% |
-| Haiku + Jev 0.47 | 59,3% / 47,1% | 72,4% / 60,6% | 66,1% / 55,2% |
-| Haiku + Jev **0.44** | 63,9% / 58,8% | 70,0% / 69,7% | 66,7% / 65,7% |
+| Haiku + Jev 0.47 | 57,7% / 47,1% | 72,4% / 60,6% | 65,5% / 53,7% |
+| Haiku + Jev **0.44** | 62,9% / 55,9% | 70,0% / 69,7% | 66,2% / 64,2% |
 
 Valori come precisione `retain` / copertura. Ogni metà ha 33 o 34 finestre da salvare: una finestra
 vale circa 3 punti di copertura. `jev-latest` è cambiato tra il 2026-10-21 e il 2026-10-23 (oggi

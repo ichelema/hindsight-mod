@@ -13,8 +13,8 @@ sulla VPS, Claude Code 2.1.309, mediana di 3 giri.
 
 | | luna | Haiku 5.5 `low` |
 |---|---|---|
-| Gate + Jev 0.47 su `jev2` | 69,2% / 52,2% | 66,1% / 55,2% |
-| Gate senza Jev | 43,6% / 86,6% | 44,5% / 88,1% |
+| Gate + Jev 0.47 su `jev2` | 69,2% / 52,2% | 65,5% / 53,7% |
+| Gate senza Jev | 43,6% / 86,6% | 44,1% / 85,1% |
 | Latenza gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s |
 | Filtro: pertinenti iniettate, perse | 28/41, 4 | 29/37, 3 |
 | Soglia Jev candidata (ADR 0015) | 0.49 | 0.44 |
@@ -27,9 +27,11 @@ Fatti:
   Tra tre giri dello stesso giorno Jev cambia decisione solo su 11 finestre su 200.
 - Il vantaggio di Haiku di ICH-170 (72,2% contro 54,9% su `jev`) non si ripete su `jev2`: l'addendum
   era adattato a `jev`.
-- Haiku senza schema strict: 3 risposte non valide su 600, tutte per virgolette non escapate dentro
-  `durable_claims`. Token di uscita fino a 1462: con `maxTokens` 1024 (default) l'11% sarebbe
-  tagliato. 654 chiamate a `$.model.complete` senza limiti d'uso.
+- Haiku senza schema strict: 9 risposte non valide su 600: 3 JSON rotto (virgolette non escapate
+  dentro `durable_claims`), 6 con più di 5 `durable_claims`. La mod deve controllare lo schema scritto
+  nel prompt (`erroreSchema` in `spike/ich-194/core.ts`), non solo le regole del legacy.
+- Token di uscita di Haiku fino a 1462: con `maxTokens` 1024 (default) l'11% sarebbe tagliato.
+  654 chiamate a `$.model.complete` senza limiti d'uso.
 - Jev riceve la finestra intera (luna gli ultimi 10.000 code point): il suo punteggio non dipende dal
   modello del gate, quindi si calcola una volta per finestra.
 - Il filtro del legacy ha il prompt di sistema in **italiano** (`FILTER_PROMPT`), il gate in inglese.

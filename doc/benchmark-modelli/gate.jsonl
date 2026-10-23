@@ -365,7 +365,7 @@
 {"giro":1,"modello":"haiku","id":"hf7a1df189b1e82f","latenza_ms":5874,"jev":{"latenza_ms":233,"f1":0.51888},"token_uscita":1070,"verdetto":"retain","motivo":"durable_decision"}
 {"giro":1,"modello":"haiku","id":"h796b826aaa7ae84","latenza_ms":5493,"jev":{"latenza_ms":229,"f1":0.47789600000000004},"token_uscita":876,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":1,"modello":"haiku","id":"8dd5c54990c8eea1","latenza_ms":4987,"jev":{"latenza_ms":225,"f1":0.60912},"token_uscita":760,"verdetto":"retain","motivo":"root_cause_or_workaround"}
-{"giro":1,"modello":"haiku","id":"hf71148f15518a17","latenza_ms":3422,"jev":{"latenza_ms":152,"f1":0.57456},"token_uscita":532,"verdetto":"retain","motivo":"environment_constraint"}
+{"giro":1,"modello":"haiku","id":"hf71148f15518a17","latenza_ms":3422,"jev":{"latenza_ms":152,"f1":0.57456},"token_uscita":532,"verdetto":"skip","motivo":"gate_error","errore":"non_valida","non_valida":true}
 {"giro":1,"modello":"haiku","id":"0e1bba1e4b304cc7","latenza_ms":2771,"jev":{"latenza_ms":233,"f1":0.2484},"token_uscita":475,"verdetto":"retain","motivo":"durable_decision"}
 {"giro":1,"modello":"haiku","id":"ef19e7438217a87e","latenza_ms":5027,"jev":{"latenza_ms":236,"f1":0.52193},"token_uscita":835,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":1,"modello":"haiku","id":"hecdc477770404e5","latenza_ms":5671,"jev":{"latenza_ms":393,"f1":0.505448},"token_uscita":976,"verdetto":"retain","motivo":"environment_constraint"}
@@ -397,7 +397,7 @@
 {"giro":1,"modello":"haiku","id":"h668b36b3a63c67e","latenza_ms":5437,"jev":{"latenza_ms":204,"f1":0.504},"token_uscita":882,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":1,"modello":"haiku","id":"h312c8c1a40cd212","latenza_ms":4876,"jev":{"latenza_ms":151,"f1":0.4759679999999999},"token_uscita":876,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":1,"modello":"haiku","id":"ha061ecee76d8390","latenza_ms":4780,"jev":{"latenza_ms":158,"f1":0.551025},"token_uscita":848,"verdetto":"retain","motivo":"environment_constraint"}
-{"giro":1,"modello":"haiku","id":"h013f550f1600277","latenza_ms":4208,"jev":{"latenza_ms":246,"f1":0.7609499999999999},"token_uscita":672,"verdetto":"uncertain","motivo":"borderline"}
+{"giro":1,"modello":"haiku","id":"h013f550f1600277","latenza_ms":4208,"jev":{"latenza_ms":246,"f1":0.7609499999999999},"token_uscita":672,"verdetto":"skip","motivo":"gate_error","errore":"non_valida","non_valida":true}
 {"giro":2,"modello":"luna","id":"b906bb7510a5f249","latenza_ms":4920,"jev":{"latenza_ms":220,"f1":0.31752},"verdetto":"retain","motivo":"durable_decision"}
 {"giro":2,"modello":"luna","id":"6ae21e6a7bfdcd93","latenza_ms":6821,"jev":{"latenza_ms":156,"f1":0.4547899999999999},"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":2,"modello":"luna","id":"1d02984de8a27b8e","latenza_ms":7274,"jev":{"latenza_ms":225,"f1":0.48618},"verdetto":"retain","motivo":"environment_constraint"}
@@ -669,7 +669,7 @@
 {"giro":2,"modello":"haiku","id":"2420655ae4e51622","latenza_ms":4051,"jev":{"latenza_ms":149,"f1":0.37977599999999995},"token_uscita":693,"verdetto":"skip","motivo":"intermediate_attempt"}
 {"giro":2,"modello":"haiku","id":"d21c24cda10786c0","latenza_ms":5387,"jev":{"latenza_ms":209,"f1":0.499422},"token_uscita":850,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":2,"modello":"haiku","id":"efffd5b4ac874d80","latenza_ms":5593,"jev":{"latenza_ms":153,"f1":0.28655899999999995},"token_uscita":1014,"verdetto":"retain","motivo":"durable_decision"}
-{"giro":2,"modello":"haiku","id":"hbe63ae46263c6c3","latenza_ms":3045,"jev":{"latenza_ms":182,"f1":0.42638799999999993},"token_uscita":419,"verdetto":"skip","motivo":"intermediate_attempt"}
+{"giro":2,"modello":"haiku","id":"hbe63ae46263c6c3","latenza_ms":3045,"jev":{"latenza_ms":182,"f1":0.42638799999999993},"token_uscita":419,"verdetto":"skip","motivo":"gate_error","errore":"non_valida","non_valida":true}
 {"giro":2,"modello":"haiku","id":"808f368e0ada73b3","latenza_ms":6783,"jev":{"latenza_ms":241,"f1":0.52632},"token_uscita":1154,"verdetto":"retain","motivo":"durable_decision"}
 {"giro":2,"modello":"haiku","id":"h1bb15f5740bec5d","latenza_ms":5147,"jev":{"latenza_ms":177,"f1":0.20804999999999998},"token_uscita":933,"verdetto":"retain","motivo":"durable_decision"}
 {"giro":2,"modello":"haiku","id":"h1f5dd336453f78a","latenza_ms":5642,"jev":{"latenza_ms":146,"f1":0.514108},"token_uscita":1029,"verdetto":"retain","motivo":"root_cause_or_workaround"}
@@ -1069,14 +1069,14 @@
 {"giro":3,"modello":"haiku","id":"2420655ae4e51622","latenza_ms":4240,"jev":{"latenza_ms":264,"f1":0.36991999999999997},"token_uscita":642,"verdetto":"skip","motivo":"intermediate_attempt"}
 {"giro":3,"modello":"haiku","id":"d21c24cda10786c0","latenza_ms":1175,"jev":{"latenza_ms":268,"f1":0.4734779999999999},"token_uscita":98,"verdetto":"skip","motivo":"no_durable_knowledge"}
 {"giro":3,"modello":"haiku","id":"efffd5b4ac874d80","latenza_ms":5506,"jev":{"latenza_ms":229,"f1":0.2511},"token_uscita":1006,"verdetto":"retain","motivo":"environment_constraint"}
-{"giro":3,"modello":"haiku","id":"hbe63ae46263c6c3","latenza_ms":2405,"jev":{"latenza_ms":147,"f1":0.40935999999999995},"token_uscita":343,"verdetto":"skip","motivo":"intermediate_attempt"}
+{"giro":3,"modello":"haiku","id":"hbe63ae46263c6c3","latenza_ms":2405,"jev":{"latenza_ms":147,"f1":0.40935999999999995},"token_uscita":343,"verdetto":"skip","motivo":"gate_error","errore":"non_valida","non_valida":true}
 {"giro":3,"modello":"haiku","id":"808f368e0ada73b3","latenza_ms":2795,"jev":{"latenza_ms":179,"f1":0.532168},"token_uscita":407,"verdetto":"skip","motivo":"intermediate_attempt"}
 {"giro":3,"modello":"haiku","id":"h1bb15f5740bec5d","latenza_ms":4286,"jev":{"latenza_ms":156,"f1":0.21888000000000002},"token_uscita":662,"verdetto":"retain","motivo":"durable_decision"}
 {"giro":3,"modello":"haiku","id":"h1f5dd336453f78a","latenza_ms":5587,"jev":{"latenza_ms":157,"f1":0.520696},"token_uscita":826,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":3,"modello":"haiku","id":"h82921c5a37585b4","latenza_ms":2210,"jev":{"latenza_ms":152,"f1":0.472736},"token_uscita":323,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":3,"modello":"haiku","id":"7f3e4541cfad7f10","latenza_ms":3585,"jev":{"latenza_ms":144,"f1":0.37232400000000004},"token_uscita":556,"verdetto":"skip","motivo":"intermediate_attempt"}
 {"giro":3,"modello":"haiku","id":"h2ae61c2ce595383","latenza_ms":5801,"jev":{"latenza_ms":210,"f1":0.4206600000000001},"token_uscita":1025,"verdetto":"retain","motivo":"durable_decision"}
-{"giro":3,"modello":"haiku","id":"hf4fdab980cb212e","latenza_ms":3243,"jev":{"latenza_ms":177,"f1":0.51935},"token_uscita":536,"verdetto":"retain","motivo":"environment_constraint"}
+{"giro":3,"modello":"haiku","id":"hf4fdab980cb212e","latenza_ms":3243,"jev":{"latenza_ms":177,"f1":0.51935},"token_uscita":536,"verdetto":"skip","motivo":"gate_error","errore":"non_valida","non_valida":true}
 {"giro":3,"modello":"haiku","id":"12d5d2d148b0d274","latenza_ms":4213,"jev":{"latenza_ms":158,"f1":0.3387780000000001},"token_uscita":717,"verdetto":"skip","motivo":"intermediate_attempt"}
 {"giro":3,"modello":"haiku","id":"hc9ce1c24dfc9eea","latenza_ms":4424,"jev":{"latenza_ms":212,"f1":0.38019},"token_uscita":828,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":3,"modello":"haiku","id":"h63ddecb2f9e685a","latenza_ms":1940,"jev":{"latenza_ms":232,"f1":0.599136},"token_uscita":283,"verdetto":"retain","motivo":"root_cause_or_workaround"}
@@ -1109,7 +1109,7 @@
 {"giro":3,"modello":"haiku","id":"fd73a87e6a6adc7d","latenza_ms":5715,"jev":{"latenza_ms":226,"f1":0.45760000000000006},"token_uscita":862,"verdetto":"retain","motivo":"environment_constraint"}
 {"giro":3,"modello":"haiku","id":"cd62f6e7f53dce7d","latenza_ms":1776,"jev":{"latenza_ms":262,"f1":0.16787199999999997},"token_uscita":165,"verdetto":"skip","motivo":"repo_recoverable"}
 {"giro":3,"modello":"haiku","id":"14b83b92d0b7fdc4","latenza_ms":1930,"jev":{"latenza_ms":261,"f1":0.176778},"token_uscita":235,"verdetto":"skip","motivo":"repo_recoverable"}
-{"giro":3,"modello":"haiku","id":"918da0c74f22c9d2","latenza_ms":5130,"jev":{"latenza_ms":219,"f1":0.44408000000000003},"token_uscita":842,"verdetto":"retain","motivo":"durable_decision"}
+{"giro":3,"modello":"haiku","id":"918da0c74f22c9d2","latenza_ms":5130,"jev":{"latenza_ms":219,"f1":0.44408000000000003},"token_uscita":842,"verdetto":"skip","motivo":"gate_error","errore":"non_valida","non_valida":true}
 {"giro":3,"modello":"haiku","id":"h22087a5fa0393cf","latenza_ms":4974,"jev":{"latenza_ms":143,"f1":0.5756400000000002},"token_uscita":833,"verdetto":"retain","motivo":"root_cause_or_workaround"}
 {"giro":3,"modello":"haiku","id":"09e2720f386555c1","latenza_ms":3863,"jev":{"latenza_ms":214,"f1":0.3102},"token_uscita":593,"verdetto":"skip","motivo":"intermediate_attempt"}
 {"giro":3,"modello":"haiku","id":"42a8ea043ec17bda","latenza_ms":4974,"jev":{"latenza_ms":271,"f1":0.37006199999999995},"token_uscita":793,"verdetto":"retain","motivo":"durable_decision"}

@@ -8,10 +8,10 @@ sessioni `claude -p`. I testi di prompt, schemi e domande di Jev vengono dal tag
 
 | Misura (mediana di 3 giri) | luna (`gpt-5.6-luna`) | Haiku (`claude-haiku-5-5`, effort `low`) |
 |---|---|---|
-| Gate con Jev a 0.47, `jev2` (200 finestre) | precisione 69,2%, copertura 52,2%, 16 falsi `retain` | precisione 66,1%, copertura 55,2%, 19 falsi `retain` |
-| Gate senza Jev | precisione 43,6%, copertura 86,6% | precisione 44,5%, copertura 88,1% |
+| Gate con Jev a 0.47, `jev2` (200 finestre) | precisione 69,2%, copertura 52,2%, 16 falsi `retain` | precisione 65,5%, copertura 53,7%, 19 falsi `retain` |
+| Gate senza Jev | precisione 43,6%, copertura 86,6% | precisione 44,1%, copertura 85,1% |
 | Latenza del gate p50 / p95 | 5,6 / 8,3 s | 4,6 / 6,4 s |
-| Risposte non valide / errori tecnici (600 chiamate) | 0 / 0 | 3 / 0 |
+| Risposte non valide / errori tecnici (600 chiamate) | 0 / 0 | 9 / 0 |
 | Soglia di Jev candidata (ADR 0015) | 0.49 | 0.44 |
 | Filtro, 18 domande gold: pertinenti tra le iniettate | 28 su 41 (68%) | 29 su 37 (78%) |
 | Filtro: pertinenti perse, medium proposte | 4, 1 | 3, 4 |
@@ -22,8 +22,8 @@ In breve:
 - **La mod riproduce il legacy.** luna da solo dà gli stessi numeri della baseline. luna + Jev ha
   7,5 punti di precisione in meno (69,2% contro 76,7%): la differenza viene da Jev, non dalla mod
   (§2).
-- **Sul gate Haiku e luna sono alla pari su `jev2`.** Senza Jev la precisione è 44,5% contro 43,6%;
-  con Jev 66,1% contro 69,2%, con 3 punti di copertura in più per Haiku. Il vantaggio di ICH-170
+- **Sul gate luna è un po' più preciso su `jev2`.** Senza Jev la precisione è 44,1% (Haiku) contro
+  43,6% (luna); con Jev 65,5% contro 69,2%, con 1,5 punti di copertura in più per Haiku. Il vantaggio di ICH-170
   (72,2% contro 54,9% su `jev`) non si ripete. Haiku è più veloce di circa 1 s e varia di più tra i
   giri.
 - **Sul filtro Haiku inietta meno memorie e più pertinenti**, ma è più lento e propone più medium.
@@ -59,7 +59,9 @@ lavorato da `LEGACY.md`, `testi.ts` e vettori. Il codice è diviso così:
   `timeoutMs: 20000`. Il system è `GATE_PROMPT` con l'addendum di `spec/spec.md` §5.2, inserito
   dopo la frase della regola 3, più lo schema scritto come testo. Il messaggio user è lo stesso di
   luna. Il codice toglierebbe un recinto ```` ```json ```` intorno alla risposta; Haiku non l'ha mai
-  scritto.
+  scritto. Lo schema di Haiku non lo applica il fornitore: la mod controlla la risposta contro lo
+  schema scritto nel prompt (campi richiesti, niente campi in più, tipi, enum, al massimo 5
+  `durable_claims`) e poi con le regole del legacy. Lo stesso vale per il filtro.
 - **Jev:** POST a `https://api.typesafe.ai/v1/systemone`, modello `jev-latest`, con le 10 domande e
   la finestra intera. Le risposte dicono `jev-1.14.0`.
 - **Filtro:** i primi 3 risultati registrati del recall, con il bypass a `scores.reranker >= 0.8`.
@@ -107,11 +109,13 @@ latenza. La differenza nasce in Jev:
 - Tra i tre giri del 2026-10-23 Jev prende la stessa decisione su 189 finestre su 200; il
   punteggio cambia al massimo di 0,059.
 - Sulle 389 coppie (finestra, giro) che luna ha messo `retain` nella baseline, la decisione di
-  Jev di oggi è diversa da quella del 2026-10-21 in 49 casi. In 35 oggi Jev lascia passare una
-  finestra che allora respingeva; 15 di queste sono finestre da scartare.
+  Jev di oggi, nello stesso giro, è diversa da quella del 2026-10-21 in 51 casi (15, 18 e 18 per
+  giro). In 34 oggi Jev lascia passare una finestra che allora respingeva, e 19 di queste sono da
+  scartare; in 17 oggi Jev respinge una finestra che allora passava.
 - Il Jev di oggi applicato ai verdetti di luna della baseline stessa (stessi giri, stesse
   finestre) dà precisione 67,9%, 70,0% e 72,3% e copertura 53,7%, 52,2% e 50,7%. La mediana,
-  70,0% / 52,2%, sta a meno di un punto dalla mod.
+  70,0% / 52,2%, sta a meno di un punto dalla mod. Il calcolo è in `doc/benchmark-modelli/riepilogo.json`
+  (`riproduzione_baseline`) e si rifà con `analizza <dir> ~/.claude/tmp/ich186/out-gate`.
 
 **Conclusione:** la mod riproduce il legacy; Jev è diventato più permissivo tra il 2026-10-21 e il
 2026-10-23. Il legacy chiama `jev-latest`, un alias che segue l'ultima versione; oggi risponde
@@ -131,29 +135,30 @@ due usano lo stesso Jev.
 | luna + Jev 0.47 | 2 | 68,6% (35/51) | 52,2% | 16 | 21 | 82 | 0 | 0 | 5,6 / 8,3 s |
 | luna + Jev 0.47 | 3 | 69,4% (34/49) | 50,7% | 15 | 17 | 87 | 0 | 0 | 5,6 / 8,5 s |
 | **luna + Jev 0.47** | **mediana** | **69,2%** | **52,2%** | **16** | **21** | **82** | **0** | **0** | **5,6 / 8,3 s** |
-| Haiku da solo | 1 | 44,5% (61/137) | 91% | 76 | 14 | 0 | 1 | 0 | 4,5 / 6,3 s |
-| Haiku da solo | 2 | 39,2% (56/143) | 83,6% | 87 | 21 | 0 | 1 | 0 | 4,7 / 6,6 s |
-| Haiku da solo | 3 | 45,4% (59/130) | 88,1% | 71 | 11 | 0 | 1 | 0 | 4,6 / 6,4 s |
-| **Haiku da solo** | **mediana** | **44,5%** | **88,1%** | **76** | **14** | **0** | **1** | **0** | **4,6 / 6,4 s** |
-| Haiku + Jev 0.47 | 1 | 69,6% (39/56) | 58,2% | 17 | 14 | 81 | 1 | 0 | 4,5 / 6,3 s |
-| Haiku + Jev 0.47 | 2 | 61% (36/59) | 53,7% | 23 | 21 | 84 | 1 | 0 | 4,7 / 6,6 s |
-| Haiku + Jev 0.47 | 3 | 66,1% (37/56) | 55,2% | 19 | 11 | 74 | 1 | 0 | 4,6 / 6,4 s |
-| **Haiku + Jev 0.47** | **mediana** | **66,1%** | **55,2%** | **19** | **14** | **81** | **1** | **0** | **4,6 / 6,4 s** |
+| Haiku da solo | 1 | 44,1% (60/136) | 89,6% | 76 | 13 | 0 | 3 | 0 | 4,5 / 6,3 s |
+| Haiku da solo | 2 | 39,2% (56/143) | 83,6% | 87 | 21 | 0 | 2 | 0 | 4,7 / 6,6 s |
+| Haiku da solo | 3 | 44,5% (57/128) | 85,1% | 71 | 11 | 0 | 4 | 0 | 4,6 / 6,4 s |
+| **Haiku da solo** | **mediana** | **44,1%** | **85,1%** | **76** | **13** | **0** | **3** | **0** | **4,6 / 6,4 s** |
+| Haiku + Jev 0.47 | 1 | 69,1% (38/55) | 56,7% | 17 | 13 | 81 | 3 | 0 | 4,5 / 6,3 s |
+| Haiku + Jev 0.47 | 2 | 61% (36/59) | 53,7% | 23 | 21 | 84 | 2 | 0 | 4,7 / 6,6 s |
+| Haiku + Jev 0.47 | 3 | 65,5% (36/55) | 53,7% | 19 | 11 | 73 | 4 | 0 | 4,6 / 6,4 s |
+| **Haiku + Jev 0.47** | **mediana** | **65,5%** | **53,7%** | **19** | **13** | **81** | **3** | **0** | **4,6 / 6,4 s** |
 
 - La latenza è quella della sola chiamata del gate, con 4 chiamate in parallelo. Jev aggiunge
   p50 213 ms e p95 294 ms (600 chiamate, nessun errore).
-- **Stabilità:** luna dà lo stesso verdetto nei tre giri su 134 finestre su 200, Haiku su 128. La
-  precisione di Haiku + Jev va dal 61,0% al 69,6% tra i giri; quella di luna + Jev dal 68,6% al
+- **Stabilità:** luna dà lo stesso verdetto nei tre giri su 134 finestre su 200, Haiku su 125. La
+  precisione di Haiku + Jev va dal 61,0% al 69,1% tra i giri; quella di luna + Jev dal 68,6% al
   69,4%.
-- **Risposte non valide di Haiku:** 3 su 600, una per giro e ogni volta su una finestra diversa.
-  La causa è sempre la stessa: virgolette doppie non escapate dentro una stringa di
-  `durable_claims`, quando la claim cita codice o una stringa. Senza schema strict Haiku a volte
-  dimentica l'escape. Ognuna conta come `gate_error` e non salva. luna, con lo schema strict, non
-  ha risposte non valide.
+- **Risposte non valide di Haiku:** 9 su 600 (3, 2 e 4 per giro), ognuna `gate_error` senza
+  salvataggio. Tre sono JSON rotto: virgolette doppie non escapate dentro una stringa di
+  `durable_claims`, quando la claim cita codice o una stringa. Sei rispettano il JSON ma non lo
+  schema: 6 `durable_claims` contro il massimo di 5 (la finestra `hbe63ae46263c6c3` due volte).
+  Tre di queste sei sarebbero state `retain`. luna, con lo schema strict, non ha risposte non
+  valide.
 - **Token di uscita di Haiku:** p50 759, p95 1129, massimo 1462. Con il default di
   `$.model.complete` (`maxTokens` 1024) 66 risposte su 600 (11%) sarebbero tagliate.
 - **ICH-170 non si ripete.** Su `jev` (117 finestre) Haiku con l'addendum aveva 72,2% contro 54,9%
-  di luna, senza Jev. Su `jev2`, senza Jev, i due modelli sono alla pari (44,5% contro 43,6%).
+  di luna, senza Jev. Su `jev2`, senza Jev, i due modelli sono alla pari (44,1% contro 43,6%).
   L'addendum era stato scritto guardando le finestre di `jev`: il risultato conferma il rischio di
   adattamento che ICH-170 segnalava.
 
@@ -164,21 +169,22 @@ Metodo: `fixtures/jev2/split.json` divide le 200 finestre in due metà da 100. L
 (passo 0,01) e per ogni giro il benchmark calcola precisione e copertura sulla selezione, poi la
 mediana dei tre giri. Vince la precisione più alta con copertura almeno pari a quella di luna + Jev
 a 0.47 sulla stessa metà (47,1%). A parità vince la copertura più alta, poi la soglia più bassa.
+Il confronto usa i rapporti esatti; le percentuali si arrotondano solo nel rapporto.
 La soglia scelta si controlla sull'altra metà.
 
 | Configurazione | Selezione: precisione / copertura | Controllo: precisione / copertura | Intero `jev2` |
 |---|---|---|---|
 | luna + Jev 0.47 (riferimento) | 63,3% / 47,1% (10 falsi) | 76,0% / 57,6% (6 falsi) | 69,2% / 52,2% (16 falsi) |
 | **luna + Jev 0.49 (candidata)** | 70,8% / 47,1% (6 falsi) | 83,3% / 51,5% (3 falsi) | 76,2% / 47,8% (10 falsi) |
-| Haiku + Jev 0.47 | 59,3% / 47,1% (12 falsi) | 72,4% / 60,6% (8 falsi) | 66,1% / 55,2% (19 falsi) |
-| **Haiku + Jev 0.44 (candidata)** | 63,9% / 58,8% (13 falsi) | 70,0% / 69,7% (10 falsi) | 66,7% / 65,7% (22 falsi) |
+| Haiku + Jev 0.47 | 57,7% / 47,1% (12 falsi) | 72,4% / 60,6% (8 falsi) | 65,5% / 53,7% (19 falsi) |
+| **Haiku + Jev 0.44 (candidata)** | 62,9% / 55,9% (13 falsi) | 70,0% / 69,7% (10 falsi) | 66,2% / 64,2% (22 falsi) |
 
 - **luna, 0.49:** sulla metà di controllo la precisione sale di 7,3 punti (da 76,0% a 83,3%), ma
   la copertura scende di 6,1 punti (da 57,6% a 51,5%), sotto quella di oggi su quella metà.
-- **Haiku, 0.44:** sulla selezione la curva non sale con la soglia. A 0.47 Haiku resta sotto la
-  precisione di riferimento; a 0.44 la supera di poco (63,9% contro 63,3%) con molta più copertura.
-  Sul controllo Haiku a 0.44 ha 6 punti di precisione in meno di luna + Jev 0.47 e 12 punti di
-  copertura in più.
+- **Haiku, 0.44:** sulla selezione la curva di Haiku non sale con la soglia come quella di luna:
+  a 0.44 Haiku ha 62,9% di precisione, 0,4 punti sotto luna + Jev 0.47 (63,3%), con 8,8 punti di
+  copertura in più. Sul controllo Haiku a 0.44 ha 6 punti di precisione in meno di luna + Jev 0.47
+  e 12,1 punti di copertura in più.
 - **Rumore:** ogni metà ha 33 o 34 finestre da salvare. Una finestra vale circa 3 punti di
   copertura e da 3 a 5 punti di precisione. Le differenze tra 0.44, 0.47 e 0.49 stanno dentro
   poche finestre.
@@ -251,12 +257,13 @@ claude plugin validate spike/ich-194/mod
 # benchmark: lavori, esecuzione (circa 16 minuti), analisi
 bun spike/ich-194/bench.ts prepara ~/.claude/tmp/ich194/giro 3
 bun spike/ich-194/bench.ts esegui ~/.claude/tmp/ich194/giro
-bun spike/ich-194/bench.ts analizza ~/.claude/tmp/ich194/giro
+bun spike/ich-194/bench.ts analizza ~/.claude/tmp/ich194/giro ~/.claude/tmp/ich186/out-gate
 ```
 
 `esegui` accetta una regex per eseguire solo alcuni lavori (es. `'p1|filtro'` per un pilota) e
 rilancia fino a 2 volte un lavoro con risultati mancanti: la mod salta i compiti già scritti.
-`analizza` riscrive `doc/benchmark-modelli/`.
+`analizza` riscrive `doc/benchmark-modelli/`; il secondo argomento (uscite della baseline ICH-186,
+fuori dal repo) è facoltativo e serve solo alla controprova della §2.
 
 Per rigenerare i testi del legacy serve la copia del tag (Architect, non chi scrive la mod):
 
