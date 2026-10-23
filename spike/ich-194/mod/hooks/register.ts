@@ -10,16 +10,17 @@ type Http = {
   url: string
   headers: Record<string, string>
   body: string
-  chiave: 'openai' | 'typesafe'
+  chiave: 'openai' | 'typesafe' | 'anthropic'
   header_chiave: string
   prefisso_chiave: string
 }
 type Compito = { chiave: string; http?: Http; modello?: ModelCompleteRequest }
 type Lavoro = { nome: string; out: string; concorrenza: number; compiti: Compito[] }
 
-// $.env.get vuole il nome come stringa letterale.
+// $.env.get vuole il nome come stringa letterale. La chiave Anthropic ha un nome suo: con
+// ANTHROPIC_API_KEY Claude Code userebbe l'API al posto dell'abbonamento anche per la sessione.
 const segreto = ($: EngineInterface, nome: Http['chiave']) =>
-  nome === 'openai' ? $.env.get('OPENAI_API_KEY') : $.env.get('TYPESAFE_API_KEY')
+  nome === 'openai' ? $.env.get('OPENAI_API_KEY') : nome === 'typesafe' ? $.env.get('TYPESAFE_API_KEY') : $.env.get('ICH194_ANTHROPIC_API_KEY')
 
 async function chiama($: EngineInterface, c: Compito): Promise<Record<string, unknown>> {
   if (c.modello) return { modello: await $.model.complete(c.modello) }

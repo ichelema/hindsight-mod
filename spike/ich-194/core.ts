@@ -47,11 +47,11 @@ export type Http = {
   url: string
   headers: Record<string, string>
   body: string
-  chiave: 'openai' | 'typesafe'
-  header_chiave: 'Authorization'
-  prefisso_chiave: 'Bearer '
+  chiave: 'openai' | 'typesafe' | 'anthropic'
+  header_chiave: 'Authorization' | 'x-api-key'
+  prefisso_chiave: 'Bearer ' | ''
 }
-const http = (url: string, chiave: Http['chiave'], corpo: object): Http => ({
+const http = (url: string, chiave: 'openai' | 'typesafe', corpo: object): Http => ({
   url, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), chiave,
   header_chiave: 'Authorization', prefisso_chiave: 'Bearer ',
 })
@@ -158,6 +158,42 @@ export function contenutoOpenAI(status: number, text: string): { contenuto: stri
 export function senzaRecinto(testo: string): { testo: string; recinto: boolean } {
   const m = /^\s*```(?:json)?\s*\n([\s\S]*?)\n?```\s*$/.exec(testo)
   return m ? { testo: m[1]!, recinto: true } : { testo, recinto: false }
+}
+
+// Variante fuori dal vincolo di ICH-194, chiesta dall'utente il 2026-10-23: Haiku con l'API Anthropic e
+// lo schema nativo (output_config.format). Stesso system e stesso messaggio della variante in abbonamento,
+// così cambia solo l'applicazione dello schema. L'API rifiuta maxItems (errore 400): si toglie dallo
+// schema inviato e si controlla nella risposta con erroreSchema, come fanno gli SDK.
+export const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
+export function schemaPerAnthropic(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(schemaPerAnthropic)
+  if (!oggetto(schema)) return schema
+  return Object.fromEntries(Object.entries(schema).filter(([k]) => k !== 'maxItems').map(([k, v]) => [k, k === 'enum' ? v : schemaPerAnthropic(v)]))
+}
+const httpAnthropic = (system: string, user: string, schema: object): Http => ({
+  url: ANTHROPIC_URL,
+  headers: { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' },
+  body: JSON.stringify({
+    model: HAIKU, max_tokens: HAIKU_MAX_TOKENS, system, messages: [{ role: 'user', content: user }],
+    output_config: { effort: HAIKU_EFFORT, format: { type: 'json_schema', schema: schemaPerAnthropic(schema) } },
+  }),
+  chiave: 'anthropic', header_chiave: 'x-api-key', prefisso_chiave: '',
+})
+export const httpGateHaikuApi = (finestra: string) => httpAnthropic(GATE_SYSTEM_HAIKU, messaggioGate(finestra), T.GATE_SCHEMA)
+export const httpFiltroHaikuApi = (user: string) => httpAnthropic(FILTRO_SYSTEM_HAIKU, user, T.FILTER_SCHEMA)
+
+// Esito HTTP dell'API Anthropic → testo del blocco text, oppure l'errore tecnico. Una risposta tagliata
+// da max_tokens resta testo e cade nella validazione come non valida.
+export function contenutoAnthropic(status: number, text: string): { contenuto: string; out?: number } | { errore: string } {
+  if (status < 200 || status >= 300) return { errore: `http_${status}` }
+  try {
+    const d = JSON.parse(text) as { stop_reason?: string; content?: { type?: string; text?: unknown }[]; usage?: { output_tokens?: number } }
+    if (d.stop_reason === 'refusal') return { errore: 'rifiuto' }
+    const t = d.content?.find(b => b.type === 'text')?.text
+    return typeof t === 'string' ? { contenuto: t, out: d.usage?.output_tokens } : { errore: 'risposta_senza_testo' }
+  } catch {
+    return { errore: 'risposta_non_json' }
+  }
 }
 
 // Per Haiku lo schema strict non lo applica il fornitore: lo controlla la mod (ADR 0014). Copre solo le

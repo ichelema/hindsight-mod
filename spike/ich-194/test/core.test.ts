@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import {
-  ADDENDUM_HAIKU, ANCORA_REGOLA_3, GATE_SYSTEM_HAIKU, contenutoOpenAI, corpoGateLuna, corpoJev, erroreSchema, f1,
+  ADDENDUM_HAIKU, ANCORA_REGOLA_3, GATE_SYSTEM_HAIKU, contenutoAnthropic, contenutoOpenAI, schemaPerAnthropic, corpoGateLuna, corpoJev, erroreSchema, f1,
   messaggioGate, pertinente, preparaFiltro, promptDelRecall, senzaRecinto, valutaFiltro, valutaFiltroHaiku, valutaGate,
   valutaGateHaiku, valutaJev,
   type Classificazione, type Probabilita,
@@ -91,6 +91,20 @@ describe('schema scritto nel prompt di Haiku', () => {
     const proto = JSON.parse(q01.risposta_finta) as Record<string, unknown>
     proto.toString = 'x'
     expect(valutaFiltroHaiku(JSON.stringify(proto), [0, 1, 2])).toMatchObject({ errore: expect.stringContaining('schema') })
+  })
+})
+
+describe('variante Haiku via API', () => {
+  test('lo schema inviato perde maxItems e tiene il resto', () => {
+    const inviato = JSON.stringify(schemaPerAnthropic(GATE_SCHEMA))
+    expect(inviato).not.toContain('maxItems')
+    expect(inviato).toBe(JSON.stringify(GATE_SCHEMA).replace(',"maxItems":5', ''))
+  })
+  test('risposta: blocco text, rifiuto, errore HTTP', () => {
+    const ok = { stop_reason: 'end_turn', content: [{ type: 'thinking' }, { type: 'text', text: '{"a":1}' }], usage: { output_tokens: 7 } }
+    expect(contenutoAnthropic(200, JSON.stringify(ok))).toEqual({ contenuto: '{"a":1}', out: 7 })
+    expect(contenutoAnthropic(200, JSON.stringify({ ...ok, stop_reason: 'refusal' }))).toEqual({ errore: 'rifiuto' })
+    expect(contenutoAnthropic(529, '')).toEqual({ errore: 'http_529' })
   })
 })
 

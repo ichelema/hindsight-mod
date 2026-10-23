@@ -5,13 +5,13 @@
 //   analizza <dir> [base]  metriche; scrive doc/benchmark-modelli/ (solo id, numeri ed etichette); con
 //                          [base] = out-gate della baseline ICH-186 rifà la controprova su Jev (§2)
 // <dir> sta fuori dal repo (es. ~/.claude/tmp/ich194/giro): le risposte grezze contengono testo.
-import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import {
   conJev, dividi, medianaGiri, medianeEsatte, metricheFiltro, metricheGate, percentile, scegliSoglia,
   type Azione, type Candidato, type Etichetta, type MetricheGate, type RigaGate,
 } from './analisi'
 import {
-  contenutoOpenAI, httpFiltroLuna, httpGateLuna, httpJev, pertinente, preparaFiltro, promptDelRecall, richiestaFiltroHaiku,
+  contenutoAnthropic, contenutoOpenAI, httpFiltroHaikuApi, httpFiltroLuna, httpGateHaikuApi, httpGateLuna, httpJev, pertinente, preparaFiltro, promptDelRecall, richiestaFiltroHaiku,
   richiestaGateHaiku, senzaRecinto, valutaFiltro, valutaFiltroHaiku, valutaGate, valutaGateHaiku, valutaJev,
   type Classificazione, type Http,
   type RichiestaModello,
@@ -28,6 +28,11 @@ const RUN = `${process.env.HOME}/.claude/tmp/ich194/run`
 const CONCORRENZA = 4 // come --workers 4 della baseline ICH-186
 const BLOCCO = 50 // $.fs.read legge al massimo 4 MiB: 200 finestre in un file solo non ci stanno
 const JEV_REGOLA = { soglia: T.JEV_THRESHOLD, timeout_ms: T.JEV_TIMEOUT_S * 1000 }
+// Variante Haiku via API (fuori dal vincolo di ICH-194, chiesta dall'utente): la chiave sta in un file 0600
+// e passa solo alle sessioni dei lavori haikuapi, con un nome diverso da ANTHROPIC_API_KEY.
+const CHIAVE_ANTHROPIC = `${process.env.HOME}/.config/ich194/anthropic.key`
+type Modello = 'luna' | 'haiku' | 'haikuapi'
+const NOMI: Record<Modello, string> = { luna: 'luna', haiku: 'Haiku', haikuapi: 'Haiku API' }
 
 const jsonl = <T>(p: string): T[] => readFileSync(p, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as T)
 const leggi = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T
@@ -89,13 +94,15 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
         scrivi(`gate-luna-g${g}-p${p + 1}`, `gate-luna-g${g}`, b.map(w => ({ chiave: w.id, http: httpGateLuna(w.content) })))
         scrivi(`gate-haiku-g${g}-p${p + 1}`, `gate-haiku-g${g}`, b.map(w => ({ chiave: w.id, modello: richiestaGateHaiku(w.content) })))
         scrivi(`jev-g${g}-p${p + 1}`, `jev-g${g}`, b.map(w => ({ chiave: w.id, http: httpJev(w.content) })))
-        n += 3
+        scrivi(`gate-haikuapi-g${g}-p${p + 1}`, `gate-haikuapi-g${g}`, b.map(w => ({ chiave: w.id, http: httpGateHaikuApi(w.content) })))
+        n += 4
       })
       scrivi(`filtro-luna-g${g}`, `filtro-luna-g${g}`, gold.map(c => ({
         chiave: c.id, http: httpFiltroLuna(c.filtro.corpo!),
       })))
       scrivi(`filtro-haiku-g${g}`, `filtro-haiku-g${g}`, gold.map(c => ({ chiave: c.id, modello: richiestaFiltroHaiku(c.filtro.user) })))
-      n += 2
+      scrivi(`filtro-haikuapi-g${g}`, `filtro-haikuapi-g${g}`, gold.map(c => ({ chiave: c.id, http: httpFiltroHaikuApi(c.filtro.user) })))
+      n += 3
     }
     console.log(`[prepara] ${n} lavori in ${dir}/lavori: ${finestre.length} finestre, ${gold.length} domande gold, ${giri} giri`)
   },
@@ -113,7 +120,8 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
     // Percorso reale fissato all'avvio: un aggiornamento di Claude Code durante il giro non cambia versione.
     const claude = realpathSync(Bun.which('claude') ?? 'claude')
     console.log(`[esegui] ${claude}`)
-    const catena = (n: string) => (n.includes('luna') ? 'luna' : n.includes('haiku') ? 'haiku' : 'jev')
+    const catena = (n: string) => (n.includes('luna') ? 'luna' : n.includes('haikuapi') ? 'haikuapi' : n.includes('haiku') ? 'haiku' : 'jev')
+    const chiave = existsSync(CHIAVE_ANTHROPIC) ? readFileSync(CHIAVE_ANTHROPIC, 'utf8').trim() : ''
     const uno = async (nome: string) => {
       const lavoro = leggi<Lavoro>(`${dir}/lavori/${nome}.json`)
       const mancanti = () => lavoro.compiti.filter(c => !completo(`${lavoro.out}/${c.chiave}.json`)).length
@@ -121,8 +129,9 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
         const t0 = Date.now()
         let codice: number | string
         try {
+          const env = catena(nome) === 'haikuapi' ? { ...process.env, ICH194_ANTHROPIC_API_KEY: chiave } : process.env
           const p = Bun.spawn([claude, '-p', '--plugin-dir', MOD, '--model', 'haiku', `ICH194 ${dir}/lavori/${nome}.json`], {
-            cwd: RUN, stdout: Bun.file(`${dir}/log/${nome}.${tentativo}.log`), stderr: Bun.file(`${dir}/log/${nome}.${tentativo}.err`),
+            cwd: RUN, env, stdout: Bun.file(`${dir}/log/${nome}.${tentativo}.log`), stderr: Bun.file(`${dir}/log/${nome}.${tentativo}.err`),
           })
           codice = await p.exited
         } catch (err) {
@@ -133,7 +142,12 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       if (mancanti()) console.log(`[${nome}] FAIL: ${mancanti()} risultati mancanti`)
       return !mancanti()
     }
-    const esiti = await Promise.all(['luna', 'haiku', 'jev'].map(async k => {
+    const catene = ['luna', 'haiku', 'jev', 'haikuapi'].filter(k => {
+      const salta = k === 'haikuapi' && !chiave && nomi.some(n => catena(n) === k)
+      if (salta) console.log(`[esegui] lavori haikuapi saltati: manca ${CHIAVE_ANTHROPIC}`)
+      return !salta
+    })
+    const esiti = await Promise.all(catene.map(async k => {
       let ok = true
       for (const n of nomi.filter(n => catena(n) === k)) ok = (await uno(n)) && ok
       return ok
@@ -157,8 +171,8 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
 
     // Contenuto della risposta del modello, o l'errore tecnico. Timeout del legacy applicati a posteriori
     // per luna (il fetch della mod non ha timeout); Haiku ha timeoutMs nella richiesta.
-    const contenuto = (g: Grezzo, timeout_ms: number, haiku: boolean): { contenuto: string; recinto?: boolean; out?: number } | { errore: string } => {
-      if (haiku) {
+    const contenuto = (g: Grezzo, timeout_ms: number, m: Modello): { contenuto: string; recinto?: boolean; out?: number } | { errore: string } => {
+      if (m === 'haiku') {
         const m = g.modello
         if (!m) return { errore: g.errore ?? 'senza_esito' }
         if (!m.isAnswered) {
@@ -172,25 +186,26 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       }
       if (g.errore) return { errore: g.errore.startsWith('fetch') ? 'rete' : g.errore }
       if (g.latenza_ms > timeout_ms) return { errore: 'timeout' }
-      return contenutoOpenAI(g.status ?? 0, g.text ?? '')
+      return (m === 'haikuapi' ? contenutoAnthropic : contenutoOpenAI)(g.status ?? 0, g.text ?? '')
     }
 
+    const modelli: Modello[] = ['luna', 'haiku', ...(existsSync(`${R}/gate-haikuapi-g1`) ? ['haikuapi' as const] : [])]
     const righeGate: (RigaGate & { giro: number; modello: string; recinto?: boolean; token_uscita?: number })[] = []
-    const perGiro: Record<string, RigaGate[][]> = { luna: [], haiku: [] }
+    const perGiro: Record<string, RigaGate[][]> = Object.fromEntries(modelli.map(m => [m, []]))
     for (const g of giri) {
       const jev = new Map(etichette.map(({ id }) => {
         const x = grezzo(`jev-g${g}`, id)
         const v = x.errore ? { errore: x.errore.startsWith('fetch') ? 'rete' : x.errore } : valutaJev(x.status ?? 0, x.text ?? '')
         return [id, 'errore' in v ? { latenza_ms: x.latenza_ms, errore: v.errore } : { latenza_ms: x.latenza_ms, f1: v.f1 }] as const
       }))
-      for (const modello of ['luna', 'haiku'] as const) {
+      for (const modello of modelli) {
         const righe = etichette.map(({ id }): RigaGate & { recinto?: boolean; token_uscita?: number } => {
           const x = grezzo(`gate-${modello}-g${g}`, id)
-          const c = contenuto(x, T.GATE_TIMEOUT_S * 1000, modello === 'haiku')
+          const c = contenuto(x, T.GATE_TIMEOUT_S * 1000, modello)
           const base = { id, latenza_ms: x.latenza_ms, jev: jev.get(id) }
           if ('errore' in c) return { ...base, verdetto: 'skip', motivo: 'gate_error', errore: c.errore }
           // Haiku: lo schema scritto nel prompt lo controlla la mod; luna ha lo schema strict del fornitore.
-          const e = modello === 'haiku' ? valutaGateHaiku(c.contenuto) : valutaGate(c.contenuto)
+          const e = modello === 'luna' ? valutaGate(c.contenuto) : valutaGateHaiku(c.contenuto)
           const extra = { ...(c.recinto ? { recinto: true } : {}), ...(c.out !== undefined ? { token_uscita: c.out } : {}) }
           if (e.error) return { ...base, ...extra, verdetto: 'skip', motivo: 'gate_error', errore: 'non_valida', non_valida: true }
           return { ...base, ...extra, verdetto: e.action, motivo: e.reason }
@@ -200,12 +215,10 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       }
     }
 
-    const configurazioni = {
-      'luna da solo': perGiro.luna!,
-      'luna + Jev 0.47': perGiro.luna!.map(r => r.map(x => conJev(x, JEV_REGOLA))),
-      'Haiku da solo': perGiro.haiku!,
-      'Haiku + Jev 0.47': perGiro.haiku!.map(r => r.map(x => conJev(x, JEV_REGOLA))),
-    }
+    const configurazioni = Object.fromEntries(modelli.flatMap(m => [
+      [`${NOMI[m]} da solo`, perGiro[m]!],
+      [`${NOMI[m]} + Jev 0.47`, perGiro[m]!.map(r => r.map(x => conJev(x, JEV_REGOLA)))],
+    ]))
     const gate = Object.fromEntries(Object.entries(configurazioni).map(([k, gs]) => {
       const m = gs.map(r => metricheGate(r, attese))
       return [k, { per_giro: m, mediana: medianaGiri(m) }]
@@ -214,7 +227,7 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       const xs = righeGate.filter(r => r.modello === 'luna' && r.jev).map(r => r.jev!.latenza_ms)
       return { p50_ms: percentile(xs, 50), p95_ms: percentile(xs, 95), errori: righeGate.filter(r => r.modello === 'luna' && r.jev?.errore).length }
     })()
-    const stabilita = Object.fromEntries((['luna', 'haiku'] as const).map(m => [m, etichette.filter(({ id }) => new Set(perGiro[m]!.map(r => r.find(x => x.id === id)!.verdetto)).size === 1).length]))
+    const stabilita = Object.fromEntries(modelli.map(m => [m, etichette.filter(({ id }) => new Set(perGiro[m]!.map(r => r.find(x => x.id === id)!.verdetto)).size === 1).length]))
 
     // Soglia di Jev (ADR 0015): scelta sulla selezione con la copertura minima di luna + Jev 0.47 sulla stessa metà.
     const metà = { selezione: new Set(meta.selezione), controllo: new Set(meta.controllo) }
@@ -222,7 +235,7 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
       medianaGiri(gs.map(r => metricheGate(r.filter(x => ids.has(x.id)).map(x => conJev(x, { ...JEV_REGOLA, soglia })), attese)))
     const rifSel = suMetà(perGiro.luna!, metà.selezione, T.JEV_THRESHOLD)
     const rifCtl = suMetà(perGiro.luna!, metà.controllo, T.JEV_THRESHOLD)
-    const soglie = Object.fromEntries((['luna', 'haiku'] as const).map(m => {
+    const soglie = Object.fromEntries(modelli.map(m => {
       const minima = medianeEsatte(perGiro.luna!, metà.selezione, attese, JEV_REGOLA).copertura
       const s = scegliSoglia(perGiro[m]!, metà.selezione, attese, minima, JEV_REGOLA.timeout_ms)
       return [m, {
@@ -239,11 +252,11 @@ const comandi: Record<string, (args: string[]) => Promise<void> | void> = {
     const righeFiltro: Record<string, unknown>[] = []
     const filtro: Record<string, unknown> = {}
     const senzaFiltro = metricheFiltro(gold.map(c => ({ candidati: c.filtro.validi.map((r, i) => ({ id: String(i), pertinente: pertinente(r.text, c.gold.expected, c.gold.min_hits), bypass: true })), fallito: false })))
-    for (const modello of ['luna', 'haiku'] as const) {
+    for (const modello of modelli) {
       const giriFiltro = giri.map(g => gold.map(c => {
         const x = grezzo(`filtro-${modello}-g${g}`, c.id)
-        const co = contenuto(x, T.FILTER_TIMEOUT_S * 1000, modello === 'haiku')
-        const v = 'errore' in co ? co : (modello === 'haiku' ? valutaFiltroHaiku : valutaFiltro)(co.contenuto, c.filtro.candidati)
+        const co = contenuto(x, T.FILTER_TIMEOUT_S * 1000, modello)
+        const v = 'errore' in co ? co : (modello === 'luna' ? valutaFiltro : valutaFiltroHaiku)(co.contenuto, c.filtro.candidati)
         const fallito = !(v instanceof Map)
         const candidati: Candidato[] = c.filtro.validi.map((r, i) => ({
           id: String(i), pertinente: pertinente(r.text, c.gold.expected, c.gold.min_hits), bypass: c.filtro.bypass.includes(i),
