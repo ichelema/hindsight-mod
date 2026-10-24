@@ -52,7 +52,7 @@ L'utente confronta il log con il legacy prima del passaggio.
 1. Come utente, voglio che all'avvio della sessione il modello conosca il mio profilo e le convenzioni di progetto, così non le ripeto a ogni sessione.
 2. Come utente, voglio lo stesso blocco di oggi (stessa intestazione, stesso ordine, stesso taglio, stesso trailer), così il passaggio alla mod non cambia cosa legge il modello.
 3. Come utente, voglio scegliere le pagine con `mental_models_inject_ids`, così aggiungo o tolgo una pagina senza toccare il codice.
-4. Come utente, voglio un tetto ai caratteri del blocco (`mental_models_inject_max_chars`, 9500), così le pagine non riempiono il contesto.
+4. Come utente, voglio un tetto ai caratteri del blocco (`mental_models_inject_max_chars`, 9500), con lo stesso algoritmo di oggi, così le pagine non riempiono il contesto.
 5. Come utente, voglio che oltre il tetto ogni pagina perda una parte proporzionale alla sua lunghezza, a fine riga e con un marcatore visibile, così nessuna pagina sparisce del tutto.
 6. Come utente, voglio che il trailer del blocco non venga mai tagliato, così il retain riconosce il blocco e non lo salva come memoria nuova.
 7. Come utente, voglio che le pagine vengano dal bank core, e solo se uno dei bank di `mental_model_inject_banks` è il core, come oggi.
@@ -85,15 +85,16 @@ L'utente confronta il log con il legacy prima del passaggio.
 34. Come utente, voglio che un avviso non consegnato resti da mostrare, così un errore della mod non lo perde.
 35. Come utente, voglio che con `shadow` le due funzioni scrivano nel log cosa farebbero, così le confronto con il legacy prima del passaggio.
 36. Come utente, voglio che con `off` le due funzioni non facciano niente: nessuna richiesta di rete, nessuna scrittura nello store, nessuna riga di log.
-37. Come utente, voglio che al passaggio a `live` il failcheck non ripeta le anomalie che il legacy ha già mostrato durante lo shadow.
-38. Come utente, voglio che lo stato del failcheck non cresca senza limite nello store, così il limite di 4 MiB resta lontano.
-39. Come area recall, voglio una funzione per registrare un recall con il reranker degradato, così il failcheck lo segnala come oggi.
-40. Come area retain, voglio una funzione per registrare un retain non arrivato al server, così il failcheck lo segnala come oggi.
-41. Come utente, voglio che i dati di debug delle due funzioni non entrino mai nel contesto del modello (ADR 0009).
-42. Come utente, voglio che il log di debug delle due funzioni contenga solo testi redatti (ADR 0013).
-43. Come sviluppatore, voglio i due moduli nel core, senza `$`, così li provo con `bun test` e un orologio finto.
-44. Come sviluppatore, voglio vettori di prova calcolati dal legacy per il taglio delle pagine, così provo la parità senza leggere il Python.
-45. Come revisore, voglio che nessun test usi la rete, il server Hindsight, lo store vero o il log di debug vero.
+37. Come utente, voglio che al passaggio a `live` nessuna anomalia vada persa, anche se rivedo una volta quelle delle ultime 24 h già mostrate dal legacy.
+38. Come utente, voglio che il failcheck parta solo per i prompt che scrivo io, così un prompt automatico (schedule, plugin, altre sessioni) non mostra né consuma avvisi.
+39. Come utente, voglio che lo stato del failcheck non cresca senza limite nello store, così il limite di 4 MiB resta lontano.
+40. Come area recall, voglio una funzione per registrare un recall con il reranker degradato, così il failcheck lo segnala come oggi.
+41. Come area retain, voglio una funzione per registrare un retain non arrivato al server, così il failcheck lo segnala come oggi.
+42. Come utente, voglio che i dati di debug delle due funzioni non entrino mai nel contesto del modello (ADR 0009).
+43. Come utente, voglio che il log di debug delle due funzioni contenga solo testi redatti (ADR 0013).
+44. Come sviluppatore, voglio i due moduli nel core, senza `$`, così li provo con `bun test` e un orologio finto.
+45. Come sviluppatore, voglio vettori di prova calcolati dal legacy per il taglio delle pagine, così provo la parità senza leggere il Python.
+46. Come revisore, voglio che nessun test usi la rete, il server Hindsight, lo store vero o il log di debug vero.
 
 ## Decisioni di implementazione
 
@@ -150,9 +151,17 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
   Trinity sotto la mod (ensure-up, che sul PC apre il tunnel) girano in parallelo con l'attesa. Alla fine il gestore
   restituisce il risultato di `next(e)` con il blocco aggiunto in fondo ad `additionalContext` (una voce). Senza blocco, o
   con un errore qualsiasi, il gestore restituisce il risultato di `next(e)` senza cambiarlo.
-- **Budget dell'hook:** l'attesa del server (§4, fino a 20 s) non deve far saltare il gestore. Le pause tra i tentativi
-  non usano `$.clock.sleep` da solo, che consuma i 10 s di budget dell'hook; una chiamata `$` in volo non li consuma
-  (spike ICH-191). La prima issue sceglie il modo e lo prova.
+- **Budget dell'hook (10 s di tempo proprio, `HookBudget`):** il tempo proprio si ferma mentre `next(e)` o una chiamata
+  `$` sono in volo, ma non durante un `$.clock.sleep` da solo. Le regole dell'attesa (§4):
+  - ogni pausa di 1 s è un `$.clock.sleep(1000)`. Mentre `next(e)` è ancora in volo (sul PC ensure-up apre il tunnel) la
+    pausa non consuma budget; i tentativi sono GET in volo e non lo consumano mai;
+  - prima di ogni pausa la mod legge `next.budget.remainingMs`: sotto 2000 ms smette di aspettare e non inietta niente
+    (`outcome` `not_ready`, motivo `budget`). Così il gestore non supera mai il budget;
+  - la guardia scatta solo se `next(e)` è già finito e il server rifiuta subito per circa 8 s di fila, cioè quando
+    ensure-up ha già smesso di aspettare il tunnel. In quel caso l'attesa finisce prima dei 20 s di oggi: è un limite
+    della piattaforma, non una scelta di logica;
+  - se il budget finisce comunque, Claude Code esegue `next(e)` al posto del gestore: il contesto degli hook di Trinity
+    resta, senza il blocco della mod.
 
 ### 4. Knowledge page: cosa
 
@@ -168,7 +177,7 @@ Logica di oggi (MM:36-150):
    - il server è pronto se risponde con uno stato HTTP sotto 500, anche 404 o 422;
    - il server non è pronto con un errore di rete, un timeout o uno stato da 500 in su;
    - dopo un tentativo senza risposta pronta, la mod controlla il tempo: se sono passati 20 s dall'inizio dell'attesa, si
-     ferma e non inietta niente; altrimenti aspetta 1 s e riprova;
+     ferma e non inietta niente; altrimenti aspetta 1 s, con la guardia sul budget del §3, e riprova;
    - la risposta del tentativo pronto vale come prima pagina, senza una richiesta in più.
 4. **Altre pagine:** una GET per pagina, timeout 2 s, nessun nuovo tentativo. Le GET possono partire in parallelo: il
    risultato non cambia.
@@ -208,7 +217,8 @@ Logica di oggi (MM:36-150):
    - Il trailer non si taglia mai: è l'ancora che il retain usa per riconoscere il blocco e non salvarlo
      (`strip_memory_block`, spec del retain).
    - Un pezzo con `target` minore o uguale a 0 resta intero. Succede solo con un tetto molto piccolo rispetto al numero
-     delle pagine; è la logica di oggi.
+     e alla lunghezza delle pagine, e allora il blocco supera il tetto (vettore V3). È la logica di oggi e la mod la tiene:
+     con il default 9500 il caso non capita. Il tetto è quindi un obiettivo dell'algoritmo, non un limite garantito.
 9. **Redazione:** il blocco iniettato non si redige, come oggi: viene dal server dell'utente e va solo al modello della
    sessione. La copia nel log di debug è redatta (fondamenta §10).
 
@@ -226,8 +236,10 @@ Logica di oggi (MM:36-150):
 ### 6. Failcheck: quando
 
 - **Decisione dell'utente del 2026-10-24 (D1, ADR 0016):**
-  - il controllo parte a ogni `prompt.submit` di una sessione interattiva con il terminale o il desktop
-    (`$.session.surfaces()` contiene `terminal` o `desktop`, le sole superfici che disegnano la fascia). Il gestore chiama
+  - il controllo parte a ogni `prompt.submit` scritto dalla persona (`e.origin.kind` = `composer`, senza `isMeta`),
+    comandi con `/` compresi, in una sessione con il terminale o il desktop (`$.session.surfaces()` contiene `terminal` o
+    `desktop`, le sole superfici che disegnano la fascia). Non parte per i prompt che arrivano da altre origini
+    (`bridge`, `sdk`, `scheduled-trigger`, `peer`, `plugin`, `task-notification` e le altre dei tipi). Il gestore chiama
     `next(e)` senza cambiare l'evento e lancia il controllo senza `await`: il prompt non aspetta. L'avviso compare nella
     fascia quando il controllo finisce (§8);
   - in `claude -p` e nei subagenti il failcheck non gira: la fascia non esiste e la mod non scrive nello store
@@ -258,9 +270,13 @@ Logica di oggi (FC:69-141, 238-274):
    - quando `offset` è maggiore o uguale a 1000 (tetto per bank).
 
    Dopo ogni pagina, `offset` aumenta del numero dei record della pagina.
-4. **Record:** se `updated_at` (o, se manca, `created_at`) è valido e più vecchio del limite, il record si salta. Così un
-   retry recente tiene dentro un'operazione nata prima. Altrimenti la mod tiene `{bank, created: created_at o "",
-   task_type o "?", error: error_message dopo il trim o ""}`.
+4. **Record:**
+   - un record senza `created_at` leggibile come data (punto 5) si salta e si conta in `malformed` nel log. Lo schema del
+     server vuole sempre `created_at`, e senza data la chiave del §10 non si toglierebbe mai. Il legacy teneva il record
+     con `created` vuoto, e da quel momento ogni altro record senza data dello stesso bank risultava già mostrato;
+   - se `updated_at` (o, se manca, `created_at`) è valido e più vecchio del limite, il record si salta. Così un retry
+     recente tiene dentro un'operazione nata prima;
+   - altrimenti la mod tiene `{bank, created: created_at, task_type o "?", error: error_message dopo il trim o ""}`.
 5. **Date:** forma ISO 8601 con frazione di secondo di qualsiasi lunghezza e offset `Z` o `±HH:MM`. Il server manda per
    esempio `2026-10-20T04:22:17.674782+00:00`. Senza offset la data vale come UTC. Una stringa che non si legge vale come
    data assente. Il legacy, con una data senza offset, falliva tutto l'hook; `Date.parse` la leggerebbe come ora locale,
@@ -271,7 +287,7 @@ Logica di oggi (FC:69-141, 238-274):
 7. **Già mostrati:** la mod toglie i gruppi già segnalati (§10). Restano i gruppi nuovi.
 8. **Gravità:** `retain` e `batch_retain` vanno tra i retain falliti, gli altri tipi tra i task di manutenzione.
 9. **Riga:** `- <task_type> [bank: <bank>, <hh:mm>] — <errore>`. `<hh:mm>` sono i caratteri dall'11 al 15 di `created`,
-   contati da 0, se `created` ha almeno 16 caratteri; altrimenti tutto `created`. `<errore>` sono i primi 160 code point
+   contati da 0 (la data è sempre leggibile, quindi lunga almeno 19 caratteri). `<errore>` sono i primi 160 code point
    di `error`.
 
 ### 8. Failcheck: avviso
@@ -291,9 +307,13 @@ Logica di oggi (FC:69-141, 238-274):
 - **Nessun avviso** se non ci sono gruppi nuovi, retain locali né reranker da segnalare.
 - **Canale (D1, ADR 0016):** la fascia sopra il prompt (`ui.render` di `AbovePrompt`). Il modello non riceve l'avviso.
   Oggi il testo intero va nel contesto del modello.
-- **Disegno:**
-  - le parole sono quelle del testo di oggi. I tratti tra `**` e la riga di P0 senza `## ` diventano testo in grassetto,
-    perché la fascia non disegna il markdown. Il testo va a capo dentro la larghezza della fascia (`bodyColumns`);
+- **Disegno:** la fascia non disegna il markdown, quindi la mod trasforma `avviso` con queste regole esatte:
+  - le righe sono `avviso` diviso su `"\n"`, nell'ordine; una riga vuota resta una riga vuota. Fra due parti c'è quindi una
+    riga vuota; fra P0 e P2 o P3, quando P1 manca, ce ne sono due, come oggi (vettori A1 e A2 nelle decisioni sui test);
+  - la riga 0 perde `## ` e diventa tutta grassetto: `⚠️ Hindsight — anomalie rilevate`;
+  - in ogni altra riga ogni tratto `**…**` diventa un pezzo in grassetto senza gli asterischi; il resto della riga resta
+    testo normale;
+  - ogni riga va a capo dentro la larghezza della fascia (`bodyColumns`);
   - sotto il testo c'è il bottone «Chiudi», con il tasto `c`. Il tasto vale solo con la fascia attiva (clic o Ctrl+X
     Tab), come i tasti `s` e `n` del consenso (ADR 0008). Mai cifre;
   - un avviso nuovo si aggiunge sotto quelli ancora aperti, separato da una riga vuota. «Chiudi» toglie tutti gli
@@ -307,8 +327,9 @@ Logica di oggi (FC:69-141, 238-274):
     domanda sta sopra e l'avviso sotto. Le domande arrivano con le spec di retain e UI.
 - **Avvisi aperti:** stanno nella chiave di sessione `s:<sessionId>:fc:open`, una lista di testi scritta solo dalla
   sessione stessa, in serie (fondamenta §9). Così un reload della mod non toglie l'avviso. «Chiudi» cancella la chiave. A
-  fine sessione la chiave si cancella con le altre chiavi della sessione: un avviso aperto e non chiuso è già stato
-  mostrato.
+  fine sessione la chiave si cancella con le altre chiavi della sessione.
+- **Consegnato vuol dire scritto nella fascia di una sessione**, come oggi vuol dire scritto nel contesto di una
+  sessione. Se quella sessione si chiude prima che la persona legga la fascia, l'avviso non ricompare altrove.
 - **Da provare nella prima issue:** il disegno nella fascia accanto a blast-radius, il grassetto e l'a capo dentro
   `bodyColumns`.
 
@@ -342,30 +363,36 @@ comuni a tutte le sessioni. La mod non legge quei file.
 - **Già mostrati:** una chiave per gruppo, `fc:seen:<bank>|<created>`. Il carattere `|` non compare nel nome codificato
   del bank.
 - **Prima l'avviso, poi lo stato**, come oggi. La consegna è la scrittura dell'avviso in `s:<sessionId>:fc:open`, seguita
-  da `$.ui.invalidate` della fascia. Se la scrittura fallisce, lo stato non cambia e il prompt successivo riprova.
-- **Dopo l'avviso**, in quest'ordine:
-  1. la mod cancella le chiavi `fc:local:` mostrate;
-  2. se ha segnalato il reranker, cancella tutte le chiavi `fc:rr:` e scrive `fc:rr-notified` = adesso;
-  3. scrive una chiave `fc:seen:` per ogni gruppo nuovo;
-  4. cancella le chiavi `fc:seen:` con `created` valido più vecchio del limite. Le chiavi con `created` che non si legge
-     restano, come oggi.
-- **ADR 0011:** nessuna lista condivisa tra sessioni. C'è una chiave per anomalia, una chiave per sessione per il
-  reranker e un solo valore per la pausa del reranker, dove vince l'ultima scrittura.
+  da `$.ui.invalidate` della fascia.
+- **Passi, in quest'ordine.** Al primo `set` o `delete` rifiutato la mod si ferma, non fa i passi dopo e scrive l'evento
+  `failcheck` con `outcome` `state_failed` e il numero del passo. L'ordine fa sì che un errore porti al massimo a un avviso
+  ripetuto al prompt dopo, mai a un'anomalia persa:
+  1. scrive l'avviso in `s:<sessionId>:fc:open` (consegna). Se fallisce, `outcome` è `delivery_failed` e nulla cambia;
+  2. scrive una chiave `fc:seen:` per ogni gruppo nuovo;
+  3. cancella le chiavi `fc:local:` mostrate;
+  4. se ha segnalato il reranker, scrive `fc:rr-notified` = adesso e poi cancella tutte le chiavi `fc:rr:`;
+  5. cancella le chiavi `fc:seen:` con `created` più vecchio del limite. Tutte hanno una data leggibile (§7, punto 4).
+- **ADR 0011:** nessuna lista condivisa tra sessioni. C'è una chiave per anomalia e una chiave per sessione per il
+  reranker. `fc:rr-notified` è un solo valore, non una lista: due sessioni che lo scrivono insieme scrivono tutte e due
+  «adesso», quindi l'ultima scrittura non perde informazione.
 - **Due sessioni insieme** possono mostrare la stessa anomalia se controllano nello stesso momento, come oggi
-  (FC:253-259). Nessuna anomalia si perde.
+  (FC:253-259).
 - **Crescita:** una chiave `fc:seen:` vive una finestra; le chiavi `fc:local:` e `fc:rr:` spariscono all'avviso o alla
   fine della finestra.
 
 ### 11. Failcheck: shadow e log
 
-- **`shadow`:** stesso controllo, nessun avviso nella fascia e nessuna scrittura di `s:<sessionId>:fc:open`. La mod
-  scrive le chiavi `fc:seen:` come in `live`: al passaggio a `live` non ripete le anomalie che il legacy ha già mostrato.
-  Non tocca `fc:local:` e `fc:rr:`, che in shadow nessuno scrive.
+- **`shadow`:** stesso controllo, nessun avviso nella fascia e nessuna scrittura nello store. Senza lo stato dei «già
+  mostrati», l'evento `failcheck` riporta a ogni prompt tutte le anomalie della finestra: il confronto con il legacy le
+  conta una volta per coppia `(bank, created)`.
+- **Al passaggio a `live`** le anomalie delle ultime 24 h che il legacy ha già mostrato possono comparire una volta nella
+  fascia. Una ripetizione costa meno di un'anomalia mai mostrata: la mod non sa quali anomalie il legacy ha mostrato,
+  perché non legge i suoi file.
 - **Evento `failcheck`** nel log di debug, uno per controllo:
   - `mode`;
   - per ogni bank: `bank`, `pages`, `ops`, tipo di errore se c'è;
-  - `raw`, `fresh`, `crit`, `maint`, `local`, `rr_events`, `rr_notify`;
-  - `outcome`: `none`, `shown`, `would_show`, `delivery_failed`;
+  - `raw`, `malformed`, `fresh`, `crit`, `maint`, `local`, `rr_events`, `rr_notify`;
+  - `outcome`: `none`, `shown`, `would_show`, `delivery_failed`, `state_failed` (con il passo);
   - `ms`, e `text` quando c'è un avviso.
 - Il legacy scrive solo `failcheck_skip` (interruttore spento) e `failcheck_error` (input dell'hook non valido). Nella mod
   il primo non serve, perché con `off` non c'è log, e il secondo non esiste, perché l'evento arriva come oggetto.
@@ -391,9 +418,11 @@ comuni a tutte le sessioni. La mod non legge quei file.
     più questi casi:
     - stato 500 non pronto, 404 e 422 pronti; attesa finita dopo 20 s senza blocco; risposta pronta riusata come prima
       pagina;
+    - guardia del budget con un `next.budget.remainingMs` finto: sotto 2000 ms la mod smette di aspettare (`not_ready`,
+      motivo `budget`) e non fa altre pause;
     - pagina con `content` vuoto, nullo o non stringa; corpo non JSON; JSON non oggetto; `name` assente;
     - id doppi e id vuoti; lista vuota; nessun bank che risolve al core;
-    - taglio con i vettori V1 e V2; trailer intatto; tetto non valido che lascia 9500;
+    - taglio con i vettori V1, V2 e V3; trailer intatto; tetto non valido che lascia 9500;
     - `source`: blocco con `startup`, `clear` e `compact`; niente con `resume` e `fork`.
   - **Vettori del taglio**, calcolati il 2026-10-24 con l'algoritmo del legacy:
     - **V1:** `max_chars` 300; pagina «Profilo» con `content` = le righe `riga 1 del profilo` … `riga 8 del profilo`;
@@ -402,20 +431,39 @@ comuni a tutte le sessioni. La mod non legge quei file.
     - **V2:** `max_chars` 200; pagina «Emoji» con le righe `1 😀😀😀😀` … `10 😀😀😀😀`. Il risultato tiene le righe da 1 a
       4: `"## Hindsight knowledge pages (advisory, auto-maintained)\n\n### Emoji\n\n1 😀😀😀😀\n2 😀😀😀😀\n3 😀😀😀😀\n4 😀😀😀😀\n[...troncato: budget contesto]\n\nUse as consultative context. Verify mutable facts against the repo."`.
       Con le lunghezze in unità UTF-16 resterebbero solo le righe 1 e 2.
+    - **V3:** `max_chars` 1; pagina «X» con `content` = 100 volte `x`. `target` è negativo, quindi il pezzo resta intero
+      e il blocco ha 234 caratteri: `"## Hindsight knowledge pages (advisory, auto-maintained)\n\n### X\n\n<100 x>\n\nUse as consultative context. Verify mutable facts against the repo."`.
+  - **Vettori dell'avviso**, calcolati il 2026-10-24 con il codice del legacy (righe di `avviso` divise su `"\n"`):
+    - **A1** (P1 con una riga del server e una locale, P2 con una riga, P3 con 3 eventi tra le 07:00 e le 09:30):
+      0 `## ⚠️ Hindsight — anomalie rilevate` · 1 vuota · 2 `**Retain falliti: memoria NON salvata.** Questi contenuti
+      non sono stati memorizzati e vanno ri-sottomessi (verifica prima il credito OpenAI se l'errore e' RateLimitError):`
+      · 3 `- batch_retain [bank: trinity-project, 04:22] — RuntimeError: Fact extraction failed` · 4 `- retain [locale,
+      09:15] — non arrivato al server — timeout` · 5 vuota · 6 `**Task di mantenimento falliti** (di norma si
+      auto-recuperano, nessuna perdita di dati utente):` · 7 `- consolidation [bank: trinity-project, 08:01] — boom` ·
+      8 vuota · 9 `**Reranker degradato (fail-open attivo):** 3 recall senza rerank neurale tra le 07:00 e le 09:30 UTC —
+      ultimo evento: risultati senza scores.reranker: reranker del server in fallback RRF. Il recall funziona ma in
+      ordine RRF (qualita' ridotta). Controlla stato/crediti Voyage (VOYAGE_API_KEY) e /tmp/hs.log.`
+    - **A2** (solo P2): 0 `## ⚠️ Hindsight — anomalie rilevate` · 1 vuota · 2 vuota · 3 `**Task di mantenimento
+      falliti** (di norma si auto-recuperano, nessuna perdita di dati utente):` · 4 `- consolidation [bank:
+      trinity-project, 08:01] — boom`.
+    - Nella fascia: la riga 0 senza `## `, tutta in grassetto; i tratti tra `**` in grassetto senza asterischi; le righe
+      vuote restano.
   - **failcheck:**
     - paginazione: fermata sul primo record vecchio, `total` raggiunto, `total` assente, tetto di 1000, pagina vuota,
       `failcheck_page_limit` 0 che vale 1;
     - bank irraggiungibile, stato 500, JSON non oggetto: gli altri bank continuano;
     - record saltato per `updated_at` vecchio, tenuto per `updated_at` recente con `created_at` vecchio;
-    - date con microsecondi, con `Z`, senza offset (UTC), illeggibili;
+    - due record senza `created_at` o con una data illeggibile: saltati, contati in `malformed`, nessuna chiave
+      `fc:seen:`;
+    - date con microsecondi, con `Z`, senza offset (UTC);
     - `batch_retain` e `retain` dello stesso evento in una riga; gravi contro manutenzione; taglio a 160 code point;
-      `<hh:mm>` con `created` corto;
-    - gruppi già mostrati; pulizia di `fc:seen:` dopo la finestra; chiavi con `created` illeggibile che restano;
+    - gruppi già mostrati; pulizia di `fc:seen:` dopo la finestra;
     - retain locali nella finestra e scaduti; reranker con e senza `fc:rr-notified`, dentro e fuori dalla pausa;
-    - testo esatto per ogni combinazione di P1, P2 e P3;
-    - consegna che fallisce (scrittura di `s:<sessionId>:fc:open` rifiutata): nessun'altra scrittura nello store;
+    - testo esatto per ogni combinazione di P1, P2 e P3, con i vettori A1 e A2;
+    - un `set` o `delete` rifiutato a ciascuno dei passi da 1 a 5 del §10: la mod si ferma, al prompt dopo nessuna
+      anomalia manca e al massimo un avviso si ripete;
     - avvisi aperti: un avviso nuovo si aggiunge sotto quello aperto; «Chiudi» cancella la chiave;
-    - `shadow`: nessun avviso aperto, chiavi `fc:seen:` scritte, `fc:local:` e `fc:rr:` intatte;
+    - `shadow`: nessun avviso aperto e nessuna scrittura nello store;
     - `recordRetainNotArrived` e `recordRerankDegraded`: forma delle chiavi, nessuna scrittura con il flag non `live`
       o senza interfaccia, `ts` vecchi tolti a ogni scrittura.
 - **Punto di bordo: mod caricata con `claude plugin test`** e `$` finto, approvato dall'utente il 2026-10-24. Pochi
@@ -423,7 +471,8 @@ comuni a tutte le sessioni. La mod non legge quei file.
   - `classic.SessionStart` con `source` `startup`, `clear` e `compact` aggiunge il blocco ad `additionalContext` e tiene
     le voci degli hook sotto; con `resume` restituisce il risultato di `next(e)` senza richieste al server;
   - con `shadow`, `additionalContext` resta com'è e il log ha l'evento `knowledge_page`;
-  - `prompt.submit` lancia il failcheck e il prompt non aspetta la fine del controllo;
+  - `prompt.submit` con `origin.kind` `composer` lancia il failcheck e il prompt non aspetta la fine del controllo; con
+    `origin.kind` `plugin` o `scheduled-trigger`, o con `isMeta`, nessun controllo anche con il terminale collegato;
   - `ui.render` di `AbovePrompt` con un avviso aperto: il disegno ha prima il risultato di `next(e)` e poi l'avviso con
     «Chiudi»; con `hasSurvey` il disegno è solo quello di `next(e)`; la pressione di «Chiudi» toglie l'avviso;
   - dopo un reload l'avviso aperto ricompare;
@@ -452,17 +501,20 @@ comuni a tutte le sessioni. La mod non legge quei file.
   prompt, il prompt non aspetta il controllo e in `claude -p` il failcheck non gira.
   D2 (§3, ADR 0017): le knowledge page entrano nel contesto all'avvio, dopo `/clear` e dopo la compattazione.
 - **Differenze dal legacy coperte da ADR:** avviso fuori dal contesto, controllo senza attesa, niente failcheck in
-  `claude -p` (ADR 0016); knowledge page anche dopo `/clear` e dopo la compattazione (ADR 0017).
+  `claude -p`, solo i prompt scritti dalla persona (ADR 0016); knowledge page anche dopo `/clear` e dopo la compattazione (ADR 0017).
 - **Differenze di meccanismo, senza ADR:** gestore `classic.SessionStart` della mod al posto dello script; `next(e)`
   avviato prima dell'attesa; altre pagine in parallelo; id codificato nell'URL; titolo dall'id se `name` non è una
   stringa (oggi con `null` il titolo era `None`); `content` non stringa saltato (oggi l'hook falliva); data senza offset
   letta come UTC (oggi l'hook falliva); JSON non oggetto da `/operations` trattato come errore del bank (oggi l'hook
-  falliva); stato in `$.store` con una chiave per anomalia; regole di validità più strette su quattro chiavi; eventi di
-  log nuovi.
+  falliva); record senza `created_at` leggibile saltato (oggi finiva in un gruppo con `created` vuoto, mai potato); stato
+  in `$.store` con una chiave per anomalia e passi che si fermano al primo errore; shadow senza stato, con una possibile
+  ripetizione al passaggio a `live`; guardia sul budget dell'hook, che in un caso limite chiude l'attesa prima dei 20 s;
+  regole di validità più strette su quattro chiavi; eventi di log nuovi.
 - **Testo dell'avviso:** cita `VOYAGE_API_KEY` e `/tmp/hs.log` come oggi. La mod legge la sua chiave Voyage da
   `voyage_api_key`, ma il reranker del server usa ancora `VOYAGE_API_KEY`. Il 2026-10-24 sulla VPS `/tmp/hs.log` non
   esiste. Cambiare il testo è una scelta che passa da un'ADR.
 - **Da provare nella prima issue:** `classic.SessionStart` con `clear` e `compact` arriva alla mod (la mod `forget`
-  legge già `compact`); budget di `classic.SessionStart` durante l'attesa di 20 s (§3); se Claude Code
+  legge già `compact`); il tempo proprio di `classic.SessionStart` fermo durante le pause mentre `next(e)` è in volo, e
+  la guardia sul budget (§3); se Claude Code
   aspetta la fine di `SessionStart` prima di mandare il primo prompt; l'avviso nella fascia accanto a blast-radius (§8).
 - **Limite noto:** le richieste che perdono la gara con il timeout restano in volo fino a 30 s (fondamenta §8).

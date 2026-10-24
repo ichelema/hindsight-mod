@@ -14,6 +14,8 @@ senza trattenere il prompt. L'avviso compare nella fascia sopra il prompt e rest
 - **Fascia condivisa:** valgono le regole dell'ADR 0008. La mod chiama sempre `next(e)` e mette l'avviso sotto; cede la
   fascia a un sondaggio di Claude Code; una domanda del consenso sta sopra l'avviso.
 - **Solo terminale e desktop.** La fascia esiste solo lì: in `claude -p` e nei subagenti il failcheck non gira.
+- **Solo i prompt della persona.** Il controllo parte per i prompt scritti dalla persona (`origin.kind` `composer`,
+  senza `isMeta`), non per quelli di schedule, plugin o altre sessioni.
 - **Avviso aperto nello stato della sessione** (ADR 0011): un reload della mod non lo toglie; a fine sessione si
   cancella.
 
