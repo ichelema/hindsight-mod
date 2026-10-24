@@ -55,7 +55,7 @@ Ultimo aggiornamento: 2026-10-24 · Sessione: vps-interattiva-20261024-ich193-kp
 
 - Spec «knowledge page e failcheck» scritta con `/trinity:to-spec`: punti di test uguali alla fondamenta, vettori V1 e V2 del taglio calcolati dal legacy, risposte vere del server controllate (date con microsecondi, `batch_retain` e `retain` con lo stesso `created_at`).
 - D1 e D2 decise una alla volta, ADR 0016 e 0017. Commit `43fe7af` sul branch di ICH-193, pubblicata su Linear come ICH-196; riga aggiunta in «Avanzamento» di ICH-193.
-- Nessuna review indipendente della spec.
+- Review di `gpt-bridge:reviewer`: 8 finding, tutti corretti nel commit `f6030df` (attesa con guardia sul budget, solo prompt della persona, righe esatte dell'avviso, passi dello stato che si fermano al primo errore, shadow senza stato); ICH-196 aggiornata.
 
 ---
 
