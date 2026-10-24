@@ -98,6 +98,16 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Chiave PEM:** la redazione toglie tutto il blocco, da `BEGIN` a `END` (precisazione dell'ADR
   0013).
 
+## 2026-10-24 (con l'utente: ICH-193, spec «knowledge page e failcheck»)
+
+- **Punti di test:** gli stessi due della fondamenta (core con `bun test`, mod con `claude plugin
+  test`); i vettori vengono dalla spec, perché il failcheck non ha test nel legacy.
+- **Avviso del failcheck (ADR 0016):** nella fascia sopra il prompt, finché la persona lo chiude;
+  il modello non lo riceve, il prompt non aspetta il controllo, in `claude -p` il failcheck non
+  gira. Scartate: contesto del modello come oggi, riga nella conversazione con `$.ui.log`.
+- **Knowledge page (ADR 0017):** all'avvio, dopo `/clear` e dopo la compattazione; mai con `resume`
+  e `fork`. Scartata: solo all'avvio, come oggi.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
