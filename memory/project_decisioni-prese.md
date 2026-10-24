@@ -85,6 +85,19 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Meccanismi approvati:** gate a fine turno senza processi né outbox (0010); `$.store` con una
   chiave per sessione o per domanda, senza lock (0011).
 
+## 2026-10-24 (con l'utente: ICH-193, spec della fondamenta)
+
+- **Punti di test:** il core con `bun test` e porte finte; la mod caricata con `claude plugin test`
+  solo per i collegamenti. Niente test contro il server vero nella fondamenta.
+- **Flag nel file di progetto:** un progetto può abbassare un flag (`live` → `shadow` → `off`), mai
+  alzarlo; così un repo non accende il retain della mod mentre gira il legacy.
+- **Log di debug:** un file JSONL per sessione, perché `$.fs` non ha append; la mod non cancella i
+  file vecchi.
+- **Sessioni morte:** battito ogni 60 s nello store; una sessione senza battito da 10 minuti è
+  morta, e una sessione viva cancella le sue domande e avvisa.
+- **Chiave PEM:** la redazione toglie tutto il blocco, da `BEGIN` a `END` (precisazione dell'ADR
+  0013).
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
