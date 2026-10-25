@@ -108,6 +108,15 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Knowledge page (ADR 0017):** all'avvio, dopo `/clear` e dopo la compattazione; mai con `resume`
   e `fork`. Scartata: solo all'avvio, come oggi.
 
+## 2026-10-25 (con l'utente: ICH-193, spec «recall»)
+
+- **Punti di test:** gli stessi due della fondamenta (core con `bun test`, mod con `claude plugin
+  test`); vettori di contratto dalle 96 registrazioni golden del recall.
+- **Dati fuori contratto (ADR 0018):** un valore di config senza senso lascia il valore sotto; una
+  risposta fuori formato vale come errore di quel servizio, con il ripiego che la spec ha già per gli
+  errori. Vale anche per i casi simili della spec «knowledge page e failcheck». Scartata: copiare il
+  legacy anche in questi casi.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di

@@ -1,7 +1,7 @@
 # Spec — Knowledge page e failcheck della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: knowledge page e failcheck · Stato: approvata (2026-10-24) · Issue: ICH-193, spec su Linear ICH-196 · ADR:
-0001, 0002, 0003, 0004, 0005, 0008, 0009, 0011, 0013, 0016, 0017
+0001, 0002, 0003, 0004, 0005, 0008, 0009, 0011, 0013, 0016, 0017, 0018
 
 Fonti: `PLAYBOOK.md` A.8, A.10, A.11; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`; `doc/inventario-legacy.md`
 (MM, FC, chiavi `failcheck_*` e `mental_model*`); `doc/api/endpoints.md` e i tipi Hindsight 1.0.0 (`get_mental_model`,
@@ -135,8 +135,8 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
 | `failcheck_timeout` | `3` | regola dei timeout della fondamenta: numero finito, non booleano, maggiore di 0 | sì |
 | `failcheck_page_limit` | `100` | numero finito; la mod usa `max(1, parte intera del valore)`, come oggi | sì |
 
-- Le regole aggiunte sono più strette del legacy solo per valori senza senso. Nel legacy un tetto `0` valeva 9500 e un
-  tetto negativo toglieva il taglio. Nella mod un valore non valido lascia il valore sotto, come vuole la fondamenta.
+- Le regole aggiunte sono più strette del legacy solo per valori senza senso (ADR 0018). Nel legacy un tetto `0` valeva
+  9500 e un tetto negativo toglieva il taglio. Nella mod un valore non valido lascia il valore sotto, come vuole la fondamenta.
 - Il campo nel manifest di ogni chiave lo aggiunge la issue che porta la funzione.
 
 ### 3. Knowledge page: quando
@@ -501,15 +501,17 @@ comuni a tutte le sessioni. La mod non legge quei file.
   prompt, il prompt non aspetta il controllo e in `claude -p` il failcheck non gira.
   D2 (§3, ADR 0017): le knowledge page entrano nel contesto all'avvio, dopo `/clear` e dopo la compattazione.
 - **Differenze dal legacy coperte da ADR:** avviso fuori dal contesto, controllo senza attesa, niente failcheck in
-  `claude -p`, solo i prompt scritti dalla persona (ADR 0016); knowledge page anche dopo `/clear` e dopo la compattazione (ADR 0017).
+  `claude -p`, solo i prompt scritti dalla persona (ADR 0016); knowledge page anche dopo `/clear` e dopo la compattazione (ADR 0017);
+  dati fuori contratto (ADR 0018, decisa il 2026-10-25 con la spec del recall): regole di validità più strette su
+  quattro chiavi (`mental_models_inject_ids`, `mental_models_inject_max_chars`, `failcheck_window_hours`,
+  `failcheck_timeout`), titolo dall'id se `name` non è una stringa (oggi con `null` il titolo era `None`), `content` non
+  stringa saltato (oggi l'hook falliva), JSON non oggetto da `/operations` trattato come errore del bank (oggi l'hook
+  falliva), record senza `created_at` leggibile saltato (oggi finiva in un gruppo con `created` vuoto, mai potato).
 - **Differenze di meccanismo, senza ADR:** gestore `classic.SessionStart` della mod al posto dello script; `next(e)`
-  avviato prima dell'attesa; altre pagine in parallelo; id codificato nell'URL; titolo dall'id se `name` non è una
-  stringa (oggi con `null` il titolo era `None`); `content` non stringa saltato (oggi l'hook falliva); data senza offset
-  letta come UTC (oggi l'hook falliva); JSON non oggetto da `/operations` trattato come errore del bank (oggi l'hook
-  falliva); record senza `created_at` leggibile saltato (oggi finiva in un gruppo con `created` vuoto, mai potato); stato
-  in `$.store` con una chiave per anomalia e passi che si fermano al primo errore; shadow senza stato, con una possibile
-  ripetizione al passaggio a `live`; guardia sul budget dell'hook, che in un caso limite chiude l'attesa prima dei 20 s;
-  regole di validità più strette su quattro chiavi; eventi di log nuovi.
+  avviato prima dell'attesa; altre pagine in parallelo; id codificato nell'URL; data senza offset letta come UTC (oggi
+  l'hook falliva); stato in `$.store` con una chiave per anomalia e passi che si fermano al primo errore; shadow senza
+  stato, con una possibile ripetizione al passaggio a `live`; guardia sul budget dell'hook, che in un caso limite chiude
+  l'attesa prima dei 20 s; eventi di log nuovi.
 - **Testo dell'avviso:** cita `VOYAGE_API_KEY` e `/tmp/hs.log` come oggi. La mod legge la sua chiave Voyage da
   `voyage_api_key`, ma il reranker del server usa ancora `VOYAGE_API_KEY`. Il 2026-10-24 sulla VPS `/tmp/hs.log` non
   esiste. Cambiare il testo è una scelta che passa da un'ADR.
