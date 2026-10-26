@@ -35,6 +35,12 @@ raramente cambia un testo normale. Pattern e segnaposto esatti li copia la spec 
 alla fine del testo se la riga `END` manca; altrimenti il corpo della chiave resterebbe in chiaro
 (`spec/fondamenta/spec.md` §11).
 
+**Percorsi e comandi notevoli (decisione dell'utente, 2026-10-26, spec «retain»):** con
+`retain_tool_calls` acceso, anche i percorsi dei file modificati e i comandi notevoli della finestra
+passano dall'insieme stretto, come il dialogo. Il legacy li mandava in chiaro: per esempio un comando
+`curl -H "Authorization: Bearer …"` usciva con il token (`spec/retain/spec.md` §4). Scartata: percorsi
+e comandi in chiaro, come oggi.
+
 **Perché:** oggi una chiave incollata in un prompt può finire in una memoria, che Hindsight tiene
 per sempre e reinietta in sessioni future, e nell'audit log del server.
 

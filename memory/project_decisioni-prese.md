@@ -117,6 +117,20 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   errori. Vale anche per i casi simili della spec «knowledge page e failcheck». Scartata: copiare il
   legacy anche in questi casi.
 
+## 2026-10-26 (con l'utente: ICH-193, spec «retain»)
+
+- **Punti di test:** gli stessi due della fondamenta (core con `bun test` e porte finte, mod con
+  `claude plugin test` solo per i collegamenti); vettori di contratto generati dal legacy al tag
+  (`fixtures/retain/estrai-vettori.py`), più le 200 finestre di `jev2`.
+- **Finestra senza limite di righe (ADR 0019):** la finestra si calcola su tutte le righe di
+  `$.session.messages()` (al massimo 4096), quindi ha sempre i suoi 4 turni; il budget di 10.000
+  caratteri resta. Scartata: le ultime 200 righe, che tagliano ancora il 10% delle finestre.
+- **Context del salvataggio (ADR 0020):** campo modificabile nel pannello, precompilato con il
+  context del gate, altrimenti con la proposta di `retain_gate_model`, altrimenti con la riga di
+  ripiego da repo e branch. Scartate: solo la riga di ripiego; la proposta senza campo.
+- **Redazione di percorsi e comandi notevoli (ADR 0013, dopo la review):** con `retain_tool_calls`
+  acceso passano dall'insieme stretto, come il dialogo. Scartata: in chiaro, come oggi.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di

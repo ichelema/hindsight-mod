@@ -33,7 +33,7 @@ caso ha un comportamento prevedibile, scritto nella spec e provato da un test.
 
 **Opzione scartata dall'utente (2026-10-25):** copiare il comportamento del legacy anche con i dati fuori contratto.
 
-**Rispetto al legacy:** cambiano solo i casi fuori contratto. Casi coperti al 2026-10-25:
+**Rispetto al legacy:** cambiano solo i casi fuori contratto. Casi coperti al 2026-10-26:
 
 - spec «recall»:
   - validità più stretta di cinque chiavi: `recall_min_prompt_chars`, `recall_max_prompt_chars`, `recall_max_results`,
@@ -50,4 +50,23 @@ caso ha un comportamento prevedibile, scritto nella spec e provato da un test.
     `failcheck_window_hours`, `failcheck_timeout`;
   - titolo dall'id se `name` non è una stringa (oggi con `null` il titolo era `None`); pagina con `content` non stringa
     saltata (oggi l'hook si fermava); JSON non oggetto da `/operations` trattato come errore del bank (oggi l'hook si
-    fermava); record senza `created_at` leggibile saltato (oggi finiva in un gruppo con `created` vuoto, mai potato).
+    fermava); record senza `created_at` leggibile saltato (oggi finiva in un gruppo con `created` vuoto, mai potato);
+- spec «retain» (2026-10-26):
+  - validità più stretta di quattro chiavi: `retain_every_n_turns`, `retain_overlap_turns`, `retain_max_files`,
+    `retain_max_cmds`;
+  - recall dei candidati: un corpo fuori formato (non oggetto, `results` assente o non lista) dà una lista vuota per quel
+    bank, come un errore; una memoria non oggetto, con `id` o `text` non stringa o con `document_id` né stringa né `null`
+    si salta, e le altre restano. Oggi un corpo non oggetto o senza `results` dava già una lista vuota; un `results` non
+    lista e non vuoto, una memoria non oggetto o una memoria con `text` di un altro tipo fermavano il worker; una memoria
+    con `text` `null` si scartava; una memoria senza `id` restava senza ritiro possibile; un `document_id` di un altro
+    tipo valeva come assente;
+  - `/memories/list`: un corpo fuori formato (non oggetto, `items` non lista, `total` non intero) lascia il documento
+    com'era, come una GET fallita; un fatto non oggetto, con `id` non stringa o con `text` presente e non stringa si
+    salta. Oggi `total` non intero non contava, un fatto con `text` di un altro tipo fermava il worker, un fatto con
+    `text` `null` si scartava già e un fatto senza `id` entrava, con il solo controllo dei doppioni per testo;
+  - risposta del gate fuori dallo schema strict che la mod chiede a OpenAI (per OpenAI il formato è quello schema):
+    proprietà in più o più di 5 `durable_claims` danno un errore del gate, come nel filtro del recall. Oggi il worker la
+    accettava. `contradicted` e `contradiction_reason` assenti valgono ancora `[]` e `""`, perché il legacy li sostituisce
+    per scelta (terzo caso della regola);
+  - `input.command` o `input.file_path` non stringa in una chiamata a tool della finestra: nessun comando e nessun file.
+    Oggi il worker si fermava.
