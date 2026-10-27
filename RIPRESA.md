@@ -4,29 +4,30 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ticket · Milestone corrente: **M1 — Design & Feasibility** (ICH-193: cinque spec approvate e ticket di M2–M6 pronti in bozza; restano le quattro spec degli strumenti, la pubblicazione dei ticket e la PR)
+Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ticket · Milestone corrente: **M2 — Foundation** pronta a partire (ticket ICH-235 … ICH-267 pubblicati); **M1** resta aperta con ICH-193 (quattro spec degli strumenti, ticket 34–45, PR finale)
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-193** (spec per area, Gate C) in Todo. Branch `miboscol/ich-193-scrivere-le-spec-per-area`, worktree `.claude/worktrees/miboscol+ich-193-scrivere-le-spec-per-area`, pushato, **nessuna PR**: una sola PR a fine ICH-193 con `Fixes ICH-193`. Spec, ADR 0016–0020, memorie nuove, `mise.toml` e la bozza dei ticket stanno solo sul branch.
+- **ICH-193** (spec per area, Gate C) in Todo. La PR parziale #12 ha portato su `master` le cinque spec, le ADR 0016–0020, `mise.toml` e la bozza dei ticket; il merge ha chiuso ICH-193 su Linear ed è stata riportata in Todo. Il branch `miboscol/ich-193-scrivere-le-spec-per-area` (worktree `.claude/worktrees/miboscol+ich-193-scrivere-le-spec-per-area`) continua per le spec degli strumenti; la PR finale avrà `Fixes ICH-193`.
 - **Spec approvate** in `spec/<area>/spec.md`, tutte in Todo con `ready-for-agent`: fondamenta **ICH-195**, knowledge page e failcheck **ICH-196**, recall **ICH-197**, retain **ICH-213**, UI **ICH-233**.
-- **Ticket in bozza:** `spec/ticket-m2-m6.md`, 45 ticket con archi di blocco, prove assegnate e decisioni aperte, corretti dopo la review di `gpt-bridge:reviewer` (10 finding: 5 veri, 5 veri in parte). Niente ancora su Linear.
+- **Ticket pubblicati:** i ticket 1–33 di `spec/ticket-m2-m6.md` sono ICH-235 … ICH-267 (ticket `n` = ICH-`234+n`), in Todo con `ready-for-agent`, milestone M2–M4, 49 archi di blocco. Il pilota è **ICH-235**. I ticket 34–45 (verifica e passaggio a live) restano in bozza.
 - **Strumenti (ADR 0004): quattro spec, una per sessione** (decisione del 2026-10-27): benchmark per primi, poi tool MCP, comandi (`promote`, `reflect`, `dream` e mental model, mission), diagnostica con export e import. Gli estratti del legacy, con i testi esatti, stanno in `~/.claude/tmp/hindsight-mod-strumenti/`, fuori dal repo (clean room). Il ticket 45 toglie da Trinity solo il percorso hook.
 - **`mise.toml`** sul branch: `bun` 1.4.3, `test-mod` e `install-memory-mod`, provati su una copia di `spike/ich-191` (`memory/reference_comandi.md`).
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic.
 - **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh`; mai `ANTHROPIC_API_KEY`. La mod non legge l'ambiente: andrà in `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
-- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Resta in pausa almeno fino alla pubblicazione dei ticket.
+- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Resta in pausa finché l'utente non decide della label `ready-for-agent` sulle cinque issue delle spec e conferma `loop-start`.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef`. Chi scrive le spec lo legge con `git -C "$TRINITY_PLUGIN_DIR" show legacy-baseline:<file>`.
 
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master` e nel worktree di ICH-193. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Lavora nel worktree.
-2. **Spec dei benchmark:** in una sessione nuova l'utente lancia `/trinity:to-spec benchmark della mod hindsight-mod (ADR 0004, strumenti 1 di 4): gate e Jev su jev2, filtro del recall sulle domande gold, embedding e qualità del recall; estratto del legacy in ~/.claude/tmp/hindsight-mod-strumenti/benchmark.md`. Fonti: l'estratto, `spike/ich-194/`, `doc/benchmark-modelli.md`, ADR 0004, 0014 e 0015, `spec/ticket-m2-m6.md` (ticket 36 e 38). Poi, una sessione ciascuna: tool MCP (`shim-mcp.md`, `tools-mcp.json`), comandi (`ops.md`, `cfg-tag.json`), diagnostica con export e import (`check-export-import.md`).
-3. **Ticket:** l'utente decide la label dei ticket 34–45, poi lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` e le quattro spec degli strumenti. I ticket degli strumenti vengono dopo il 43, salvo i benchmark che la loro spec mette prima di M5.
-4. **Dopo i ticket:** unisci `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
-5. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
+2. **Label delle spec e loop:** l'utente decide se togliere `ready-for-agent` da ICH-195, ICH-196, ICH-197, ICH-213 e ICH-233, che sono spec e non ticket; poi `loop-start`, e il loop parte dal pilota ICH-235.
+3. **Spec dei benchmark:** in una sessione nuova l'utente lancia `/trinity:to-spec benchmark della mod hindsight-mod (ADR 0004, strumenti 1 di 4): gate e Jev su jev2, filtro del recall sulle domande gold, embedding e qualità del recall; estratto del legacy in ~/.claude/tmp/hindsight-mod-strumenti/benchmark.md`. Fonti: l'estratto, `spike/ich-194/`, `doc/benchmark-modelli.md`, ADR 0004, 0014 e 0015, `spec/ticket-m2-m6.md` (ticket 36 e 38). Poi, una sessione ciascuna: tool MCP (`shim-mcp.md`, `tools-mcp.json`), comandi (`ops.md`, `cfg-tag.json`), diagnostica con export e import (`check-export-import.md`).
+4. **Secondo giro di ticket:** l'utente decide la label dei ticket 34–45, poi lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti; gli archi verso i ticket già pubblicati usano ICH-`234+n`. I ticket degli strumenti vengono dopo il 43, salvo i benchmark che la loro spec mette prima di M5. Lo script di pubblicazione del primo giro sta in `/home/ichelema/.claude/tmp/claude-1001/-mnt-data-AI-Claude-hindsight-mod/666cdf62-0b68-4479-8f8d-553056b4030c/scratchpad/ticket/` (`pubblica.mjs`, `verifica.mjs`, `MODELLO.md`).
+5. **Dopo i ticket:** unisci `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
+6. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
 ## In attesa dell'utente, fuori dalle PR
 
@@ -57,9 +58,9 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ti
 
 ## Ultima sessione (2026-10-27, vps-interattiva-20261027-ich193-ticket)
 
-- `/trinity:to-tickets` sulle cinque spec: bozza di 38 ticket, review di `gpt-bridge:reviewer`, bozza corretta a 45 ticket; pubblicazione rimandata alla spec degli strumenti.
-- Commit sul branch di ICH-193: `b178703` (`mise.toml` e `.gitignore` dei tipi), `c8ce32a` (`spec/ticket-m2-m6.md`, memoria dei comandi), `67206fb` (strumenti in quattro spec). Nessuna modifica su Linear.
-- `/trinity:to-spec` degli strumenti: quattro agenti hanno estratto il legacy (shim MCP, `ops/`, diagnostica con export e import, benchmark, circa 70 domande aperte); l'utente ha scelto quattro spec, benchmark per primi.
+- `/trinity:to-tickets` sulle cinque spec: bozza di 45 ticket dopo due review; i ticket 1–33 pubblicati come ICH-235 … ICH-267, con i corpi scritti da cinque agenti e corretti dopo la review di `gpt-bridge:reviewer` (7 rilievi: 1 vero, 4 veri in parte).
+- PR #12 (parte 1 di ICH-193) unita; ICH-193 riportata in Todo. Commit sul branch: `b178703` (`mise.toml`), `c8ce32a` e `67206fb` (bozza e strumenti), `dcddd95` (insidia della PR parziale), `0ae9c0b` (ticket pubblicati).
+- `/trinity:to-spec` degli strumenti: quattro agenti hanno estratto il legacy (circa 70 domande aperte); l'utente ha scelto quattro spec, benchmark per primi.
 
 ---
 
