@@ -578,7 +578,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
 - **Differenze dal legacy coperte da ADR:** consenso con i bottoni (ADR 0006); domande in fila senza TTL, scartate a fine
   sessione con gli avvisi (ADR 0007); pannello, fascia e tasti (ADR 0008); debug fuori dal contesto (ADR 0009); avvisi
   nella fascia (ADR 0016); campo del context (ADR 0020).
-- **Copre** ICH-165 (pannello di debug) e ICH-172 (pannello delle impostazioni), oggi nel backlog.
+- **Copre** ICH-165 (pannello di debug) e ICH-172 (pannello delle impostazioni), segnate come doppioni di ICH-233 il 2026-10-27.
 - **Da provare nella prima issue**, nella REPL vera:
   - soglie di 144 e 110 colonne per `hindsight-domande` aperto da `changed()`, e il passaggio dalla fascia al pannello
     quando il terminale si allarga;
