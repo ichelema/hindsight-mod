@@ -124,9 +124,21 @@ un'osservazione minima prima del passaggio dopo (`PLAYBOOK.md` §12, ADR 0002).
 
 L'ADR 0004 porta nella mod, dopo il retain e uno alla volta, i comandi `promote`, `reflect` e `dream`, mission, mental
 model e knowledge pages, i tool MCP al posto dello shim, export e import, la diagnostica di `hindsight-check.sh` e i
-benchmark. Nessuna delle cinque spec li descrive, quindi non hanno ticket. Prima del giro di `/trinity:to-tickets` serve
-la loro spec (`/trinity:to-spec`, lanciato dall'utente in una sessione nuova); i loro ticket vengono dopo il 43 e la
-rimozione finale del Python condiviso dopo l'ultimo strumento.
+benchmark. Nessuna delle cinque spec li descrive, quindi non hanno ticket.
+
+**Decisione dell'utente del 2026-10-27:** quattro spec, una per sessione, lanciate dall'utente con `/trinity:to-spec`:
+
+1. **benchmark**, per prima: M5 usa gate, Jev e filtro prima del passaggio a `live` (ticket 36 e 38);
+2. **tool MCP** al posto dello shim;
+3. **comandi**: `promote`, `reflect`, `dream` e mental model, mission;
+4. **diagnostica**, export e import.
+
+Gli estratti del legacy per le quattro spec stanno fuori dal repo, in `~/.claude/tmp/hindsight-mod-strumenti/` sulla VPS
+(`benchmark.md`, `shim-mcp.md`, `ops.md`, `check-export-import.md`, `cfg-tag.json`, `tools-mcp.json` con gli schemi dei
+16 tool del server). Non vanno nel repo: descrivono il Python per chi scrive le spec, non per chi sviluppa.
+
+I ticket degli strumenti vengono dopo il 43, salvo quelli dei benchmark che la loro spec mette prima di M5. La rimozione
+finale del Python condiviso viene dopo l'ultimo strumento.
 
 ## Decisioni aperte
 

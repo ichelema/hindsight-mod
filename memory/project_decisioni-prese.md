@@ -146,6 +146,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   valuterà quali togliere con la mod in uso; la proposta dell'agente (32 su 60, regola nelle Note di
   `spec/ui/spec.md`) è il punto di partenza.
 
+## 2026-10-27 (con l'utente: ICH-193, ticket e strumenti)
+
+- **Ticket di M2–M6:** bozza di 45 ticket in `spec/ticket-m2-m6.md`, corretta dopo la review; si
+  pubblicano con un solo giro di `/trinity:to-tickets`, dopo le spec degli strumenti.
+- **Strumenti:** quattro spec, una per sessione: benchmark per primi (M5 li usa prima del passaggio a
+  `live`), poi tool MCP, comandi (`promote`, `reflect`, `dream` e mental model, mission), diagnostica
+  con export e import. Scartata: una sola spec per tutti gli strumenti.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
