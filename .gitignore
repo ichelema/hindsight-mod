@@ -8,3 +8,5 @@ doc/claude-code-mods-documentazione/
 loop/STOP
 # valori aziendali che fixtures/redact.py deve redigere: non vanno mai in un commit
 fixtures/redact.local.json
+# tipi di Claude Code copiati da mise run test-mod (spec/fondamenta/spec.md §12)
+hindsight-mod/.claude-plugin/types/

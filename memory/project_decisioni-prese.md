@@ -85,6 +85,75 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Meccanismi approvati:** gate a fine turno senza processi né outbox (0010); `$.store` con una
   chiave per sessione o per domanda, senza lock (0011).
 
+## 2026-10-24 (con l'utente: ICH-193, spec della fondamenta)
+
+- **Punti di test:** il core con `bun test` e porte finte; la mod caricata con `claude plugin test`
+  solo per i collegamenti. Niente test contro il server vero nella fondamenta.
+- **Flag nel file di progetto:** un progetto può abbassare un flag (`live` → `shadow` → `off`), mai
+  alzarlo; così un repo non accende il retain della mod mentre gira il legacy.
+- **Log di debug:** un file JSONL per sessione, perché `$.fs` non ha append; la mod non cancella i
+  file vecchi.
+- **Sessioni morte:** battito ogni 60 s nello store; una sessione senza battito da 10 minuti è
+  morta, e una sessione viva cancella le sue domande e avvisa.
+- **Chiave PEM:** la redazione toglie tutto il blocco, da `BEGIN` a `END` (precisazione dell'ADR
+  0013).
+
+## 2026-10-24 (con l'utente: ICH-193, spec «knowledge page e failcheck»)
+
+- **Punti di test:** gli stessi due della fondamenta (core con `bun test`, mod con `claude plugin
+  test`); i vettori vengono dalla spec, perché il failcheck non ha test nel legacy.
+- **Avviso del failcheck (ADR 0016):** nella fascia sopra il prompt, finché la persona lo chiude;
+  il modello non lo riceve, il prompt non aspetta il controllo, in `claude -p` il failcheck non
+  gira. Scartate: contesto del modello come oggi, riga nella conversazione con `$.ui.log`.
+- **Knowledge page (ADR 0017):** all'avvio, dopo `/clear` e dopo la compattazione; mai con `resume`
+  e `fork`. Scartata: solo all'avvio, come oggi.
+
+## 2026-10-25 (con l'utente: ICH-193, spec «recall»)
+
+- **Punti di test:** gli stessi due della fondamenta (core con `bun test`, mod con `claude plugin
+  test`); vettori di contratto dalle 96 registrazioni golden del recall.
+- **Dati fuori contratto (ADR 0018):** un valore di config senza senso lascia il valore sotto; una
+  risposta fuori formato vale come errore di quel servizio, con il ripiego che la spec ha già per gli
+  errori. Vale anche per i casi simili della spec «knowledge page e failcheck». Scartata: copiare il
+  legacy anche in questi casi.
+
+## 2026-10-26 (con l'utente: ICH-193, spec «retain»)
+
+- **Punti di test:** gli stessi due della fondamenta (core con `bun test` e porte finte, mod con
+  `claude plugin test` solo per i collegamenti); vettori di contratto generati dal legacy al tag
+  (`fixtures/retain/estrai-vettori.py`), più le 200 finestre di `jev2`.
+- **Finestra senza limite di righe (ADR 0019):** la finestra si calcola su tutte le righe di
+  `$.session.messages()` (al massimo 4096), quindi ha sempre i suoi 4 turni; il budget di 10.000
+  caratteri resta. Scartata: le ultime 200 righe, che tagliano ancora il 10% delle finestre.
+- **Context del salvataggio (ADR 0020):** campo modificabile nel pannello, precompilato con il
+  context del gate, altrimenti con la proposta di `retain_gate_model`, altrimenti con la riga di
+  ripiego da repo e branch. Scartate: solo la riga di ripiego; la proposta senza campo.
+- **Redazione di percorsi e comandi notevoli (ADR 0013, dopo la review):** con `retain_tool_calls`
+  acceso passano dall'insieme stretto, come il dialogo. Scartata: in chiaro, come oggi.
+
+## 2026-10-27 (con l'utente: ICH-193, spec «UI», ICH-233)
+
+- **Punti di test:** per la UI il punto principale è la mod con `claude plugin test` e `$.ui.mount`
+  sulle quattro superfici; il core con `bun test` è il secondario (al contrario delle altre aree).
+- **D1, Inspector:** `/hindsight-debug` e, con la chiave nuova `debug_panel: auto`, apertura da sola
+  al primo evento (default `command`). Scartata: solo dal comando.
+- **D2, riga di stato:** solo `Hindsight: N domande aperte`, niente con 0 domande. Scartata: riga
+  sempre presente con funzioni, domande e ultimo salvataggio.
+- **D3, chiusura a mano del pannello delle domande:** vale «dopo», la domanda va nella fascia.
+  Scartata: vale No, come nel pannello del recall.
+- **D4, impostazioni:** `/hindsight` con tutte le 60 chiavi, divise in schede per area. Scartato il
+  pannello con le sole chiavi a valori fissi. **Catalogo:** l'utente tiene tutte le chiavi e
+  valuterà quali togliere con la mod in uso; la proposta dell'agente (32 su 60, regola nelle Note di
+  `spec/ui/spec.md`) è il punto di partenza.
+
+## 2026-10-27 (con l'utente: ICH-193, ticket e strumenti)
+
+- **Ticket di M2–M6:** bozza di 45 ticket in `spec/ticket-m2-m6.md`, corretta dopo la review; si
+  pubblicano con un solo giro di `/trinity:to-tickets`, dopo le spec degli strumenti.
+- **Strumenti:** quattro spec, una per sessione: benchmark per primi (M5 li usa prima del passaggio a
+  `live`), poi tool MCP, comandi (`promote`, `reflect`, `dream` e mental model, mission), diagnostica
+  con export e import. Scartata: una sola spec per tutti gli strumenti.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di

@@ -1,0 +1,598 @@
+# Spec — Interfaccia della mod `hindsight-mod`
+
+Milestone: M4 — Native Control UI · Area: UI · Stato: approvata (2026-10-27) · Issue: ICH-193, spec su Linear ICH-233 ·
+ADR: 0002, 0005, 0006, 0007, 0008, 0009, 0011, 0013, 0016, 0020
+
+Fonti: `PLAYBOOK.md` §3, §6 (M4) e allegato B.E; `spec/00-macro.md` §4; `spec/fondamenta/spec.md` (§2, §5, §9, §10);
+`spec/knowledge-page-failcheck/spec.md` (§8, §10); `spec/recall/spec.md` (§12); `spec/retain/spec.md` (§1, §10,
+§12–§14); `spec/retain/us-01-domanda-consenso.md` (D1, D4); `doc/spike-ich191.md` §3, §6, §7;
+`memory/reference_api-mod-verificate.md`; issue ICH-165 (pannello di debug) e ICH-172 (pannello delle impostazioni); tipi
+di Claude Code 2.1.310 (`AbovePrompt`, `Pane`, `InputProps`, tabelle degli elementi per superficie, `$.ui.status`,
+`$.config`, `$.ui.mount`).
+
+La UI non porta logica del legacy: il legacy chiede in chat e mette il debug nel contesto. Questa spec non ha vettori del
+legacy; i testi esatti vengono dalle spec delle altre aree o sono nuovi e stanno qui.
+
+## Problema
+
+Le spec di retain, recall e failcheck spostano il consenso e gli avvisi fuori dalla chat, ma lasciano alla UI il disegno.
+Senza la UI:
+
+- il retain non può chiedere niente: `RetainUiPort.available()` resta falso e una memoria incerta, senza context o
+  smentita non si salva e non si ritira mai (spec del retain §10);
+- la persona non sa quante domande aspettano una risposta e le perde a fine sessione senza avviso;
+- dopo Ctrl+C, `/clear`, un terminale chiuso o un crash le domande spariscono in silenzio;
+- i dati di debug (candidate, punteggi, verdetti, memorie iniettate, tempi) stanno solo nel file JSONL: oggi il legacy li
+  metteva nel contesto, e l'ADR 0009 li ha tolti;
+- la config si cambia solo da `/config` o a mano, e la persona non vede quale valore vale davvero quando il file del
+  progetto ne cambia uno (ICH-172).
+
+## Soluzione
+
+La mod disegna l'interfaccia fuori dal contesto del modello:
+
+- **Pannello delle domande:** a ogni domanda di salvataggio o di ritiro la mod apre da sola il pannello
+  `hindsight-domande`, con il contenuto, il campo del context e i bottoni Sì / No (ADR 0006, 0008, 0020). Le domande
+  stanno in fila, una alla volta, con «1 di 3» (ADR 0007).
+- **Fascia:** sotto la soglia del pannello (144 colonne, 110 dopo la prima apertura della persona) la domanda va nella
+  fascia sopra il prompt, con l'inizio della memoria, Sì, No e «Apri il pannello». La fascia porta anche gli avvisi del
+  failcheck e l'avviso delle domande perse, sotto la domanda, con un solo «Chiudi» (ADR 0008, 0016).
+- **Riga di stato:** `Hindsight: N domande aperte` sotto il prompt finché ci sono domande (ADR 0007).
+- **Fine sessione:** con domande aperte il primo `/exit` si ferma, apre il pannello e dice che uscendo le domande si
+  scartano; il secondo `/exit` esce. Dopo Ctrl+C, `/clear`, terminale chiuso o crash, la sessione dopo mostra nella
+  fascia quante domande sono andate perse (ADR 0007).
+- **Inspector:** `/hindsight-debug` apre un pannello con gli eventi di debug della sessione, gli stessi del log (ADR
+  0009, ICH-165). Con `debug_panel: auto` il pannello si apre anche da solo.
+- **Impostazioni:** `/hindsight` apre un pannello con tutte le chiavi della mod, divise in schede per area; un clic o un
+  campo cambia il valore in `/config`, e il valore vale subito (ICH-172).
+
+La UI non ha un flag suo: il pannello delle domande e la riga di stato lavorano quando il retain scrive domande, cioè
+con `retain_mode: live`. I comandi esistono sempre, anche con le funzioni `off`.
+
+## User story
+
+1. Come utente, voglio che una domanda di salvataggio o di ritiro compaia a fine turno senza che io la chieda, così non devo ricordarmi di guardare.
+2. Come utente, voglio vedere nel pannello tutta la memoria da salvare, così decido sul contenuto.
+3. Come utente, voglio vedere nel pannello il context della memoria in un campo che posso cambiare prima di Sì (ADR 0020).
+4. Come utente, voglio sapere se il context viene dal modello o da repo e branch, così capisco quanto fidarmi della riga.
+5. Come utente, voglio vedere nel pannello le memorie da ritirare, con il bank e il motivo, prima di rispondere.
+6. Come utente, voglio rispondere con un clic su Sì o No, o con i tasti `s` e `n` quando il pannello ha il focus (ADR 0008).
+7. Come utente, voglio che il pannello aperto dalla mod non prenda il focus, così una lettera del prossimo prompt non risponde per errore.
+8. Come utente, voglio una domanda alla volta, con «1 di 3», nell'ordine in cui la mod le ha create (ADR 0007).
+9. Come utente, voglio che dopo una risposta compaia la domanda dopo, e che dopo l'ultima la mod chiuda il pannello, così Claude Code ricorda la soglia di 110 colonne (ADR 0008).
+10. Come utente, voglio che con il terminale stretto la domanda compaia nella fascia sopra il prompt, con l'inizio della memoria, Sì, No e «Apri il pannello» (ADR 0008).
+11. Come utente, voglio vedere nella fascia anche il context che Sì salverà, così non salvo una cornice che non ho visto.
+12. Come utente, voglio che «Apri il pannello» apra il pannello a ogni larghezza e porti la soglia a 110 colonne (ADR 0008).
+13. Come utente, voglio che la domanda passi dalla fascia al pannello quando allargo il terminale.
+14. Come utente, voglio che la domanda nella fascia non nasconda blast-radius e le altre mod della fascia (ADR 0008).
+15. Come utente, voglio che la mod ceda la fascia a un sondaggio di Claude Code e la riprenda dopo.
+16. Come utente, voglio che nella fascia la domanda stia sopra gli avvisi del failcheck (ADR 0016).
+17. Come utente, voglio che chiudere il pannello a mano non scarti la domanda, così un clic sbagliato sulla crocetta non mi fa perdere una memoria (D3).
+18. Come utente, voglio aprire le domande aperte quando voglio con `/hindsight-domande`, anche dove la fascia non c'è.
+19. Come utente, voglio una riga di stato con il numero di domande aperte, così so che qualcosa aspetta me (ADR 0007).
+20. Come utente, voglio che la riga di stato sparisca quando non ci sono domande (D2).
+21. Come utente, voglio che il primo `/exit` con domande aperte si fermi e mi dica che uscendo le scarto (ADR 0007).
+22. Come utente, voglio che il secondo `/exit` esca davvero, così la mod non mi tiene in una sessione.
+23. Come utente, voglio che una domanda nuova dopo l'avviso faccia fermare di nuovo `/exit`, così non perdo una domanda che non ho visto.
+24. Come utente, voglio che dopo Ctrl+C, `/clear`, terminale chiuso o crash la sessione dopo mi dica quante domande sono andate perse (ADR 0007).
+25. Come utente, voglio che l'avviso delle domande perse resti nella fascia finché lo chiudo, come gli avvisi del failcheck (ADR 0016).
+26. Come utente, voglio un solo «Chiudi» per tutti gli avvisi della fascia, così due bottoni non litigano per il tasto `c`.
+27. Come utente, voglio che un reload della mod non tolga domande, pannello, riga di stato e avvisi aperti.
+28. Come utente, voglio che la domanda funzioni sul terminale, sul desktop, in VS Code e su mobile, ognuno con quello che sa disegnare.
+29. Come utente su mobile, voglio vedere il context come testo e salvare con Sì, anche se il campo di testo lì non esiste ancora.
+30. Come utente, voglio che domanda, risposta, avvisi e debug non entrino mai nel contesto del modello (ADR 0006, 0009).
+31. Come utente, voglio che in `claude -p` e nei subagenti la UI non disegni niente e non scriva niente nello store.
+32. Come utente, voglio aprire con `/hindsight-debug` un pannello con gli eventi di debug della sessione: recall, gate, Jev, salvataggi, domande, knowledge page, failcheck (ADR 0009, ICH-165).
+33. Come utente, voglio che l'Inspector si aggiorni da solo quando arriva un evento nuovo.
+34. Come utente, voglio che con `debug_panel: auto` l'Inspector si apra da solo al primo evento della sessione, senza coprire una domanda e senza riaprirsi dopo che l'ho chiuso (D1).
+35. Come utente, voglio che l'Inspector mostri anche gli eventi di `shadow`, così confronto la mod con il legacy durante M5.
+36. Come utente, voglio che l'Inspector contenga solo testi redatti, come il log (ADR 0013).
+37. Come utente, voglio aprire con `/hindsight` un pannello con tutte le chiavi della mod, divise in schede per area, così trovo subito quella che cerco (ICH-172, D4).
+38. Come utente, voglio cambiare con un clic un valore fisso e scrivere un numero, un testo o una lista nel suo campo, con lo stesso controllo di validità della config.
+39. Come utente, voglio che dopo un cambio il pannello resti sulla stessa scheda.
+40. Come utente, voglio che un valore cambiato nel pannello valga subito, senza riavviare Claude Code.
+41. Come utente, voglio vedere nel pannello quando il file del progetto cambia un valore, così capisco perché il mio clic non ha effetto.
+42. Come utente, voglio che le chiavi segrete non compaiano mai nel pannello, solo come «impostata» o «vuota».
+43. Come utente, voglio che il pannello del recall abbia lo stesso stile del pannello delle domande, così riconosco subito una domanda della mod.
+44. Come area retain, voglio che `RetainUiPort.available()` sia vero nelle sessioni con un'interfaccia, così il retain chiede.
+45. Come area retain, voglio che la UI mandi il testo del campo solo dove il campo c'era, così il context della domanda vale altrove (spec del retain §13).
+46. Come area fondamenta, voglio passare alla UI il numero di domande delle sessioni morte, così l'avviso non è compito mio.
+47. Come area failcheck, voglio che la fascia disegni i miei avvisi sotto la domanda, con il mio «Chiudi».
+48. Come sviluppatore, voglio i testi e le regole della UI nel core, senza `$`, così li provo con `bun test`.
+49. Come sviluppatore, voglio provare fascia e pannelli con `$.ui.mount` sulle quattro superfici, così un disegno che una superficie non sa fare fallisce nel test.
+50. Come revisore, voglio che nessun test usi la rete, il server Hindsight, lo store vero, il log vero o `/config` vero.
+
+## Decisioni di implementazione
+
+### 1. Moduli
+
+- **Core**, senza import di `claude-code`: un modulo `ui` che calcola cosa disegnare dallo stato. Riceve le domande di
+  `openQuestions`, le righe di `$.config.list()`, il catalogo delle chiavi della fondamenta (§5: tipo, validità, chiavi
+  `sensitive`) con la scheda di ognuna (§13), la config effettiva, gli eventi del log e la superficie, e restituisce
+  una vista: testi, righe, bottoni con chiave e tasto, campo del context. Calcola anche la regola di `/exit`, il testo
+  della riga di stato e il testo dell'avviso delle domande perse.
+- **Modulo di hook**, l'unico che conosce `$`: traduce la vista in elementi (`Box`, `Text`, `Button`, `Input`, `Code`),
+  apre e chiude i pannelli, scrive la riga di stato, registra i comandi e risponde agli eventi `ui.press`, `ui.input`,
+  `ui.close`, `command.run` e `session.end`.
+- **Gestori aggiunti:**
+
+  | Evento | Cosa fa la UI |
+  |---|---|
+  | `ui.render` di `Pane` | disegna `hindsight-domande`, `hindsight-debug` e `hindsight-impostazioni` (§4, §5, §12, §13) |
+  | `ui.render` di `AbovePrompt` | estende il gestore del failcheck: domanda sopra, avvisi sotto (§7, §8) |
+  | `ui.press`, `ui.input`, `ui.close` | risposte, campo del context, chiusura a mano (§6, §9) |
+  | `command.run` | `/exit` con domande aperte (§11) e i tre comandi della mod (§3) |
+  | `session.start`, `prompt.submit` | ricalcola la riga di stato dopo un reload o `/clear`; raccoglie le domande perse (§11) |
+  | `session.end` | un solo gestore della mod, in ordine: la UI conta le domande e scrive `ui:lost:`, poi la fondamenta svuota il log e cancella le chiavi della sessione, poi `next(e)` (§11) |
+
+- **Porte verso le altre aree:**
+  - `RetainUiPort` del retain (§1 della spec del retain): `available()` è vero se `$.session.surfaces()` non è vuoto. Il
+    retain la chiama solo nel lavoro di un `turn.complete` del main loop (spec del retain §3), quindi il controllo di
+    `agentId` resta suo. `changed()` ridisegna e apre il pannello (§4); `log(riga)` resta `$.ui.log(riga)`;
+  - `recordLostQuestions(sessionId, n)` per la pulizia delle sessioni morte della fondamenta (§9 della fondamenta, §11
+    qui);
+  - un ascoltatore nel log di debug della fondamenta (§10 della fondamenta): riceve ogni evento già redatto, anche con
+    `debug_log_enabled: false`, e lo passa all'Inspector (§12). L'ascoltatore non tocca `$.fs`.
+- **Una chiave di config nuova:** `debug_panel` (§12). Nessun flag: la UI non sostituisce una funzione del legacy.
+
+### 2. Superfici
+
+Dai tipi 2.1.310: la fascia (`AbovePrompt`) esiste solo sul terminale e sul desktop; il pannello (`Pane`) su ogni
+superficie collegata; mobile non ha `Input` né `Select`.
+
+| Superficie | Fascia | Pannello | Campo del context |
+|---|---|---|---|
+| `terminal` | sì | sì | sì |
+| `desktop` | sì | sì | sì |
+| `vscode` | no | sì | sì |
+| `mobile` | no | sì | no: il context è testo |
+
+- Dove la fascia non c'è, la domanda aspetta il pannello: la persona lo apre con `/hindsight-domande`, che lo colloca a
+  ogni larghezza perché lo chiede la persona.
+- Su mobile Sì salva con il context della domanda, senza `context` nella risposta (ADR 0020, spec del retain §13).
+- Senza superfici (`claude -p`) la UI non disegna e non scrive nello store; `available()` è falso.
+
+### 3. Stile comune e comandi
+
+- **Titolo:** `Hindsight` in grassetto, nella prima riga di ogni pannello e di ogni blocco della fascia. Il titolo del
+  pannello per Claude Code (`title` di `$.ui.open`, visibile solo con più pannelli aperti) è `Hindsight` per le domande,
+  `Hindsight · debug` e `Hindsight · impostazioni`.
+- **Bottoni del consenso:** `Sì` con il tasto `s`, `No` con il tasto `n`, in quest'ordine, su una riga. Mai cifre (ADR
+  0008). Il pannello del recall usa gli stessi bottoni e lo stesso titolo (spec del recall §12, contenuto invariato).
+- **Testo secondario** (context, motivo, righe di aiuto) in `dimColor`. Niente markdown, niente emoji: l'unica emoji è
+  quella dell'avviso del failcheck, che resta come oggi.
+- **Tasti nella fascia:** `s`, `n`, `p` («Apri il pannello»), `c` («Chiudi», del failcheck). Valgono dopo un clic o
+  Ctrl+X Tab. Replay usa `r` e `h` nella fascia; i suoi `p`, `n` e `c` stanno nel suo pannello e valgono solo con il suo
+  focus.
+- **Comandi**, senza prefisso (spike ICH-191 §7). Claude Code mostra la risposta con `hindsight-mod: ` davanti, quindi i
+  testi non cominciano con «Hindsight»:
+
+  | Comando | `description` | Cosa fa | Risposta |
+  |---|---|---|---|
+  | `/hindsight` | `Impostazioni della memoria Hindsight` | apre `hindsight-impostazioni` (§13) | `impostazioni aperte.` |
+  | `/hindsight-domande` | `Domande aperte della memoria Hindsight` | apre `hindsight-domande` con `focus: true` se ci sono domande | `<N> domande aperte.` / `1 domanda aperta.` / `nessuna domanda aperta.` |
+  | `/hindsight-debug` | `Eventi di debug della memoria Hindsight` | apre `hindsight-debug` (§12) | `debug aperto.` |
+
+  Senza superfici la risposta è `nessuna interfaccia in questa sessione.` e nessun pannello si apre.
+
+### 4. Pannello delle domande: apertura e chiusura
+
+- **Id:** `hindsight-domande`, diverso da `hindsight-recall` (spec del recall §12). I due pannelli possono stare aperti
+  insieme: Claude Code mostra quello aperto per ultimo e l'altro come scheda.
+- **Apertura della mod:** a ogni `changed()` che porta una domanda nuova o rimessa (POST o PATCH fallita), la mod chiama
+  `$.ui.open({ id: "hindsight-domande", title: "Hindsight" })` senza `focus`. Nessuna azione della persona sta dietro
+  l'apertura, quindi il pannello compare da 144 colonne, da 110 se la persona l'ha aperto almeno una volta (ADR 0008).
+  Sotto la soglia il pannello resta aperto in attesa (`isPlaced: false`) e la domanda va nella fascia (§8).
+- **Senza focus:** la mod non dà mai il focus al pannello quando lo apre da sola, così una lettera del prompt non risponde
+  per errore. I tasti `s` e `n` valgono dopo un clic o Ctrl+X Tab.
+- **Apertura della persona:** `/hindsight-domande`, «Apri il pannello» nella fascia e la guardia di `/exit` (§11)
+  chiamano `$.ui.open` con `focus: true` dentro il comando o la pressione. Il pannello compare a ogni larghezza e Claude
+  Code porta la soglia di questo id a 110 colonne anche nelle sessioni dopo (`pluginPanes.asked`).
+- **Chiusura della mod:** quando `openQuestions` è vuoto dopo una risposta, la mod chiama `$.ui.close`. Così la persona
+  non lo chiude a mano e Claude Code non dimentica la soglia di 110 colonne (ADR 0008).
+- **Chiusura della persona** (crocetta o Ctrl+X X, `ui.close` con origine `person`), **decisione dell'utente del
+  2026-10-27 (D3):** chiudere vuol dire «dopo». La domanda resta aperta e va nella fascia; la riga di stato la conta; la
+  mod non apre di nuovo il pannello fino alla domanda nuova o a un'apertura della persona. Claude Code torna alla soglia
+  di 144 colonne (ADR 0008). Il pannello non ha `closeOnEscape`. Scartata la chiusura che vale No, come nel pannello del
+  recall: lì la domanda ferma il prompt, qui un errore farebbe perdere una memoria.
+- **Reload:** se `$.ui.panes()` elenca ancora il pannello, il modulo nuovo lo ridisegna dallo store. Se il pannello non
+  c'è più, la mod non lo riapre da sola, come dopo una chiusura (D3): la domanda va nella fascia e la riga di stato la
+  conta. I tipi dicono che un modulo ricaricato ritrova il pannello rimasto aperto, ma non che il pannello resti: da
+  provare.
+- **Origine `unload`:** nessuna azione; le domande restano nello store.
+
+### 5. Pannello delle domande: contenuto
+
+Una domanda alla volta: la prima di `openQuestions(sessionId)`, che è già in ordine (`createdAt`, poi id). I testi delle
+domande vengono dalla spec del retain (§12, §14).
+
+**Salvataggio:**
+
+```text
+Vuoi che salvi questa memoria?                    grassetto; con N > 1, in più dim " (1 di N)"
+<preview intera, a capo dentro bodyColumns>
+                                                  riga vuota
+Context: [campo con il context]                   Input, una riga (§6); su mobile testo "Context: <context>"
+<etichetta>                                       dim, solo se contextSource non è "gate"
+                                                  riga vuota
+[Sì]  [No]
+Le domande senza risposta si scartano a fine sessione.          dim
+```
+
+- Etichette (spec del retain §14): `explicit` → `indicato da te`; `proposal` → `proposto dal modello`; `fallback` →
+  `ricavato da repo/branch`.
+
+**Ritiro:**
+
+```text
+Ritiro la memoria contraddetta?                   con più memorie: "Ritiro le memorie contraddette?"; " (1 di N)" come sopra
+«<testo, clip a 300>» (bank <bank>)               una riga per memoria, nell'ordine
+Motivo: <reason>
+                                                  riga vuota
+[Sì]  [No]
+Le domande senza risposta si scartano a fine sessione.          dim
+```
+
+- `clip` è quello della spec del retain (§5, punto 7): oltre il limite i primi 299 caratteri più `…`.
+- La UI conta, mette in fila e disegna solo le domande di `openQuestions`: pannello, fascia, «1 di N», riga di stato,
+  guardia di `/exit` e domande perse usano la stessa lista. Una chiave con una forma non valida non arriva alla UI: la
+  toglie `openQuestions` (spec del retain §12).
+
+### 6. Campo del context
+
+- `Input` con `key` `context`, `label` `Context: `, una riga (`rows` assente), `value` = la bozza della domanda, se c'è,
+  altrimenti `context` della domanda.
+- **Bozza:** ogni `onInput` salva il testo come bozza della domanda, in memoria del modulo, per id. Un reload o una
+  risposta perdono la bozza; dopo una POST fallita la domanda torna con il context scelto (spec del retain §13), quindi il
+  campo mostra il testo della persona.
+- **Invio** (`onSubmit`, tasto Invio nel campo): la mod salva la bozza e porta il focus su `Sì` con `$.ui.focus`. Invio
+  non salva la memoria: serve `Sì`.
+- **Sì nel pannello** con il campo disegnato: `answerQuestion(sessionId, id, "yes", testo)`, dove `testo` è la bozza (o
+  il context della domanda se la persona non l'ha toccata) con ogni sequenza di `\r` e `\n` sostituita da uno spazio. Il
+  retain toglie gli spazi ai bordi, redige e decide se il context è `explicit` (spec del retain §13).
+- **Sì senza campo** (fascia, mobile): `answerQuestion(sessionId, id, "yes")`, senza `context`.
+- **Ritiro:** nessun campo.
+
+### 7. Fascia: composizione
+
+Un solo gestore `ui.render` di `AbovePrompt` nella mod. Il failcheck lo crea in M3 per i suoi avvisi (spec «knowledge
+page e failcheck» §8); la UI lo estende in M4.
+
+1. Con `hasSurvey` vero il gestore restituisce `next(e)` e basta (ADR 0008).
+2. Altrimenti chiama sempre `next(e)` e mette sotto il disegno ricevuto, in quest'ordine:
+   1. il blocco della domanda (§8), se ci sono domande e il pannello `hindsight-domande` non è in vista;
+   2. il blocco degli avvisi: prima gli avvisi del failcheck (`s:<sessionId>:fc:open`), poi l'avviso delle domande perse
+      (`s:<sessionId>:ui:open`, §11), separati da una riga vuota, con un solo bottone `Chiudi` (tasto `c`) in fondo.
+      `Chiudi` cancella le due chiavi.
+3. Senza blocchi il gestore restituisce il disegno di `next(e)` com'è.
+
+- **Pannello in vista** vuol dire: `$.ui.panes()` ha `hindsight-domande` con `isPlaced` vero. Un pannello chiuso o in
+  attesa non è in vista, e la domanda va nella fascia. Un pannello collocato ma dietro un'altra scheda conta come in
+  vista: i tipi fanno partire `ui.render` per i props, la larghezza, il load e `$.ui.invalidate`, non per un cambio di
+  scheda, quindi la mod non lo vede. La scheda «Hindsight» e la riga di stato dicono che la domanda c'è.
+- **Ridisegni:** la fascia si ridisegna da sola quando cambia la larghezza del terminale, e a ogni disegno rilegge
+  `$.ui.panes()`. In più la mod chiama `$.ui.invalidate("ui.render")` dopo ogni `changed()`, dopo ogni esito di
+  `$.ui.open` e `$.ui.close` (anche un rifiuto), dopo `ui.close` della persona e quando il disegno del pannello trova il
+  pannello appena collocato. Il disegno del pannello chiama `invalidate` solo al passaggio da non collocato a collocato,
+  non a ogni disegno, così non ridisegna sé stesso all'infinito.
+- La fascia segue la vista della conversazione (`view`) senza differenze: le domande sono della sessione.
+
+### 8. Fascia: domanda
+
+Quattro righe, ognuna tagliata in fondo (`wrap: "truncate-end"`) dentro `bodyColumns`:
+
+```text
+Hindsight · 1 di N — Vuoi che salvi questa memoria?        "Hindsight" in grassetto; con N = 1 solo "Hindsight — …"
+<preview>                                                   ritiro: «<testo della prima memoria>» (bank <bank>)
+Context: <context> (<etichetta>)                            dim; ritiro: "Motivo: <reason>"; "(<etichetta>)" solo se contextSource non è "gate"
+[Sì]  [No]  [Apri il pannello]
+```
+
+- La domanda del ritiro usa il testo della domanda con una o più memorie, come nel pannello.
+- La riga del context nella fascia è una scelta della spec: l'ADR 0008 elenca inizio della memoria, Sì, No e «Apri il
+  pannello»; la riga in più mostra cosa salva Sì, perché nella fascia il campo non c'è.
+- `Apri il pannello` (tasto `p`) chiama `$.ui.open({ id: "hindsight-domande", title: "Hindsight", focus: true })` nella
+  pressione: è un'apertura della persona (§4).
+
+### 9. Risposte
+
+- `Sì` e `No`, nel pannello o nella fascia, chiamano `answerQuestion(sessionId, id, "yes" | "no", context?)` con l'id
+  della domanda disegnata (§6 per `context`). La UI non aspetta la POST per ridisegnare: `answerQuestion` toglie la
+  domanda dallo store prima della POST, quindi la UI mostra subito la domanda dopo.
+- Una seconda pressione sulla stessa domanda non fa niente: la chiave non c'è più (spec del retain §13).
+- Dopo ogni risposta la UI ridisegna, aggiorna la riga di stato e chiude il pannello se non restano domande (§4).
+- Gli esiti (memoria salvata, ritirata, errore) sono le righe del §14 della spec del retain, con `$.ui.log`.
+- Una POST o PATCH fallita rimette la domanda nello store e chiama `changed()`: la domanda torna prima nella fila, perché
+  ha il suo `createdAt`, e la mod riapre il pannello (§4).
+
+### 10. Riga di stato
+
+**Decisione dell'utente del 2026-10-27 (D2):** la riga mostra solo il numero delle domande aperte e sparisce a 0.
+Scartata una riga sempre presente con le funzioni accese, le domande e l'ora dell'ultimo salvataggio.
+
+- Con N domande aperte: `$.ui.status("Hindsight: N domande aperte")`; con N = 1 `Hindsight: 1 domanda aperta`. Con N =
+  0: `$.ui.status(undefined)`, nessuna riga (ADR 0007).
+- Le domande del recall non contano: trattengono il prompt e hanno il loro pannello.
+- La mod aggiorna la riga a ogni `changed()`, dopo ogni risposta, a `session.start` (anche dopo un reload) e al primo
+  evento di un id di sessione nuovo (dopo `/clear`, la riga torna a 0).
+
+### 11. Fine sessione: `/exit` e domande perse
+
+Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
+
+- **Guardia di `/exit`:** un gestore `command.run` su `exit`.
+  - La mod ferma l'uscita se ci sono domande aperte e almeno una è più recente dell'ultimo avviso: nessun avviso
+    (`s:<sessionId>:ui:exit` assente) oppure una domanda con `createdAt` maggiore del valore salvato.
+  - Fermare vuol dire: salva in `s:<sessionId>:ui:exit` il `createdAt` più recente tra le domande aperte, apre il
+    pannello delle domande con `focus: true` (apertura della persona, §4) e risponde `{ text }` senza `next(e)`:
+    `<N> domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`; con N = 1
+    `1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.`
+  - Negli altri casi la mod chiama `next(e)` e la sessione esce.
+  - Evento `ui_exit` nel log con `outcome` (`stopped` o `passed`) e `n`.
+- **Domande perse:** la mod ha un solo gestore di `session.end`, che fa questi passi in quest'ordine:
+  1. la UI conta le domande aperte. Se ce n'è almeno una più recente dell'ultimo avviso di `/exit`, scrive
+     `ui:lost:<sessionId>` = `{ n }`, con `n` = tutte le domande aperte;
+  2. la fondamenta svuota il buffer del log e cancella le chiavi `s:<sessionId>:` (fondamenta §2 e §9);
+  3. `next(e)`.
+
+  Così Ctrl+C, `/clear` e SIGTERM lasciano un avviso, e un `/exit` ripetuto dopo l'avviso no. Il budget di 1,5 s vale
+  per tutta la catena; una scrittura costa pochi millisecondi (spike ICH-191 §5).
+- **Sessioni morte** (terminale chiuso, crash): la pulizia della fondamenta chiama `recordLostQuestions(sessionId, n)`;
+  con `n` maggiore di 0 la UI scrive `ui:lost:<sessionId>` = `{ n }`. Una sessione morta non ha avuto `session.end`,
+  quindi le due fonti scrivono per sessioni diverse. Due sessioni che puliscono insieme la stessa sessione morta scrivono la
+  stessa chiave con lo stesso valore; se una raccolta cade tra le due scritture, l'avviso compare due volte, come può
+  succedere nel failcheck (spec «knowledge page e failcheck» §10): una ripetizione costa meno di un avviso perso.
+- **Avviso:** una sessione con il terminale o il desktop raccoglie le chiavi `ui:lost:` a `session.start` e a ogni
+  pulizia della fondamenta (al massimo una volta al minuto, a `prompt.submit`). Somma `n` e aggiunge a
+  `s:<sessionId>:ui:open` il testo `Hindsight: N domande senza risposta scartate: la loro sessione si è chiusa prima della
+  risposta (Ctrl+C, /clear, terminale chiuso o crash).`; con N = 1 `Hindsight: 1 domanda senza risposta scartata: la sua
+  sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).` Poi cancella le chiavi raccolte
+  e chiama `$.ui.invalidate("ui.render")`. Prima la consegna, poi la cancellazione, come il failcheck (spec «knowledge
+  page e failcheck» §10): un errore ripete l'avviso, non lo perde.
+- L'avviso sta nella fascia finché la persona preme `Chiudi` (§7), come gli avvisi del failcheck (ADR 0016). Una sessione
+  senza fascia (VS Code, mobile) non raccoglie le chiavi: l'avviso aspetta una sessione con la fascia.
+- Dopo `/clear` l'avviso compare nella stessa finestra al primo `prompt.submit` che fa la pulizia.
+- Evento `ui_lost` nel log con `sessions` e `n`.
+
+### 12. Inspector
+
+**Decisione dell'utente del 2026-10-27 (D1):** il pannello si apre con `/hindsight-debug` e, con `debug_panel: auto`,
+anche da solo. Scartata l'apertura solo dal comando.
+
+- **Id:** `hindsight-debug`. Senza `focus` e senza `closeOnEscape`: si chiude con la crocetta.
+- **Chiave nuova** `debug_panel`, default `command`, valori `command` e `auto`, ammessa nel file del progetto. Il campo
+  nel manifest lo aggiunge la issue dell'Inspector.
+  - `command`: il pannello si apre solo con `/hindsight-debug`, quindi a ogni larghezza;
+  - `auto`: la mod apre il pannello da sola al primo evento di recall, retain, knowledge page o failcheck della sessione
+    (non per `config`, `bank`, `session_start`, `session_end`, `store_sweep`). L'apertura è della mod, quindi il pannello
+    compare da 144 colonne, da 110 se la persona l'ha aperto almeno una volta (ADR 0008); sotto la soglia aspetta, senza
+    ripiego nella fascia;
+  - con `auto`, la mod non apre da sola il pannello mentre è aperto `hindsight-domande`, così non copre una domanda, e
+    non lo riapre da sola nella sessione dopo una chiusura della persona (`ui.close` con origine `person`, chiave
+    `s:<sessionId>:ui:debug-closed`). Il comando lo apre sempre.
+- **Dati:** gli eventi del log di debug della sessione corrente, ricevuti dall'ascoltatore (§1), già redatti e senza
+  chiavi `sensitive` (fondamenta §10). Ultimi 100 eventi, in memoria del modulo; un reload o un id di sessione nuovo
+  svuotano la lista. Il file JSONL resta la copia completa.
+- **Disegno:** dal più recente al più vecchio; per ogni evento una riga in grassetto `<hh:mm:ss> <event>` (ora UTC del
+  `ts`) e, sotto, un `Code` con `lang` `json` con gli altri campi dell'evento, indentati di 2 spazi. Senza eventi:
+  `Nessun evento in questa sessione.`
+- **Aggiornamento:** a ogni evento nuovo, con il pannello aperto, la mod chiama `$.ui.invalidate("ui.render")`; Claude
+  Code unisce i ridisegni troppo vicini.
+- Contiene gli eventi di tutte le aree e di tutti i modi, `shadow` compreso: in M5 il confronto con il legacy si legge
+  anche qui.
+- **ICH-165** chiedeva un popup quando `retain_debug_in_context` è acceso: la chiave non esiste più (ADR 0009) e il
+  pannello mostra gli stessi dati di `retain_gate`, `retain`, `retain_result` e degli altri eventi.
+
+### 13. Impostazioni
+
+**Decisione dell'utente del 2026-10-27 (D4):** il pannello ha tutte le chiavi della mod, divise in schede per area.
+Scartato il pannello con le sole chiavi a valori fissi. Scartata anche la riduzione del catalogo (32 chiavi su 60, con le
+altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sarà in uso.
+
+- **Id:** `hindsight-impostazioni`, aperto da `/hindsight`, quindi collocato a ogni larghezza.
+- **Righe:** da `$.config.list()`, solo quelle con `key` che comincia con `hindsight-mod.`. Le 59 chiavi del catalogo
+  della fondamenta (§5) e `debug_panel` hanno ognuna una sola scheda, in questa tabella, che sta nel core della UI;
+  dentro una scheda le righe seguono l'ordine del catalogo.
+
+  | Scheda | Chiavi |
+  |---|---|
+  | `Funzioni` | `knowledge_page_mode`, `failcheck_mode`, `recall_mode`, `retain_mode` |
+  | `Consenso` | le 5 chiavi `consent_*` |
+  | `Recall` | le 22 chiavi `recall_*` tranne `recall_mode` e `recall_banks` |
+  | `Retain` | le 11 chiavi `retain_*` tranne `retain_mode` e `retain_bank` |
+  | `Knowledge page e failcheck` | `mental_models_inject_ids`, `mental_models_inject_max_chars`, `mental_model_inject_banks`, `failcheck_window_hours`, `failcheck_timeout`, `failcheck_page_limit` |
+  | `Server e bank` | `api_base`, `core_bank`, `retain_bank`, `recall_banks`, `core_repo` |
+  | `Log e debug` | `debug_log_enabled`, `debug_log_dir`, `debug_panel` |
+  | `Chiavi API` | `openai_api_key`, `typesafe_api_key`, `anthropic_api_key`, `voyage_api_key` |
+
+  Una chiave nuova del catalogo entra anche in questa tabella. Una riga della mod che il catalogo non conosce va in una
+  scheda `Altre`, mostrata solo se non è vuota.
+- **Schede:** la prima riga del pannello ha un bottone per scheda, che va a capo dentro `bodyColumns` (`flexWrap`). La
+  scheda scelta ha `▸` davanti ed è in grassetto. All'apertura vale `Funzioni`. La scheda scelta sta in
+  `s:<sessionId>:ui:tab`, perché un cambio di valore può ricaricare la mod (sotto) e il pannello deve restare sulla
+  stessa scheda.
+- **Riga:** la `label` della riga di `/config` in grassetto; sotto, il controllo; sotto ancora, in dim, la `description`
+  tagliata a una riga. Nessun tasto: si sceglie con il clic o con Tab e Invio, così le lettere non entrano in conflitto
+  con le altre mod.
+- **Controlli** per tipo di riga (`kind`):
+  - `boolean`: due bottoni, `sì` e `no`;
+  - `choice`: un bottone per ogni valore di `options`;
+  - nei due casi il valore attuale ha `●` davanti ed è in grassetto, gli altri `○`;
+  - `number` e `text`, liste comprese: un `Input` di una riga con il valore attuale come testo (una lista con i valori
+    uniti da `, `; vuoto se la chiave non ha valore) e `submitLabel` `salva`. Invio legge il testo: un numero con le
+    regole di JavaScript sul testo senza spazi ai bordi; una lista divisa sulle virgole, senza spazi ai bordi e senza
+    elementi vuoti; un testo vuoto vuol dire «nessun valore», solo per le chiavi che lo ammettono (fondamenta §3 e §5).
+    Poi il valore passa dalle stesse regole di validità che la config usa per il file del progetto (fondamenta §5 e le
+    regole aggiunte di ogni area). Un valore non valido non si scrive, e la riga mostra in dim
+    `Valore non valido: <regola>.`
+- **Scrittura:** `$.config.set({ key, value })`. Claude Code scrive il valore come in `/config`, e un cambio in `/config`
+  ricarica la mod (fondamenta §3). Che `$.config.set` ricarichi la mod e lasci aperto il pannello è da provare:
+  - se ricarica, il modulo nuovo ridisegna il pannello con il valore nuovo, sulla stessa scheda; se il pannello non
+    resta aperto, la persona lo riapre con `/hindsight` e ritrova la scheda salvata;
+  - se non ricarica, la issue fa rileggere alla mod la config dopo ogni `$.config.set` riuscito, così il valore vale
+    subito.
+- **Esito della scrittura:** con `{ deny }` la riga mostra in dim `Non cambiata: <motivo>.`
+- **Chiavi segrete:** le quattro chiavi `sensitive` del catalogo (fondamenta §5). La UI le riconosce per nome dal
+  catalogo, perché `ConfigRow` non dice se una riga è `sensitive`. Mostrano solo `impostata` o `vuota`, con la riga dim
+  `Cambiala in /config.`; il loro valore non entra mai nella vista né nel log. Il pannello non ha un campo per loro:
+  `Input` mostra il testo in chiaro sullo schermo.
+- **File del progetto:** se il valore effettivo (fondamenta §3) è diverso da quello di `/config` perché lo cambia
+  `hindsight-mod.json`, la riga mostra in dim `Il file del progetto la porta a <valore>.` Per i flag il file può solo
+  abbassare (fondamenta §4); le chiavi bloccate non hanno questa riga.
+- **Riga bloccata** (`isLocked`): il valore senza controlli, con `Bloccata dalle impostazioni gestite.`
+- **Mobile:** niente `Input`, quindi le righe `number` e `text` mostrano il valore come testo, con
+  `Cambiala dal terminale o in /config.`; bottoni e schede funzionano.
+- Evento `ui_setting` nel log con `key`, `value` (per una chiave `sensitive` solo `set` o `unset`) e `outcome`
+  (`set`, `deny`, `invalid`).
+
+### 14. Stato
+
+Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
+
+| Chiave | Chi scrive | Valore | Fine |
+|---|---|---|---|
+| `s:<sessionId>:ui:exit` | guardia di `/exit` | `createdAt` della domanda più recente avvisata | fine sessione |
+| `s:<sessionId>:ui:open` | raccolta delle domande perse | lista di testi | `Chiudi` o fine sessione |
+| `ui:lost:<sessionId>` | `session.end` (la sua sessione), `recordLostQuestions` (una sessione morta) | `{ n }` | raccolta di una sessione con la fascia |
+| `s:<sessionId>:ui:tab` | pannello delle impostazioni | scheda scelta | fine sessione |
+| `s:<sessionId>:ui:debug-closed` | chiusura dell'Inspector della persona | `true` | fine sessione |
+
+- Le chiavi `ui:lost:` non hanno il prefisso `s:`: restano dopo la fine della sessione e dopo la pulizia, come le
+  chiavi `fc:` del failcheck.
+- Bozze del context, lista dell'Inspector e stato «pannello in vista» stanno in memoria del modulo: un reload li perde.
+  Scheda scelta e chiusura dell'Inspector stanno nello store perché ogni cambio nel pannello delle impostazioni ricarica
+  la mod.
+- Nessuna chiave senza superfici.
+
+### 15. Errori
+
+- Un errore in un gestore della UI scrive `ui_error` con `where` e lascia passare l'evento (`next(e)`); un disegno che
+  fallisce restituisce il disegno di `next(e)`. La UI non blocca mai il prompt, il turno o `/exit`: un errore nella
+  guardia fa uscire.
+- Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
+  chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
+- Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
+  §11.
+
+### 16. Rapporto con le altre aree e con il legacy
+
+- **Retain:** con la UI il retain chiede davvero (§10 della spec del retain). La UI va in `live` con il retain: non ha un
+  flag e non ha uno shadow.
+- **Recall:** il pannello `hindsight-recall` resta della spec del recall; qui solo lo stile comune (§3).
+- **Failcheck:** testi, stato e consegna degli avvisi restano della sua spec; la UI aggiunge la domanda sopra e l'avviso
+  delle domande perse sotto, con lo stesso `Chiudi`.
+- **Legacy:** nessuna riga da portare. La UI sostituisce la domanda in chat e il debug nel contesto, già coperti dalle
+  ADR 0006 e 0009.
+
+## Decisioni sui test
+
+- **Un buon test** guarda solo il comportamento esterno: cosa la persona vede su una superficie, cosa succede quando
+  preme un bottone o scrive nel campo, cosa la mod manda alle porte e scrive nel log. Non guarda funzioni interne né la
+  forma esatta dell'albero oltre a testi, chiavi e tasti.
+- **Punto principale: mod caricata con `claude plugin test`** e `$.ui.mount`, approvato dall'utente il 2026-10-27.
+  `$.ui.mount` disegna `AbovePrompt` o `Pane` attraverso i gestori veri su `terminal`, `desktop`, `vscode` e `mobile`, e
+  rifiuta un albero che la superficie non sa disegnare. Il resto di `$` è finto: `store`, `http.fetch`, `clock`,
+  `session`, `ui.open` (che risponde `isPlaced` vero o falso), `ui.panes`, `config.list` e `config.set`. Le domande
+  entrano nello store finto con la forma del §12 della spec del retain. Casi:
+  - **pannello:** domanda di salvataggio con il pannello collocato: testi del §5, campo con il context iniziale su
+    `terminal`, `desktop` e `vscode`, testo su `mobile` (il kit accetta l'albero); etichetta per `proposal` e
+    `fallback`, nessuna per `gate`; ritiro con una e con tre memorie;
+  - **apertura:** `changed()` con una domanda nuova chiama `ui.open` senza `focus`; `/hindsight-domande` e
+    `Apri il pannello` con `focus: true`;
+  - **fila:** tre domande: «(1 di 3)», poi la seconda dopo un Sì; dopo l'ultima risposta `ui.close`;
+  - **risposte:** Sì con il campo cambiato manda la POST con il testo della persona (redatto dal retain) e un a capo
+    diventato spazio; Sì nella fascia e su mobile senza `context`; No senza richieste; due pressioni di Sì danno una
+    POST; POST finta che fallisce: la domanda torna prima nella fila e il pannello si riapre, con la riga di `$.ui.log`;
+  - **Invio nel campo:** nessuna POST, focus su Sì;
+  - **fascia:** con `ui.open` finto `isPlaced: false`, su `terminal` e `desktop` la fascia ha il disegno di una mod finta
+    più interna (`next(e)`) sopra la domanda; quattro righe e i tasti `s`, `n`, `p`; con `hasSurvey` solo il disegno di
+    `next(e)`; con il pannello in vista nessuna domanda nella fascia; ordine domanda, avvisi del failcheck, avviso delle
+    domande perse; un solo `Chiudi` con il tasto `c` cancella `fc:open` e `ui:open`;
+  - **chiusura a mano:** `ui.close` con origine `person`: nessuna risposta, la domanda nella fascia;
+  - **errori delle porte:** `ui.open` e `ui.close` finti che rifiutano: `ui_error`, ridisegno, domanda nella fascia;
+  - **reload:** con `ui.panes` finto che non elenca più `hindsight-domande`, nessuna apertura da sola e la domanda nella
+    fascia;
+  - **riga di stato:** testo con 1 e con 3 domande, `undefined` a 0, dopo un reload e dopo un id nuovo;
+  - **`/exit`:** con domande aperte nessun `next`, il testo esatto, il pannello aperto con `focus`; il secondo `/exit`
+    passa; una domanda nuova dopo l'avviso ferma di nuovo; senza domande passa; un errore nella guardia fa uscire;
+  - **domande perse:** `session.end` con domande non avvisate scrive `ui:lost:` prima che le chiavi della sessione
+    spariscano, con i gestori veri della fondamenta e della UI; dopo l'avviso di `/exit` no; la
+    sessione dopo, con `terminal`, mostra l'avviso nella fascia e cancella la chiave; con sole superfici `vscode` la
+    chiave resta;
+  - **Inspector:** `/hindsight-debug` apre il pannello; un evento del log finto compare in cima, con i campi in un
+    `Code`; nessuna chiave `sensitive`; evento `shadow` compreso; lista vuota con il testo esatto; con `debug_panel:
+    auto` il primo evento di recall apre il pannello senza `focus`, un evento `config` no; nessuna apertura da sola con
+    `hindsight-domande` aperto o dopo una chiusura della persona; il comando lo apre lo stesso;
+  - **impostazioni:** `/hindsight` apre il pannello sulla scheda `Funzioni`; un clic su una scheda mostra le sue righe e
+    la salva in `ui:tab`; dopo un reload il pannello torna sulla stessa scheda; un clic su un valore chiama `config.set`
+    con chiave e valore; nel campo di un numero, di un testo e di una lista Invio scrive il valore letto (lista divisa
+    sulle virgole); un valore non valido non chiama `config.set` e dà la riga del motivo; `{ deny }` dà la sua riga; le
+    chiavi segrete come `impostata` e `vuota`, senza campo, anche quando `config.list` finto le dà come righe `text`
+    con un valore vero, che non compare né nell'albero né nel log; nota del file del progetto; riga bloccata; su `mobile` il
+    pannello si disegna con i valori liberi come testo;
+  - **senza superfici:** `available()` falso, nessuna scrittura nello store, i comandi rispondono senza pannello.
+- **Punto secondario: core con `bun test`**, approvato dall'utente il 2026-10-27, per la logica senza `$`:
+  - testi esatti di domande, «(1 di N)», etichette, riga di stato, risposte dei comandi, testo di `/exit` e avviso delle
+    domande perse, al singolare e al plurale;
+  - regola di `/exit`: nessun avviso, avviso più vecchio di una domanda, avviso che copre tutte le domande;
+  - conteggio a `session.end` e somma delle chiavi `ui:lost:`;
+  - vista della fascia: blocco della domanda solo con il pannello non in vista;
+  - righe delle impostazioni: una sola scheda per ognuna delle 59 chiavi del catalogo e per `debug_panel`, scheda
+    `Altre` per una riga sconosciuta, ordine, lettura del testo di un campo (numero, lista, testo vuoto) e controllo con
+    le regole di validità della config, chiavi `sensitive` mai in chiaro, valore del progetto diverso, riga bloccata;
+  - apertura da sola dell'Inspector: tipi di evento che la fanno partire, pannello delle domande aperto, chiusura della
+    persona;
+  - lista dell'Inspector: ordine, tetto di 100, svuotata a un id nuovo;
+- **Mai** rete, server Hindsight, store, log o `/config` veri nei test.
+- **Esempi già nel repo:** `spike/ich-191/tests/spike.test.ts` (`claude plugin test` con `$` finto); `spike/ich-194/test/`
+  (`bun test` sul core); le decisioni sui test della fondamenta, del failcheck, del recall e del retain. `$.ui.mount` non
+  ha ancora esempi nel repo: l'esempio è nei commenti in testa ai tipi di Claude Code (`notes`, ciclo sulle superfici).
+- **Comando unico:** `mise run test-mod`.
+
+## Fuori perimetro
+
+- Logica, testi e risposte delle domande (`openQuestions`, `answerQuestion`, POST, PATCH, righe del §14): spec del
+  retain.
+- Contenuto e attesa del pannello del recall: spec del recall.
+- Testi, stato e consegna degli avvisi del failcheck: spec «knowledge page e failcheck».
+- Pulizia delle sessioni morte e battito: fondamenta.
+- La scrittura delle chiavi segrete e del file del progetto dal pannello delle impostazioni.
+- La riduzione del catalogo delle chiavi: l'utente la valuterà con la mod in uso (D4).
+- La statusline nativa di Claude Code (una mod non la disegna), le notifiche `$.ui.notify` e i toast.
+- I comandi degli strumenti (`promote`, `reflect`, `dream` e gli altri) e i tool MCP: arrivano dopo il retain (ADR 0004).
+- Ogni modifica a Trinity.
+
+## Note
+
+- **Decisioni dell'utente del 2026-10-27:** i punti di test (mod con `claude plugin test` e `$.ui.mount` come punto
+  principale, core con `bun test` come secondario); D1, Inspector anche aperto da solo con `debug_panel: auto` (§12);
+  D2, riga di stato solo con domande aperte (§10); D3, la chiusura a mano del pannello delle domande vale «dopo» (§4);
+  D4, tutte le chiavi nel pannello delle impostazioni, divise in schede per area (§13).
+- **Catalogo delle chiavi:** il 2026-10-27 l'agente ha proposto di tenerne 32 su 60, con le altre come costanti (regola:
+  chieste da un'ADR, sui dati e sulle pagine, cambiate nella storia di `hindsight.config.json` di Trinity o misurate da
+  un benchmark, più l'interruttore del log). L'utente ha scelto di tenerle tutte e di valutare più avanti, con la mod in
+  uso, quali togliere.
+- **Scelte della spec, senza ADR:** riga del context nella fascia (§8); tasto `p` per «Apri il pannello»; avviso delle
+  domande perse nella fascia con il `Chiudi` del failcheck, come l'ADR 0016; testi nuovi dei comandi, della guardia di
+  `/exit`, dell'avviso delle domande perse e del pannello delle impostazioni.
+- **Differenze dal legacy coperte da ADR:** consenso con i bottoni (ADR 0006); domande in fila senza TTL, scartate a fine
+  sessione con gli avvisi (ADR 0007); pannello, fascia e tasti (ADR 0008); debug fuori dal contesto (ADR 0009); avvisi
+  nella fascia (ADR 0016); campo del context (ADR 0020).
+- **Copre** ICH-165 (pannello di debug) e ICH-172 (pannello delle impostazioni), segnate come doppioni di ICH-233 il 2026-10-27.
+- **Da provare nella prima issue**, nella REPL vera:
+  - soglie di 144 e 110 colonne per `hindsight-domande` aperto da `changed()`, e il passaggio dalla fascia al pannello
+    quando il terminale si allarga;
+  - `$.ui.open` chiamato dal lavoro staccato del retain, dopo il ritorno del gestore di `turn.complete`;
+  - `$.ui.open` con `focus: true` su un id già aperto e in attesa, dalla pressione di «Apri il pannello»: se non lo
+    colloca, la mod lo chiude e lo riapre;
+  - la fascia accanto a blast-radius con domanda e avvisi insieme;
+  - `$.ui.focus` dentro `onSubmit` del campo; `Input` nel pannello sul desktop;
+  - `$.config.set` sulle righe della mod: ricarica la mod? Il pannello resta aperto (§13)?;
+  - un pannello aperto resta dopo un reload della mod (§4);
+  - alias di `/exit` (per esempio `/quit`) e il loro `e.command`;
+  - `$.ui.status` su desktop, VS Code e mobile;
+  - soglie del pannello aperto da solo su desktop e VS Code.
+- **Limiti noti:** un reload perde bozze del context e lista dell'Inspector, quindi anche un cambio nel pannello delle
+  impostazioni svuota l'Inspector; un cambio nel pannello delle impostazioni
+  ricarica la mod, quindi perde il lavoro staccato in volo del retain (spec del retain §3), come un cambio in `/config`;
+  su VS Code e mobile la persona apre le domande con `/hindsight-domande`, perché lì la fascia non c'è.

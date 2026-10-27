@@ -1,0 +1,49 @@
+# Task della mod hindsight-mod (spec/fondamenta/spec.md §12).
+# Da qualsiasi cartella: mise -C <radice del repo o del worktree> run <task>
+
+[tools]
+bun = "1.4.3"
+
+[tasks.test-mod]
+description = "Test, typecheck e validate della mod hindsight-mod"
+shell = "bash -c"
+dir = "{{config_root}}/hindsight-mod"
+# claude plugin test esegue ogni *.test.ts della mod e rifiuta "bun:test": i test di bun in tests/unit si chiamano *.spec.ts,
+# e il tsconfig.json della mod esclude tests/unit (provato il 2026-10-27 su una copia di spike/ich-191)
+run = '''
+set -euo pipefail
+# Claude Code non scrive i tipi per una mod caricata con --plugin-dir: li copia dalla mod installata più recente
+types=$(for d in "$HOME"/.claude/mods/*/.claude-plugin/types; do
+  [ -f "$d/claude-code/index.d.ts" ] && ! [ "$d" -ef .claude-plugin/types ] || continue
+  printf '%s\t%s\n' "$(head -n1 "$d/claude-code/index.d.ts" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')" "$d"
+done | sort -V | tail -n1 | cut -f2)
+[ -n "$types" ] || { echo "test-mod: nessuna mod in ~/.claude/mods con i tipi di Claude Code" >&2; exit 1; }
+mkdir -p .claude-plugin/types
+cp -R "$types"/. .claude-plugin/types/
+echo "test-mod: tipi da $types"
+bun test tests/unit
+claude plugin test .
+bunx -p typescript@5 tsc -p tsconfig.json --noEmit --strict
+claude plugin validate .
+'''
+
+[tasks.install-memory-mod]
+description = "Collega la mod in ~/.claude/mods (solo dallo shadow in poi)"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+src="$PWD/hindsight-mod"
+dst="$HOME/.claude/mods/hindsight-mod"
+[ -d "$src" ] || { echo "install-memory-mod: manca $src" >&2; exit 1; }
+if [ -e "$dst" ] || [ -L "$dst" ]; then
+  if [ "$dst" -ef "$src" ]; then echo "install-memory-mod: il link c'è già: $dst"; exit 0; fi
+  echo "install-memory-mod: $dst esiste e non è il link alla mod: non lo tocco" >&2
+  exit 1
+fi
+mkdir -p "$(dirname "$dst")"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) MSYS_NO_PATHCONV=1 cmd /c mklink /J "$(cygpath -w "$dst")" "$(cygpath -w "$src")" ;;
+  *) ln -s "$src" "$dst" ;;
+esac
+echo "install-memory-mod: link creato: $dst -> $src"
+'''

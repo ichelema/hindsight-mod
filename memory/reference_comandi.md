@@ -45,8 +45,12 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 | `db-dump`, `db-restore` | Trinity, sulla VPS | dump e ripristino del DB Hindsight (timer giornaliero per il dump) |
 | `control-plane` | Trinity, sulla VPS | Control Plane web su `localhost:9999` |
 | `embed-bench` | Trinity | bench degli embedding |
-| `install-memory-mod` | questo repo, da creare in M2 | junction `~/.claude/mods/hindsight-mod`, da usare solo dallo shadow in poi |
-| `test-mod` | questo repo, da creare in M2 | `bun test` sul core e `claude plugin test` sugli handler |
+| `install-memory-mod` | questo repo (`mise.toml`, ICH-193) | link `~/.claude/mods/hindsight-mod` (simbolico sulla VPS, junction sul PC); se il percorso esiste e non è quel link si ferma; da usare solo dallo shadow in poi |
+| `test-mod` | questo repo (`mise.toml`, ICH-193) | copia i tipi dalla mod installata più recente, poi `bun test tests/unit`, `claude plugin test .`, `tsc` e `claude plugin validate` nella cartella `hindsight-mod/` |
+
+- `claude plugin test <dir>` vuole la radice della mod (con `hooks/hooks.json`), esegue ogni `*.test.ts` e `*.test.tsx`
+  sotto la cartella e rifiuta l'import di `bun:test`. Per questo i test di `bun` in `tests/unit` si chiamano `*.spec.ts`
+  e il `tsconfig.json` della mod esclude `tests/unit` (provato il 2026-10-27 su una copia di `spike/ich-191`).
 
 ## Benchmark del legacy
 

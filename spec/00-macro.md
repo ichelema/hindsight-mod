@@ -58,14 +58,16 @@ M1–M6 basate sul bridge (ICH-171) sono superate: ICH-171 è stata cancellata i
 
 ## 4. Aree
 
-Ogni area è una cartella con le sue user story.
+Ogni area è una cartella con le sue user story. Le spec del Gate C (ICH-193) seguono l'elenco
+deciso con l'utente il 2026-10-24: fondamenta, knowledge page e failcheck, recall, retain, UI.
 
 | Cartella | Area | Cosa sostituisce oggi |
 |---|---|---|
-| `fondamenta/` | scheletro della mod, installazione, config, client HTTP Hindsight, chiamate ai modelli, log di debug, segreti | `lib/hindsight_config.py`, `hindsight_debug.py`, `hindsight_secrets.py`, `hindsight_file_lock.py`, `api_json` |
+| `fondamenta/` | scheletro della mod, installazione, config, bank, client Hindsight e porta HTTP, log di debug, segreti, stato di sessione | `lib/hindsight_config.py`, `hindsight_debug.py`, `hindsight_secrets.py`, `hindsight_file_lock.py` |
+| `knowledge-page-failcheck/` | mental model all'avvio, failcheck | `hindsight-mm-inject.sh`, `hindsight-failcheck.sh` |
 | `retain/` | finestra del turno, gate, dedup, Jev, consenso, ritiri, coda di fine sessione | `hindsight-retain-worker.py`, `lib/hindsight_retain_gate.py`, la parte retain di `hindsight-recall.sh` |
-| `recall/` | recall al prompt, filtro, multibank, consenso dei medium, iniezione dei mental model | `hindsight-recall.sh`, `lib/hindsight_recall_*.py`, `hindsight_multibank.py`, `hindsight-mm-inject.sh` |
-| `diagnostica/` | failcheck, UI di debug (ICH-165), riga di stato | `hindsight-failcheck.sh` |
+| `recall/` | recall al prompt, filtro, multibank, consenso dei medium | `hindsight-recall.sh`, `lib/hindsight_recall_*.py`, `hindsight_multibank.py` |
+| `ui/` | pannello e fascia del consenso, riga di stato, Inspector (ICH-165), Settings (ICH-172) | domande in chat, `*_debug_in_context` |
 | `server/` | **fuori dalla mod** (decisione del 2026-10-21): server Hindsight, backup notturno, restore, tunnel ed `ensure-up`; la mod controlla solo la salute del server | — |
 | `ops-tools/` | **nella mod dopo il retain** (G1, 2026-10-21): comandi `promote`, `reflect`, `dream`; mission, mental model e knowledge pages; export e import; diagnostica; tool MCP al posto dello shim; benchmark | `ops/`, `tools/hindsight-check.sh`, `tools/hindsight_export.py`, `tools/hindsight_import.py`, `mcp/hindsight-mcp-shim.sh`, `benchmark/` |
 | `ritiro-python/` | passaggio funzione per funzione, rimozione del percorso hook, documentazione | percorso hook in `hooks/hooks.json`, test Python, README |
@@ -87,6 +89,9 @@ Ogni area è una cartella con le sue user story.
 - Le decisioni valide per tutta la mod stanno qui, in §6 (G1, G2, …), e in
   `PLAYBOOK.md` §1. Le user story rimandano a `00-macro.md` §6.
 - Lingua: italiano. Le spec copiate da Linear (es. `spec.md`) restano in inglese.
+- Le spec di area del Gate C nascono con `/trinity:to-spec` e stanno in `<area>/spec.md`, con le
+  sezioni della skill. La copia nel repo è versionata e la stessa spec sta su Linear (per esempio
+  `fondamenta/spec.md`, ICH-195).
 
 ## 6. Decisioni globali
 
