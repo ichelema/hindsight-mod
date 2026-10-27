@@ -577,7 +577,10 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   - ritiro di una memoria: `Ritiro la memoria contraddetta?`; di più memorie: `Ritiro le memorie contraddette?`; poi, per
     ogni memoria, `«<testo>» (bank <bank>)`, con il testo tagliato con `clip` a 300 caratteri, e `Motivo: <reason>`.
 - **`openQuestions(sessionId)`:** le domande aperte della sessione, in ordine, con id e forma. La riga di stato e
-  l'avviso su `/exit` usano il loro numero (spec della UI).
+  l'avviso su `/exit` usano il loro numero (spec della UI). Una chiave `s:<sessionId>:q:` con una forma diversa da quella
+  sopra (un campo che manca o con un tipo sbagliato, per esempio dopo un cambio della forma tra due versioni della mod)
+  non entra nella lista: la mod la cancella e scrive `retain_error` con `where: questions` e l'id (ADR 0018). Così la UI
+  conta e disegna le stesse domande.
 - **Fine sessione:** la fondamenta cancella le chiavi `s:<sessionId>:` (§9), quindi le domande si scartano; avvisi e
   conteggi delle sessioni morte: fondamenta e spec della UI (ADR 0007).
 - Una domanda scritta dopo la fine della sessione (gate in volo) resta senza scheda: la fondamenta la cancella come
@@ -706,7 +709,8 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
   - **POST:** item uguale ai casi di `post` senza `timestamp` (tag, scope del core, metadata parziali, contenuto guidato,
     `document_id` dal contenuto redatto); POST fallita → `recordRetainNotArrived` con il testo esatto e nessuna domanda di
     ritiro;
-  - **domande e risposte:** chiave con il prefisso, ordine della fila, forma; scrittura fallita → `no_pending`; Sì e No;
+  - **domande e risposte:** chiave con il prefisso, ordine della fila, forma; una chiave con una forma non valida esce
+    dalla lista, si cancella e dà `retain_error`; scrittura fallita → `no_pending`; Sì e No;
     due Sì sulla stessa domanda danno una sola POST; POST fallita → domanda di nuovo nello store con lo stesso id e con il
     context scelto; ritiro con le PATCH dei 3 casi di `ritiri`, con il ritiro parziale;
   - **context:** context iniziale dal gate, dalla proposta e dai 4 casi di `context_di_ripiego`; richiesta della proposta

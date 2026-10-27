@@ -131,6 +131,21 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Redazione di percorsi e comandi notevoli (ADR 0013, dopo la review):** con `retain_tool_calls`
   acceso passano dall'insieme stretto, come il dialogo. Scartata: in chiaro, come oggi.
 
+## 2026-10-27 (con l'utente: ICH-193, spec «UI», ICH-233)
+
+- **Punti di test:** per la UI il punto principale è la mod con `claude plugin test` e `$.ui.mount`
+  sulle quattro superfici; il core con `bun test` è il secondario (al contrario delle altre aree).
+- **D1, Inspector:** `/hindsight-debug` e, con la chiave nuova `debug_panel: auto`, apertura da sola
+  al primo evento (default `command`). Scartata: solo dal comando.
+- **D2, riga di stato:** solo `Hindsight: N domande aperte`, niente con 0 domande. Scartata: riga
+  sempre presente con funzioni, domande e ultimo salvataggio.
+- **D3, chiusura a mano del pannello delle domande:** vale «dopo», la domanda va nella fascia.
+  Scartata: vale No, come nel pannello del recall.
+- **D4, impostazioni:** `/hindsight` con tutte le 60 chiavi, divise in schede per area. Scartato il
+  pannello con le sole chiavi a valori fissi. **Catalogo:** l'utente tiene tutte le chiavi e
+  valuterà quali togliere con la mod in uso; la proposta dell'agente (32 su 60, regola nelle Note di
+  `spec/ui/spec.md`) è il punto di partenza.
+
 ## Precedenti
 
 - **Modello del retain gate (proposta, 2026-10-09):** `claude-haiku-5-5`, effort `low`, prompt di
