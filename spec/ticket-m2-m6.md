@@ -1,8 +1,12 @@
 # Ticket di M2–M6 — suddivisione per `/trinity:to-tickets`
 
 Stato: bozza del 2026-10-27, corretta dopo la review di `gpt-bridge:reviewer` (10 finding: 5 veri, 5 veri in parte, tutti
-controllati sulle fonti). Non è ancora pubblicata su Linear. Prima della pubblicazione mancano la spec degli strumenti
-(sotto, «Strumenti») e le decisioni aperte (in fondo).
+controllati sulle fonti).
+
+**Pubblicati il 2026-10-27:** i ticket da 1 a 33 sono su Linear come ICH-235 … ICH-267, cioè il ticket `n` è ICH-`234+n`,
+con 49 archi di blocco nativi. I corpi pubblicati sono passati da una seconda review e valgono più di questa tabella:
+alcune righe di questa bozza le hanno precisate seguendo la spec. Restano da pubblicare i ticket da 34 a 45, dopo le spec
+degli strumenti (sotto, «Strumenti») e le decisioni aperte (in fondo).
 
 Fonti: le cinque spec in `spec/<area>/spec.md`, `PLAYBOOK.md` §6 (M2–M6), §9–§12, le ADR in `docs/adr/`. Sigle: F =
 fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-197), T = retain (ICH-213), U = UI
