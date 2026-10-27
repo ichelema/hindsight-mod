@@ -58,7 +58,7 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ti
 
 ## Ultima sessione (2026-10-27, vps-interattiva-20261027-ich193-ticket)
 
-- `/trinity:to-tickets` sulle cinque spec: bozza di 45 ticket dopo due review; i ticket 1–33 pubblicati come ICH-235 … ICH-267, con i corpi scritti da cinque agenti e corretti dopo la review di `gpt-bridge:reviewer` (7 rilievi: 1 vero, 4 veri in parte).
+- `/trinity:to-tickets` sulle cinque spec: bozza di 45 ticket dopo due review; i ticket 1–33 pubblicati come ICH-235 … ICH-267, con i corpi scritti da cinque agenti e corretti dopo la review di `gpt-bridge:reviewer` (7 rilievi: 1 vero, 3 veri in parte, 2 falsi, 1 di giudizio sul ticket 3, tenuto intero).
 - PR #12 (parte 1 di ICH-193) unita; ICH-193 riportata in Todo. Commit sul branch: `b178703` (`mise.toml`), `c8ce32a` e `67206fb` (bozza e strumenti), `dcddd95` (insidia della PR parziale), `0ae9c0b` (ticket pubblicati).
 - `/trinity:to-spec` degli strumenti: quattro agenti hanno estratto il legacy (circa 70 domande aperte); l'utente ha scelto quattro spec, benchmark per primi.
 
