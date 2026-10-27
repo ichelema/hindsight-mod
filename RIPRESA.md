@@ -13,7 +13,7 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ui
 - **Spec approvate**, tutte in Todo con `ready-for-agent`: fondamenta **ICH-195** (M2); knowledge page e failcheck **ICH-196** (M3, ADR 0016 e 0017); recall **ICH-197** (M3, ADR 0018); retain **ICH-213** (M3, ADR 0019 e 0020; ADR 0013 e 0018 estese); UI **ICH-233** (M4, nessuna ADR nuova). Ogni spec sta in `spec/<area>/spec.md`.
 - **UI (2026-10-27):** pannello `hindsight-domande` aperto dalla mod senza focus, fascia sotto la soglia, campo del context, riga di stato solo con domande, guardia di `/exit`, avviso delle domande perse; Inspector `/hindsight-debug`, anche da solo con la chiave nuova `debug_panel: auto`; impostazioni `/hindsight` con tutte le 60 chiavi in schede per area. Punto di test principale: la mod con `claude plugin test` e `$.ui.mount` sulle quattro superfici. Decisioni D1–D4 in `memory/project_decisioni-prese.md`.
 - **Precisazione al retain** (stessa sessione): `openQuestions` toglie e cancella una domanda con forma non valida (`spec/retain/spec.md` §12, ICH-213 aggiornata).
-- **ICH-165 e ICH-172** (backlog) sono coperte da ICH-233: da decidere nei ticket se chiuderle o collegarle.
+- **ICH-165 e ICH-172** (debug e impostazioni) sono segnate come doppioni di ICH-233 (decisione dell'utente, 2026-10-27).
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Testi esatti del legacy in `spike/ich-194/testi.ts` e `LEGACY.md`.
 - **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh`; mai `ANTHROPIC_API_KEY`. La mod non legge l'ambiente: andrà in `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
@@ -23,7 +23,7 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ui
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master` e nel worktree di ICH-193. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Lavora nel worktree.
-2. **Ticket:** l'utente lancia `/trinity:to-tickets` (la skill non parte dal tool Skill). Fonti: le cinque spec (ICH-195, ICH-196, ICH-197, ICH-213, ICH-233), `PLAYBOOK.md` §6 (M2–M6) e i punti «Da provare nella prima issue» di ogni spec. Chiedi all'utente cosa fare di ICH-165 e ICH-172.
+2. **Ticket:** l'utente lancia `/trinity:to-tickets` (la skill non parte dal tool Skill). Fonti: le cinque spec (ICH-195, ICH-196, ICH-197, ICH-213, ICH-233), `PLAYBOOK.md` §6 (M2–M6) e i punti «Da provare nella prima issue» di ogni spec.
 3. **Dopo i ticket:** unisci `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
 4. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
@@ -59,7 +59,7 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ui
 - Spec «UI» scritta con `/trinity:to-spec`: punti di test approvati (mod con `claude plugin test` e `$.ui.mount` come principale, core con `bun test`); scelte D1–D4 dell'utente.
 - Valutazione del catalogo delle chiavi sulla storia di `hindsight.config.json` di Trinity (44 commit): proposta di 32 chiavi su 60; l'utente le tiene tutte per ora.
 - Review di `gpt-bridge:reviewer`: 8 finding e 2 dubbi, tutti trattati; precisazione su `openQuestions` nel retain.
-- Commit `6214164` sul branch di ICH-193. Su Linear creata ICH-233, aggiornate ICH-213 e la riga «Avanzamento» di ICH-193.
+- Commit `6214164` e `ffb1669` sul branch di ICH-193. Su Linear creata ICH-233, aggiornate ICH-213 e la riga «Avanzamento» di ICH-193; ICH-165 e ICH-172 segnate come doppioni di ICH-233.
 
 ---
 
