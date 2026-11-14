@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, doc/baseline-legacy.md, fixtures, hindsight-mod, CLAUDE_FABLE.md)
+description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, doc/baseline-legacy.md, fixtures, hindsight-mod, CLAUDE_*.md)
 metadata:
   type: reference
 ---
@@ -14,7 +14,7 @@ metadata:
 | `RIPRESA.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
 | `loop/` | script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3); `loop/STOP` mette in pausa il loop ed è fuori da git |
-| `CLAUDE_FABLE.md` | comportamento di Fable (copia di `CLAUDE_FABLE.md` di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity solo con Fable |
+| `CLAUDE_*.md` | comportamento di ciascun modello (`CLAUDE_FABLE.md`, `CLAUDE_OPUS.md`, `CLAUDE_SONNET.md`, `CLAUDE_GPT.md`, copie di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity; fuori da git dal 2026-11-14 (`.gitignore`), locale a ogni macchina |
 | `memory/` | base di conoscenza indicizzata: `MEMORY.md` è l'indice (una riga per memoria), ogni file è una memoria con frontmatter |
 | `spec/00-macro.md` | **macro spec**: contesto, obiettivo, aree, convenzioni delle user story, decisioni globali G1-G2. Milestone e decisioni complete in `PLAYBOOK.md` |
 | `spec/<area>/us-NN-<slug>.md` | **user story** (micro spec) per area: `fondamenta`, `knowledge-page-failcheck`, `retain`, `recall`, `ui`, `server`, `ops-tools`, `ritiro-python`. In italiano |
