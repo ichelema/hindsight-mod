@@ -10,3 +10,5 @@ loop/STOP
 fixtures/redact.local.json
 # tipi di Claude Code copiati da mise run test-mod (spec/fondamenta/spec.md §12)
 hindsight-mod/.claude-plugin/types/
+# comportamento dei modelli (copie di Trinity, iniettate dal suo hook inject-model-behavior.sh): locali a ogni macchina
+CLAUDE_*.md
