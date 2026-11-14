@@ -23,11 +23,12 @@ Ultimo aggiornamento: 2026-11-14 · Sessione: vps-interattiva-20261114-spec-benc
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master` e nel worktree di ICH-193. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Lavora nel worktree.
-2. **Loop:** l'utente lancia `loop-start`; il loop parte dal pilota **ICH-235**, che percorre tutto il ciclo del `PLAYBOOK.md` §10 fino al merge. Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
-3. **Spec dei tool MCP** (strumenti 2 di 4): prima un agente rifà l'estratto dal tag (`mcp/hindsight-mcp-shim.sh`, schemi dei 16 tool del server in `tools-mcp.json`) in `~/.claude/tmp/hindsight-mod-strumenti/`; poi l'utente lancia `/trinity:to-spec tool MCP della mod hindsight-mod al posto dello shim (ADR 0004, strumenti 2 di 4)`. Poi, una sessione ciascuna: comandi (`ops/`, `cfg-tag.json`), diagnostica con export e import (`tools/hindsight-check.sh`, `tools/hindsight_export.py`, `tools/hindsight_import.py`).
-4. **Secondo giro di ticket:** l'utente decide la label dei ticket 34–45, poi lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti; gli archi verso i ticket già pubblicati usano ICH-`234+n`. I ticket degli strumenti vengono dopo il 43, salvo i benchmark che la loro spec mette prima di M5. Lo script di pubblicazione del primo giro (`pubblica.mjs`, `verifica.mjs`) è perso con `~/.claude/tmp`: va riscritto.
-5. **Dopo i ticket:** unisci `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
-6. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
+2. **Sessione nuova (decisione dell'utente del 2026-11-14):** la sessione della spec dei benchmark si è chiusa qui; la prossima parte dal punto 4, la spec dei tool MCP, in modo interattivo. Il loop resta in pausa.
+3. **Loop:** quando l'utente si allontana lancia `loop-start`; il loop parte dal pilota **ICH-235**, che percorre tutto il ciclo del `PLAYBOOK.md` §10 fino al merge. Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
+4. **Spec dei tool MCP** (strumenti 2 di 4): prima un agente rifà l'estratto dal tag (`mcp/hindsight-mcp-shim.sh`, schemi dei 16 tool del server in `tools-mcp.json`) in `~/.claude/tmp/hindsight-mod-strumenti/`; poi l'utente lancia `/trinity:to-spec tool MCP della mod hindsight-mod al posto dello shim (ADR 0004, strumenti 2 di 4)`. Poi, una sessione ciascuna: comandi (`ops/`, `cfg-tag.json`), diagnostica con export e import (`tools/hindsight-check.sh`, `tools/hindsight_export.py`, `tools/hindsight_import.py`).
+5. **Secondo giro di ticket:** l'utente decide la label dei ticket 34–45, poi lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti; gli archi verso i ticket già pubblicati usano ICH-`234+n`. I ticket degli strumenti vengono dopo il 43, salvo i benchmark che la loro spec mette prima di M5. Lo script di pubblicazione del primo giro (`pubblica.mjs`, `verifica.mjs`) è perso con `~/.claude/tmp`: va riscritto.
+6. **Dopo i ticket:** unisci `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
+7. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
 ## In attesa dell'utente, fuori dalle PR
 
