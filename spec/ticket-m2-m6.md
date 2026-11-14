@@ -35,7 +35,7 @@ fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-
 | 2 | Redigere i segreti nel core e in ogni evento del log | 1 | `redact` (S1 dal BEGIN all'END), idempotenza, `hasOutcomeSecret`, redazione centrale nel buffer del log | F §11, §10 |
 | 3 | Leggere la config effettiva da `/config` e da `hindsight-mod.json`, con chiavi bloccate e flag | 2 | catalogo con default e validità, precedenza, chiavi bloccate, flag solo verso il basso, tipo dei valori, rilettura su `mtimeMs`/`size`/radice, evento `config` con `set`/`unset` per le chiavi `sensitive` | F §3, §4, §5, §6, §10, §2 |
 | 4 | Risolvere i bank di scrittura e di lettura come il legacy | 3 | identità del remote, slug, guardia `core_repo`, codifica dei nomi, bank di lettura senza doppioni, `/cd`, evento `bank` | F §7, §10, §2 |
-| 5 | Chiamare Hindsight con una porta HTTP a scadenza e i tipi generati | 1 | gara con `$.clock.sleep`, esiti `timeout`/`network`/`http`/`json`, nessuna eccezione, tipi 1.0.0 copiati uguali, `limit` che non compila | F §8 |
+| 5 | Chiamare Hindsight con una porta HTTP a scadenza e i tipi generati | 1 | gara con `$.clock.sleep`, esiti `timeout`/`network`/`http`/`json`, nessuna eccezione, tipi 1.2.1 copiati uguali, `limit` che non compila | F §8 |
 | 6 | Tenere lo stato di sessione in `$.store` e cancellarlo a fine sessione | 1 | prefisso `s:<id>:`, scheda `meta` per prima, solo sessioni interattive, nascita dopo `/clear`, coda per chiave, cancellazione a `session.end`, errori dello store | F §9, §2 |
 | 7 | Pulire le sessioni morte con il battito | 6 | battito ogni 60 s, sessione morta dopo 10 min, ricerca al massimo una volta al minuto, chiavi orfane, `store_sweep`, conteggio delle domande perse passato a un aggancio per la UI | F §9 (D3) |
 

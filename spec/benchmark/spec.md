@@ -10,7 +10,7 @@ scelta della soglia); `doc/baseline-legacy.md` (ICH-186); `docs/adr/0004`, `0014
 `fixtures/` (`jev2/`, `benchmark/gold_questions.json`, `hs-golden/`); legacy al tag `legacy-baseline` (Trinity
 `2e58aaf`): `benchmark/hindsight_retain_gate_bench.py`, `retain_gate_jev_bench.py`, `retain_gate_jev_dataset.py`,
 `hindsight_recall_result_filter_bench.py`, `hindsight_recall_quality_bench.py`, `hindsight_embed_bench.py`,
-`test_hindsight_retain_gate_bench.py`; server Hindsight 1.0.0 sulla VPS (bank presenti il 2026-11-14).
+`test_hindsight_retain_gate_bench.py`; server Hindsight 1.2.1 sulla VPS (bank presenti il 2026-11-14; contratto e tipi 1.2.1 con ICH-468).
 
 Questa spec contiene le definizioni esatte che servono alla clean room (ADR 0003): chi sviluppa i benchmark non legge il
 Python e lavora da qui e dalle spec di retain e recall; `spike/ich-194/analisi.ts`, `bench.ts` e `test/analisi.test.ts` sono

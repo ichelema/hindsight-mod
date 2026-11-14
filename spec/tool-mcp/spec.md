@@ -377,7 +377,6 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
 - Il tunnel SSH e `hindsight-ensure-up.sh`: infrastruttura fuori dalla mod.
 - Un modo `shadow` dei tool.
 - I comandi `promote`, `reflect`, `dream`, mission e mental model: sono la spec degli strumenti 3 di 4.
-- L'allineamento del contratto OpenAPI e dei tipi al server 1.2.1 (Note).
 
 ## Note
 
@@ -386,9 +385,8 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
      redazione; 3, config; 4, bank; 5, porta HTTP; e da 43 per l'ordine degli strumenti);
   2. **passaggio a `live` dei tool**, interattivo, con la PR su Trinity e il template chezmoi (bloccato dal ticket 1 dei
      tool). Come i ticket 34–45, cambia Trinity e le macchine: la label la decide l'utente insieme a quella di 34–45.
-- **Server 1.2.1:** il 2026-11-14 il server sulla VPS risponde `api_version` 1.2.1, mentre contratto, tipi e spec dicono
-  1.0.0. Il contratto 1.2.1 aggiunge 9 percorsi e non ne toglie. Gli schemi dei tool di questa spec vengono dal server
-  1.2.1. Allineare contratto e tipi è una issue a sé (regola 7 di `memory/feedback_regole-porting.md`).
+- **Server 1.2.1:** gli schemi dei tool vengono dal server 1.2.1, la stessa versione del contratto e dei tipi in
+  `doc/api/` (ICH-468).
 - **Fatti provati sul server il 2026-11-14:** `initialize` con `protocolVersion` `2025-06-18` accettato e restituito;
   risposta in `text/event-stream` con `event: message` e una riga `data:`; `notifications/initialized` → 202;
   `tools/call` di `get_bank` → 200 in 5 ms; argomento sconosciuto ignorato dal server; sessione sconosciuta → 404

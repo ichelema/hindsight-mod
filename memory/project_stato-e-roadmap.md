@@ -15,7 +15,7 @@ metadata:
 | ICH-170 | Done: benchmark Haiku contro luna (`reference_benchmark-ich170`) |
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
 | ICH-173 | Done: recorder `HINDSIGHT_RECORD=1`; le prime 96 registrazioni le ha fatte ICH-186 |
-| Server Hindsight | `hindsight-api-slim` 1.0.0, solo sulla VPS (verificato il 2026-10-16: pacchetto e `info.version` di `/openapi.json`) |
+| Server Hindsight | `hindsight-api-slim` 1.2.1, solo sulla VPS (verificato il 2026-11-14: pacchetto e `info.version` di `/openapi.json`; 1.0.0 dal 2026-10-16; contratto e tipi in `doc/api/`, ICH-468) |
 | Contratto API in `doc/api/` | Allineato al server con ICH-187; versione e differenze in `doc/api/endpoints.md` |
 | Consenso (`spec/retain/us-01`) | D4 (2026-10-21) e ADR 0006-0008 (2026-10-23): pannello laterale con Sì / No, casi configurabili, domanda del recall che trattiene il prompt fino al clic (al massimo 60 s), fascia sotto la soglia del pannello con i tasti `s` / `n`; D2 superata dall'opzione B; specifiche in ICH-193 |
 | Mod `hindsight-mod/` | Non ancora creata (M2) |
