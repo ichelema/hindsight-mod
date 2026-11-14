@@ -10,7 +10,8 @@ date: 2026-10-21
 - il percorso degli hook: mental model all'avvio, failcheck, recall, retain, consenso e ritiri;
 - dopo il retain, uno alla volta (ADR 0002), gli strumenti manuali: `promote`, `reflect`,
   `dream`, mission, mental model e knowledge pages, export e import, la diagnostica di
-  `hindsight-check.sh`, i benchmark come script sul core della mod;
+  `hindsight-check.sh`, i benchmark come script sul core della mod (quali, nell'ADR 0021: il bench degli embedding resta
+  accanto al server);
 - i tool MCP al posto dello shim (`mcp/hindsight-mcp-shim.sh`), con nome
   `mcp__hindsight-mod__<nome>`.
 

@@ -85,9 +85,9 @@ non coprono già.
 |---|---|---|---|
 | 34 | Verificare la knowledge page in shadow sulla VPS | 8 | `install-memory-mod`, blocco della mod uguale a quello del legacy, durata dell'attesa a freddo e a caldo, server giù |
 | 35 | Verificare il failcheck in shadow sulla VPS | 11 | anomalie contate una volta per coppia `(bank, created)` contro il legacy, durata del controllo, bank irraggiungibile |
-| 36 | Verificare il recall: shadow, qualità, latenze e resilienza | 15, 16 | confronto con la baseline (p50 2820 ms, p95 4218 ms del legacy), qualità del filtro, server e Voyage giù, testo iniettato e suo accumulo nel transcript |
+| 36 | Verificare il recall: shadow, qualità, latenze e resilienza | 15, 16, benchmark `filtro` e `recall` (ICH-466) | confronto con la baseline (p50 2820 ms, p95 4218 ms del legacy), qualità del filtro, server e Voyage giù, testo iniettato e suo accumulo nel transcript |
 | 37 | Provare salvataggi e ritiri del retain su un bank usa-e-getta | 25 | prova non shadow sul server locale: POST, nuovo Sì dopo una POST fallita, PATCH con ritiro parziale, memoria cambiata tra domanda e risposta, scope del bank, ripristino da dump (`PLAYBOOK.md` §11 e §12) |
-| 38 | Verificare retain e consenso: shadow, gate e Jev su `jev2`, resilienza | 27, 30 | confronto con ICH-194, doppioni da overlap e da evento ripetuto, due sessioni sullo stesso store, reload, Esc durante il gate, `claude -p` e subagenti |
+| 38 | Verificare retain e consenso: shadow, gate e Jev su `jev2`, resilienza | 27, 30, benchmark `gate` (ICH-466) | confronto con ICH-194, doppioni da overlap e da evento ripetuto, due sessioni sullo stesso store, reload, Esc durante il gate, `claude -p` e subagenti |
 
 ## M6 — Release
 

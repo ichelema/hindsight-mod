@@ -32,6 +32,11 @@ porta «i benchmark» nella mod come script sul core.
 - `jev2` è già congelato e redatto in `fixtures/` (ICH-185); il costruttore ha percorsi del PC e passi manuali.
 - Il bench del filtro del legacy non si può lanciare: il suo input veniva da un bench rimosso con ICH-97.
 
+**Copertura minima della soglia di Jev.** L'ADR 0015 sceglie la soglia con la copertura di oggi, allora luna + Jev 0.47.
+Oggi la soglia è 0.49: il benchmark `gate` prende la copertura minima dal riferimento con la soglia di default del
+catalogo (0.49), mai dal valore provato con `--set`. Sulle righe di luna di ICH-194 la copertura su `selezione` è 47,1% sia
+a 0.47 sia a 0.49, quindi la scelta di ICH-194 non cambia.
+
 **Opzioni scartate:** riscrivere il bench degli embedding in TypeScript con chiamate dirette a Gemini, OpenAI e Voyage;
 portare il controllo dei duplicati con un bank di misura creato e cancellato dalla mod.
 
@@ -39,3 +44,6 @@ portare il controllo dei duplicati con un bank di misura creato e cancellato dal
 passano da «nella mod dopo il retain» a «resta in Trinity accanto al server». Gli altri script si tolgono da Trinity
 dopo la prima corsa completa dei benchmark della mod, con `test_hindsight_retain_gate_bench.py` (punto 5
 dell'inventario). La rimozione finale del Python (ticket 45 e successivi) non tocca il bench degli embedding.
+
+**Cambia:** l'ADR 0004 («i benchmark come script sul core della mod») e la riga G1 di `PLAYBOOK.md` §1 valgono con le
+eccezioni di questa ADR.

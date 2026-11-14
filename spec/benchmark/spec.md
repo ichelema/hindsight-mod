@@ -13,7 +13,8 @@ scelta della soglia); `doc/baseline-legacy.md` (ICH-186); `docs/adr/0004`, `0014
 `test_hindsight_retain_gate_bench.py`; server Hindsight 1.0.0 sulla VPS (bank presenti il 2026-11-14).
 
 Questa spec contiene le definizioni esatte che servono alla clean room (ADR 0003): chi sviluppa i benchmark non legge il
-Python e lavora da qui, dalle spec di retain e recall e da `spike/ich-194/analisi.ts`. I benchmark non hanno prompt
+Python e lavora da qui e dalle spec di retain e recall; `spike/ich-194/` è codice TypeScript già scritto in clean room
+e si può leggere come esempio, ma la spec basta da sola. I benchmark non hanno prompt
 propri: usano le richieste del gate, di Jev, del filtro e del recall delle spec di area.
 
 ## Problema
@@ -86,7 +87,7 @@ costruzione dei dataset non passano (ADR 0021).
 34. Come utente, voglio che i benchmark del Python spariscano da Trinity solo quando i benchmark della mod li sostituiscono.
 35. Come sviluppatore, voglio i benchmark sui moduli del core, senza `$`, così li provo con `bun test` e porte finte.
 36. Come sviluppatore, voglio le metriche di ICH-194 come vettori di contratto, così so che le formule danno gli stessi numeri.
-37. Come sviluppatore, voglio le definizioni delle metriche esatte nella spec, così non leggo il Python né lo spike.
+37. Come sviluppatore, voglio le definizioni delle metriche esatte nella spec, così non leggo il Python e non dipendo dallo spike.
 38. Come revisore, voglio che nessun test usi la rete, il server Hindsight, OpenAI, TypeSafe, Anthropic o Voyage.
 39. Come utente, voglio che il benchmark del gate chiami Jev solo dove lo chiamerebbe la produzione, così costa meno di ICH-194.
 40. Come utente, voglio che una risposta non valida del modello conti come in produzione, cioè `skip` con `gate_error` o fail-open, così il benchmark misura anche la robustezza.
@@ -133,9 +134,14 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
 
 `recall` ha anche `--banks <nome>,<nome>` (default `trinity-project`). `rapporto` accetta `--riferimento`.
 
-- `--set` accetta solo chiavi del catalogo della mod, con la stessa validità della config (fondamenta, ADR 0018). Una
-  chiave sconosciuta o un valore non valido fermano il comando con exit 2, prima di ogni chiamata. Le chiavi segrete non
-  si cambiano con `--set`.
+- `--set` accetta solo le chiavi del catalogo che il sottocomando legge (il rapporto le elenca nella sua testa), con la
+  stessa validità della config (fondamenta, ADR 0018). Il valore si legge come JSON se è JSON valido (`0.5`, `false`,
+  `["world"]`), altrimenti come stringa; `chiave=` senza valore vuol dire «vuoto», per le chiavi che lo ammettono
+  (`recall_min_rerank_score`, `recall_max_results_multibank`). Una chiave sconosciuta, una chiave che il sottocomando
+  non legge (per esempio `recall_banks`, che `--banks` sostituisce), un valore non valido o una chiave segreta fermano il
+  comando con exit 2, prima di ogni chiamata.
+- `rapporto <dir>` accetta solo `--set retain_jev_threshold=<valore>`: la soglia di Jev si applica nelle metriche (§5),
+  quindi un'altra soglia non chiede nuove chiamate.
 - Gli altri valori sono i default del catalogo: modello del gate e del filtro, timeout, soglia di Jev, soglie e tetti del
   recall. Il benchmark non legge `/config` né `hindsight-mod.json`.
 - Argomenti sconosciuti, sottocomando mancante, numero non valido: messaggio d'uso su stderr ed exit 2.
@@ -168,19 +174,28 @@ Il benchmark gira fuori da Claude Code, dove `/config` non esiste: legge le chia
   - risposta non valida (`json`, `format: <campo>`, `refusal`) o `timeout`: è un esito di produzione, la riga è completa
     e l'esito segue la spec di area (gate: `skip` con `gate_error`; Jev: `skip` con `gate_error`; filtro: fail-open;
     recall: errore del §6 o del §7 della spec del recall);
-  - `network` o `http <stato>`: errore tecnico, la riga **non** è completa e si rifà al lancio successivo. La riga va
-    comunque nelle risposte grezze, con l'errore.
-- **Ripresa:** con una cartella esistente il benchmark legge le righe complete e rifà solo le altre. La config della
-  corsa (modelli, soglie, timeout, bank, dataset con il loro sha256) sta nel file della corsa: se il lancio chiede una
-  config diversa, il benchmark si ferma con exit 2 e dice quale valore cambia. Una riga scritta a metà (corsa interrotta
-  durante la scrittura) conta come mancante.
+  - `http <stato>` con uno stato 4xx diverso da 401, 403, 408 e 429: è un esito di produzione come il precedente (in
+    produzione è un errore del gate o di Jev, fail-open nel filtro, recall o rerank fallito), contato a parte nel
+    rapporto. Così una finestra che il fornitore rifiuta sempre non lascia la corsa senza metriche;
+  - `network`, `http 408`, `http 429` o `http 5xx`: errore tecnico, la riga **non** è completa e si rifà al lancio
+    successivo. Vale per ogni fornitore, Voyage compreso;
+  - `http 401` o `http 403`: chiave rifiutata. Il benchmark smette di partire con nuove chiamate, aspetta quelle in volo,
+    scrive riepilogo e rapporto ed esce con 2.
+  - Ogni tentativo, completo o no, va in `righe.jsonl` (§9) e nelle risposte grezze.
+- **Ripresa:** con una cartella esistente il benchmark legge `righe.jsonl` e rifà solo le righe senza un tentativo
+  completo. La config della corsa (modelli, soglie, timeout, bank, dataset con il loro sha256, giri) sta in `corsa.json`:
+  se il lancio chiede una config diversa, il benchmark si ferma con exit 2 e dice quale valore cambia. Fanno eccezione
+  `retain_jev_threshold`, che si applica nelle metriche e non entra nel confronto, e `--giri`, che può solo crescere: i
+  giri in più si aggiungono, gli altri restano. Una riga scritta a metà in fondo al file (corsa interrotta durante la
+  scrittura) conta come mancante: prima di aggiungere, il benchmark tronca il file dopo l'ultimo a capo.
 - **Nessun retry** dentro la corsa: un errore tecnico aspetta il lancio successivo.
 - **Interruzione** (Ctrl+C): le righe già scritte restano; il benchmark esce con 130 senza riepilogo.
 - **Exit code:**
   - 0: tutte le righe complete; riepilogo e rapporto scritti;
   - 1: alcune righe senza esito per errori tecnici; riepilogo e rapporto scritti lo stesso, con l'avviso «misura
     incompleta: N righe mancanti» in testa al rapporto e su stdout;
-  - 2: uso sbagliato, chiave mancante, dataset mancante o non valido, config diversa dalla corsa ripresa.
+  - 2: uso sbagliato, chiave mancante o rifiutata (401, 403), dataset mancante o non valido, bank assente o server
+    irraggiungibile nel controllo dei bank (§7), config diversa dalla corsa ripresa.
 - La qualità non cambia mai l'exit code: nessuna soglia di superamento (decisione dell'utente del 2026-11-14).
 
 ### 5. Benchmark `gate`
@@ -199,8 +214,10 @@ finestre ciascuna). Il benchmark controlla che i tre file abbiano gli stessi 200
    risposta (oggi `jev-1.14.0`).
 
 La soglia di Jev si applica dopo, nelle metriche: così la stessa corsa dà i numeri a ogni soglia. La regola è quella
-della spec del retain §9: con F1 strettamente minore della soglia l'azione diventa `skip` con `jev_rejected`; un errore o
-un timeout di Jev dà `skip` con `gate_error`.
+della spec del retain §9: con F1 strettamente minore della soglia l'azione diventa `skip` con `jev_rejected`; un esito
+di produzione di Jev diverso da una risposta valida (§4: risposta non valida, timeout, 4xx contato) dà `skip` con
+`gate_error`. Il gate conta come `retain` anche con il context vuoto: il benchmark misura l'azione, non il consenso, che
+in produzione trasforma quel caso in una domanda (spec del retain §10).
 
 **Metriche**, per giro e poi mediana dei giri, come ICH-170, ICH-186 e ICH-194:
 
@@ -210,8 +227,9 @@ un timeout di Jev dà `skip` con `gate_error`.
 - falsi `retain` = `retain − tp`; `uncertain`; respinte da Jev (`jev_rejected`); risposte non valide; timeout; errori;
 - latenza del gate p50 e p95 sulle chiamate del gate (un errore di Jev non la cambia); latenza di Jev p50 e p95 sulle
   chiamate di Jev; le latenze seguono il §8 (tutte le chiamate di tutti i giri);
-- tre viste: **gate senza Jev**, **gate con Jev alla soglia della config** (0.49) e la **curva**: per ogni soglia da 0
-  a 1 a passi di 0,01, precisione, copertura e `retain` su tutto `jev2`, su `selezione` e su `controllo`;
+- tre viste: **gate senza Jev**, **gate con Jev alla soglia della config** (0.49) e la **curva**: per ogni soglia
+  `i/100` con `i` da 0 a 100 (calcolata come divisione, non come somma di passi da 0,01), precisione, copertura e
+  `retain` su tutto `jev2`, su `selezione` e su `controllo`;
 - precisione e copertura sono percentuali con un decimale; i conteggi della mediana sono la mediana colonna per colonna
   dei giri;
 - **precisione assente** quando `retain` è 0 (in JSON `null`, nel rapporto `—`); copertura assente se le finestre con
@@ -223,23 +241,32 @@ un timeout di Jev dà `skip` con `gate_error`.
 
 1. per ogni soglia della griglia, mediana dei giri di precisione e copertura come rapporti esatti (da 0 a 1), senza
    arrotondare;
-2. copertura minima = copertura su `selezione` del **riferimento** (§8), ricalcolata con Jev a `retain_jev_threshold`
-   della corsa (0.49 con i default). Il riferimento di default sono le righe di luna di ICH-194, quindi la copertura
-   minima viene da luna anche quando la corsa prova un altro modello con `--set`, come in ICH-194. Senza riferimento la
-   copertura minima è quella della corsa stessa alla stessa soglia;
+2. copertura minima = copertura su `selezione` del **riferimento** (§8) con Jev alla soglia di **default del catalogo**
+   (0.49), mai al valore di `--set`: così una soglia provata con `--set` non si conferma da sola. È la «copertura di
+   oggi» dell'ADR 0015, che oggi è luna + Jev 0.49; sulle righe di luna di ICH-194 vale 47,1%, uguale a quella a 0.47
+   (ADR 0021). Il riferimento di default sono le righe di luna di ICH-194, quindi la copertura minima viene da luna anche
+   quando la corsa prova un altro modello con `--set`, come in ICH-194. Con la copertura minima assente (riferimento
+   senza giri completi) la soglia scelta è assente;
 3. vince la precisione più alta tra le soglie con precisione e copertura presenti e copertura maggiore o uguale alla
    minima (tolleranza 1e-12); a parità di precisione la copertura più alta; a parità di tutte e due la soglia più bassa;
    nessuna soglia candidata → soglia scelta assente;
 4. il rapporto mostra la soglia scelta con i numeri su `selezione`, su `controllo` e su tutto `jev2`, accanto alla
-   soglia della config e alla copertura minima con la sua origine. Il benchmark non cambia la config: cambiare la soglia
+   soglia della config e alla copertura minima con il riferimento e la soglia da cui viene. Il benchmark non cambia la config: cambiare la soglia
    è un cambio di logica (ADR 0015).
 
 ### 6. Benchmark `filtro`
 
-**Dataset:** le 18 registrazioni di `fixtures/hs-golden/` con gruppo `gold-trinity` (una per domanda, un bank), scelte
-dalle righe di `esiti.jsonl` con `group` `gold-trinity` e `rec` vero; `fixtures/benchmark/gold_questions.json` per i
-pattern. Il benchmark controlla che le domande siano 18 e che ogni registrazione abbia la sua domanda gold; altrimenti
-exit 2.
+**Dataset:** le 18 registrazioni di `fixtures/hs-golden/` con gruppo `gold-trinity` (una per domanda, un bank) e
+`fixtures/benchmark/gold_questions.json` per i pattern.
+
+- Le righe di `fixtures/hs-golden/esiti.jsonl` con `group` `gold-trinity` e `rec` vero danno la domanda (`id`, per
+  esempio `q01`) e il file (`file`), che sta in `fixtures/hs-golden/hindsight-recall/<file>`.
+- Nella registrazione: il prompt è `stdin.prompt`; la risposta del server è `response_body` della voce di `http` con
+  `url` che finisce con `/memories/recall`, e le memorie sono il suo campo `results`. L'altra voce di `http` è la
+  chiamata del filtro del legacy a OpenAI e non si usa.
+- Lo sha256 del dataset copre `esiti.jsonl`, i 18 file delle registrazioni e `gold_questions.json`.
+- Il benchmark controlla che le domande siano 18 e che ogni registrazione abbia la sua domanda gold e una voce di recall
+  con `results`; altrimenti exit 2.
 
 **Per ogni riga:**
 
@@ -271,23 +298,27 @@ nuovo.
 
 **Bank:** quelli di `--banks`, nell'ordine dato; non quelli risolti dal repo. Con un bank vale il §6 della spec del
 recall, con più bank il §7 (ricerche in parallelo, doppioni, rerank Voyage, soglia, alternanza). Prima della prima
-domanda il benchmark controlla che ogni bank esista con una lettura del server; un bank assente ferma il comando con exit
-2.
+domanda il benchmark legge l'elenco dei bank con `GET <api_base>/banks` (default della fondamenta,
+`http://127.0.0.1:8888/v1/default`), pagina per pagina con `limit` e `offset` fino a `total`, e controlla che ogni nome di
+`--banks` ci sia. Un bank assente o un server che non risponde fermano il comando con exit 2. Il benchmark non manda mai
+richieste su `<api_base>/banks/<nome>` diverse dal recall: il contratto ha `PUT` su quel percorso, che crea il bank.
 
 **Per ogni riga:** query = §4 della spec del recall sulla domanda; recall con il payload del §5; poi rerank e taglio dei
 §7 e §9. Il filtro non gira: lo misura `filtro`. Il benchmark manda solo richieste di recall al server: nessuna
-scrittura. La riga tiene, per ogni bank, il numero di risultati e la latenza; per la lista finale, la pertinenza di ogni
-posizione; `merge`, `rerank_error` e la latenza totale.
+scrittura. La riga tiene, per ogni bank, il numero di risultati, la latenza e l'errore (con un bank, l'errore del recall);
+per la lista finale, la pertinenza di ogni posizione; `nel_server` (vero se una lista dei bank, intera, ha un risultato
+pertinente); `merge`, `rerank_error` e la latenza totale.
 
-**Metriche**, con `K` = numero massimo di risultati della lista finale (`recall_max_results` con un bank, `max_n` con
-più bank) e `n` = 18:
+**Metriche**, per giro e poi mediana dei giri come gli altri benchmark, con `K` = numero massimo di risultati della lista
+finale (`recall_max_results` con un bank, `max_n` con più bank) e `n` = 18:
 
 - `rango` = posizione (da 1) del primo risultato pertinente nella lista finale; assente se non ce n'è;
 - MRR = somma di `1/rango` sulle domande con un rango, diviso `n`;
 - R@k = domande con `rango ≤ k` diviso `n`, per k = 1 e k = 3, solo se k ≤ K (il legacy contava R@3 anche con K = 1);
 - trovate in K = domande con un rango;
-- trovate nel server = domande con almeno un risultato pertinente in una qualsiasi lista dei bank, prima di doppioni,
-  rerank e taglio;
+- trovate nel server = domande con `nel_server` vero: almeno un risultato pertinente in una qualsiasi lista dei bank
+  così come il server la restituisce, prima del taglio per bank a `recall_per_bank_candidates`, dei doppioni, del rerank e
+  del taglio finale;
 - risultati medi nella lista finale; errori per tipo; latenza del recall p50 e p95.
 - MRR e R@k con 3 decimali; pertinenza come il §6.
 
@@ -298,17 +329,35 @@ più bank) e `n` = 18:
   confronto, anche a 0.49, che `riepilogo.json` di ICH-194 dà solo sulle due metà.
 - **Riferimento di default:** per `gate` le righe di `doc/benchmark-modelli/gate.jsonl` con `modello` `luna`; per
   `filtro` le righe di `doc/benchmark-modelli/filtro.jsonl` con `modello` `haikuapi` (ICH-194, 3 giri). Il benchmark le
-  converte nella forma delle sue righe; i file di ICH-194 non cambiano. Per `recall` non esiste ancora un riferimento
-  sul recall della mod: senza `--riferimento` il rapporto mostra solo i numeri della corsa. Il ticket di verifica conserva
-  la prima corsa del recall come riferimento.
+  converte con la tabella qui sotto; i file di ICH-194 non cambiano. Per `recall` non esiste ancora un riferimento sul
+  recall della mod: senza `--riferimento` il rapporto mostra solo i numeri della corsa. Il ticket di verifica conserva la
+  prima corsa del recall come riferimento (`corsa.json` e `righe.jsonl`).
 - `--riferimento` accetta la cartella di una corsa del benchmark (ne legge `righe.jsonl` e `corsa.json`) o, per `gate`
-  e `filtro`, uno dei due file di ICH-194. Una cartella o un file che non si legge, o di un altro sottocomando: exit 2.
+  e `filtro`, uno dei due file di ICH-194, sempre con il `modello` del default (`luna`, `haikuapi`). Una cartella o un
+  file che non si legge, o di un altro sottocomando: exit 2.
+- **Riferimento diverso dalla corsa:** se dataset (sha256), bank o `K` del riferimento differiscono da quelli della corsa,
+  il rapporto lo dice in testa; il confronto resta.
+- **Conversione delle righe di ICH-194:**
+
+  | ICH-194 | Riga della mod |
+  |---|---|
+  | `gate.jsonl`: `giro`, `id` | giro, id |
+  | `verdetto`, `motivo`, `latenza_ms` | azione, motivo e latenza del gate |
+  | `non_valida` vero | esito «non valida», azione `skip`, motivo `gate_error` |
+  | `errore` senza `non_valida` | esito di produzione con errore, azione `skip`, motivo `gate_error` |
+  | `jev.f1`, `jev.latenza_ms`, `jev.errore` | Jev della riga, **solo** se `verdetto` è `retain` (ICH-194 chiamava Jev su ogni finestra; la mod solo sui `retain`); `model` = `jev-1.14.0` per tutte le righe, da `riepilogo.json` (`riproduzione_baseline.versioni_jev`) |
+  | `filtro.jsonl`: `giro`, `domanda`, `latenza_ms` | giro, id, latenza del filtro |
+  | `candidati[]`: `indice`, `pertinente`, `bypass`, `classe` | risultati della riga; il destino si ricalcola con la scelta del §6 e la config della corsa |
+  | `fallito` vero | fail-open: tutti i risultati iniettati |
+
+  Le righe di ICH-194 non hanno `usage` né tentativi falliti: token ed errori tecnici del riferimento sono assenti.
 - **Confronto:** per ogni metrica presente nella corsa e nel riferimento, il rapporto mostra corsa, riferimento e
   differenza (in punti per le percentuali, in unità per i conteggi, in ms per le latenze). Con un valore assente da una
   delle due parti la differenza è assente. Nessun giudizio: niente PASS, niente FAIL.
 - **Corse incomplete:** un giro con almeno una riga mancante è incompleto. Le metriche di qualità (precisione,
   copertura, curva, soglia scelta, conteggi del filtro, MRR, R@k) usano solo i giri completi; se non ce n'è nessuno sono
-  assenti. Righe mancanti, errori tecnici e latenze usano tutte le righe scritte. Lo stesso vale per il riferimento.
+  assenti. Righe mancanti, errori tecnici e latenze usano tutti i tentativi di `righe.jsonl`. Lo stesso vale per il
+  riferimento.
 - **Versioni di Jev:** il rapporto elenca i valori di `model` delle risposte di Jev con il numero di chiamate; se il
   riferimento ha una versione diversa, lo dice in testa.
 - **Testa del rapporto:** sottocomando, data UTC, versione della mod dal manifest, config della corsa (le chiavi lette,
@@ -325,21 +374,22 @@ Nella cartella della corsa:
 
 | File | Contenuto | Testo delle finestre o delle memorie |
 |---|---|---|
-| `corsa.json` | sottocomando, config, dataset con sha256, versione della mod, data di inizio | no |
-| `righe.jsonl` | una riga JSON per riga completa (§5, §6, §7): id, giro, esiti, numeri, etichette | no |
+| `corsa.json` | sottocomando, config, dataset con sha256, giri, bank e `K` (per `recall`), versione della mod, data di inizio | no |
+| `righe.jsonl` | una riga JSON per tentativo (§5, §6, §7): id, giro, completa sì o no, esiti, errori tecnici, numeri, etichette; per ogni (giro, id) vale l'ultimo tentativo completo | no |
 | `grezze.jsonl` | ogni chiamata: riga, fornitore, richiesta senza header, stato, corpo della risposta, latenza, errore | sì |
 | `riepilogo.json` | tutte le metriche, la curva delle soglie, il confronto con il riferimento | no |
 | `rapporto.md` | il rapporto in markdown, uguale a quello su stdout | no |
 
-- La cartella sta fuori dal repo per default. `righe.jsonl`, `riepilogo.json` e `rapporto.md` si possono copiare nel
-  repo (per esempio in `doc/`), come `doc/benchmark-modelli/` di ICH-194; `grezze.jsonl` no.
+- La cartella sta fuori dal repo per default. `corsa.json`, `righe.jsonl`, `riepilogo.json` e `rapporto.md` si possono
+  copiare nel repo (per esempio in `doc/`), come `doc/benchmark-modelli/` di ICH-194, e bastano a `rapporto` e a
+  `--riferimento`; `grezze.jsonl` no.
 - Il benchmark crea la cartella con permessi `0700` e `grezze.jsonl` con `0600`.
 
 ### 10. Rapporto con il legacy
 
 | Legacy | Mod |
 |---|---|
-| `retain_gate_jev_bench.py` e `hindsight_retain_gate_bench.py --evaluate`, senza duplicati | `gate`: catena di produzione, Jev solo sui `retain`, curva da 0 a 1, scelta dell'ADR 0015 al posto del costo `2·fp + fn` |
+| `retain_gate_jev_bench.py` e `hindsight_retain_gate_bench.py --evaluate`, senza duplicati | `gate`: catena di produzione, Jev solo sui `retain`, curva da 0 a 1, scelta dell'ADR 0015 al posto della griglia fissa da 0.41 a 0.53 |
 | `hindsight_recall_result_filter_bench.py` (giudice LLM, input perso) | `filtro`: domande gold registrate, pertinenza con le regex, nessun giudice (ICH-194) |
 | `hindsight_recall_quality_bench.py` (un bank grezzo, R@3 fisso) | `recall`: recall della mod, R@k solo con k ≤ K |
 | `hindsight_embed_bench.py` | resta in Trinity accanto al server (ADR 0021) |
@@ -348,8 +398,9 @@ Nella cartella della corsa:
 | tre metodi di percentile | rango più vicino |
 | chiavi dall'ambiente | chiavi dall'ambiente, con `HINDSIGHT_ANTHROPIC_API_KEY` per Anthropic |
 
-Il benchmark del gate passa dal costo `2·fp + fn` del bench di Jev alla regola dell'ADR 0015, già usata da ICH-194: è la
-regola che l'utente ha approvato per la soglia di oggi.
+Nel bench di Jev la regola di produzione aveva solo una griglia fissa (0.41, 0.44, 0.47, 0.50, 0.53); il costo
+`2·fp + fn` sceglieva le regole sui singoli claim (ICH-164), che non passano. Il benchmark del gate usa la regola
+dell'ADR 0015, già usata da ICH-194: è la regola che l'utente ha approvato per la soglia di oggi.
 
 ## Decisioni sui test
 
@@ -360,18 +411,24 @@ regola che l'utente ha approvato per la soglia di oggi.
   - **gate:** richiesta uguale a quella del §8 della spec del retain per una finestra (MEMORIE `(none)`); Jev chiamato
     solo sui `retain` e mai con `retain_jev_enabled` falso; F1 uguale alla soglia (resta `retain`) e appena sotto
     (`jev_rejected`); errore e timeout di Jev → `gate_error`; risposta non valida del gate → `gate_error` e riga
-    completa; `network` e `http 500` → riga mancante ed exit 1; `model` di Jev registrato;
+    completa; `http 400` → esito di produzione contato e riga completa; `network`, `http 429` e `http 500` → riga
+    mancante ed exit 1; `http 401` → stop ed exit 2; `model` di Jev registrato; curva con soglie `i/100`;
   - **filtro:** 3 risultati tagliati da più risultati registrati; bypass a 0,8 esatto senza chiamata; scelta con i default
     e con `consent_recall_medium` `drop`; fail-open → tutte iniettate e contate; pertinenza con `min_hits` 1 e 2, maiuscole
     nel testo e nel pattern;
   - **recall:** un bank (nessuna chiamata a Voyage); due bank con rerank; rerank fallito con soglia (lista vuota, rango
-    assente); bank assente → exit 2 senza recall; R@3 assente con K = 1; «trovate nel server» con il pertinente tagliato
-    fuori; nessuna richiesta diversa dal recall e dalla lettura del bank;
-  - **corsa:** ripresa che rifà solo le righe mancanti; riga scritta a metà contata come mancante; config diversa → exit
-    2; chiave mancante → exit 2 senza chiamate; `--set` con chiave sconosciuta, valore non valido e chiave segreta → exit
-    2; stima delle chiamate su stdout; nessuna chiave in `corsa.json`, `righe.jsonl`, `grezze.jsonl` e `rapporto.md`;
+    assente); Voyage con `http 500` → riga mancante; bank assente e elenco paginato su due pagine (`total` 150) → exit
+    2 senza recall; R@3 assente con K = 1; «trovate nel server» con il pertinente oltre `recall_per_bank_candidates`;
+    nessuna richiesta diversa da `GET <api_base>/banks` e dal recall;
+  - **corsa:** ripresa che rifà solo le righe mancanti; riga scritta a metà in fondo e ripresa che non rovina la riga
+    nuova; config diversa → exit 2; `retain_jev_threshold` diversa e `--giri` cresciuto → ripresa ammessa; chiave mancante
+    → exit 2 senza chiamate; `--set` con chiave sconosciuta, chiave non letta dal sottocomando, valore non valido, valore
+    JSON, valore vuoto e chiave segreta; `rapporto --set retain_jev_threshold`; stima delle chiamate su stdout; nessuna
+    chiave in `corsa.json`, `righe.jsonl`, `grezze.jsonl` e `rapporto.md`;
   - **rapporto:** confronto con differenze e segni; metrica assente nel riferimento o nella corsa (differenza assente);
-    riferimento ricalcolato alla soglia della corsa; copertura minima dal riferimento con un modello diverso via `--set`;
+    riferimento ricalcolato alla soglia della corsa; copertura minima dal riferimento alla soglia di default con un
+    modello diverso e con `--set retain_jev_threshold=0.55` (la minima resta 47,1%); avviso con dataset, bank o `K`
+    diversi; conversione delle righe di ICH-194 secondo la tabella del §8;
     versione di Jev diversa segnalata; avviso «misura incompleta»; percentile a rango più vicino con 1, 2 e 20 valori;
   - **casi limite:** un giro con una riga mancante e un giro senza righe (metriche di qualità solo dai giri completi,
     assenti senza giri completi); tutte le finestre `skip` (precisione assente, soglia scelta assente); Jev spento (solo
@@ -379,16 +436,17 @@ regola che l'utente ha approvato per la soglia di oggi.
 - **Vettori di contratto: i dati di ICH-194**, dentro il punto unico.
   - Le righe di `doc/benchmark-modelli/gate.jsonl` con `modello` `luna`, passate alle metriche del gate, devono dare i
     numeri di `riepilogo.json`: con Jev 0.47 precisione 69,2% e copertura 52,2% con 16 falsi `retain` (`gate`, `luna +
-    Jev 0.47`); senza Jev 43,6% / 86,6%; sulla metà `selezione`, con soglia di
-    riferimento 0.47, la scelta deve dare 0.49, con 70,8% / 47,1% su `selezione` e 83,3% / 51,5% su `controllo`
-    (`soglia_jev.luna`); i 22 punti della curva di `soglia_jev.luna.curva` devono coincidere con i punti della curva della
-    mod alle stesse soglie. Su tutto `jev2` con Jev 0.49: 76,2% / 47,8% con 10 falsi (`doc/benchmark-modelli.md` §4).
+    Jev 0.47`); senza Jev 43,6% / 86,6%; sulla metà `selezione`, con copertura minima da 0.47 o da 0.49 (47,1% in tutti e
+    due i casi), la scelta deve dare 0.49, con 70,8% / 47,1% su `selezione` e 83,3% / 51,5% su `controllo`
+    (`soglia_jev.luna`); i 22 punti di `soglia_jev.luna.curva` devono coincidere con i punti della curva della mod **su
+    `selezione`** alle stesse soglie. Su tutto `jev2` con Jev 0.49: 76,2% / 47,8% con 10 falsi
+    (`doc/benchmark-modelli.md` §4). Latenze su tutte le chiamate: gate 5499 / 8386 ms (600), Jev sulle righe `retain`
+    211 / 292 ms (400).
   - Le righe di `doc/benchmark-modelli/filtro.jsonl`, per ogni modello, devono dare le mediane di `riepilogo.json`: per
     luna 41 iniettate di cui 28 pertinenti, 4 perse; per Haiku via API 33 di cui 27, 5 perse; latenza p50 / p95 su tutte
     le chiamate: luna 1950 / 3389 ms, Haiku via API 1528 / 3489 ms.
   - La latenza del gate di `riepilogo.json` (5613 / 8294 ms) è una mediana dei giri: non è un vettore (§8, «Latenze»).
-  - Se la forma delle righe della mod è diversa da quella di ICH-194, il test converte le righe di ICH-194 nella forma
-    della mod; i file di `doc/benchmark-modelli/` non cambiano.
+  - Il test converte le righe di ICH-194 con la tabella del §8; i file di `doc/benchmark-modelli/` non cambiano.
 - **Dataset veri nei test:** i test leggono `fixtures/jev2/` e `fixtures/benchmark/gold_questions.json` per controllare
   i conteggi (200 finestre, 67/133, metà da 100, 18 domande) e lo sha256 nel file della corsa.
 - **Mai** rete, server Hindsight, OpenAI, TypeSafe, Anthropic o Voyage nei test; mai scritture nei bank.
@@ -424,7 +482,7 @@ regola che l'utente ha approvato per la soglia di oggi.
   tolgono da Trinity dopo la prima corsa completa dei benchmark della mod. `hindsight_embed_bench.py`, i suoi due corpus e
   il task `embed-bench` restano (ADR 0021).
 - **Prima corsa:** `gate` con i default fa circa 600 chiamate al gate e circa 400 a Jev in 3 giri (in ICH-194 luna diceva
-  `retain` su circa 130 finestre su 200 prima di Jev); `filtro` fa al massimo 54 chiamate per giro; `recall` 18 recall per
+  `retain` su circa 130 finestre su 200 prima di Jev); `filtro` fa al massimo 18 chiamate per giro (una per domanda, 54 in 3 giri); `recall` 18 recall per
   bank e, con più bank, 18 chiamate a Voyage.
 - **Jev:** la mod chiama `jev-latest`, come il legacy e la spec del retain. Fissare una versione è un cambio di logica
   del retain, fuori da questa spec; il benchmark la registra.
