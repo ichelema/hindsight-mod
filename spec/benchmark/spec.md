@@ -1,6 +1,6 @@
 # Spec — Benchmark della mod `hindsight-mod`
 
-Milestone: M5 — Verification · Area: strumenti, benchmark (1 di 4) · Stato: approvata (2026-11-14) · Issue: ICH-193 ·
+Milestone: M5 — Verification · Area: strumenti, benchmark (1 di 4) · Stato: approvata (2026-11-14) · Issue: ICH-193, spec su Linear ICH-466 ·
 ADR: 0002, 0003, 0004, 0013, 0014, 0015, 0018, 0021
 
 Fonti: `PLAYBOOK.md` §6 (M5) e il piano di test; `spec/ticket-m2-m6.md` (ticket 36 e 38, «Strumenti»);

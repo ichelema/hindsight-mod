@@ -142,7 +142,7 @@ Gli estratti del legacy per le quattro spec stanno fuori dal repo, in `~/.claude
 16 tool del server). Non vanno nel repo: descrivono il Python per chi scrive le spec, non per chi sviluppa.
 
 **2026-11-14:** `~/.claude/tmp/` è stata svuotata e gli estratti sono persi. `benchmark.md` è stato rifatto dal tag;
-gli altri vanno rifatti all'inizio della sessione della loro spec. La spec dei benchmark è `spec/benchmark/spec.md` (ADR
+gli altri vanno rifatti all'inizio della sessione della loro spec. La spec dei benchmark è `spec/benchmark/spec.md`, su Linear ICH-466 (ADR
 0021): propone tre ticket (`gate`, `filtro`, `recall`) che bloccano i ticket 36 e 38 (sezione «Note» della spec).
 
 I ticket degli strumenti vengono dopo il 43, salvo quelli dei benchmark che la loro spec mette prima di M5. La rimozione
