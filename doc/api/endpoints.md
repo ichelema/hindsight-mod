@@ -6,6 +6,11 @@
 |---|---|
 | `openapi-1.0.0.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.0.0, verificato il 2026-10-16), scaricato via tunnel da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
 | `hindsight-api-1.0.0.d.ts` | Tipi TypeScript generati da `openapi-1.0.0.local.json`, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
+| `hindsight-mcp-tools-1.2.1.json` | Risposta di `tools/list` dell'endpoint MCP `/mcp/trinity-project/` del server sulla VPS (`hindsight-mcp-server` 1.2.1, 2026-11-14): i 16 tool dell'allowlist del server, con nome, descrizione e `inputSchema`. **Fonte di verità dei tool MCP della mod** (`spec/tool-mcp/spec.md`). |
+
+Il 2026-11-14 il server sulla VPS è 1.2.1 (`GET /version`), mentre contratto e tipi qui sopra sono 1.0.0: il contratto
+1.2.1 aggiunge 9 percorsi (`audit-logs`, `documents/{id}/history`, `pages/*`) e non ne toglie. Allineare contratto e tipi
+è una issue a sé (`memory/feedback_regole-porting.md`, regola 7).
 
 ### Differenze fra le versioni
 
@@ -37,6 +42,20 @@ type RetainBody = paths['/v1/default/banks/{bank_id}/memories']['post']['request
 
 Verificato con `tsc --strict`: body validi compilano; un campo inesistente (`limit` nel recall)
 è un errore di compilazione.
+
+## Come rigenerare gli schemi dei tool MCP
+
+Il server MCP è stateful e risponde in SSE: prima `initialize`, poi `tools/list` con l'header `mcp-session-id` ricevuto.
+
+```bash
+cd doc/api   # dalla radice del repo; sul PC serve il tunnel attivo
+U=http://127.0.0.1:8888/mcp/trinity-project/
+H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
+S=$(curl -s -D - -o /dev/null "${H[@]}" -X POST $U -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"rigenera","version":"0"}}}' | grep -i '^mcp-session-id' | cut -d' ' -f2 | tr -d '\r')
+curl -s -o /dev/null "${H[@]}" -H "mcp-session-id: $S" -X POST $U -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+curl -s "${H[@]}" -H "mcp-session-id: $S" -X POST $U -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | sed -n 's/^data: //p' | jq . > hindsight-mcp-tools-<versione>.json
+curl -s -o /dev/null -H "mcp-session-id: $S" -X DELETE $U
+```
 
 ## Endpoint usati oggi dal Python di Trinity
 
