@@ -178,3 +178,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   in `CLAUDE.md`) contiene progettazione e codice della mod (`hindsight-mod/`). L'utente vuole progettarla e
   svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal
   marketplace. Il Python e il cutover in `hooks.json` restano PR su Trinity.
+- **Benchmark (2026-11-14, spec ICH-466, ADR 0021):** nella mod tre benchmark come script Bun sul
+  core, lanciati con `mise run bench` sulla VPS: `gate` (luna + Jev su `jev2`, soglia scelta con
+  l'ADR 0015), `filtro` (Haiku via API sulle 18 domande gold registrate), `recall` (recall della
+  mod sul server, in sola lettura). Il bench degli embedding resta in Trinity accanto al server;
+  duplicati, confronto dei contenuti, Jev sui claim e costruzione dei dataset non passano. Un solo
+  punto di test (core con `bun test`). Domande gold invariate (`q02` superata, segnalata). Nessuna
+  soglia di superamento: il rapporto confronta con il riferimento (righe di ICH-194 ricalcolate) e
+  decide l'utente; l'exit code segnala solo errori tecnici e dati mancanti.
