@@ -4,28 +4,28 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ticket · Milestone corrente: **M2 — Foundation** pronta a partire (ticket ICH-235 … ICH-267 pubblicati); **M1** resta aperta con ICH-193 (quattro spec degli strumenti, ticket 34–45, PR finale)
+Ultimo aggiornamento: 2026-11-14 · Sessione: vps-interattiva-20261114-spec-benchmark · Milestone corrente: **M2 — Foundation** pronta a partire (ticket ICH-235 … ICH-267 pubblicati); **M1** resta aperta con ICH-193 (tre spec degli strumenti, ticket 34–45, PR finale)
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
 - **ICH-193** (spec per area, Gate C) in Todo. La PR parziale #12 ha portato su `master` le cinque spec, le ADR 0016–0020, `mise.toml` e la bozza dei ticket; il merge ha chiuso ICH-193 su Linear ed è stata riportata in Todo. Il branch `miboscol/ich-193-scrivere-le-spec-per-area` (worktree `.claude/worktrees/miboscol+ich-193-scrivere-le-spec-per-area`) continua per le spec degli strumenti; la PR finale avrà `Fixes ICH-193`.
-- **Spec approvate** in `spec/<area>/spec.md`, tutte in Todo **senza** `ready-for-agent` (tolta il 2026-10-27: il lavoro sta nei ticket): fondamenta **ICH-195**, knowledge page e failcheck **ICH-196**, recall **ICH-197**, retain **ICH-213**, UI **ICH-233**.
+- **Spec approvate** in `spec/<area>/spec.md`, tutte in Todo **senza** `ready-for-agent` (tolta il 2026-10-27: il lavoro sta nei ticket): fondamenta **ICH-195**, knowledge page e failcheck **ICH-196**, recall **ICH-197**, retain **ICH-213**, UI **ICH-233**, benchmark **ICH-466** (M5, sul branch, ADR 0021).
 - **Ticket pubblicati:** i ticket 1–33 di `spec/ticket-m2-m6.md` sono ICH-235 … ICH-267 (ticket `n` = ICH-`234+n`), in Todo con `ready-for-agent`, milestone M2–M4, 49 archi di blocco. Il pilota è **ICH-235**. I ticket 34–45 (verifica e passaggio a live) restano in bozza.
-- **Strumenti (ADR 0004): quattro spec, una per sessione** (decisione del 2026-10-27): benchmark per primi, poi tool MCP, comandi (`promote`, `reflect`, `dream` e mental model, mission), diagnostica con export e import. Gli estratti del legacy, con i testi esatti, stanno in `~/.claude/tmp/hindsight-mod-strumenti/`, fuori dal repo (clean room). Il ticket 45 toglie da Trinity solo il percorso hook.
+- **Strumenti (ADR 0004): quattro spec, una per sessione.** Fatta: benchmark (ICH-466; tre benchmark `gate`, `filtro`, `recall`; embedding in Trinity; propone tre ticket che bloccano 36 e 38). Restano: tool MCP, comandi (`promote`, `reflect`, `dream` e mental model, mission), diagnostica con export e import. **Estratti persi** (`~/.claude/tmp` svuotata prima del 2026-11-14): c'è solo `~/.claude/tmp/hindsight-mod-strumenti/benchmark.md`, rifatto dal tag; ogni sessione rifà il suo estratto con un agente che legge solo `legacy-baseline`, fuori dal repo (clean room). Il ticket 45 toglie da Trinity solo il percorso hook.
 - **`mise.toml`** sul branch: `bun` 1.4.3, `test-mod` e `install-memory-mod`, provati su una copia di `spike/ich-191` (`memory/reference_comandi.md`).
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic.
 - **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh`; mai `ANTHROPIC_API_KEY`. La mod non legge l'ambiente: andrà in `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
 - **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Il lavoro per il loop c'è (ICH-235 … ICH-267); riparte quando l'utente lancia `loop-start`.
-- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo i due file di `benchmark/` cambiati da Trinity `75c67ef`. Chi scrive le spec lo legge con `git -C "$TRINITY_PLUGIN_DIR" show legacy-baseline:<file>`.
+- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo 4 file: i due di `benchmark/` (Trinity `75c67ef`) e `hindsight-ensure-up.sh` con il suo test (Trinity `aaf567f`, tunnel via unit systemd: infrastruttura fuori dalla mod). Chi scrive le spec lo legge con `git -C "$TRINITY_PLUGIN_DIR" show legacy-baseline:<file>`.
 
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master` e nel worktree di ICH-193. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Lavora nel worktree.
 2. **Loop:** l'utente lancia `loop-start`; il loop parte dal pilota **ICH-235**, che percorre tutto il ciclo del `PLAYBOOK.md` §10 fino al merge. Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
-3. **Spec dei benchmark:** in una sessione nuova l'utente lancia `/trinity:to-spec benchmark della mod hindsight-mod (ADR 0004, strumenti 1 di 4): gate e Jev su jev2, filtro del recall sulle domande gold, embedding e qualità del recall; estratto del legacy in ~/.claude/tmp/hindsight-mod-strumenti/benchmark.md`. Fonti: l'estratto, `spike/ich-194/`, `doc/benchmark-modelli.md`, ADR 0004, 0014 e 0015, `spec/ticket-m2-m6.md` (ticket 36 e 38). Poi, una sessione ciascuna: tool MCP (`shim-mcp.md`, `tools-mcp.json`), comandi (`ops.md`, `cfg-tag.json`), diagnostica con export e import (`check-export-import.md`).
-4. **Secondo giro di ticket:** l'utente decide la label dei ticket 34–45, poi lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti; gli archi verso i ticket già pubblicati usano ICH-`234+n`. I ticket degli strumenti vengono dopo il 43, salvo i benchmark che la loro spec mette prima di M5. Lo script di pubblicazione del primo giro sta in `/home/ichelema/.claude/tmp/claude-1001/-mnt-data-AI-Claude-hindsight-mod/666cdf62-0b68-4479-8f8d-553056b4030c/scratchpad/ticket/` (`pubblica.mjs`, `verifica.mjs`, `MODELLO.md`).
+3. **Spec dei tool MCP** (strumenti 2 di 4): prima un agente rifà l'estratto dal tag (`mcp/hindsight-mcp-shim.sh`, schemi dei 16 tool del server in `tools-mcp.json`) in `~/.claude/tmp/hindsight-mod-strumenti/`; poi l'utente lancia `/trinity:to-spec tool MCP della mod hindsight-mod al posto dello shim (ADR 0004, strumenti 2 di 4)`. Poi, una sessione ciascuna: comandi (`ops/`, `cfg-tag.json`), diagnostica con export e import (`tools/hindsight-check.sh`, `tools/hindsight_export.py`, `tools/hindsight_import.py`).
+4. **Secondo giro di ticket:** l'utente decide la label dei ticket 34–45, poi lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti; gli archi verso i ticket già pubblicati usano ICH-`234+n`. I ticket degli strumenti vengono dopo il 43, salvo i benchmark che la loro spec mette prima di M5. Lo script di pubblicazione del primo giro (`pubblica.mjs`, `verifica.mjs`) è perso con `~/.claude/tmp`: va riscritto.
 5. **Dopo i ticket:** unisci `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
 6. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
@@ -34,6 +34,7 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ti
 - **Label di M5 e M6:** `PLAYBOOK.md` §5 e §10 vogliono `ready-for-agent` su ogni issue di M2–M6, ma i ticket 34–45 chiedono sessioni interattive, scelte dell'utente e modifiche a Trinity (`spec/ticket-m2-m6.md`, «Decisioni aperte»).
 - **ICH-233** non ha la milestone M4 su Linear.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
+- **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
 - **Catalogo delle chiavi:** con la mod in uso l'utente valuterà quali delle 60 chiavi togliere (proposta nelle Note di `spec/ui/spec.md`).
 - **Dopo il loop** (`LOOP.md` §10): `OnFailure=` con `avviso` per `hindsight.service` e il backup; porte 3389 e 5355 aperte sulla VPS con il firewall spento.
@@ -56,11 +57,10 @@ Ultimo aggiornamento: 2026-10-27 · Sessione: vps-interattiva-20261027-ich193-ti
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-10-27, vps-interattiva-20261027-ich193-ticket)
+## Ultima sessione (2026-11-14, vps-interattiva-20261114-spec-benchmark)
 
-- `/trinity:to-tickets` sulle cinque spec: bozza di 45 ticket dopo due review; i ticket 1–33 pubblicati come ICH-235 … ICH-267, con i corpi scritti da cinque agenti e corretti dopo la review di `gpt-bridge:reviewer` (7 rilievi: 1 vero, 3 veri in parte, 2 falsi, 1 di giudizio sul ticket 3, tenuto intero).
-- PR #12 (parte 1 di ICH-193) unita; ICH-193 riportata in Todo. Commit sul branch: `b178703` (`mise.toml`), `c8ce32a` e `67206fb` (bozza e strumenti), `dcddd95` (insidia della PR parziale), `0ae9c0b` (ticket pubblicati).
-- `/trinity:to-spec` degli strumenti: quattro agenti hanno estratto il legacy (circa 70 domande aperte); l'utente ha scelto quattro spec, benchmark per primi.
+- File `CLAUDE_*.md` dei modelli fuori da git su `master` (`ca5ff15`); loop lasciato in pausa: l'utente lavora in modo interattivo.
+- `/trinity:to-spec` dei benchmark: estratto del legacy rifatto (era perso); quattro decisioni dell'utente (perimetro con embedding fuori, un solo punto di test, domande gold invariate, nessuna soglia di superamento). Spec e ADR 0021 sul branch: `7ca492e`; dopo la review di `gpt-bridge:reviewer` (6 rilievi, tutti veri, controllati sulle fonti) `726c84e`; pubblicata come **ICH-466** (`ce4b090`); memorie `128a271`.
 
 ---
 
