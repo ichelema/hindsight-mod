@@ -60,7 +60,7 @@ Ultimo aggiornamento: 2026-11-14 · Sessione: vps-interattiva-20261114-spec-benc
 ## Ultima sessione (2026-11-14, vps-interattiva-20261114-spec-benchmark)
 
 - File `CLAUDE_*.md` dei modelli fuori da git su `master` (`ca5ff15`); loop lasciato in pausa: l'utente lavora in modo interattivo.
-- `/trinity:to-spec` dei benchmark: estratto del legacy rifatto (era perso); quattro decisioni dell'utente (perimetro con embedding fuori, un solo punto di test, domande gold invariate, nessuna soglia di superamento). Spec e ADR 0021 sul branch: `7ca492e`; dopo la review di `gpt-bridge:reviewer` (6 rilievi, tutti veri, controllati sulle fonti) `726c84e`; pubblicata come **ICH-466** (`ce4b090`); memorie `128a271`.
+- `/trinity:to-spec` dei benchmark: estratto del legacy rifatto (era perso); quattro decisioni dell'utente (perimetro con embedding fuori, un solo punto di test, domande gold invariate, nessuna soglia di superamento). Spec e ADR 0021 sul branch: `7ca492e`; dopo la review di `gpt-bridge:reviewer` (6 rilievi, tutti veri, controllati sulle fonti) `726c84e`; pubblicata come **ICH-466** (`ce4b090`); memorie `128a271`. Seconda review con Fable (`trinity:reviewer`, 13 rilievi: 1 alto, 5 medi, 7 bassi, tutti veri): `fe93a33`, con ADR 0004, `PLAYBOOK.md` G1, inventario e blocchi di 36 e 38 allineati; ICH-466 aggiornata.
 
 ---
 
