@@ -1,0 +1,40 @@
+{
+  "retain_mission": "Le conversazioni di questo progetto sono in italiano: estrai e scrivi OGNI fatto in italiano. Il progetto è hindsight-mod: la mod unica di Claude Code (TypeScript su Bun, codice in hindsight-mod/ da M2) che sostituisce gli hook Python di Hindsight di Trinity (hooks/hindsight/, congelati al tag legacy-baseline). Il piano unico è PLAYBOOK.md, il lavoro sta su Linear (progetto «Hindsight-mod», milestone M1–M6, issue ICH-xxx), le decisioni in docs/adr/, le spec in spec/<area>/spec.md, la conoscenza in memory/. Il repo si usa da due macchine: PC Windows 11 + MSYS2 UCRT64 (Hindsight tramite tunnel SSH) e VPS infomaniak Arch Linux (server Hindsight locale su 127.0.0.1:8888, loop autonomo). Estrai fatti durevoli e riutilizzabili per le future sessioni su questo progetto. Ogni fatto parla di Hindsight in uno di tre ruoli: indica SEMPRE se riguarda il server Hindsight (API, versione, endpoint), il legacy Python di Trinity o la mod hindsight-mod. Dai priorità a: decisioni e ADR con le motivazioni e le alternative scartate; contenuto e stato di spec e ticket; comportamento dell'API del server e delle API delle mod di Claude Code verificato con prove; comportamenti del legacy da conservare o da cambiare nel porting; risultati di benchmark e baseline con numeri, modelli, soglie e metodo (gate, Jev, filtro del recall); funzionamento e regole del loop autonomo; comandi e task mise che funzionano o falliscono (test-mod, install-memory-mod); bug con causa radice e correzione; insidie d'ambiente, annotando SEMPRE la macchina (PC Windows/MSYS2 oppure VPS Linux); preferenze e decisioni dell'utente. Preferisci fatti concreti e azionabili al riempitivo conversazionale. Quando un fatto contiene elementi tecnici (comandi shell, path di file, endpoint, nomi di file/funzioni/tipi/chiavi di config, flag e parametri, valori numerici e soglie, nomi di modelli, hash di commit e tag, numeri di issue, PR e ADR, variabili d'ambiente, o i passi di una procedura) PRESERVALI ALLA LETTERA: non parafrasarli, non abbreviarli, non ometterli. NON estrarre: segreti/token/API key/password, valori aziendali redatti dai fixtures, stato effimero della sessione, output grezzo dei tool, stack trace completi (tieni solo la causa radice), o qualsiasi cosa già ovvia dal codice, da memory/, da PLAYBOOK.md o dalla git history.",
+  "reflect_mission": "Fornisci memoria a lungo termine per Claude Code, un assistente di programmazione AI che lavora con l'utente (Ichelema) su hindsight-mod, la mod unica di Claude Code (TypeScript su Bun) che sostituisce gli hook Python di Hindsight di Trinity. Il progetto si usa dal PC Windows 11 + MSYS2 UCRT64 e dalla VPS infomaniak Arch Linux: quando un'indicazione dipende dalla macchina, specifica per quale vale. Distingui sempre tra server Hindsight, legacy Python di Trinity e mod hindsight-mod. Rispondi sempre in italiano. Sintetizza le memorie in indicazioni pratiche e ancorate al progetto: decisioni e ADR, spec e ticket Linear, API verificate del server e delle mod, risultati dei benchmark, regole del loop autonomo, insidie d'ambiente e preferenze dell'utente. Tratta la memoria come contesto consultivo, non come fonte di verità: per ogni fatto mutabile fai riferimento al repository, ai file (PLAYBOOK.md, RIPRESA.md, memory/, docs/adr/, spec/) e alla git history correnti.",
+  "observations_mission": "IMPORTANTE: scrivi OGNI observation in italiano. Consolida solo fatti DUREVOLI e azionabili del progetto hindsight-mod: decisioni e ADR con le loro motivazioni, spec e ticket, API verificate del server Hindsight e delle mod di Claude Code, comportamenti del legacy Python di Trinity rilevanti per il porting, risultati di benchmark e baseline, regole del loop autonomo, comandi che funzionano o falliscono, bug con causa radice e fix, insidie d'ambiente (con la macchina su cui valgono) e preferenze dell'utente. Non mescolare fatti sul server, sul legacy e sulla mod in una sola observation se riguardano soggetti diversi. Mantieni la precisione tecnica: riporta path esatti, endpoint, nomi di file, tipi e chiavi di config, versioni, nomi di modelli, soglie, comandi, numeri di issue, PR e ADR e valori numerici senza arrotondare. Per i fatti che cambiano nel tempo (stato di spec, ticket e milestone, versione del server, stato del loop), includi la data. NON consolidare meta-conversazione (es. 'l'assistente ha spiegato/descritto', 'l'utente ha chiesto'), né stato effimero della sessione. Preferisci sempre i dettagli specifici alle astrazioni, non generalizzare mai.",
+  "mental_models": [
+    {
+      "id": "recurring-learnings",
+      "name": "Apprendimenti ricorrenti e criticità",
+      "source_query": "Quali bug ricorrenti, criticità, workaround e lezioni apprese sul campo si applicano a hindsight-mod e alla sua toolchain? Raggruppa per area (server e API Hindsight, API e tipi delle mod di Claude Code, Bun/TypeScript e task mise, legacy Python di Trinity, loop autonomo, Linear, PC Windows/MSYS2, VPS Linux). Ogni voce nella forma 'sintomo -> fix concreto (comando/file/chiave)'. Annota per quale macchina vale ogni voce tra parentesi alla fine. Max 15 voci totali. Niente introduzione, niente conclusione.",
+      "tags": ["claude-code"]
+    }
+  ],
+  "knowledge_pages": [
+    {
+      "name": "Feature Work",
+      "source_query": "Quali parti della mod hindsight-mod sono in corso o pianificate (fondamenta, retain, recall, knowledge page e failcheck, UI, tool MCP, comandi, diagnostica, benchmark, passaggio da shadow a live, ritiro del Python)? Per ogni voce indica: obiettivo, spec o issue Linear, milestone, stato attuale, decisioni aperte. Escludi bug-fix, chore e manutenzione ordinaria. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+      "tags": ["knowledge:feature-work"]
+    },
+    {
+      "name": "Decisions",
+      "source_query": "Quali decisioni tecniche vincolanti sono state prese in hindsight-mod, e perché (ADR in docs/adr/, decisioni globali della macro spec, scelte dei modelli per gate e filtro, regole del porting dal legacy, clean room, regole del loop autonomo)? Per ogni voce indica: la scelta fatta con il numero di ADR se noto, le alternative scartate, la motivazione. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+      "tags": ["knowledge:decision"]
+    },
+    {
+      "name": "Conventions",
+      "source_query": "Quali convenzioni operative segue hindsight-mod? Struttura del repo e della mod, formato di spec, user story e ADR, ciclo per issue del PLAYBOOK.md, ticket Linear e label, test (bun test, claude plugin test, typecheck), memory/ e RIPRESA.md, branch, worktree e commit, lingua dei documenti, regole di lettura del legacy. Per ogni voce indica: ambito -> regola concreta (con esempio se utile). Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+      "tags": ["knowledge:convention"]
+    },
+    {
+      "name": "Components",
+      "source_query": "Quali sono i componenti principali con cui lavora hindsight-mod: moduli della mod per area, endpoint del server Hindsight che usa, hook e script del legacy Python di Trinity che sostituisce, loop autonomo sulla VPS, documenti chiave del repo (PLAYBOOK.md, spec/, docs/adr/, doc/api/, fixtures/)? Per ciascuno indica: responsabilità, dipendenze chiave, come si collega agli altri componenti. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+      "tags": ["knowledge:component"]
+    },
+    {
+      "name": "Concepts",
+      "source_query": "Quali concetti di Hindsight e di hindsight-mod deve conoscere un nuovo contributore (per esempio bank e multibank, retain, recall, gate e Jev, filtro del recall, consenso del retain, observation, mental model e knowledge page, failcheck, mission, legacy-baseline, clean room, shadow e live, Gate A/B/C)? Per ogni voce indica: termine -> definizione concreta e dove si usa nel progetto. Max 15 voci, una riga ciascuna. Niente introduzione, niente conclusione.",
+      "tags": ["knowledge:concept"]
+    }
+  ]
+}

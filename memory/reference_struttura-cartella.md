@@ -15,6 +15,7 @@ metadata:
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
 | `loop/` | script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3); `loop/STOP` mette in pausa il loop ed è fuori da git |
 | `CLAUDE_*.md` | comportamento di ciascun modello (`CLAUDE_FABLE.md`, `CLAUDE_OPUS.md`, `CLAUDE_SONNET.md`, `CLAUDE_GPT.md`, copie di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity; fuori da git dal 2026-11-14 (`.gitignore`), locale a ogni macchina |
+| `hindsight.config.json` | override per-progetto della config Hindsight di Trinity (2026-11-14): mission del bank `hindsight-mod`, mental model `recurring-learnings` e knowledge page; le mission si applicano al bank con una PATCH su `/banks/hindsight-mod/config` (`hindsight-set-mission.sh` scrive solo sul core), pagine e mental model con `hindsight-mental-models.sh seed` e `seed-kp` lanciati dalla radice del repo |
 | `memory/` | base di conoscenza indicizzata: `MEMORY.md` è l'indice (una riga per memoria), ogni file è una memoria con frontmatter |
 | `spec/00-macro.md` | **macro spec**: contesto, obiettivo, aree, convenzioni delle user story, decisioni globali G1-G2. Milestone e decisioni complete in `PLAYBOOK.md` |
 | `spec/<area>/us-NN-<slug>.md` | **user story** (micro spec) per area: `fondamenta`, `knowledge-page-failcheck`, `retain`, `recall`, `ui`, `server`, `ops-tools`, `ritiro-python`. In italiano |
