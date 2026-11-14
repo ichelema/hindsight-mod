@@ -133,7 +133,7 @@ export interface paths {
         };
         /**
          * List memory units
-         * @description List memory units with pagination and optional full-text search. Supports filtering by type, source document, linked entity ID, and a time window. Results are sorted by most recent first (mentioned_at DESC, then created_at DESC) unless a time window selects another axis.
+         * @description List memory units with pagination and an optional substring filter (`q`). Supports filtering by type, source document, linked entity ID, and a time window. Results are sorted by most recent first (mentioned_at DESC, then created_at DESC) unless a time window selects another axis.
          */
         get: operations["list_memories"];
         put?: never;
@@ -526,7 +526,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh mental model
-         * @description Submit an async task to re-run the source query through reflect and update the content.
+         * @description Submit an async task to re-run the source query through reflect and update the content. With no body the refresh runs in the model's own `trigger.mode`. Send `{"mode": "full"}` for a full refresh: the content is regenerated from scratch this once (to clear the drift delta edits accumulate) while the stored trigger keeps its mode. Unlike clearing the model first, a full refresh that fails leaves the previous content in place.
          */
         post: operations["refresh_mental_model"];
         delete?: never;
@@ -587,10 +587,31 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the knowledge-base tree
-         * @description Return the knowledge base as a nested tree of folders and pages.
+         * Get the page tree (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `GET /v1/default/banks/{bank_id}/pages/tree`; same request and response. Removed in 2.x.
          */
         get: operations["get_knowledge_base_tree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the page tree
+         * @description Return a bank's pages as a nested tree of folders and pages.
+         */
+        get: operations["get_page_tree"];
         put?: never;
         post?: never;
         delete?: never;
@@ -609,10 +630,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a knowledge-base folder
-         * @description Create a folder, optionally nested under a parent folder.
+         * Create a folder (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `POST /v1/default/banks/{bank_id}/pages/folders`; same request and response. Removed in 2.x.
          */
         post: operations["create_knowledge_folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a folder
+         * @description Create a folder, optionally nested under a parent folder.
+         */
+        post: operations["create_page_folder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -629,10 +671,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a knowledge-base page
-         * @description Create a page (a mental model + tree node). Content is generated asynchronously; use the returned operation_id to track completion.
+         * Create a page (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `POST /v1/default/banks/{bank_id}/pages`; same request and response. Removed in 2.x.
          */
         post: operations["create_knowledge_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a page
+         * @description Create a page (a mental model + tree node). Content is generated asynchronously; use the returned operation_id to track completion.
+         */
+        post: operations["create_page"];
         delete?: never;
         options?: never;
         head?: never;
@@ -647,10 +710,31 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Export the knowledge base as a markdown bundle
-         * @description Return a portable markdown bundle: a nested index.md, one <id>.md per page, and history logs.
+         * Export the pages as a markdown bundle (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `GET /v1/default/banks/{bank_id}/pages/export`; same request and response. Removed in 2.x.
          */
         get: operations["export_knowledge_base"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the pages as a markdown bundle
+         * @description Return a portable markdown bundle: a nested index.md, one <id>.md per page, and history logs.
+         */
+        get: operations["export_pages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -667,10 +751,31 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Hybrid search over knowledge pages (BM25 + vector)
-         * @description Doc-level hybrid search across a bank's knowledge pages: a full-text (BM25) match and a vector-similarity match, Reciprocal-Rank-Fusion fused. No reranker — tuned for latency.
+         * Hybrid search over pages (BM25 + vector) (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `GET /v1/default/banks/{bank_id}/pages/search`; same request and response. Removed in 2.x.
          */
         get: operations["search_knowledge_base"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hybrid search over pages (BM25 + vector)
+         * @description Doc-level hybrid search across a bank's pages: a full-text (BM25) match and a vector-similarity match, Reciprocal-Rank-Fusion fused. No reranker — tuned for latency.
+         */
+        get: operations["search_pages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -687,10 +792,31 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a knowledge-base page
-         * @description Return a single page as a markdown document (frontmatter + markdown body).
+         * Get a page (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `GET /v1/default/banks/{bank_id}/pages/{page_id}`; same request and response. Removed in 2.x.
          */
         get: operations["get_knowledge_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a page
+         * @description Return a single page as a markdown document (frontmatter + markdown body).
+         */
+        get: operations["get_page"];
         put?: never;
         post?: never;
         delete?: never;
@@ -710,17 +836,43 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a knowledge-base node
-         * @description Delete a folder or page and its whole subtree (pages' mental models are removed too).
+         * Delete a page node (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `DELETE /v1/default/banks/{bank_id}/pages/nodes/{node_id}`; same request and response. Removed in 2.x.
          */
         delete: operations["delete_knowledge_node"];
         options?: never;
         head?: never;
         /**
-         * Rename/move a knowledge-base node or update a page's options
-         * @description Rename a node (set `name`), move it under another folder (set `parent_id`, null for the root), and/or update a page's options (`source_query`, `tags`, `max_tokens`, `trigger`). Changing `source_query` schedules an async refresh so the page rebuilds against the new question. `trigger` is applied as a patch: the fields you send are updated and the rest keep the page's current values.
+         * Rename/move a page node or update a page's options (deprecated path)
+         * @deprecated
+         * @description Deprecated alias of `PATCH /v1/default/banks/{bank_id}/pages/nodes/{node_id}`; same request and response. Removed in 2.x.
          */
         patch: operations["update_knowledge_node"];
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/pages/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a page node
+         * @description Delete a folder or page and its whole subtree (pages' mental models are removed too).
+         */
+        delete: operations["delete_page_node"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename/move a page node or update a page's options
+         * @description Rename a node (set `name`), move it under another folder (set `parent_id`, null for the root), and/or update a page's options (`source_query`, `tags`, `max_tokens`, `trigger`). Changing `source_query` schedules an async refresh so the page rebuilds against the new question. `trigger` is applied as a patch: the fields you send are updated and the rest keep the page's current values.
+         */
+        patch: operations["update_page_node"];
         trace?: never;
     };
     "/v1/default/banks/{bank_id}/directives": {
@@ -815,6 +967,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/default/banks/{bank_id}/documents/{document_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get document change history
+         * @description What each change to a document did, newest first: every retain, append and reprocess (facts added and removed), every fact edit, invalidation, restore, delete, retag and per-fact observation clear (observations removed), and every consolidation run (observations created, updated and removed). Observations are rebuilt, not versioned, so this is the only record of the ones a change removed. Ids and counts only, with each id list capped at 100.
+         *
+         *     Rebuilt from the bank's async operations, which carry these events: it reaches back only as far as operations are kept (HINDSIGHT_API_OPERATION_RETENTION_DAYS, unlimited by default), and a change that ran without an operation is not in it — a synchronous retain (async=false), or a fact edit, delete or retag while auto-consolidation is off. A fact edit, delete or retag is recorded on the consolidation operation it queues. Clearing every observation in the bank is not listed. total, limit and offset count operations, not events.
+         */
+        get: operations["get_document_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/default/banks/{bank_id}/documents/{document_id}/reprocess": {
         parameters: {
             query?: never;
@@ -867,11 +1041,15 @@ export interface paths {
          * Update document
          * @description Update mutable fields on a document without re-processing its content.
          *
-         *     **Tags** (`tags`): The array REPLACES the document's tags, it is not merged into them — send the complete set you want the document to end up with, and any tag you leave out is dropped. An empty array (`[]`) therefore clears every tag; only omitting the field entirely is rejected (422).
+         *     **Tags** (`tags`): The array REPLACES the document's tags, it is not merged into them — send the complete set you want the document to end up with, and any tag you leave out is dropped. An empty array (`[]`) therefore clears every tag.
          *
-         *     The new tags are propagated to all associated memory units. Observations derived from those units are invalidated and queued for re-consolidation under the new tags. Co-source memories from other documents that shared those observations are also reset. Tags are compared as a set, so re-sending the tags a document already has (in any order) changes nothing and queues no re-consolidation.
+         *     **Partial tag change** (`add_tags`, `remove_tags`): adds or removes only the listed tags and keeps the rest, e.g. `{"add_tags": ["team-c"], "remove_tags": ["team-a"]}`. Removals apply first. Cannot be combined with `tags` (422). A request with none of `tags`, `add_tags`, `remove_tags` or `observation_scopes` is rejected (422).
          *
-         *     At least one field must be provided.
+         *     The new tags are propagated to all associated memory units.
+         *
+         *     **Observation scopes** (`observation_scopes`): Replaces how the document's memories are scoped during consolidation, with the same values retain accepts. Use it to move a bank whose documents were retained under per-session tags to `shared` without re-extracting anything. It is also what a later reprocess of the document retains with.
+         *
+         *     A memory is re-consolidated only when the change moves the observation scopes it resolves to: its observations are deleted and it is queued again, along with co-source memories from other documents that shared those observations. A change that resolves to the same scopes (a tag change under `shared`, `combined` over one tag vs `[[that tag]]`, re-sending the current values) keeps every observation and queues nothing.
          */
         patch: operations["update_document"];
         trace?: never;
@@ -971,7 +1149,7 @@ export interface paths {
         put?: never;
         /**
          * Retry a failed async operation
-         * @description Re-queue a failed async operation so the worker picks it up again
+         * @description Re-queue a failed or cancelled async operation so the worker picks it up again. On a deferred operation (pending with a future next_retry_at), runs it now.
          */
         post: operations["retry_operation"];
         delete?: never;
@@ -1205,7 +1383,7 @@ export interface paths {
         /**
          * Export documents (async)
          * @deprecated
-         * @description Submit an async export of a bank's documents (extracted facts, entity names, causal links, chunks) as a transfer ZIP archive. Embeddings and database ids are not included — importing re-embeds with the target bank's model and re-resolves entities. Runs as a background operation to avoid pinning the API on large banks. Returns an operation_id; poll GET /v1/default/banks/{bank_id}/operations/{operation_id}. On completion the operation's result_metadata carries download_url (fetch the ZIP from GET /v1/default/files/download/{key}), storage_key, byte_size, and filename. Pass document_id query params to export specific documents, or omit to export the whole bank; include_observations=true carries consolidated observations and include_knowledge_base=true carries Mental Models plus Knowledge Pages (all whole-bank export only).
+         * @description Submit an async export of a bank's documents (extracted facts, entity names, causal links, chunks) as a transfer ZIP archive. Embeddings and database ids are not included — importing re-embeds with the target bank's model and re-resolves entities. Runs as a background operation to avoid pinning the API on large banks. Returns an operation_id; poll GET /v1/default/banks/{bank_id}/operations/{operation_id}. On completion the operation's result_metadata carries download_url (fetch the ZIP from GET /v1/default/files/download/{key}), storage_key, byte_size, and filename. Pass document_id query params to export specific documents, or omit to export the whole bank; include_observations=true carries consolidated observations and include_knowledge_base=true carries Mental Models plus Pages (all whole-bank export only).
          */
         post: operations["export_documents"];
         delete?: never;
@@ -1225,7 +1403,7 @@ export interface paths {
         put?: never;
         /**
          * Export a bank (async)
-         * @description Submit an async export of a bank as a transfer ZIP archive. Three flags choose what the archive carries: include_data (documents, facts, observations, attachments and their bytes, the curation archive, the operations log and the maintenance queues), include_bank_config (bank config, mental models and their history, knowledge pages), include_bank_config (the bank's config overrides, directives and webhooks) and include_history (audit_log, llm_requests). Embeddings and database ids are never carried — importing re-embeds with the target bank's model and re-resolves entities, so an archive moves between instances configured with different embedding models. Returns an operation_id; poll GET /v1/default/banks/{bank_id}/operations/{operation_id}, then fetch the archive from the download_url in its result_metadata. Pass document_id to export specific documents instead of the whole bank (a document subset carries no bank-level sections).
+         * @description Submit an async export of a bank as a transfer ZIP archive. Three flags choose what the archive carries: include_data (documents, facts, observations, attachments and their bytes, the curation archive, the operations log and the maintenance queues), include_bank_config (bank config, mental models and their history, pages), include_bank_config (the bank's config overrides, directives and webhooks) and include_history (audit_log, llm_requests). Embeddings and database ids are never carried — importing re-embeds with the target bank's model and re-resolves entities, so an archive moves between instances configured with different embedding models. Returns an operation_id; poll GET /v1/default/banks/{bank_id}/operations/{operation_id}, then fetch the archive from the download_url in its result_metadata. Pass document_id to export specific documents instead of the whole bank (a document subset carries no bank-level sections).
          */
         post: operations["export_bank_transfer"];
         delete?: never;
@@ -1271,7 +1449,7 @@ export interface paths {
          * Clone a bank (async)
          * @description Copy this bank into a new one, in a single call. The clone starts with the source's memories as they are at clone time and evolves independently from then on: later retains, consolidation and edits on either bank leave the other alone.
          *
-         *     This is the export and import above run back to back on this instance, so nothing is re-extracted and no LLM is called — facts are re-embedded and entities re-resolved, exactly as a restore does. The same three flags choose what the clone inherits: include_data (documents, facts, observations, attachments, the curation archive, the operations log, and the mental models and knowledge pages synthesized from them), include_bank_config (the bank's config overrides, directives and **webhooks**) and include_history (audit_log, llm_requests).
+         *     This is the export and import above run back to back on this instance, so nothing is re-extracted and no LLM is called — facts are re-embedded and entities re-resolved, exactly as a restore does. The same three flags choose what the clone inherits: include_data (documents, facts, observations, attachments, the curation archive, the operations log, and the mental models and pages synthesized from them), include_bank_config (the bank's config overrides, directives and **webhooks**) and include_history (audit_log, llm_requests).
          *
          *     Note the webhooks: they travel with the bank's configuration, so a clone made with the default flags will call the source's webhook endpoints. Pass include_bank_config=false, or delete them on the clone, when they point at a per-bank consumer.
          *
@@ -1697,6 +1875,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/default/banks/{bank_id}/audit-logs/{log_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get audit log entry
+         * @description Get one audit log entry with its full request and response bodies.
+         */
+        get: operations["get_audit_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/default/banks/{bank_id}/llm-requests": {
         parameters: {
             query?: never;
@@ -1706,7 +1904,7 @@ export interface paths {
         };
         /**
          * List LLM request traces
-         * @description List traced LLM requests for a bank, ordered by most recent first. Requires LLM request tracing to be enabled (HINDSIGHT_API_LLM_TRACE_ENABLED).
+         * @description List traced LLM requests for a bank, ordered by most recent first. Requires LLM request tracing to be enabled (HINDSIGHT_API_LLM_TRACE_ENABLED). Requests older than HINDSIGHT_API_LLM_TRACE_RETENTION_DAYS are deleted; `retention_days` in the response says how many days are kept (null = forever).
          */
         get: operations["list_llm_requests"];
         put?: never;
@@ -1726,7 +1924,7 @@ export interface paths {
         };
         /**
          * LLM request statistics
-         * @description Get LLM request counts grouped by time bucket and status for charting.
+         * @description Get LLM request counts grouped by time bucket and status for charting. Only requests within HINDSIGHT_API_LLM_TRACE_RETENTION_DAYS are kept, so a period longer than `retention_days` (in the response; null = kept forever) only covers the last `retention_days`.
          */
         get: operations["llm_request_stats"];
         put?: never;
@@ -1778,7 +1976,7 @@ export interface components {
         };
         /**
          * AuditLogEntry
-         * @description A single audit log entry.
+         * @description A single audit log entry with its full request/response bodies.
          */
         AuditLogEntry: {
             /** Id */
@@ -1798,6 +1996,10 @@ export interface components {
              * @description Server-computed duration in milliseconds (started_at → ended_at). Null if not yet completed.
              */
             duration_ms?: number | null;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            };
             /** Request */
             request: {
                 [key: string]: unknown;
@@ -1806,10 +2008,6 @@ export interface components {
             response: {
                 [key: string]: unknown;
             } | null;
-            /** Metadata */
-            metadata: {
-                [key: string]: unknown;
-            };
         };
         /**
          * AuditLogListResponse
@@ -1824,8 +2022,11 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
-            /** Items */
-            items: components["schemas"]["AuditLogEntry"][];
+            /**
+             * Items
+             * @description Entries without request/response bodies; fetch one entry by id for its bodies.
+             */
+            items: components["schemas"]["AuditLogSummary"][];
         };
         /**
          * AuditLogStatsBucket
@@ -1856,6 +2057,33 @@ export interface components {
             start: string;
             /** Buckets */
             buckets: components["schemas"]["AuditLogStatsBucket"][];
+        };
+        /**
+         * AuditLogSummary
+         * @description An audit log entry without its request/response bodies, as the list returns it.
+         */
+        AuditLogSummary: {
+            /** Id */
+            id: string;
+            /** Action */
+            action: string;
+            /** Transport */
+            transport: string;
+            /** Bank Id */
+            bank_id: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Duration Ms
+             * @description Server-computed duration in milliseconds (started_at → ended_at). Null if not yet completed.
+             */
+            duration_ms?: number | null;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            };
         };
         /**
          * BackgroundResponse
@@ -2154,6 +2382,7 @@ export interface components {
          *         "observation": 20,
          *         "preference": 30
          *       },
+         *       "paused_mental_models": 0,
          *       "pending_consolidation": 0,
          *       "pending_operations": 2,
          *       "total_documents": 10,
@@ -2228,6 +2457,12 @@ export interface components {
              * @default 0
              */
             total_observations?: number;
+            /**
+             * Paused Mental Models
+             * @description Number of mental models whose last refresh failed, so the automatic triggers (`refresh_after_consolidation`, `refresh_cron`, `full_refresh_cron`) skip them until an explicit refresh succeeds. Their content stops updating, so alert on this being above 0. Each model's `last_refresh_failed_at` says which ones, and its history says why.
+             * @default 0
+             */
+            paused_mental_models?: number;
         };
         /**
          * BankTemplateConfig
@@ -2297,6 +2532,21 @@ export interface components {
              * @description Toggle cross-encoder reranking during recall
              */
             enable_reranking?: boolean | null;
+            /**
+             * Reflect Use Decision Model
+             * @description When the server has a decision model, reflect lets it prune evidence and decide when to stop
+             */
+            reflect_use_decision_model?: boolean | null;
+            /**
+             * Mental Model Refresh Use Decision Model
+             * @description The same, for page refreshes
+             */
+            mental_model_refresh_use_decision_model?: boolean | null;
+            /**
+             * Mental Model Delta Use Decision Model
+             * @description When the server has a decision model, a delta page refresh asks it which new memories could change the page instead of running reflect
+             */
+            mental_model_delta_use_decision_model?: boolean | null;
             /**
              * Disposition Skepticism
              * @description Skepticism trait (1-5)
@@ -2377,6 +2627,11 @@ export interface components {
                 [key: string]: unknown;
             }[] | null;
             /**
+             * Default Observation Scopes
+             * @description observation_scopes applied at retain to items that send none ('combined' when unset). A list of tag lists may use globs, e.g. [['topic:*']] scopes each memory by its own topic tags.
+             */
+            default_observation_scopes?: ("per_tag" | "combined" | "all_combinations" | "shared") | string[][] | null;
+            /**
              * Consolidation Strategies
              * @description Per-scope consolidation settings: [{"scopes": [{"tags": ["company:*"]}], "observations_mission": "Record only generalized trends.", "max_observations_per_scope": 20}]. Each strategy lists the rules it claims scopes with — a rule's tags are fnmatch globs that must all be on the scope, and its "tags_match" decides whether the scope may carry others ("all", the default) or not ("exact"). The rules are alternatives: any one matching claims the scope. A strategy may set any of observations_mission, max_observations_per_scope, consolidation_source_facts_max_tokens and consolidation_source_facts_max_tokens_per_observation; each is optional. Exactly one strategy applies to a scope: the first in the list that claims it. Whatever that strategy leaves unset — and every scope no strategy claims — uses the bank-wide value; a later strategy never fills the gaps. Supersedes observation_scope_limits. Lets one bank be federated across user/team/company tag scopes, each consolidating under its own brief.
              */
@@ -2387,15 +2642,23 @@ export interface components {
              */
             reflect_source_facts_max_tokens?: number | null;
             /**
+             * Page Default Trigger
+             * @description Trigger fields merged over the built-in page default when a page is created (e.g. {"refresh_cron": "0 * * * *"}). A trigger sent with the create request still wins.
+             */
+            page_default_trigger?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Knowledge Page Default Trigger
-             * @description Trigger fields merged over the built-in knowledge-page default when a page is created (e.g. {"refresh_cron": "0 * * * *"}). A trigger sent with the create request still wins.
+             * @deprecated
+             * @description Deprecated alias of page_default_trigger. Remove in 2.x.
              */
             knowledge_page_default_trigger?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Reflect Default Options
-             * @description Default reflect options for this bank (e.g. {"reflect_search_observations_max_tokens": 3000, "reflect_search_observations_include_entities": false}). Applied to every reflect in the bank -- API, MCP and mental-model refresh -- whenever the request (or the model's trigger) leaves the option unset.
+             * @description Default reflect options for this bank (e.g. {"reflect_search_observations_max_tokens": 3000, "reflect_search_observations_include_entities": false}). Applied to every reflect request in the bank (API and MCP) that leaves the option unset. Mental-model refreshes do not read it: they take these options from their own trigger, defaulted per bank by page_default_trigger.
              */
             reflect_default_options?: {
                 [key: string]: unknown;
@@ -2466,10 +2729,20 @@ export interface components {
              */
             store_document_text?: boolean | null;
             /**
+             * Default Timezone
+             * @description IANA zone (e.g. 'Europe/Rome') a retain timestamp, or a time the LLM extracts, is read in when it carries no UTC offset.
+             */
+            default_timezone?: string | null;
+            /**
              * Enable Auto Consolidation
              * @description Automatically consolidate observations after retain
              */
             enable_auto_consolidation?: boolean | null;
+            /**
+             * Consolidation Use Decision Model
+             * @description When the server has a decision model, consolidation lets it settle restatements and chatter before the LLM call
+             */
+            consolidation_use_decision_model?: boolean | null;
             /**
              * Consolidation Max Memories Per Round
              * @description Max memory units fed into a single consolidation round
@@ -2485,6 +2758,21 @@ export interface components {
              * @description Include raw chunks in recall results
              */
             recall_include_chunks?: boolean | null;
+            /**
+             * Recall Prefer Observations
+             * @description Default for recall prefer_observations when the request omits it
+             */
+            recall_prefer_observations?: boolean | null;
+            /**
+             * Recall Decision Model Prune
+             * @description Default for recall prune when the request omits it (decision-model reranker only)
+             */
+            recall_decision_model_prune?: boolean | null;
+            /**
+             * Recall Decision Model Dedup
+             * @description Default for recall dedup when the request omits it (decision-model reranker only)
+             */
+            recall_decision_model_dedup?: boolean | null;
             /**
              * Recall Max Tokens
              * @description Max tokens of results returned by recall
@@ -2651,7 +2939,7 @@ export interface components {
         BankTemplateMentalModel: {
             /**
              * Id
-             * @description Unique ID for the mental model (alphanumeric lowercase with hyphens)
+             * @description Unique ID for the mental model (same rules as a bank id: at most 192 bytes of UTF-8, no '/' and no control characters)
              */
             id: string;
             /**
@@ -3038,7 +3326,7 @@ export interface components {
         CreateBankAliasRequest: {
             /**
              * Alias
-             * @description The extra bank id. Same rules as a bank id (non-empty, at most 192 bytes of UTF-8, no control characters), and it must not already name a bank or another alias.
+             * @description The extra bank id. Same rules as a bank id (non-empty, at most 192 bytes of UTF-8, no '/', no control characters, no leading underscore), and it must not already name a bank or another alias.
              */
             alias: string;
             /**
@@ -3136,7 +3424,7 @@ export interface components {
             observations_mission?: string | null;
             /**
              * Enable Text Search
-             * @description Toggle the keyword (BM25) retrieval arm during recall. Disabling leaves pure vector search: the arm is left out of the query entirely rather than filtered to nothing, so none of its cost is paid. Also drops the keyword arm from knowledge-page search.
+             * @description Toggle the keyword (BM25) retrieval arm during recall. Disabling leaves pure vector search: the arm is left out of the query entirely rather than filtered to nothing, so none of its cost is paid. Also drops the keyword arm from page search.
              */
             enable_text_search?: boolean | null;
             /**
@@ -3200,18 +3488,6 @@ export interface components {
             parent_id?: string | null;
         };
         /**
-         * CreateKnowledgePageResponse
-         * @description Result of creating a page: the node id, its mental model, and the refresh op.
-         */
-        CreateKnowledgePageResponse: {
-            /** Page Id */
-            page_id: string;
-            /** Mental Model Id */
-            mental_model_id: string;
-            /** Operation Id */
-            operation_id?: string | null;
-        };
-        /**
          * CreateMentalModelRequest
          * @description Request model for creating a mental model.
          * @example {
@@ -3230,7 +3506,7 @@ export interface components {
         CreateMentalModelRequest: {
             /**
              * Id
-             * @description Optional custom ID for the mental model (alphanumeric lowercase with hyphens)
+             * @description Optional custom ID for the mental model (same rules as a bank id: at most 192 bytes of UTF-8, no '/' and no control characters)
              */
             id?: string | null;
             /**
@@ -3296,6 +3572,18 @@ export interface components {
             /** Max Tokens */
             max_tokens?: number | null;
             trigger?: components["schemas"]["MentalModelTrigger-Input"] | null;
+        };
+        /**
+         * CreatePageResponse
+         * @description Result of creating a page: the node id, its mental model, and the refresh op.
+         */
+        CreatePageResponse: {
+            /** Page Id */
+            page_id: string;
+            /** Mental Model Id */
+            mental_model_id: string;
+            /** Operation Id */
+            operation_id?: string | null;
         };
         /**
          * CreateWebhookRequest
@@ -3478,6 +3766,50 @@ export interface components {
             empathy: number;
         };
         /**
+         * DocumentEvent
+         * @description One change to a document, and its effect on the facts and observations built from it.
+         */
+        DocumentEvent: {
+            /** Document Id */
+            document_id: string;
+            kind: components["schemas"]["DocumentEventKind"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Operation Id
+             * @description The operation this event was recorded on (filled in when read).
+             */
+            operation_id?: string | null;
+            /**
+             * Fact Id
+             * @description The fact a fact_* event changed.
+             */
+            fact_id?: string | null;
+            /**
+             * Facts Added
+             * @default 0
+             */
+            facts_added?: number;
+            /**
+             * Facts Removed
+             * @default 0
+             */
+            facts_removed?: number;
+            observations_created?: components["schemas"]["ObservationIdSample"];
+            observations_updated?: components["schemas"]["ObservationIdSample"];
+            observations_removed?: components["schemas"]["ObservationIdSample"];
+        };
+        /**
+         * DocumentEventKind
+         * @description What a change was. A named enum, not a Literal: inline enums are named after their field by
+         *     the generated Rust client, and ``kind`` already names the page node enum there.
+         * @enum {string}
+         */
+        DocumentEventKind: "retain" | "append" | "reprocess" | "retag" | "fact_edited" | "fact_invalidated" | "fact_restored" | "fact_deleted" | "observations_cleared" | "consolidation";
+        /**
          * DocumentExportSubmitResponse
          * @description Response for the async document-export endpoint (202).
          *
@@ -3494,6 +3826,23 @@ export interface components {
              * @default pending
              */
             status?: string;
+        };
+        /**
+         * DocumentHistoryResponse
+         * @description A document's change history, newest first. ``total``, ``limit`` and ``offset`` count operations:
+         *     one operation can carry several events for the same document (an oversized retain in slices).
+         */
+        DocumentHistoryResponse: {
+            /** Document Id */
+            document_id: string;
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Items */
+            items: components["schemas"]["DocumentEvent"][];
         };
         /**
          * DocumentImportSubmitResponse
@@ -3580,6 +3929,12 @@ export interface components {
              * @default []
              */
             tags?: string[];
+            /**
+             * Matched Fields
+             * @description Which fields matched the `q` search: 'id', 'original_text', or both. Empty when no `q` is given.
+             * @default []
+             */
+            matched_fields?: ("id" | "original_text")[];
         };
         /**
          * DocumentResponse
@@ -4295,175 +4650,6 @@ export interface components {
             source_facts?: components["schemas"]["SourceFactsIncludeOptions"] | null;
         };
         /**
-         * KnowledgeNode
-         * @description A node in the knowledge-base tree — a folder or a page.
-         *
-         *     Pages carry ``description``/``tags`` from their backing mental model. The
-         *     knowledge base is client-managed (CRUD); ``managed`` lets a client tag a node
-         *     as system-owned vs. hand-authored.
-         */
-        KnowledgeNode: {
-            /** Id */
-            id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "folder" | "page";
-            /** Name */
-            name: string;
-            /** Parent Id */
-            parent_id?: string | null;
-            /**
-             * Mental Model Id
-             * @description Backing mental model id (pages only).
-             */
-            mental_model_id?: string | null;
-            /**
-             * Managed
-             * @description Client-set flag: true = system-owned, false = hand-authored.
-             * @default false
-             */
-            managed?: boolean;
-            /**
-             * Description
-             * @description Page source query (the page's `description`).
-             */
-            description?: string | null;
-            /**
-             * Tags
-             * @default []
-             */
-            tags?: string[];
-            /**
-             * Timestamp
-             * @description Last refresh (page) or last update (folder).
-             */
-            timestamp?: string | null;
-            /**
-             * Is Stale
-             * @description Pages only, populated by the tree endpoint. True when a memory in *this page's* scope — its tags and fact types — has been written since the page last read the memories. That is the same check a scheduled refresh runs before spending an LLM call, so a flagged page is one a refresh would actually rewrite. Deletions are not observed: removing an in-scope memory leaves no write behind, so it does not raise this flag.
-             */
-            is_stale?: boolean | null;
-            /**
-             * Last Refresh Failed At
-             * @description Pages only: when this page's most recent refresh failed, in ISO format, or null when the last one succeeded. While it is set the page does not rebuild itself on its trigger — see the same field on the mental model. An explicit refresh still runs.
-             */
-            last_refresh_failed_at?: string | null;
-            /** @description Pages only: the page's refresh settings — when it rebuilds itself (`refresh_after_consolidation` or `refresh_cron`), in which mode, and over which facts. This is the EFFECTIVE policy: a setting the page never stored is reported at its default, so compare the fields you care about rather than the whole object against a patch you sent. Absent on folders, which have no backing mental model, and on a page with no trigger stored. */
-            trigger?: components["schemas"]["MentalModelTrigger-Output"] | null;
-            /**
-             * Children
-             * @default []
-             */
-            children?: components["schemas"]["KnowledgeNode"][];
-        };
-        /**
-         * KnowledgePageBundleFile
-         * @description One file in a portable markdown bundle.
-         */
-        KnowledgePageBundleFile: {
-            /** Path */
-            path: string;
-            /** Content */
-            content: string;
-        };
-        /**
-         * KnowledgePageBundleResponse
-         * @description A portable markdown bundle — a flat set of markdown files (index + pages + logs).
-         */
-        KnowledgePageBundleResponse: {
-            /** Files */
-            files: components["schemas"]["KnowledgePageBundleFile"][];
-        };
-        /**
-         * KnowledgePageResponse
-         * @description A knowledge page rendered as a markdown document.
-         */
-        KnowledgePageResponse: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /**
-             * Type
-             * @description Page type — from a `type:<x>` tag, else 'knowledge-page'.
-             */
-            type: string;
-            /**
-             * Description
-             * @description The source query that rebuilds the page.
-             */
-            description?: string | null;
-            /**
-             * Tags
-             * @default []
-             */
-            tags?: string[];
-            /**
-             * Timestamp
-             * @description Last refresh time (falls back to creation).
-             */
-            timestamp?: string | null;
-            /**
-             * Body
-             * @description The page's synthesized markdown body, exactly as stored. Empty until a refresh writes one — unlike `markdown`, which says so in words. Build a UI's own empty state off this field; read `markdown` to show the document itself.
-             */
-            body?: string | null;
-            /**
-             * Markdown
-             * @description The full markdown document: YAML frontmatter + markdown body. A page with no body yet renders 'No content yet.' as its body rather than frontmatter alone, which reads as a page that failed to render. The notice is added here on the way out; the stored body in `body` stays empty, and the export bundle keeps the bare document.
-             */
-            markdown: string;
-        };
-        /**
-         * KnowledgePageSearchResponse
-         * @description Ranked knowledge-page search results (BM25 + vector, RRF-fused).
-         */
-        KnowledgePageSearchResponse: {
-            /** Results */
-            results: components["schemas"]["KnowledgePageSearchResult"][];
-            /** Total */
-            total: number;
-        };
-        /**
-         * KnowledgePageSearchResult
-         * @description One hybrid-search hit: a knowledge page and its fused relevance score.
-         */
-        KnowledgePageSearchResult: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Mental Model Id */
-            mental_model_id?: string | null;
-            /**
-             * Source Query
-             * @description The question the page answers.
-             */
-            source_query?: string | null;
-            /**
-             * Snippet
-             * @description The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller can tell an unwritten page from a page whose snippet simply did not render. The marker is produced on the way out; the stored body stays empty and out of the search index.
-             */
-            snippet: string;
-            /**
-             * Score
-             * @description Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. It reflects where the page ranked for this query, not how well its text matched, so it is only comparable within one result set.
-             */
-            score: number;
-            /** Updated At */
-            updated_at?: string | null;
-        };
-        /**
-         * KnowledgeTreeResponse
-         * @description The knowledge base as a nested folder/page tree.
-         */
-        KnowledgeTreeResponse: {
-            /** Roots */
-            roots: components["schemas"]["KnowledgeNode"][];
-        };
-        /**
          * LLMCallTrace
          * @description A single LLM call made during reflect.
          */
@@ -4550,6 +4736,18 @@ export interface components {
             offset: number;
             /** Items */
             items: components["schemas"]["LLMRequestEntry"][];
+            /** Retention Days */
+            retention_days?: number | null;
+        };
+        /**
+         * LLMRequestSeriesSums
+         * @description Calls and tokens (total + reasoning) of one model or operation within a time bucket.
+         */
+        LLMRequestSeriesSums: {
+            /** Calls */
+            calls: number;
+            /** Tokens */
+            tokens: number;
         };
         /**
          * LLMRequestStatsBucket
@@ -4565,6 +4763,10 @@ export interface components {
             /** Total */
             total: number;
             tokens: components["schemas"]["LLMRequestTokenSums"];
+            /** Series */
+            series?: {
+                [key: string]: components["schemas"]["LLMRequestSeriesSums"];
+            } | null;
         };
         /**
          * LLMRequestStatsResponse
@@ -4581,6 +4783,8 @@ export interface components {
             start: string;
             /** Buckets */
             buckets: components["schemas"]["LLMRequestStatsBucket"][];
+            /** Retention Days */
+            retention_days?: number | null;
         };
         /**
          * LLMRequestTokenSums
@@ -4740,6 +4944,12 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /**
+             * Total Is Estimate
+             * @description True when a `q` search stopped at its match cap, so `total` is a lower bound rather than an exact count. Always false without `q`.
+             * @default false
+             */
+            total_is_estimate?: boolean;
         };
         /**
          * ListMemoryUnitsResponse
@@ -5218,7 +5428,7 @@ export interface components {
             tags?: string[] | null;
             /**
              * ObservationScopes
-             * @description How to scope observations during consolidation. 'per_tag' runs one consolidation pass per individual tag, creating separate observations for each tag. 'combined' (default) runs a single pass with all tags together. 'shared' runs a single pass over one global, untagged scope, so memories consolidate together regardless of their tags — useful for deduplicating across volatile per-call provenance tags (e.g. per-session ids) while keeping those tags on the source facts. A list of tag lists runs one pass per inner list, giving full control over which combinations to use.
+             * @description How to scope observations during consolidation. 'per_tag' runs one consolidation pass per individual tag, creating separate observations for each tag. 'combined' (default) runs a single pass with all tags together. 'shared' runs a single pass over one global, untagged scope, so memories consolidate together regardless of their tags — useful for deduplicating across volatile per-call provenance tags (e.g. per-session ids) while keeping those tags on the source facts. A list of tag lists runs one pass per inner list, giving full control over which combinations to use. An entry containing '*' is a glob matched against the memory's own tags — e.g. [['topic:*', 'user:*']] scopes by the memory's topic and user tags (including tags added by entity labels at retain) and ignores the rest; a scope whose globs match nothing is skipped. When omitted, the bank's default_observation_scopes applies ('combined' unless configured).
              */
             observation_scopes?: ("per_tag" | "combined" | "all_combinations" | "shared") | string[][] | null;
             /**
@@ -5742,14 +5952,30 @@ export interface components {
             last_memory_seen_at?: string | null;
             /**
              * Last Refresh Failed At
-             * @description When this model's most recent refresh failed, in ISO format, or null when the last one succeeded. While this is set the automatic triggers (`refresh_after_consolidation`, `refresh_cron`) skip the model — a refresh that cannot succeed is not retried on every tick. An explicit refresh still runs, and a successful one clears this. The failure itself, with its reason, is in the model's history.
+             * @description When this model's most recent refresh failed, in ISO format, or null when the last one succeeded. While this is set the automatic triggers (`refresh_after_consolidation`, `refresh_cron`, `full_refresh_cron`) skip the model — a refresh that cannot succeed is not retried on every tick. An explicit refresh still runs, and a successful one clears this. The failure itself, with its reason, is in the model's history.
              */
             last_refresh_failed_at?: string | null;
+            /**
+             * Last Full Refreshed At
+             * @description When a refresh last ran in full mode for this model, in ISO format — requested (`mode: 'full'`, a `full_refresh_cron` tick, a full-mode model) or fallen back to by a delta refresh. `trigger.full_refresh_cron` comes due against this, not `last_refreshed_at`, which every delta refresh moves. Null when no full refresh has completed since this was first tracked.
+             */
+            last_full_refreshed_at?: string | null;
             /** Created At */
             created_at?: string | null;
             /**
+             * Is Page
+             * @description True when this model holds a page's content rather than being a standalone mental model. Set by the list and get endpoints.
+             */
+            is_page?: boolean | null;
+            /**
+             * Is Knowledge Page
+             * @deprecated
+             * @description Deprecated: use is_page.
+             */
+            is_knowledge_page?: boolean | null;
+            /**
              * Reflect Response
-             * @description Full reflect API response payload including based_on facts and observations
+             * @description Full reflect API response payload including based_on facts and observations. On a single-model read, each world/experience/observation entry in based_on also carries `attachments`: the retained images and files that memory was extracted from.
              */
             reflect_response?: {
                 [key: string]: unknown;
@@ -5856,7 +6082,7 @@ export interface components {
          *     whole document, so it wants its own retrieval and iteration settings. This
          *     trigger is therefore the only source for them — a bank's
          *     ``reflect_default_options`` deliberately does not reach a refresh. The
-         *     per-bank default for these fields is ``knowledge_page_default_trigger``,
+         *     per-bank default for these fields is ``page_default_trigger``,
          *     which is merged over this same shape when a page is created.
          */
         "MentalModelTrigger-Input": {
@@ -5881,8 +6107,13 @@ export interface components {
              */
             refresh_cron?: string | null;
             /**
+             * Full Refresh Cron
+             * @description Cron expression (UTC, standard 5-field syntax, e.g. '0 3 * * 0' for Sundays at 03:00 UTC) for a scheduled full refresh: on this schedule the model is refreshed in 'full' mode whatever its `mode` says, regenerating the content from scratch to clear the drift many delta edits accumulate. Independent of `refresh_cron` and `refresh_after_consolidation` — a delta model can refresh after consolidation and still get a weekly full refresh — and it does not change `mode`. A tick is skipped when no refresh has run since the last full one (there is nothing to correct). Like `refresh_cron`, it honours `min_refresh_interval_seconds` and pauses while the last refresh failed. null = no schedule.
+             */
+            full_refresh_cron?: string | null;
+            /**
              * Min Refresh Interval Seconds
-             * @description Minimum seconds between two automatic refreshes of this mental model. A triggered refresh that arrives sooner is not dropped: it is queued and parked until the window expires, and every further trigger in the meantime folds into that one queued refresh, so a burst of retains costs one refresh instead of one per retain. Applies to both refresh_after_consolidation and refresh_cron. Explicit refreshes (API, MCP, control plane) ignore it and run immediately. 0 disables the floor for this model; null falls back to the bank/global mental_model_min_refresh_interval_seconds setting (itself 0 by default, i.e. no floor).
+             * @description Minimum seconds between two automatic refreshes of this mental model. A triggered refresh that arrives sooner is not dropped: it is queued and parked until the window expires, and every further trigger in the meantime folds into that one queued refresh, so a burst of retains costs one refresh instead of one per retain. Applies to every automatic trigger: refresh_after_consolidation, refresh_cron and full_refresh_cron. Explicit refreshes (API, MCP, control plane) ignore it and run immediately. 0 disables the floor for this model; null falls back to the bank/global mental_model_min_refresh_interval_seconds setting (itself 0 by default, i.e. no floor).
              */
             min_refresh_interval_seconds?: number | null;
             /**
@@ -5958,7 +6189,7 @@ export interface components {
          *     whole document, so it wants its own retrieval and iteration settings. This
          *     trigger is therefore the only source for them — a bank's
          *     ``reflect_default_options`` deliberately does not reach a refresh. The
-         *     per-bank default for these fields is ``knowledge_page_default_trigger``,
+         *     per-bank default for these fields is ``page_default_trigger``,
          *     which is merged over this same shape when a page is created.
          */
         "MentalModelTrigger-Output": {
@@ -5983,8 +6214,13 @@ export interface components {
              */
             refresh_cron?: string | null;
             /**
+             * Full Refresh Cron
+             * @description Cron expression (UTC, standard 5-field syntax, e.g. '0 3 * * 0' for Sundays at 03:00 UTC) for a scheduled full refresh: on this schedule the model is refreshed in 'full' mode whatever its `mode` says, regenerating the content from scratch to clear the drift many delta edits accumulate. Independent of `refresh_cron` and `refresh_after_consolidation` — a delta model can refresh after consolidation and still get a weekly full refresh — and it does not change `mode`. A tick is skipped when no refresh has run since the last full one (there is nothing to correct). Like `refresh_cron`, it honours `min_refresh_interval_seconds` and pauses while the last refresh failed. null = no schedule.
+             */
+            full_refresh_cron?: string | null;
+            /**
              * Min Refresh Interval Seconds
-             * @description Minimum seconds between two automatic refreshes of this mental model. A triggered refresh that arrives sooner is not dropped: it is queued and parked until the window expires, and every further trigger in the meantime folds into that one queued refresh, so a burst of retains costs one refresh instead of one per retain. Applies to both refresh_after_consolidation and refresh_cron. Explicit refreshes (API, MCP, control plane) ignore it and run immediately. 0 disables the floor for this model; null falls back to the bank/global mental_model_min_refresh_interval_seconds setting (itself 0 by default, i.e. no floor).
+             * @description Minimum seconds between two automatic refreshes of this mental model. A triggered refresh that arrives sooner is not dropped: it is queued and parked until the window expires, and every further trigger in the meantime folds into that one queued refresh, so a burst of retains costs one refresh instead of one per retain. Applies to every automatic trigger: refresh_after_consolidation, refresh_cron and full_refresh_cron. Explicit refreshes (API, MCP, control plane) ignore it and run immediately. 0 disables the floor for this model; null falls back to the bank/global mental_model_min_refresh_interval_seconds setting (itself 0 by default, i.e. no floor).
              */
             min_refresh_interval_seconds?: number | null;
             /**
@@ -6094,7 +6330,7 @@ export interface components {
             keyword?: number | null;
             /**
              * Reranker
-             * @description Post-query: minimum normalized reranker score (0-1). Applied to every returned result. Rejected with HTTP 400 when the reranker scores by rank position (TypeSafe), since a floor would only keep a fixed share of the results.
+             * @description Post-query: minimum normalized reranker score (0-1). Applied to every returned result. Rejected with HTTP 400 when the reranker scores by rank position (a decision model, or TypeSafe), since a floor would only keep a fixed share of the results.
              */
             reranker?: number | null;
             /**
@@ -6102,6 +6338,19 @@ export interface components {
              * @description Post-query: minimum final ranking score. Applied to every returned result.
              */
             final?: number | null;
+        };
+        /**
+         * ObservationIdSample
+         * @description How many observations an event touched, and (up to ``MAX_IDS``) which.
+         */
+        ObservationIdSample: {
+            /**
+             * Count
+             * @default 0
+             */
+            count?: number;
+            /** Ids */
+            ids?: string[];
         };
         /**
          * ObservationScope
@@ -6386,6 +6635,175 @@ export interface components {
             operations: components["schemas"]["OperationResponse"][];
         };
         /**
+         * PageBundleFile
+         * @description One file in a portable markdown bundle.
+         */
+        PageBundleFile: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+        };
+        /**
+         * PageBundleResponse
+         * @description A portable markdown bundle — a flat set of markdown files (index + pages + logs).
+         */
+        PageBundleResponse: {
+            /** Files */
+            files: components["schemas"]["PageBundleFile"][];
+        };
+        /**
+         * PageNode
+         * @description A node in the page tree — a folder or a page.
+         *
+         *     Pages carry ``description``/``tags`` from their backing mental model. The
+         *     pages is client-managed (CRUD); ``managed`` lets a client tag a node
+         *     as system-owned vs. hand-authored.
+         */
+        PageNode: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "folder" | "page";
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Mental Model Id
+             * @description Backing mental model id (pages only).
+             */
+            mental_model_id?: string | null;
+            /**
+             * Managed
+             * @description Client-set flag: true = system-owned, false = hand-authored.
+             * @default false
+             */
+            managed?: boolean;
+            /**
+             * Description
+             * @description Page source query (the page's `description`).
+             */
+            description?: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
+            /**
+             * Timestamp
+             * @description Last refresh (page) or last update (folder).
+             */
+            timestamp?: string | null;
+            /**
+             * Is Stale
+             * @description Pages only, populated by the tree endpoint. True when a memory in *this page's* scope — its tags and fact types — has been written since the page last read the memories. That is the same check a scheduled refresh runs before spending an LLM call, so a flagged page is one a refresh would actually rewrite. Deletions are not observed: removing an in-scope memory leaves no write behind, so it does not raise this flag.
+             */
+            is_stale?: boolean | null;
+            /**
+             * Last Refresh Failed At
+             * @description Pages only: when this page's most recent refresh failed, in ISO format, or null when the last one succeeded. While it is set the page does not rebuild itself on its trigger — see the same field on the mental model. An explicit refresh still runs.
+             */
+            last_refresh_failed_at?: string | null;
+            /** @description Pages only: the page's refresh settings — when it rebuilds itself (`refresh_after_consolidation` or `refresh_cron`, plus any `full_refresh_cron`), in which mode, and over which facts. This is the EFFECTIVE policy: a setting the page never stored is reported at its default, so compare the fields you care about rather than the whole object against a patch you sent. Absent on folders, which have no backing mental model, and on a page with no trigger stored. */
+            trigger?: components["schemas"]["MentalModelTrigger-Output"] | null;
+            /**
+             * Children
+             * @default []
+             */
+            children?: components["schemas"]["PageNode"][];
+        };
+        /**
+         * PageResponse
+         * @description A page rendered as a markdown document.
+         */
+        PageResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @description Page type — from a `type:<x>` tag, else 'page'.
+             */
+            type: string;
+            /**
+             * Description
+             * @description The source query that rebuilds the page.
+             */
+            description?: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
+            /**
+             * Timestamp
+             * @description Last refresh time (falls back to creation).
+             */
+            timestamp?: string | null;
+            /**
+             * Body
+             * @description The page's synthesized markdown body, exactly as stored. Empty until a refresh writes one — unlike `markdown`, which says so in words. Build a UI's own empty state off this field; read `markdown` to show the document itself.
+             */
+            body?: string | null;
+            /**
+             * Markdown
+             * @description The full markdown document: YAML frontmatter + markdown body. A page with no body yet renders 'No content yet.' as its body rather than frontmatter alone, which reads as a page that failed to render. The notice is added here on the way out; the stored body in `body` stays empty, and the export bundle keeps the bare document.
+             */
+            markdown: string;
+        };
+        /**
+         * PageSearchResponse
+         * @description Ranked page search results (BM25 + vector, RRF-fused).
+         */
+        PageSearchResponse: {
+            /** Results */
+            results: components["schemas"]["PageSearchResult"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * PageSearchResult
+         * @description One hybrid-search hit: a page and its fused relevance score.
+         */
+        PageSearchResult: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mental Model Id */
+            mental_model_id?: string | null;
+            /**
+             * Source Query
+             * @description The question the page answers.
+             */
+            source_query?: string | null;
+            /**
+             * Snippet
+             * @description The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller can tell an unwritten page from a page whose snippet simply did not render. The marker is produced on the way out; the stored body stays empty and out of the search index.
+             */
+            snippet: string;
+            /**
+             * Score
+             * @description Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. It reflects where the page ranked for this query, not how well its text matched, so it is only comparable within one result set.
+             */
+            score: number;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * PageTreeResponse
+         * @description The pages as a nested folder/page tree.
+         */
+        PageTreeResponse: {
+            /** Roots */
+            roots: components["schemas"]["PageNode"][];
+        };
+        /**
          * PromptBlockModel
          * @description One block of a message: its text, and the setting that decides it.
          *
@@ -6584,10 +7002,11 @@ export interface components {
             types?: string[] | null;
             /**
              * Prefer Observations
-             * @description When recalling raw facts ('world'/'experience') together with 'observation', drop any raw fact that an observation in the results was consolidated from, so the observation supersedes it and you don't get duplicate content. The freed slots are backfilled with the next results, keeping the result count at the requested budget. Disabled by default; set to true to enable. No effect unless 'observation' and at least one raw type are both requested.
-             * @default false
+             * @description When recalling raw facts ('world'/'experience') together with 'observation', drop any raw fact that an observation in the results was consolidated from, so the observation supersedes it and you don't get duplicate content. The freed slots are backfilled with the next results, keeping the result count at the requested budget. When omitted, uses the bank/global recall_prefer_observations config (false unless configured). No effect unless 'observation' and at least one raw type are both requested.
              */
-            prefer_observations?: boolean;
+            prefer_observations?: boolean | null;
+            /** @description What the decision-model reranker does beyond ordering: drop results that do not help (`prune`) or that repeat a better-ranked one (`dedup`). Each field left unset uses the bank/global config. No effect unless a decision model is set up for recall. */
+            rerank?: components["schemas"]["RerankOptions"] | null;
             /** @default mid */
             budget?: components["schemas"]["Budget"];
             /**
@@ -6999,6 +7418,11 @@ export interface components {
              * @description Whether search_observations attaches resolved entity names to each observation. Entities can be more than half the serialized tool payload; turning them off keeps the same observations and ranking with a much smaller context. None means enabled.
              */
             reflect_search_observations_include_entities?: boolean | null;
+            /**
+             * Reflect Search Mental Models Max Tokens
+             * @description Token budget for the mental models search_mental_models returns in full, packed in rank order. The best-ranked one is always in full; the others that do not fit come back as a snippet the model can read with read_mental_models. Raise it for banks with long pages or answers spread across pages; lower it to cut the reflect context. None means use the shipped default (16000).
+             */
+            reflect_search_mental_models_max_tokens?: number | null;
             /** Query */
             query: string;
             /** @default low */
@@ -7227,12 +7651,23 @@ export interface components {
              * @description What the refresh did with the document: rewrote it (`content_written`), produced a document identical to the stored one (`content_unchanged`), had no new facts to read at all (`content_preserved_no_new_facts`), or refused to write (the `refresh_failed_*` values).
              * @enum {string}
              */
-            outcome: "content_written" | "content_unchanged" | "content_preserved_no_new_facts" | "refresh_failed_empty_candidate" | "refresh_failed_delta_not_applied" | "refresh_failed_structured_output" | "refresh_failed_error";
+            outcome: "content_written" | "content_unchanged" | "content_preserved_no_new_facts" | "refresh_failed_empty_candidate" | "refresh_failed_delta_not_applied" | "refresh_failed_structured_output" | "refresh_failed_candidate_rejected" | "refresh_failed_error";
             /**
              * Failure Reason
              * @description Why the refresh refused to write, finer-grained than the outcome — it distinguishes an op call that failed from one whose operations were all rejected, and from a baseline document that could not be read. Null unless `outcome` is one of the `refresh_failed_*` values.
              */
-            failure_reason?: ("empty_candidate" | "structured_doc_unreadable" | "delta_ops_failed" | "delta_ops_all_skipped" | "delta_not_applied" | "structured_output_failed" | "retrieval_failed" | "no_answer" | "unexpected_error") | null;
+            failure_reason?: ("empty_candidate" | "structured_doc_unreadable" | "delta_ops_failed" | "delta_ops_all_skipped" | "delta_not_applied" | "structured_output_failed" | "candidate_rejected" | "retrieval_failed" | "no_answer" | "unexpected_error") | null;
+        };
+        /**
+         * RefreshMentalModelRequest
+         * @description Optional body of POST /mental-models/{id}/refresh.
+         */
+        RefreshMentalModelRequest: {
+            /**
+             * Mode
+             * @description 'full' regenerates the content from scratch for this refresh only, whatever `trigger.mode` says; the stored trigger is not changed. null runs the model's own mode.
+             */
+            mode?: "full" | null;
         };
         /**
          * ReprocessDocumentResponse
@@ -7245,6 +7680,23 @@ export interface components {
             operation_id: string;
             /** Items Count */
             items_count: number;
+        };
+        /**
+         * RerankOptions
+         * @description What the decision-model reranker does beyond ordering. Each field left unset (null) uses the
+         *     bank/global config; neither has any effect unless a decision model is set up for recall.
+         */
+        RerankOptions: {
+            /**
+             * Prune
+             * @description Drop the results the decision model judges no help to the query, instead of only ranking them last. Costs no extra request. When omitted, uses the bank/global recall_decision_model_prune config (false unless configured).
+             */
+            prune?: boolean | null;
+            /**
+             * Dedup
+             * @description Drop a result that repeats a better-ranked one, so the same fact comes back once. Costs one more decision-model request after the ranking one. When omitted, uses the bank/global recall_decision_model_dedup config (false unless configured).
+             */
+            dedup?: boolean | null;
         };
         /**
          * RetainRequest
@@ -7705,9 +8157,24 @@ export interface components {
         UpdateDocumentRequest: {
             /**
              * Tags
-             * @description The complete new set of tags for the document and its memory units — this REPLACES the existing tags rather than adding to them, so omitting a tag drops it and `[]` clears them all. Triggers observation invalidation and re-consolidation.
+             * @description The complete new set of tags for the document and its memory units — this REPLACES the existing tags rather than adding to them, so omitting a tag drops it and `[]` clears them all. Triggers observation invalidation and re-consolidation. To change only some tags, use `add_tags` / `remove_tags` instead.
              */
             tags?: string[] | null;
+            /**
+             * Add Tags
+             * @description Tags to add to the document, keeping the ones it has. Cannot be combined with `tags`.
+             */
+            add_tags?: string[] | null;
+            /**
+             * Remove Tags
+             * @description Tags to remove from the document, keeping the rest (applied before `add_tags`). Cannot be combined with `tags`. Tags a memory carries from an entity label group with `tag: true` stay on that memory.
+             */
+            remove_tags?: string[] | null;
+            /**
+             * UpdateDocumentObservationScopes
+             * @description New observation scoping for the document's memories, with the same values retain accepts (send 'combined' to scope by each memory's full tag set). Use it to move memories retained under one scoping to another — e.g. per-session documents to 'shared' — without re-extracting them. Memories whose resolved scopes change lose their observations and are re-consolidated; the rest keep theirs. Also becomes the scoping a later reprocess of the document uses.
+             */
+            observation_scopes?: ("per_tag" | "combined" | "all_combinations" | "shared") | string[][] | null;
         };
         /**
          * UpdateDocumentResponse
@@ -7754,6 +8221,11 @@ export interface components {
              * @description New occurred-range end (ISO 8601). '' clears it; omit to leave unchanged.
              */
             occurred_end?: string | null;
+            /**
+             * Mentioned At
+             * @description New mention time — when the fact was said or written (ISO 8601). '' clears it; omit to leave unchanged.
+             */
+            mentioned_at?: string | null;
             /**
              * Fact Type
              * @description Reclassify the fact: 'world' or 'experience'. Omit to leave unchanged.
@@ -7930,6 +8402,8 @@ export interface components {
         WebhookDeliveryResponse: {
             /** Id */
             id: string;
+            /** Event Id */
+            event_id?: string | null;
             /** Webhook Id */
             webhook_id: string | null;
             /** Url */
@@ -8150,9 +8624,10 @@ export interface operations {
             query?: {
                 type?: string | null;
                 limit?: number;
+                /** @description Case-insensitive substring filter on memory text and context. Not indexed: it scans the bank, so it slows as the bank grows. Meant for browsing and inspection, not for high-volume or latency-sensitive workloads — use recall for that. */
                 q?: string | null;
                 tags?: string[] | null;
-                tags_match?: string;
+                tags_match?: "any" | "all" | "any_strict" | "all_strict" | "exact";
                 document_id?: string | null;
                 chunk_id?: string | null;
             };
@@ -8197,6 +8672,7 @@ export interface operations {
         parameters: {
             query?: {
                 type?: string | null;
+                /** @description Case-insensitive substring filter on memory text and context. Not indexed: it scans the bank, so it slows as the bank grows. Meant for browsing and inspection, not for high-volume or latency-sensitive workloads — use recall for that. */
                 q?: string | null;
                 consolidation_state?: string | null;
                 state?: string | null;
@@ -8850,6 +9326,13 @@ export interface operations {
                 detail?: "metadata" | "content" | "full";
                 limit?: number;
                 offset?: number;
+                /** @description Leave out the mental models that hold page content (list standalone models only). */
+                exclude_pages?: boolean;
+                /**
+                 * @deprecated
+                 * @description Deprecated: use exclude_pages.
+                 */
+                exclude_knowledge_pages?: boolean;
             };
             header?: {
                 authorization?: string | null;
@@ -9080,7 +9563,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshMentalModelRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9196,7 +9683,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeTreeResponse"];
+                    "application/json": components["schemas"]["PageTreeResponse"];
+                };
+            };
+            /** @description The bank does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_tree: {
+        parameters: {
+            query?: {
+                /** @description Only return pages carrying these tags (matched per `tags_match`, like recall). */
+                tags?: string[] | null;
+                /** @description How `tags` match a page's tags: any, all, any_strict, all_strict, exact. 'any'/'all' also return untagged pages; the _strict modes and 'exact' do not. */
+                tags_match?: "any" | "all" | "any_strict" | "all_strict" | "exact";
+                /** @description JSON-encoded compound tag filter, same shape as recall's `tag_groups`, e.g. `[{"or":[{"tags":["user:kate"],"match":"all_strict"},{"tags":["team"]}]}]`. Top-level groups are AND-ed, and AND-ed with `tags`. */
+                tag_groups?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTreeResponse"];
                 };
             };
             /** @description The bank does not exist. */
@@ -9240,7 +9774,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeNode"];
+                    "application/json": components["schemas"]["PageNode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_page_folder: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageNode"];
                 };
             };
             /** @description Validation Error */
@@ -9277,7 +9848,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreateKnowledgePageResponse"];
+                    "application/json": components["schemas"]["CreatePageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_page: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatePageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9310,7 +9918,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgePageBundleResponse"];
+                    "application/json": components["schemas"]["PageBundleResponse"];
+                };
+            };
+            /** @description The bank does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_pages: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageBundleResponse"];
                 };
             };
             /** @description The bank does not exist. */
@@ -9361,7 +10009,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgePageSearchResponse"];
+                    "application/json": components["schemas"]["PageSearchResponse"];
+                };
+            };
+            /** @description The bank does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_pages: {
+        parameters: {
+            query: {
+                /** @description Search query */
+                q: string;
+                /** @description Maximum results to return */
+                limit?: number;
+                /** @description Only return pages carrying these tags (matched per `tags_match`, like recall). */
+                tags?: string[] | null;
+                /** @description How `tags` match a page's tags: any, all, any_strict, all_strict, exact. 'any'/'all' also return untagged pages; the _strict modes and 'exact' do not. */
+                tags_match?: "any" | "all" | "any_strict" | "all_strict" | "exact";
+                /** @description JSON-encoded compound tag filter, same shape as recall's `tag_groups`, e.g. `[{"or":[{"tags":["user:kate"],"match":"all_strict"},{"tags":["team"]}]}]`. Top-level groups are AND-ed, and AND-ed with `tags`. */
+                tag_groups?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSearchResponse"];
                 };
             };
             /** @description The bank does not exist. */
@@ -9402,7 +10101,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgePageResponse"];
+                    "application/json": components["schemas"]["PageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9474,7 +10207,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeNode"];
+                    "application/json": components["schemas"]["PageNode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_page_node: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_page_node: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageNode"];
                 };
             };
             /** @description Validation Error */
@@ -9683,12 +10488,12 @@ export interface operations {
     list_documents: {
         parameters: {
             query?: {
-                /** @description Case-insensitive substring filter on document ID (e.g. 'report' matches 'report-2024') */
+                /** @description Case-insensitive substring filter on document ID or document text (e.g. 'report' matches 'report-2024' or any document containing 'report'). Meant for browsing and inspection, not for high-volume or latency-sensitive workloads — use recall for that. Matches are capped: past the cap, `total` is a lower bound and `total_is_estimate` is true. A store-owned backend may match approximately; each item's `matched_fields` says what matched. */
                 q?: string | null;
                 /** @description Filter documents by tags */
                 tags?: string[] | null;
-                /** @description How to match tags: 'any', 'all', 'any_strict', 'all_strict' */
-                tags_match?: string;
+                /** @description How to match tags: 'any', 'all', 'any_strict', 'all_strict', 'exact' */
+                tags_match?: "any" | "all" | "any_strict" | "all_strict" | "exact";
                 /** @description Time axis to filter and order by: `created_at` (when the document first arrived) or `updated_at` (its last write, the default ordering). Filtering and ordering both follow `time_field`, and rows with no value on that column are excluded — so `total` counts only rows carrying that timestamp, and can be 0 on a bank that is not empty. */
                 time_field?: ("created_at" | "updated_at") | null;
                 /** @description Filter from this ISO datetime (inclusive) */
@@ -9761,6 +10566,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListChunksResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_history: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of operations to read */
+                limit?: number;
+                /** @description Offset for pagination, in operations */
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10702,7 +11546,7 @@ export interface operations {
                 document_id?: string[] | null;
                 /** @description Also export consolidated observations (restored on import; whole-bank only) */
                 include_observations?: boolean;
-                /** @description Also export Mental Models and Knowledge Pages (restored on import; whole-bank only) */
+                /** @description Also export Mental Models and Pages (restored on import; whole-bank only) */
                 include_knowledge_base?: boolean;
             };
             header?: {
@@ -10839,7 +11683,7 @@ export interface operations {
             query: {
                 /** @description Bank to create; must not already exist */
                 target_bank_id: string;
-                /** @description Copy the memories, what backs them, and the mental models and knowledge pages synthesized from them */
+                /** @description Copy the memories, what backs them, and the mental models and pages synthesized from them */
                 include_data?: boolean;
                 /** @description Copy the bank's config overrides, directives and webhooks */
                 include_bank_config?: boolean;
@@ -11707,6 +12551,47 @@ export interface operations {
             };
         };
     };
+    get_audit_log: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                log_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogEntry"];
+                };
+            };
+            /** @description Bank or audit log entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_llm_requests: {
         parameters: {
             query?: {
@@ -11716,6 +12601,8 @@ export interface operations {
                 operation?: string | null;
                 /** @description Filter by call scope */
                 scope?: string | null;
+                /** @description Filter by kind of model call, told apart by scope: embedding (embedding_*), rerank, decision (decision_*), or llm (every other scope) */
+                call_type?: ("llm" | "embedding" | "rerank" | "decision") | null;
                 /** @description Filter by LLM provider */
                 provider?: string | null;
                 /** @description Filter to one operation run (all LLM calls sharing a trace) */
@@ -11777,8 +12664,12 @@ export interface operations {
             query?: {
                 /** @description Filter by operation */
                 operation?: string | null;
-                /** @description Time period: 1d, 7d, or 30d */
+                /** @description Filter by kind of model call: llm, embedding, rerank or decision */
+                call_type?: ("llm" | "embedding" | "rerank" | "decision") | null;
+                /** @description Time period: 1d (by hour), 7d, or 30d (by day) */
                 period?: string;
+                /** @description Also split each bucket by model or by operation (returned in `series`) */
+                split_by?: ("model" | "operation") | null;
             };
             header?: {
                 authorization?: string | null;

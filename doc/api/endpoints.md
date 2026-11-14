@@ -4,11 +4,27 @@
 
 | File | Contenuto |
 |---|---|
-| `openapi-1.0.0.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.0.0, verificato il 2026-10-16), scaricato via tunnel da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
-| `hindsight-api-1.0.0.d.ts` | Tipi TypeScript generati da `openapi-1.0.0.local.json`, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
+| `openapi-1.2.1.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.2.1, verificato il 2026-11-14), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
+| `hindsight-api-1.2.1.d.ts` | Tipi TypeScript generati da `openapi-1.2.1.local.json` con `openapi-typescript` 7.13.0, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
 
 ### Differenze fra le versioni
 
+- **1.0.0 → 1.2.1 (2026-11-14, ICH-468):** da 77 a 86 percorsi, da 99 a 109 operazioni, da 195 a 203 schemi;
+  nessuna operazione tolta. Nuovi: `audit-logs/{log_id}`, `documents/{document_id}/history` e le pagine (`pages`,
+  `pages/*`), con gli schemi `Page*` al posto di `KnowledgePage*` e `KnowledgeNode` (le operazioni `knowledge-base/*`
+  restano). Negli schemi che la mod usa:
+  - `RecallRequest`: nuovo `rerank` (`prune` e `dedup` del modello di decisione, schema `RerankOptions`);
+    `prefer_observations` perde il default `false` e diventa nullabile: omesso, vale la config del bank o globale,
+    `false` se non impostata. Il 2026-11-14 la config effettiva di `trinity-project` ha `recall_prefer_observations`,
+    `recall_decision_model_prune` e `recall_decision_model_dedup` a `false`. Le spec non mandano nessuno dei due campi,
+    quindi il recall non cambia;
+  - `UpdateMemoryRequest` (PATCH del ritiro): nuovo `mentioned_at`, facoltativo;
+  - `MentalModelResponse`: nuovi `is_page`, `is_knowledge_page` (deprecato) e `last_full_refreshed_at`, facoltativi;
+  - `MemoryItem` (body del retain), `MinScores` e `GET /memories/list`: cambiano solo le descrizioni;
+  - `RetainRequest`, `RecallResult`, `/operations` e `/mental-models/{id}`: invariati.
+
+  Con i tipi rigenerati compilano gli stessi body, e `limit` nel recall resta un errore. I file 1.0.0 restano nella
+  storia git.
 - **0.10.3 → 1.0.0 (2026-10-16, ICH-187):** contratto identico a parte `info.version`: stessi 77
   percorsi (99 operazioni) e 195 schemi, nessuna differenza nemmeno nelle descrizioni. I tipi
   generati sono identici riga per riga. Gli endpoint usati dagli hook (sotto) non cambiano.
@@ -30,7 +46,7 @@ bunx openapi-typescript@7 openapi-<versione>.local.json --default-non-nullable f
 Uso nella mod:
 
 ```ts
-import type { paths, components } from './hindsight-api-1.0.0'
+import type { paths, components } from './hindsight-api-1.2.1'
 type RecallBody = paths['/v1/default/banks/{bank_id}/memories/recall']['post']['requestBody']['content']['application/json']
 type RetainBody = paths['/v1/default/banks/{bank_id}/memories']['post']['requestBody']['content']['application/json']
 ```
@@ -87,7 +103,7 @@ in ogni file, nessun modulo client condiviso.
 | `GET /banks/{bank_id}/llm-requests` | debug delle chiamate LLM del server | |
 | `GET /banks/{bank_id}/stats` | attesa di estrazione e consolidamento (`pending_operations`) | |
 
-## Fatti noti sull'API (contratto 1.0.0, ricontrollati il 2026-10-16)
+## Fatti noti sull'API (contratto 1.2.1, ricontrollati il 2026-11-14)
 
 - `POST /memories/recall` ignora `limit` (non è nello schema `RecallRequest`): il tetto dei
   candidati è lato client. Con i tipi generati, `limit` è un errore di compilazione.
