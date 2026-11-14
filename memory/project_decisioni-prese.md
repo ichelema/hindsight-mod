@@ -186,3 +186,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   punto di test (core con `bun test`). Domande gold invariate (`q02` superata, segnalata). Nessuna
   soglia di superamento: il rapporto confronta con il riferimento (righe di ICH-194 ricalcolate) e
   decide l'utente; l'exit code segnala solo errori tecnici e dati mancanti.
+- **Tool MCP (2026-11-14, spec ICH-467, ADR 0022 e 0023):** la mod registra i 16 tool del server come
+  `mcp__hindsight-mod__*` e inoltra ogni chiamata all'endpoint MCP `/mcp/<bank>/` (sessione stateful, SSE),
+  con il bank `retain_bank` risolto a ogni chiamata. Punti di test: core con `bun test`, mod con `claude plugin test`.
+  Redazione (insieme stretto) di `retain`, `sync_retain` e `update_memory`. Permessi chiesti dalla mod con
+  `$.tool.check` e `$.ui.ask`; al passaggio 12 regole `allow` (sola lettura, `retain`, `sync_retain`), chiedono
+  `update_memory`, `invalidate_memory`, `delete_document`, `cancel_operation`. Passaggio a sessioni chiuse.

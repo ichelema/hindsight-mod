@@ -41,3 +41,14 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
 | `$.ui.log(text, {to})`, `$.ui.toast`, `$.ui.status` | `$.ui.log` aggiunge una riga dim alla conversazione, «not sent to the model»; con `{to: "debug"}` solo nel log di debug; in `-p` arriva come `ui_log` (tipi 2.1.310). `$.ui.status(text)` fissa una riga per mod sotto il prompt, `undefined` la toglie. UI fuori dal contesto del modello. |
 | `$.session.messages()` | Righe `{role, text, toolUses[{tool_use_id, tool, input, result, text}], toolResults?[{tool_use_id, text, isError, result}]}`, al massimo le ultime 4096 (tipi 2.1.310). Prova del 2026-10-25 a `turn.complete` (`claude -p`, 2.1.310): una riga per ogni voce user o assistant del file JSONL, nello stesso ordine, ultima risposta compresa; niente allegati, promemoria né record tecnici; una voce di solo pensiero dà una riga assistant con `text` vuoto; il testo del prompt non è strippato (`\n` finale); l'output di Bash sta in `text`, `result.stdout` era vuoto. La forma `{as: 'api'}` unisce i `<system-reminder>` al prompt. A `classic.Stop` il file JSONL non ha ancora l'ultima risposta (37 righe contro 39), e contiene molti record tecnici (`attachment`, `api-request-blob`, `atis-latch`, `queue-operation`): 312 KB per una sessione di un turno. Per questo il retain legge le righe e non il file (spec del retain, ADR 0019). |
 | `on('classic.<Evento>', ($, e, next) => …)` | Hook classici. La catena è [managed settings hooks, hooks delle mod, altri settings hooks]: `next(e)` esegue quelli sotto. `UserPromptSubmit` restituisce `additionalContext` come **array di stringhe**. |
+
+## Tool registrati (tipi 2.1.325, 2026-11-14)
+
+- `$.tool.register({ name, description, inputSchema?, isDeferred? })` → `mcp__<plugin>__<name>`; rifiuta prima di
+  `session.start`; nessuna API per togliere un tool; un nome registrato di nuovo si sostituisce; `title`,
+  `outputSchema` e `annotations` non esistono in `ToolSpec`.
+- Un hook di `tool.call` che risponde `{ result }` prende il posto del core, **dialogo dei permessi compreso**: i tool
+  serviti da un hook non chiedono il permesso. `$.tool.check({ tool, input })` dà `{ decision, reason? }` senza dialogo
+  e senza il classificatore della modalità auto; `$.ui.ask(domanda, opzioni)` apre il dialogo AskUserQuestion e
+  rifiuta in `claude -p`.
+- `$.http.fetch` restituisce `headers`, ma `HttpPort` della fondamenta non li passa: la spec dei tool MCP li aggiunge.

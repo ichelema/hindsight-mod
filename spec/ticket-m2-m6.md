@@ -144,6 +144,8 @@ Gli estratti del legacy per le quattro spec stanno fuori dal repo, in `~/.claude
 **2026-11-14:** `~/.claude/tmp/` è stata svuotata e gli estratti sono persi. `benchmark.md` è stato rifatto dal tag;
 gli altri vanno rifatti all'inizio della sessione della loro spec. La spec dei benchmark è `spec/benchmark/spec.md`, su Linear ICH-466 (ADR
 0021): propone tre ticket (`gate`, `filtro`, `recall`) che bloccano i ticket 36 e 38 (sezione «Note» della spec).
+La spec dei tool MCP è `spec/tool-mcp/spec.md`, su Linear ICH-467 (ADR 0022, 0023): propone due ticket dopo il 43, client e
+tool (bloccato da 2, 3, 4, 5 e 43) e passaggio a `live` interattivo (sezione «Note» della spec).
 
 I ticket degli strumenti vengono dopo il 43, salvo quelli dei benchmark che la loro spec mette prima di M5. La rimozione
 finale del Python condiviso viene dopo l'ultimo strumento.
