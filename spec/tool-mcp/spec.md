@@ -1,6 +1,6 @@
 # Spec — Tool MCP della mod `hindsight-mod`
 
-Milestone: M6 — Release · Area: strumenti, tool MCP (2 di 4) · Stato: bozza (2026-11-14) · Issue: ICH-193 ·
+Milestone: M6 — Release · Area: strumenti, tool MCP (2 di 4) · Stato: approvata (2026-11-14) · Issue: ICH-193, spec su Linear ICH-467 ·
 ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022, 0023
 
 Fonti: `docs/adr/0004` (perimetro), `0022` (redazione nei tool); `spec/fondamenta/spec.md` (§5 catalogo, §6 flag, §7
@@ -153,8 +153,10 @@ stesso ordine della copia:
 - **Permessi (ADR 0023):** Claude Code non chiede il permesso per un tool che un hook di `tool.call` serve: la risposta
   dell'hook prende il posto del core, dialogo compreso. Quindi la mod chiede il verdetto prima di ogni richiesta al
   server, dopo il controllo del flag e prima di aprire la sessione:
-  1. `$.tool.check({ tool: e.tool, ...argomenti })` dà il verdetto delle regole e della modalità (`allow`, `deny`,
-     `ask`), senza dialogo e senza il classificatore della modalità auto;
+  1. `$.tool.check({ tool: e.tool, input: argomenti })` dà il verdetto delle regole e della modalità, senza dialogo e
+     senza il classificatore della modalità auto. Il risultato è un oggetto: la mod legge `decision` (`allow`, `deny`,
+     `ask`) e tiene `reason` (facoltativo) per il messaggio di rifiuto. Gli argomenti vanno nel campo `input`, non
+     distribuiti accanto a `tool` come nell'evento `tool.call` (tipi 2.1.325, `ToolCheckArgs`);
   2. `allow` → la chiamata parte;
   3. `deny` → errore `Permission denied for <tool>: <reason>` (senza `reason`: `by a permission rule`);
   4. `ask` → dialogo di Claude Code con `$.ui.ask(domanda, ["Permetti", "Rifiuta"])`. La domanda è
@@ -350,9 +352,9 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
   - con `mcp_tools_mode` `live` in `/config`, `session.start` registra 16 tool con i nomi, le descrizioni e gli schemi
     della copia, prima di `next(e)`;
   - con `off`, nessuna registrazione e nessun `http.fetch`;
-  - un `tool.call` su `mcp__hindsight-mod__get_bank` con `tool.check` finto (`allow`) e `http.fetch` finto, con
-    l'header `mcp-session-id` nella risposta, passa dall'adapter vero di `HttpPort` e produce le tre richieste
-    (apertura, notifica, chiamata) e la risposta per il modello;
+  - un `tool.call` su `mcp__hindsight-mod__get_bank` con `tool.check` finto (`{ decision: 'allow' }`) e `http.fetch`
+    finto, con l'header `mcp-session-id` nella risposta, passa dall'adapter vero di `HttpPort` e produce le tre richieste
+    (apertura, notifica, chiamata) e la risposta per il modello; `tool.check` riceve `{ tool, input: argomenti }`;
   - un `tool.call` su `mcp__hindsight-mod__delete_document` con `tool.check` finto (`ask`) e `ui.ask` finto che risponde
     «Rifiuta» non produce nessun `http.fetch`;
   - `session.end` manda la `DELETE`.
