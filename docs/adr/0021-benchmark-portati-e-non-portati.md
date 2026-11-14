@@ -46,4 +46,5 @@ dopo la prima corsa completa dei benchmark della mod, con `test_hindsight_retain
 dell'inventario). La rimozione finale del Python (ticket 45 e successivi) non tocca il bench degli embedding.
 
 **Cambia:** l'ADR 0004 («i benchmark come script sul core della mod») e la riga G1 di `PLAYBOOK.md` §1 valgono con le
-eccezioni di questa ADR.
+eccezioni di questa ADR; nell'ADR 0015, punto 3 del metodo, «la copertura di oggi» è quella del riferimento con la soglia
+di default del catalogo (paragrafo «Copertura minima» qui sopra).
