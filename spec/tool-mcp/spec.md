@@ -1,7 +1,7 @@
 # Spec — Tool MCP della mod `hindsight-mod`
 
 Milestone: M6 — Release · Area: strumenti, tool MCP (2 di 4) · Stato: bozza (2026-11-14) · Issue: ICH-193 ·
-ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022
+ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022, 0023
 
 Fonti: `docs/adr/0004` (perimetro), `0022` (redazione nei tool); `spec/fondamenta/spec.md` (§5 catalogo, §6 flag, §7
 bank, §8 porta HTTP, §10 log, §11 redazione); `doc/api/hindsight-mcp-tools-1.2.1.json` (i 16 tool del server) e
@@ -42,7 +42,10 @@ Rispetto allo shim cambiano solo i meccanismi:
 - niente Python, Node e `mcp-remote`: la mod parla HTTP con il server;
 - il bank è `retain_bank`, risolto dalla fondamenta a ogni chiamata, quindi segue la cartella della sessione;
 - con il server spento i tool restano registrati e rispondono con un errore chiaro;
-- `retain`, `sync_retain` e `update_memory` passano il loro testo dalla redazione prima del server (ADR 0022).
+- `retain`, `sync_retain` e `update_memory` passano il loro testo dalla redazione prima del server (ADR 0022);
+- la mod chiede lei il permesso, perché Claude Code non lo chiede per i tool di una mod: segue le regole di permesso e,
+  senza una regola, apre il dialogo di Claude Code. Al passaggio 12 tool hanno una regola `allow`; `update_memory`,
+  `invalidate_memory`, `delete_document` e `cancel_operation` chiedono (ADR 0023).
 
 Un flag `mcp_tools_mode` (`off` | `live`) accende i tool. Il passaggio spegne lo shim nello stesso momento: si toglie la
 registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nomi nuovi (ADR 0004).
@@ -64,15 +67,15 @@ registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nom
 13. Come utente, voglio un errore chiaro quando il server è spento o il tunnel è chiuso, così capisco perché un tool fallisce.
 14. Come utente, voglio che un `sync_retain` lento non venga ripetuto alla cieca, così non salvo due volte la stessa memoria.
 15. Come utente, voglio che un riavvio del server a sessione aperta non rompa i tool, così continuo a lavorare.
-16. Come utente, voglio che l'avvio della sessione non aspetti il server, così Claude Code parte subito anche con il server spento.
+16. Come utente, voglio che la registrazione dei tool non aspetti il server, così la mod non allunga l'avvio della sessione anche con il server spento.
 17. Come utente, voglio che i tool non chiedano Python, Node né `mcp-remote`, così il PC e la VPS non hanno dipendenze da installare a mano.
 18. Come utente, voglio accendere e spegnere i tool con un flag in `/config`, così torno allo shim se qualcosa va storto.
 19. Come utente, voglio che un file di progetto possa spegnere i tool ma non accenderli, come gli altri flag.
 20. Come utente, voglio che con il flag spento la mod non registri nessun tool, così non vedo due serie di tool.
 21. Come utente, voglio che al passaggio lo shim si spenga nello stesso momento, così Claude non vede `mcp__hindsight__*` e `mcp__hindsight-mod__*` insieme.
 22. Come utente, voglio che le istruzioni di Trinity che citano i tool cambino solo al passaggio, così fino ad allora Claude usa lo shim (ADR 0004).
-23. Come utente, voglio che i permessi che oggi approvano `recall`, `get_bank`, `list_tags` e `list_memories` passino ai nomi nuovi, così Claude non mi chiede il permesso a ogni ricerca.
-24. Come utente, voglio che i tool che cancellano o ritirano chiedano il permesso come oggi, così una cancellazione non avviene senza di me.
+23. Come utente, voglio che i tool in sola lettura, `retain` e `sync_retain` partano senza domanda grazie a regole `allow`, così Claude non mi interrompe a ogni ricerca o salvataggio (ADR 0023).
+24. Come utente, voglio che `update_memory`, `invalidate_memory`, `delete_document` e `cancel_operation` mi chiedano il permesso con il dialogo di Claude Code, così una modifica o una cancellazione non avviene senza di me (ADR 0023).
 25. Come utente, voglio che ogni chiamata ai tool finisca nel log di debug con tool, bank, esito e tempo, senza il testo, così ricostruisco un errore senza esporre le memorie (ADR 0009).
 26. Come utente, voglio che i tool funzionino sul PC tramite il tunnel, come oggi.
 27. Come utente, voglio tornare allo shim con il flag `off` e la registrazione rimessa, così il passaggio si annulla in un minuto.
@@ -83,6 +86,8 @@ registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nom
 32. Come sviluppatore, voglio usare la risoluzione dei bank, la redazione e il log della fondamenta, così non duplico logica.
 33. Come revisore, voglio che nessun test usi la rete, il server Hindsight o un bank vero.
 34. Come utente, voglio che il server MCP vecchio e i suoi tool spariscano dalla config delle macchine dopo il passaggio, così non restano registrazioni orfane.
+35. Come utente, voglio che la mod rispetti le mie regole `allow`, `deny` e `ask` anche per i suoi tool, così i permessi restano in un posto solo.
+36. Come utente, voglio che in una sessione senza interfaccia un tool che chiederebbe il permesso non parta, così nessuno cancella memorie senza di me.
 
 ## Decisioni di implementazione
 
@@ -91,8 +96,14 @@ registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nom
 - **Core, client MCP:** apre e riusa le sessioni con l'endpoint MCP di un bank, manda `tools/call`, legge la risposta in
   JSON o SSE, rinnova la sessione scaduta, chiude le sessioni. Usa solo `HttpPort` della fondamenta (§8). Nessun import
   di `claude-code`.
-- **Core, tool:** data una chiamata (nome del tool e argomenti), applica la redazione (§6), chiede al client la chiamata
-  sul bank giusto e costruisce la risposta per il modello (§5). Restituisce anche l'evento di log (§7).
+- **Header della risposta in `HttpPort`:** l'esito della porta nella fondamenta non ha gli header, ma il client MCP deve
+  leggere `mcp-session-id` e `content-type`. La issue dei tool aggiunge agli esiti con una risposta (`ok: true` e
+  `kind: 'http'`) il campo `headers: Record<string, string>`, con i nomi in minuscolo, e lo fa copiare all'adapter da
+  `headers` di `$.http.fetch`. Il resto della porta non cambia e gli altri chiamanti non lo leggono.
+- **Core, tool:** data una chiamata (nome del tool e argomenti), controlla il flag effettivo, applica la redazione (§6),
+  chiede il permesso (§2), chiede al client la chiamata sul bank giusto e costruisce la risposta per il modello (§5).
+  Restituisce anche l'evento di log (§7). Il permesso arriva da una porta nuova con due funzioni, `check(tool, argomenti)`
+  (verdetto) e `ask(domanda, opzioni)` (risposta del dialogo); l'adapter le fa con `$.tool.check` e `$.ui.ask`.
 - **Moduli usati, non duplicati:** config effettiva e flag (fondamenta §3–§6), risoluzione di `retain_bank` (§7),
   `redact` (§11), log di debug (§10).
 - **Modulo di hook:** registra i tool a `session.start` (§2), risponde a `tool.call` su ogni
@@ -139,8 +150,23 @@ stesso ordine della copia:
   il flag effettivo: se vale `off`, risponde con l'errore `Hindsight tools are turned off for this project
   (mcp_tools_mode: off in hindsight-mod.json).` senza chiamare il server. La registrazione guarda solo `/config`, così un
   `/cd` da un progetto spento a uno acceso non lascia la sessione senza tool.
-- **Permessi:** la mod non decide permessi. I tool della mod passano dal sistema dei permessi di Claude Code come ogni
-  tool. Un tool registrato da un hook non porta le annotazioni del server: `readOnlyHint` non arriva a Claude Code.
+- **Permessi (ADR 0023):** Claude Code non chiede il permesso per un tool che un hook di `tool.call` serve: la risposta
+  dell'hook prende il posto del core, dialogo compreso. Quindi la mod chiede il verdetto prima di ogni richiesta al
+  server, dopo il controllo del flag e prima di aprire la sessione:
+  1. `$.tool.check({ tool: e.tool, ...argomenti })` dà il verdetto delle regole e della modalità (`allow`, `deny`,
+     `ask`), senza dialogo e senza il classificatore della modalità auto;
+  2. `allow` → la chiamata parte;
+  3. `deny` → errore `Permission denied for <tool>: <reason>` (senza `reason`: `by a permission rule`);
+  4. `ask` → dialogo di Claude Code con `$.ui.ask(domanda, ["Permetti", "Rifiuta"])`. La domanda è
+     `Claude vuole usare <tool> sul bank <bank> con <argomenti>. Lo permetti?`, con gli argomenti in JSON dopo la
+     redazione (§6), tagliati a 300 caratteri. Solo «Permetti» fa partire la chiamata. «Rifiuta», un testo scritto
+     sotto «Other» o il dialogo chiuso → errore `The user denied this call to <tool>.`. In una sessione senza
+     interfaccia (`claude -p`) `$.ui.ask` rifiuta, quindi la chiamata non parte;
+  5. `$.tool.check` che rifiuta → errore `Could not check permissions for <tool>.`, senza chiamata.
+
+  Ogni esito diverso dal via libera non manda nessuna richiesta al server. Le regole `allow` del passaggio (§9) fanno
+  partire senza domanda 12 tool su 16. Un tool registrato da un hook non porta le annotazioni del server:
+  `readOnlyHint` non arriva a Claude Code.
 
 ### 3. Config
 
@@ -192,7 +218,9 @@ Chiave nuova nel catalogo della fondamenta (§5):
 - **Timeout** (gara della porta HTTP, fondamenta §8): 5 s per `initialize` e per `notifications/initialized`; 30 s per
   `tools/call`, cioè il limite fisso di `$.http.fetch`. Il 2026-11-14 le operazioni `retain` del bank `trinity-project`
   sono durate p50 11 s, p90 21 s, massimo 39 s (46 operazioni): un `sync_retain` può superare i 30 s.
-- **Nessuna attesa all'avvio** e nessun retry oltre al caso del 404: il server spento si scopre alla prima chiamata.
+- **Nessuna attesa della mod all'avvio** e nessun retry oltre al caso del 404: il server spento si scopre alla prima
+  chiamata. L'hook `hindsight-ensure-up.sh` di Trinity resta com'è (infrastruttura, ADR 0004): a `SessionStart` aspetta
+  ancora il server fino a 40 s e sul PC apre il tunnel.
 
 ### 5. Risposta al modello
 
@@ -231,8 +259,8 @@ Chiave nuova nel catalogo della fondamenta (§5):
 
 Eventi nuovi nel log della fondamenta (§10), redatti come ogni evento, senza argomenti né testo delle risposte:
 
-- `mcp_tool`: `tool`, `bank`, `outcome` (`ok`, `tool_error`, `rpc_error`, `network`, `timeout`, `http`, `json`, `off`),
-  `status` (se c'è), `ms` (dall'arrivo del `tool.call` alla risposta), `redacted` (numero dei tratti), `session_renewed`
+- `mcp_tool`: `tool`, `bank`, `outcome` (`ok`, `tool_error`, `rpc_error`, `network`, `timeout`, `http`, `json`, `off`,
+  `denied`), `permission` (`allow`, `deny`, `asked_allowed`, `asked_denied`, `check_failed`), `status` (se c'è), `ms` (dall'arrivo del `tool.call` alla risposta), `redacted` (numero dei tratti), `session_renewed`
   (vero dopo un 404);
 - `mcp_session`: `bank`, `action` (`open`, `expired`, `close`), `outcome`, `ms`;
 - `mcp_register`: `tools` (numero registrato) oppure `tool` ed `error` per una registrazione rifiutata.
@@ -241,7 +269,9 @@ Eventi nuovi nel log della fondamenta (§10), redatti come ogni evento, senza ar
 
 Con l'ADR:
 
-- redazione dei tre tool che scrivono (ADR 0022).
+- redazione dei tre tool che scrivono (ADR 0022);
+- permessi chiesti dalla mod con le regole e il dialogo di Claude Code, senza il classificatore della modalità auto, e
+  12 regole `allow` al posto di 4 (ADR 0023).
 
 Senza ADR, perché sono meccanismi e non logica:
 
@@ -256,24 +286,30 @@ Senza ADR, perché sono meccanismi e non logica:
 
 ### 9. Passaggio e pulizia
 
-Lo fa un ticket interattivo, dopo il retain `live` (ticket 43), sulla VPS e poi sul PC, in un solo momento per macchina:
+Lo fa un ticket interattivo, dopo il retain `live` (ticket 43), sulla VPS e poi sul PC. Su ogni macchina i passi 1–4 si
+fanno **con tutte le sessioni di Claude Code chiuse**, dalla shell. Se si cambiano dentro una sessione aperta, il reload
+della mod registra i tool nuovi mentre lo shim è ancora collegato, e il modello vede le due serie insieme:
 
-1. `mcp_tools_mode: live` in `/config`;
-2. tolta la registrazione `hindsight` a scope user (`claude mcp remove hindsight --scope user`);
-3. permessi: le quattro regole `mcp__hindsight__recall`, `mcp__hindsight__get_bank`, `mcp__hindsight__list_tags` e
-   `mcp__hindsight__list_memories` diventano `mcp__hindsight-mod__…`, nel template chezmoi che scrive
-   `~/.claude/settings.json` (repo `ichelema/dotfiles`);
+1. tolta la registrazione `hindsight` a scope user (`claude mcp remove hindsight --scope user`);
+2. `mcp_tools_mode: live` con `claude plugin configure hindsight-mod`;
+3. permessi, nel template chezmoi che scrive `~/.claude/settings.json` (repo `ichelema/dotfiles`): via le quattro
+   regole `mcp__hindsight__recall`, `mcp__hindsight__get_bank`, `mcp__hindsight__list_tags` e
+   `mcp__hindsight__list_memories`; dentro 12 regole `allow` `mcp__hindsight-mod__<nome>` per `recall`, `reflect`,
+   `list_memories`, `get_memory`, `list_documents`, `get_document`, `list_operations`, `get_operation`, `list_tags`,
+   `get_bank`, `retain` e `sync_retain` (ADR 0023). `update_memory`, `invalidate_memory`, `delete_document` e
+   `cancel_operation` restano senza regola, quindi chiedono;
 4. Trinity, nella stessa PR: i nomi `mcp__hindsight__*` diventano `mcp__hindsight-mod__*` in `core-behavior.md` (4
    occorrenze), `skills/hindsight/SKILL.md` (8, più i riferimenti `hindsight/*`, l'endpoint fisso e la sezione su quale
    bank vedono i tool), `README.md` (1, più la sezione sui server MCP), `commands/promote.md` (1) e `commands/dream.md`
    (riferimento `hindsight/*`); il messaggio di `hindsight-ensure-up.sh` che parla dei tool `hindsight/*`. L'esempio
    della documentazione upstream di Hindsight non cambia;
-5. una sessione nuova: i 16 tool `mcp__hindsight-mod__*` ci sono, `mcp__hindsight__*` no; una chiamata a `get_bank` e
-   una a `recall` rispondono.
+5. una sessione nuova: al primo prompt ci sono i 16 tool `mcp__hindsight-mod__*` e nessun `mcp__hindsight__*`; una
+   chiamata a `get_bank` e una a `recall` rispondono.
 
-**Ritorno indietro:** `mcp_tools_mode: off`, registrazione rimessa con il JSON di oggi
-(`{"type":"stdio","command":"bash","args":["${TRINITY_PLUGIN_DIR:-/percorso/di/Trinity}/hooks/hindsight/mcp/hindsight-mcp-shim.sh"]}`),
-revert della PR su Trinity e dei permessi.
+**Ritorno indietro**, anche questo con le sessioni chiuse: `mcp_tools_mode: off`, registrazione rimessa con il JSON di
+oggi (`claude mcp add-json hindsight --scope user` con
+`{"type":"stdio","command":"bash","args":["${TRINITY_PLUGIN_DIR:-/percorso/di/Trinity}/hooks/hindsight/mcp/hindsight-mcp-shim.sh"]}`),
+revert della PR su Trinity e dei permessi; poi una sessione nuova con i soli `mcp__hindsight__*`.
 
 **Pulizia:** lo shim esce da Trinity quando il passaggio è stabile su tutte e due le macchine, con la rimozione del Python
 condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino al passaggio lo shim resta com'è (ADR 0004).
@@ -303,14 +339,22 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
     `update_memory`; conteggio e riga di nota; `tags` e `document_id` invariati; `recall` con `password=…` nella query
     invariato; nessuna redazione → nessuna nota;
   - **flag:** flag effettivo `off` dal file di progetto → errore senza richieste;
+  - **permessi:** verdetto `allow` → chiamata; `deny` con e senza `reason` → errore e **nessuna richiesta HTTP**; `ask`
+    con «Permetti» → chiamata; `ask` con «Rifiuta», con un testo libero e con il dialogo che rifiuta → errore e nessuna
+    richiesta; check che rifiuta → errore e nessuna richiesta; domanda con gli argomenti redatti e tagliati a 300
+    caratteri; campo `permission` nel log. Il verdetto e la risposta del dialogo arrivano al core come porte finte;
+  - **header:** l'id di sessione e il tipo di contenuto letti da `headers` dell'esito della porta;
   - **chiusura:** `DELETE` per ogni sessione aperta, nessuna per un endpoint mai aperto;
   - **log:** campi di `mcp_tool` e `mcp_session`, nessun argomento né testo di risposta negli eventi.
 - **Punto di bordo: mod caricata con `claude plugin test`** e `$` finto. Pochi test di collegamento:
   - con `mcp_tools_mode` `live` in `/config`, `session.start` registra 16 tool con i nomi, le descrizioni e gli schemi
     della copia, prima di `next(e)`;
   - con `off`, nessuna registrazione e nessun `http.fetch`;
-  - un `tool.call` su `mcp__hindsight-mod__get_bank` con `http.fetch` finto produce le tre richieste (apertura, notifica,
-    chiamata) e la risposta per il modello;
+  - un `tool.call` su `mcp__hindsight-mod__get_bank` con `tool.check` finto (`allow`) e `http.fetch` finto, con
+    l'header `mcp-session-id` nella risposta, passa dall'adapter vero di `HttpPort` e produce le tre richieste
+    (apertura, notifica, chiamata) e la risposta per il modello;
+  - un `tool.call` su `mcp__hindsight-mod__delete_document` con `tool.check` finto (`ask`) e `ui.ask` finto che risponde
+    «Rifiuta» non produce nessun `http.fetch`;
   - `session.end` manda la `DELETE`.
 - **Contratto degli schemi:** la copia nella mod è uguale byte per byte a `doc/api/hindsight-mcp-tools-1.2.1.json`; i nomi
   sono i 16 della tabella del §2.
@@ -355,9 +399,12 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
   - che un risultato stringa di un hook arrivi al modello come testo;
   - che Claude Code accetti gli `inputSchema` del server così come sono (con `anyOf` e `null`);
   - che i tool registrati siano disponibili anche ai subagenti;
-  - come Claude Code chiede il permesso per un tool della mod, con e senza una regola `allow`.
+  - che `$.tool.check` su `mcp__hindsight-mod__<nome>` dia `allow` con una regola `allow`, `deny` con una regola `deny` e
+    `ask` senza regole; che con un hook che risponde Claude Code non apra un suo dialogo (tipi 2.1.325: «with no
+    permission prompt»); che `$.ui.ask` rifiuti in `claude -p` e funzioni dentro un gestore di `tool.call`;
 - **Registrazione di oggi sulla VPS** (`~/.claude.json`, scope user): `{"type":"stdio","command":"bash","args":
   ["${TRINITY_PLUGIN_DIR:-/percorso/di/Trinity}/hooks/hindsight/mcp/hindsight-mcp-shim.sh"]}`. Sul PC va letta con
   `claude mcp get hindsight` prima del passaggio.
 - **Decisioni dell'utente del 2026-11-14:** punti di test (core con `bun test`, mod con `claude plugin test`); redazione
-  di `retain`, `sync_retain` e `update_memory` (ADR 0022). Il resto segue lo shim, con i meccanismi della fondamenta.
+  di `retain`, `sync_retain` e `update_memory` con l'insieme stretto (ADR 0022); permessi chiesti dalla mod con le regole
+  e il dialogo, 12 tool liberi e 4 con domanda (ADR 0023). Il resto segue lo shim, con i meccanismi della fondamenta.

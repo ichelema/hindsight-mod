@@ -335,6 +335,8 @@ C:488-577); meccanismo nuovo per leggere il repo.
     | { ok: false; kind: 'timeout' | 'network' | 'http'; status?: number; text?: string; ms: number }
   ```
 
+  La spec dei tool MCP (§1) aggiunge `headers` agli esiti con una risposta, quando passano i tool.
+
 - **Client Hindsight:** sopra la porta, con `Content-Type: application/json` sui body e nessuna
   autenticazione. Aggiunge `kind: 'json'` per un corpo 2xx che non è JSON valido. Riceve l'URL del
   bank già risolto (§7), il metodo, il percorso tipizzato e il timeout.
