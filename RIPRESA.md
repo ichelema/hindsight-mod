@@ -34,7 +34,7 @@ Ultimo aggiornamento: 2026-11-14 · Sessione: vps-interattiva-20261114-spec-tool
 
 - **Label di M5 e M6:** `PLAYBOOK.md` §5 e §10 vogliono `ready-for-agent` su ogni issue di M2–M6, ma i ticket 34–45 chiedono sessioni interattive, scelte dell'utente e modifiche a Trinity (`spec/ticket-m2-m6.md`, «Decisioni aperte»).
 - **ICH-233** non ha la milestone M4 su Linear.
-- **Server 1.2.1:** dal 2026-11-14 00:04 il server sulla VPS è 1.2.1, mentre contratto e tipi in `doc/api/` sono 1.0.0 (9 percorsi aggiunti, nessuno tolto). Allinearli è una issue a sé: l'utente decide quando aprirla.
+- **PR #13 (ICH-468, server 1.2.1):** contratto e tipi in `doc/api/` allineati al server 1.2.1 (worktree `.claude/worktrees/miboscol+ich-468-allineare-contratto-e-tipi-hindsight-al`); blocca ICH-239. Il merge lo fa l'utente; dopo: `git pull`, `git worktree remove`, `git branch -d`. Quando poi `master` entra nel branch di ICH-193: conflitto atteso in `doc/api/endpoints.md` (righe dei tool MCP) e riferimenti a 1.0.0 da aggiornare nelle Note di `spec/tool-mcp/spec.md` e nelle fonti di `spec/benchmark/spec.md`.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
@@ -62,7 +62,7 @@ Ultimo aggiornamento: 2026-11-14 · Sessione: vps-interattiva-20261114-spec-tool
 ## Ultima sessione (2026-11-14, vps-interattiva-20261114-spec-tool-mcp)
 
 - Estratto del legacy rifatto in clean room (`shim-mcp.md`, `tools-mcp.json`); schemi dei 16 tool in `doc/api/hindsight-mcp-tools-1.2.1.json`.
-- `/trinity:to-spec` dei tool MCP: tre decisioni dell'utente (punti di test, redazione di tre tool con ADR 0022, permessi chiesti dalla mod con ADR 0023). Spec `397ae2e`; review di `gpt-bridge:reviewer` (4 rilievi, 2 alti, tutti veri: permessi saltati, header mancanti in `HttpPort`, passaggio con due serie di tool, attesa di `ensure-up`) → `fa83ae2`; controllo delle correzioni (1 rilievo medio vero, forma di `$.tool.check`) → pubblicata come **ICH-467** (`64ff664`); memorie `6e4eb51`.
+- `/trinity:to-spec` dei tool MCP: tre decisioni dell'utente (punti di test, redazione di tre tool con ADR 0022, permessi chiesti dalla mod con ADR 0023). Spec `397ae2e`; review di `gpt-bridge:reviewer` (4 rilievi, 2 alti, tutti veri: permessi saltati, header mancanti in `HttpPort`, passaggio con due serie di tool, attesa di `ensure-up`) → `fa83ae2`; controllo delle correzioni (1 rilievo medio vero, forma di `$.tool.check`) → pubblicata come **ICH-467** (`64ff664`); memorie `6e4eb51`. Poi ICH-468: contratto e tipi 1.2.1, PR #13 (`ff8cf13`).
 
 ---
 
