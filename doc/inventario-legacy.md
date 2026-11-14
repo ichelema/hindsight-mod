@@ -276,15 +276,15 @@ funzionare (punto per il rapporto della parte 6).
 
 | Elemento | Righe | Chiamanti reali | Destino | Proposta | Prova | Stato |
 |---|---|---|---|---|---|---|
-| `benchmark/hindsight_embed_bench.py` | 281 | task mise `embed-bench`, manuale | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta | REDESIGN | MISE:310-313 | VERIFIED |
+| `benchmark/hindsight_embed_bench.py` | 281 | task mise `embed-bench`, manuale | resta in Trinity accanto al server (ADR 0021, 2026-11-14) | PRESERVE | MISE:310-313 | VERIFIED |
 | `benchmark/hindsight_recall_quality_bench.py` | 215 | nessuno: run manuale | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta | REDESIGN | — | VERIFIED |
 | `benchmark/hindsight_recall_result_filter_bench.py` | 353 | nessuno: run manuale; importa F | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/hindsight_recall_result_filter_bench.py:28` | VERIFIED |
 | `benchmark/hindsight_retain_gate_bench.py` | 524 | nessuno: run manuale; importa G e W | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5); serve subito all'ADR del modello del gate | REDESIGN | `benchmark/hindsight_retain_gate_bench.py:73,88` | VERIFIED |
 | `benchmark/retain_gate_jev_bench.py` | 472 | nessuno: run manuale; importa G | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/retain_gate_jev_bench.py:50` | VERIFIED |
 | `benchmark/retain_gate_jev_dataset.py` | 172 | nessuno: run manuale; importa `hindsight_retain_gate_bench` | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/retain_gate_jev_dataset.py:29` | VERIFIED |
 | `benchmark/gold_questions.json` | 137 | letto da `hindsight_recall_quality_bench.py` | nella mod dopo il retain, con i benchmark; candidato per i dataset di ICH-185 | PRESERVE | `benchmark/hindsight_recall_quality_bench.py:20,146` | VERIFIED |
-| `benchmark/bench_corpus_rerank.json` | 368 | letto da `hindsight_embed_bench.py` (corpus di default) | nella mod dopo il retain, con i benchmark | PRESERVE | `benchmark/hindsight_embed_bench.py:18,37` | VERIFIED |
-| `benchmark/bench_corpus_embed_hard.json` | 490 | letto da `hindsight_embed_bench.py` con `EMBED_BENCH_CORPUS` | nella mod dopo il retain, con i benchmark | PRESERVE | `benchmark/hindsight_embed_bench.py:35` | VERIFIED |
+| `benchmark/bench_corpus_rerank.json` | 368 | letto da `hindsight_embed_bench.py` (corpus di default) | resta in Trinity con il bench degli embedding (ADR 0021) | PRESERVE | `benchmark/hindsight_embed_bench.py:18,37` | VERIFIED |
+| `benchmark/bench_corpus_embed_hard.json` | 490 | letto da `hindsight_embed_bench.py` con `EMBED_BENCH_CORPUS` | resta in Trinity con il bench degli embedding (ADR 0021) | PRESERVE | `benchmark/hindsight_embed_bench.py:35` | VERIFIED |
 
 ### Test
 
