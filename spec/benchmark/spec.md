@@ -129,7 +129,7 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
 | `--giri N` | 3 per `gate` e `filtro`, 1 per `recall` | giri completi del dataset |
 | `--concorrenza N` | 4 | chiamate in volo per fornitore, come `--workers 4` della baseline |
 | `--set chiave=valore` | — | cambia una chiave del catalogo per questa corsa; si può ripetere |
-| `--riferimento <file>` | §8 | riepilogo con cui confrontare |
+| `--riferimento <cartella o file>` | §8 | righe con cui confrontare |
 
 `recall` ha anche `--banks <nome>,<nome>` (default `trinity-project`). `rapporto` accetta `--riferimento`.
 
@@ -209,22 +209,30 @@ un timeout di Jev dà `skip` con `gate_error`.
 - le `uncertain` restano fuori dalla precisione e contano come mancate nella copertura;
 - falsi `retain` = `retain − tp`; `uncertain`; respinte da Jev (`jev_rejected`); risposte non valide; timeout; errori;
 - latenza del gate p50 e p95 sulle chiamate del gate (un errore di Jev non la cambia); latenza di Jev p50 e p95 sulle
-  chiamate di Jev;
+  chiamate di Jev; le latenze seguono il §8 (tutte le chiamate di tutti i giri);
 - tre viste: **gate senza Jev**, **gate con Jev alla soglia della config** (0.49) e la **curva**: per ogni soglia da 0
   a 1 a passi di 0,01, precisione, copertura e `retain` su tutto `jev2`, su `selezione` e su `controllo`;
 - precisione e copertura sono percentuali con un decimale; i conteggi della mediana sono la mediana colonna per colonna
-  dei giri.
+  dei giri;
+- **precisione assente** quando `retain` è 0 (in JSON `null`, nel rapporto `—`); copertura assente se le finestre con
+  etichetta `retain` sono 0. Un valore assente non entra nella mediana; una mediana senza valori è assente.
+- **Jev spento** (`retain_jev_enabled` falso): il benchmark dà solo la vista senza Jev. Vista con Jev, curva e scelta
+  della soglia sono assenti, anche nel confronto.
 
 **Scelta della soglia** (ADR 0015), sulla metà `selezione`:
 
 1. per ogni soglia della griglia, mediana dei giri di precisione e copertura come rapporti esatti (da 0 a 1), senza
    arrotondare;
-2. copertura minima = copertura della soglia di riferimento sulla stessa metà; la soglia di riferimento è
-   `retain_jev_threshold` della corsa (0.49 con i default);
-3. vince la precisione più alta tra le soglie con copertura maggiore o uguale alla minima (tolleranza 1e-12); a parità di
-   precisione la copertura più alta; a parità di tutte e due la soglia più bassa;
+2. copertura minima = copertura su `selezione` del **riferimento** (§8), ricalcolata con Jev a `retain_jev_threshold`
+   della corsa (0.49 con i default). Il riferimento di default sono le righe di luna di ICH-194, quindi la copertura
+   minima viene da luna anche quando la corsa prova un altro modello con `--set`, come in ICH-194. Senza riferimento la
+   copertura minima è quella della corsa stessa alla stessa soglia;
+3. vince la precisione più alta tra le soglie con precisione e copertura presenti e copertura maggiore o uguale alla
+   minima (tolleranza 1e-12); a parità di precisione la copertura più alta; a parità di tutte e due la soglia più bassa;
+   nessuna soglia candidata → soglia scelta assente;
 4. il rapporto mostra la soglia scelta con i numeri su `selezione`, su `controllo` e su tutto `jev2`, accanto alla
-   soglia di riferimento. Il benchmark non cambia la config: cambiare la soglia è un cambio di logica (ADR 0015).
+   soglia della config e alla copertura minima con la sua origine. Il benchmark non cambia la config: cambiare la soglia
+   è un cambio di logica (ADR 0015).
 
 ### 6. Benchmark `filtro`
 
@@ -285,14 +293,22 @@ più bank) e `n` = 18:
 
 ### 8. Riferimento e rapporto
 
-- **Riferimento di default:** per `gate` e `filtro`, i numeri di ICH-194 in `doc/benchmark-modelli/riepilogo.json`
-  (luna per il gate, Haiku via API per il filtro, mediana di 3 giri). Per `recall` non esiste ancora un riferimento sul
-  recall della mod: senza `--riferimento` il rapporto mostra solo i numeri della corsa. Il ticket di verifica salva il
-  primo riepilogo del recall come riferimento.
-- `--riferimento` accetta il riepilogo di una corsa del benchmark o, per `gate` e `filtro`, quello di ICH-194. Un file
-  che non si legge o di un altro sottocomando: exit 2.
-- **Confronto:** per ogni metrica con un valore nel riferimento, il rapporto mostra corsa, riferimento e differenza (in
-  punti per le percentuali, in unità per i conteggi, in ms per le latenze). Nessun giudizio: niente PASS, niente FAIL.
+- **Il riferimento sono righe, non numeri:** il benchmark ricalcola le metriche del riferimento con lo stesso codice,
+  la stessa config (soglia di Jev compresa) e lo stesso metodo dei percentili della corsa. Così ogni vista ha il suo
+  confronto, anche a 0.49, che `riepilogo.json` di ICH-194 dà solo sulle due metà.
+- **Riferimento di default:** per `gate` le righe di `doc/benchmark-modelli/gate.jsonl` con `modello` `luna`; per
+  `filtro` le righe di `doc/benchmark-modelli/filtro.jsonl` con `modello` `haikuapi` (ICH-194, 3 giri). Il benchmark le
+  converte nella forma delle sue righe; i file di ICH-194 non cambiano. Per `recall` non esiste ancora un riferimento
+  sul recall della mod: senza `--riferimento` il rapporto mostra solo i numeri della corsa. Il ticket di verifica conserva
+  la prima corsa del recall come riferimento.
+- `--riferimento` accetta la cartella di una corsa del benchmark (ne legge `righe.jsonl` e `corsa.json`) o, per `gate`
+  e `filtro`, uno dei due file di ICH-194. Una cartella o un file che non si legge, o di un altro sottocomando: exit 2.
+- **Confronto:** per ogni metrica presente nella corsa e nel riferimento, il rapporto mostra corsa, riferimento e
+  differenza (in punti per le percentuali, in unità per i conteggi, in ms per le latenze). Con un valore assente da una
+  delle due parti la differenza è assente. Nessun giudizio: niente PASS, niente FAIL.
+- **Corse incomplete:** un giro con almeno una riga mancante è incompleto. Le metriche di qualità (precisione,
+  copertura, curva, soglia scelta, conteggi del filtro, MRR, R@k) usano solo i giri completi; se non ce n'è nessuno sono
+  assenti. Righe mancanti, errori tecnici e latenze usano tutte le righe scritte. Lo stesso vale per il riferimento.
 - **Versioni di Jev:** il rapporto elenca i valori di `model` delle risposte di Jev con il numero di chiamate; se il
   riferimento ha una versione diversa, lo dice in testa.
 - **Testa del rapporto:** sottocomando, data UTC, versione della mod dal manifest, config della corsa (le chiavi lette,
@@ -300,6 +316,8 @@ più bank) e `n` = 18:
   Il rapporto non calcola costi: il listino cambia.
 - **Percentili:** un metodo solo, a rango più vicino: valore in posizione `ceil(p/100 · n)` (da 1) della lista ordinata;
   nessun valore → assente. Mediana dei giri = percentile 50 dei valori non assenti, colonna per colonna.
+- **Latenze:** p50 e p95 su tutte le chiamate di tutti i giri, non mediana dei giri (come il filtro di ICH-194; il gate
+  di ICH-194 usava la mediana dei giri, quindi i suoi numeri pubblicati non si confrontano: il riferimento si ricalcola).
 
 ### 9. File della corsa
 
@@ -352,17 +370,23 @@ regola che l'utente ha approvato per la soglia di oggi.
   - **corsa:** ripresa che rifà solo le righe mancanti; riga scritta a metà contata come mancante; config diversa → exit
     2; chiave mancante → exit 2 senza chiamate; `--set` con chiave sconosciuta, valore non valido e chiave segreta → exit
     2; stima delle chiamate su stdout; nessuna chiave in `corsa.json`, `righe.jsonl`, `grezze.jsonl` e `rapporto.md`;
-  - **rapporto:** confronto con differenze e segni; metrica assente nel riferimento; versione di Jev diversa segnalata;
-    avviso «misura incompleta»; percentile a rango più vicino con 1, 2 e 20 valori.
+  - **rapporto:** confronto con differenze e segni; metrica assente nel riferimento o nella corsa (differenza assente);
+    riferimento ricalcolato alla soglia della corsa; copertura minima dal riferimento con un modello diverso via `--set`;
+    versione di Jev diversa segnalata; avviso «misura incompleta»; percentile a rango più vicino con 1, 2 e 20 valori;
+  - **casi limite:** un giro con una riga mancante e un giro senza righe (metriche di qualità solo dai giri completi,
+    assenti senza giri completi); tutte le finestre `skip` (precisione assente, soglia scelta assente); Jev spento (solo
+    la vista senza Jev, curva e soglia assenti).
 - **Vettori di contratto: i dati di ICH-194**, dentro il punto unico.
   - Le righe di `doc/benchmark-modelli/gate.jsonl` con `modello` `luna`, passate alle metriche del gate, devono dare i
     numeri di `riepilogo.json`: con Jev 0.47 precisione 69,2% e copertura 52,2% con 16 falsi `retain` (`gate`, `luna +
-    Jev 0.47`); senza Jev 43,6% / 86,6%; latenza p50 / p95 5613 / 8294 ms; sulla metà `selezione`, con soglia di
+    Jev 0.47`); senza Jev 43,6% / 86,6%; sulla metà `selezione`, con soglia di
     riferimento 0.47, la scelta deve dare 0.49, con 70,8% / 47,1% su `selezione` e 83,3% / 51,5% su `controllo`
     (`soglia_jev.luna`); i 22 punti della curva di `soglia_jev.luna.curva` devono coincidere con i punti della curva della
     mod alle stesse soglie. Su tutto `jev2` con Jev 0.49: 76,2% / 47,8% con 10 falsi (`doc/benchmark-modelli.md` §4).
   - Le righe di `doc/benchmark-modelli/filtro.jsonl`, per ogni modello, devono dare le mediane di `riepilogo.json`: per
-    luna 41 iniettate di cui 28 pertinenti, 4 perse; per Haiku via API 33 di cui 27, 5 perse.
+    luna 41 iniettate di cui 28 pertinenti, 4 perse; per Haiku via API 33 di cui 27, 5 perse; latenza p50 / p95 su tutte
+    le chiamate: luna 1950 / 3389 ms, Haiku via API 1528 / 3489 ms.
+  - La latenza del gate di `riepilogo.json` (5613 / 8294 ms) è una mediana dei giri: non è un vettore (§8, «Latenze»).
   - Se la forma delle righe della mod è diversa da quella di ICH-194, il test converte le righe di ICH-194 nella forma
     della mod; i file di `doc/benchmark-modelli/` non cambiano.
 - **Dataset veri nei test:** i test leggono `fixtures/jev2/` e `fixtures/benchmark/gold_questions.json` per controllare
