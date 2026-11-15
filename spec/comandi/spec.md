@@ -119,8 +119,8 @@ possono stare insieme; il passaggio toglie i command da Trinity (§14).
   la chiave `openai_api_key`.
 - **Core, lint del report:** funzione pura dal testo del report e dal modo (`audit`, `apply`) alla lista degli errori
   (§7.6).
-- **Core, stato di promote:** lettura e scrittura della chiave `promote` di `$.store` tramite la porta dello store della
-  fondamenta (§6.6).
+- **Core, stato di promote:** lettura e scrittura delle chiavi di promote del §6.6 tramite la porta dello store della
+  fondamenta.
 - **Porta HTTP lunga** (§10): stessa forma della porta HTTP della fondamenta (§8), con un tetto di 120 s. L'adapter usa
   `curl` con `$.process.run`. Il core non sa che sotto c'è `curl`.
 - **Modulo di hook:** registra i cinque comandi a ogni caricamento e i sei tool a `session.start`, risponde a
@@ -255,7 +255,9 @@ Argomenti: `{ "refresh"?: boolean, "include_keep"?: boolean }`.
      (fondamenta §7), in ogni GET e DELETE di promote, come il legacy (`quote(doc_id, safe="")`): un id con `#`, `?`, `%`,
      spazi o Unicode indirizza lo stesso documento.
 3. **`include_keep`:** con `include_keep` vero la mod legge sempre le liste dei documenti (bank e documenti come nel
-   punto 2), anche con i candidati freschi, ma non chiama OpenAI. `keep` sono i documenti senza decisione in `reviewed` e
+   punto 2), anche con i candidati freschi. `include_keep` non aggiunge chiamate a OpenAI: con i candidati freschi la
+   mod legge solo le liste; senza candidati freschi, o con `refresh`, il triage dei punti 1–2 gira come sempre (con
+   `openai_api_key` vuota, errore del punto 6) e `keep` viene dallo stesso giro. `keep` sono i documenti senza decisione in `reviewed` e
    fuori dai candidati, con il `reason` della cache se c'è, altrimenti `null` (documento mai valutato). È il `--scan` di
    oggi, che il command usa per promuovere un documento scartato dal triage.
 4. **Testo intero:** per ogni candidato (e per ogni documento `keep` con `include_keep`) la mod legge
@@ -709,7 +711,7 @@ Con l'ADR:
 - redazione del testo di `promote_curated_retain` (come l'ADR 0022 per il retain dei tool);
 - cinque difetti del legacy corretti (ADR 0026): `promote_move` rifiuta il core e i bank esclusi come origine; verdetto
   del triage legato a `content_hash`; liste dei bank e dei mental model lette fino all'ultima pagina; `seed-pages` su
-  tutto l'albero; errori HTTP distinti dal server spento e delete fallito segnalato.
+  tutto l'albero; errori HTTP distinti dal server spento e delete fallito segnalato con il core già scritto.
 
 Senza ADR, perché sono meccanismi:
 
@@ -771,7 +773,8 @@ della diagnostica. `hindsight.config.json` di Trinity e di questo repo esce con 
     errore del documento; candidati freschi riusati, vecchi di 7 giorni rifatti, `refresh` che rifà; chiave vuota con
     triage necessario → errore; stato salvato dopo ogni verdetto; lista fresca senza le voci decise nel frattempo;
     `include_keep` con candidati freschi dopo un reload: liste rilette, nessuna chiamata a OpenAI, un `keep` con il suo
-    `reason`, un documento mai valutato con `reason` `null`, un documento respinto assente;
+    `reason`, un documento mai valutato con `reason` `null`, un documento respinto assente; `include_keep` con lo store
+    vuoto e `openai_api_key` vuota → errore del triage;
   - **store:** due sessioni finte che leggono lo stesso stato e decidono due documenti diversi (move di A, reject di B)
     → tutte e due le decisioni restano; nessuna voce `triage` con l'anteprima;
   - **guardia:** i quattro tool di promote con `agentId` e senza superfici → errore, nessuna richiesta, nessuna

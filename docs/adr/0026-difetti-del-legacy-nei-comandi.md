@@ -16,7 +16,7 @@ L'ADR 0001 chiede di decidere in un'ADR ogni difetto del legacy che la mod corre
 | la cache del triage è per `bank/doc_id` senza `content_hash`: un documento riscritto tiene il verdetto vecchio (righe 209-218) | il verdetto vale solo con lo stesso `content_hash`; un documento cambiato torna da OpenAI |
 | `GET /banks` di promote e `GET /mental-models` di `hindsight-mental-models.sh` leggono una sola pagina (100 voci) | le liste si leggono fino all'ultima pagina |
 | `seed-kp` cerca le pagine esistenti solo a due livelli dell'albero e ricrea una pagina più in basso (righe 148-154) | `seed-pages` guarda tutto l'albero |
-| un errore HTTP di promote esce come «server Hindsight non raggiungibile» (riga 360); la risposta del `DELETE` del move non si legge (291-293) | il messaggio dice il codice HTTP; un delete fallito è un errore che dice che il core ha già il documento |
+| un errore HTTP di promote esce come «server Hindsight non raggiungibile» (riga 360), anche per un `DELETE` fallito dopo il retain sul core, senza dire che il core ha già il documento; il JSON della risposta del `DELETE` del move si decodifica ma il chiamante lo ignora (`_request`, 114-116; chiamata, 292) | il messaggio dice il codice HTTP; un delete fallito è un errore che dice che il core ha già il documento e che l'originale resta nel progetto |
 
 **Decisione dell'utente del 2026-11-15** (spec dei comandi, ICH-193), dopo il rilievo della review. Scartati: copiare il
 legacy con i difetti; correggerne solo una parte.
