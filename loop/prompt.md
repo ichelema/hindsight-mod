@@ -38,7 +38,8 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
    the issue-cycle log), resume it where it stopped, in the existing worktree and branch. Never
    create a second worktree for the same issue.
 4. Otherwise take the first item of «Prossimo passo» that does not need the user and whose issue
-   has no PR waiting for the user's merge.
+   has no PR waiting for the user's merge. An issue whose description contains the line
+   `Interattivo: richiede l'utente, il loop non lo prende.` needs the user: never take it.
 5. If no step is possible, do not invent work. Finish with `ESITO: fermo` (the user must answer,
    merge or decide) or `ESITO: niente` (nothing left to do), with the reason in `RIPRESA.md`.
 
