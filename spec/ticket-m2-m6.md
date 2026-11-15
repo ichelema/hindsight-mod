@@ -5,8 +5,21 @@ controllati sulle fonti).
 
 **Pubblicati il 2026-10-27:** i ticket da 1 a 33 sono su Linear come ICH-235 … ICH-267, cioè il ticket `n` è ICH-`234+n`,
 con 49 archi di blocco nativi. I corpi pubblicati sono passati da una seconda review e valgono più di questa tabella:
-alcune righe di questa bozza le hanno precisate seguendo la spec. Restano da pubblicare i ticket da 34 a 45, dopo le spec
-degli strumenti (sotto, «Strumenti») e le decisioni aperte (in fondo).
+alcune righe di questa bozza le hanno precisate seguendo la spec.
+
+**Pubblicati il 2026-11-15 (secondo giro):** i ticket da 34 a 45, i 12 ticket degli strumenti (46–57) e il ticket 58, in
+Todo con `ready-for-agent`, 47 archi di blocco nativi, dopo la review di `gpt-bridge:reviewer` e quella di
+`trinity:reviewer` su Fable. Lo script è `spec/pubblica-ticket.mjs`. Anche qui i corpi pubblicati valgono più di questa
+tabella. Mappa: 34 = ICH-499, 35 = ICH-500, 36 = ICH-503, 37 = ICH-501, 38 = ICH-502, 39 = ICH-504, 40 = ICH-505,
+41 = ICH-506, 42 = ICH-507, 43 = ICH-508, 44 = ICH-509, 45 = ICH-510; benchmark `gate`, `filtro`, `recall` = ICH-496,
+ICH-497, ICH-498; tool MCP = ICH-511, passaggio = ICH-512; comandi: porta lunga, reflect, mental model e mission =
+ICH-513, promote = ICH-514, dream = ICH-515, passaggio = ICH-516; export e import = ICH-517, diagnostica = ICH-518,
+passaggio = ICH-519; 58, Python condiviso e benchmark del legacy fuori da Trinity = ICH-520.
+
+Archi cambiati rispetto a questa bozza e alle Note delle spec: il 37 è bloccato da ICH-260 (senza UI le domande saltano
+con `no_ui`); export e import dopo ICH-513 (modulo dei comandi ed evento `command`); diagnostica dopo export e import
+(chiave `export_dir`); tool MCP e ICH-513 anche dopo ICH-266 (schede del pannello `/hindsight`, decisione dell'utente
+del 2026-11-15 nella spec della UI, §13).
 
 Fonti: le cinque spec in `spec/<area>/spec.md`, `PLAYBOOK.md` §6 (M2–M6), §9–§12, le ADR in `docs/adr/`. Sigle: F =
 fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-197), T = retain (ICH-213), U = UI
@@ -158,11 +171,12 @@ finale del Python condiviso viene dopo l'ultimo strumento.
 
 ## Decisioni aperte
 
-- **Label di 34–45, decisa il 2026-11-15** (finding 9 della review): `ready-for-agent` su tutti i ticket 34–45 e sui
+- **Label di 34–45, decisa e applicata il 2026-11-15** (finding 9 della review): `ready-for-agent` su tutti i ticket 34–45 e sui
   ticket degli strumenti, passaggi compresi, come vogliono `PLAYBOOK.md` §5 e §10. Il blocco per il loop è esplicito:
   ogni ticket che chiede una sessione interattiva, una scelta dell'utente (per esempio il passaggio a `live`) o una
   modifica a Trinity porta nel corpo la riga `Interattivo: richiede l'utente, il loop non lo prende.`. Scartato: niente
   label, con l'eccezione scritta nel playbook.
 - **Dimensioni:** la review chiedeva di dividere anche la config (3) e il failcheck in shadow (9); la bozza li tiene
   interi. Se una sessione non basta, il ciclo del §10 li spezza.
-- **ICH-233** non ha la milestone M4 su Linear.
+- **ICH-233** ha la milestone M4 dal 2026-11-15. La sua descrizione su Linear ha ancora la tabella delle schede di prima
+  della decisione del 2026-11-15: vale `spec/ui/spec.md` §13.
