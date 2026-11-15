@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear, commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
 metadata:
   type: feedback
 ---
@@ -51,6 +51,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `4_review-fix-loop.md`. I documenti Linear si collegano a una issue con `documentCreate` +
   `issueId`. Issue e spec Linear in italiano: la lingua la decide il progetto, e senza label
   `lang:en` vale l'italiano (2026-10-21).
+- **PR parziale e Linear:** il merge di una PR collegata a una issue la porta in Done anche senza
+  `Fixes`, con `Part of ICH-NNN` nel testo e da un branch senza l'id (PR #12, ICH-193, 2026-10-27).
+  Dopo il merge di una PR parziale riporta la issue in Todo con `issueUpdate`.
 - **Un commit per fix** (`4_review-fix-loop.md`) con più fix negli stessi file: non riportare il
   worktree indietro con Edit, perché il classificatore dell'auto mode blocca come "Security
   Weaken" una Edit che rimette codice di sicurezza alla versione vecchia (2026-10-10, ICH-173).

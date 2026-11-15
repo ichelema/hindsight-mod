@@ -1,8 +1,25 @@
 # Ticket di M2–M6 — suddivisione per `/trinity:to-tickets`
 
 Stato: bozza del 2026-10-27, corretta dopo la review di `gpt-bridge:reviewer` (10 finding: 5 veri, 5 veri in parte, tutti
-controllati sulle fonti). Non è ancora pubblicata su Linear. Prima della pubblicazione mancano la spec degli strumenti
-(sotto, «Strumenti») e le decisioni aperte (in fondo).
+controllati sulle fonti).
+
+**Pubblicati il 2026-10-27:** i ticket da 1 a 33 sono su Linear come ICH-235 … ICH-267, cioè il ticket `n` è ICH-`234+n`,
+con 49 archi di blocco nativi. I corpi pubblicati sono passati da una seconda review e valgono più di questa tabella:
+alcune righe di questa bozza le hanno precisate seguendo la spec.
+
+**Pubblicati il 2026-11-15 (secondo giro):** i ticket da 34 a 45, i 12 ticket degli strumenti (46–57) e il ticket 58, in
+Todo con `ready-for-agent`, 47 archi di blocco nativi, dopo la review di `gpt-bridge:reviewer` e quella di
+`trinity:reviewer` su Fable. Lo script è `spec/pubblica-ticket.mjs`. Anche qui i corpi pubblicati valgono più di questa
+tabella. Mappa: 34 = ICH-499, 35 = ICH-500, 36 = ICH-503, 37 = ICH-501, 38 = ICH-502, 39 = ICH-504, 40 = ICH-505,
+41 = ICH-506, 42 = ICH-507, 43 = ICH-508, 44 = ICH-509, 45 = ICH-510; benchmark `gate`, `filtro`, `recall` = ICH-496,
+ICH-497, ICH-498; tool MCP = ICH-511, passaggio = ICH-512; comandi: porta lunga, reflect, mental model e mission =
+ICH-513, promote = ICH-514, dream = ICH-515, passaggio = ICH-516; export e import = ICH-517, diagnostica = ICH-518,
+passaggio = ICH-519; 58, Python condiviso e benchmark del legacy fuori da Trinity = ICH-520.
+
+Archi cambiati rispetto a questa bozza e alle Note delle spec: il 37 è bloccato da ICH-260 (senza UI le domande saltano
+con `no_ui`); export e import dopo ICH-513 (modulo dei comandi ed evento `command`); diagnostica dopo export e import
+(chiave `export_dir`); tool MCP e ICH-513 anche dopo ICH-266 (schede del pannello `/hindsight`, decisione dell'utente
+del 2026-11-15 nella spec della UI, §13).
 
 Fonti: le cinque spec in `spec/<area>/spec.md`, `PLAYBOOK.md` §6 (M2–M6), §9–§12, le ADR in `docs/adr/`. Sigle: F =
 fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-197), T = retain (ICH-213), U = UI
@@ -81,9 +98,9 @@ non coprono già.
 |---|---|---|---|
 | 34 | Verificare la knowledge page in shadow sulla VPS | 8 | `install-memory-mod`, blocco della mod uguale a quello del legacy, durata dell'attesa a freddo e a caldo, server giù |
 | 35 | Verificare il failcheck in shadow sulla VPS | 11 | anomalie contate una volta per coppia `(bank, created)` contro il legacy, durata del controllo, bank irraggiungibile |
-| 36 | Verificare il recall: shadow, qualità, latenze e resilienza | 15, 16 | confronto con la baseline (p50 2820 ms, p95 4218 ms del legacy), qualità del filtro, server e Voyage giù, testo iniettato e suo accumulo nel transcript |
+| 36 | Verificare il recall: shadow, qualità, latenze e resilienza | 15, 16, benchmark `filtro` e `recall` (ICH-466) | confronto con la baseline (p50 2820 ms, p95 4218 ms del legacy), qualità del filtro, server e Voyage giù, testo iniettato e suo accumulo nel transcript |
 | 37 | Provare salvataggi e ritiri del retain su un bank usa-e-getta | 25 | prova non shadow sul server locale: POST, nuovo Sì dopo una POST fallita, PATCH con ritiro parziale, memoria cambiata tra domanda e risposta, scope del bank, ripristino da dump (`PLAYBOOK.md` §11 e §12) |
-| 38 | Verificare retain e consenso: shadow, gate e Jev su `jev2`, resilienza | 27, 30 | confronto con ICH-194, doppioni da overlap e da evento ripetuto, due sessioni sullo stesso store, reload, Esc durante il gate, `claude -p` e subagenti |
+| 38 | Verificare retain e consenso: shadow, gate e Jev su `jev2`, resilienza | 27, 30, benchmark `gate` (ICH-466) | confronto con ICH-194, doppioni da overlap e da evento ripetuto, due sessioni sullo stesso store, reload, Esc durante il gate, `claude -p` e subagenti |
 
 ## M6 — Release
 
@@ -137,15 +154,29 @@ Gli estratti del legacy per le quattro spec stanno fuori dal repo, in `~/.claude
 (`benchmark.md`, `shim-mcp.md`, `ops.md`, `check-export-import.md`, `cfg-tag.json`, `tools-mcp.json` con gli schemi dei
 16 tool del server). Non vanno nel repo: descrivono il Python per chi scrive le spec, non per chi sviluppa.
 
+**2026-11-14:** `~/.claude/tmp/` è stata svuotata e gli estratti sono persi. `benchmark.md` è stato rifatto dal tag;
+gli altri vanno rifatti all'inizio della sessione della loro spec. La spec dei benchmark è `spec/benchmark/spec.md`, su Linear ICH-466 (ADR
+0021): propone tre ticket (`gate`, `filtro`, `recall`) che bloccano i ticket 36 e 38 (sezione «Note» della spec).
+La spec dei tool MCP è `spec/tool-mcp/spec.md`, su Linear ICH-467 (ADR 0022, 0023): propone due ticket dopo il 43, client e
+tool (bloccato da 2, 3, 4, 5 e 43) e passaggio a `live` interattivo (sezione «Note» della spec).
+La spec dei comandi è `spec/comandi/spec.md`, su Linear ICH-480 (ADR 0024, 0025, 0026): propone quattro ticket dopo il 43, porta lunga con reflect,
+mental model e mission (bloccato da 3, 4, 5 e 43), promote (bloccato anche da 20 e dal ticket 1 dei tool MCP), dream e
+passaggio interattivo (sezione «Note» della spec).
+La spec della diagnostica, di export e import è `spec/diagnostica-export-import/spec.md`, su Linear ICH-492 (ADR 0027,
+0028): propone tre ticket dopo il 43, diagnostica (bloccato da 3, 4, 5, dal ticket 1 dei comandi e da 43), export e
+import (bloccato da 3, 4, 5 e 43) e passaggio interattivo (sezione «Note» della spec).
+
 I ticket degli strumenti vengono dopo il 43, salvo quelli dei benchmark che la loro spec mette prima di M5. La rimozione
 finale del Python condiviso viene dopo l'ultimo strumento.
 
 ## Decisioni aperte
 
-- **Label di 34–45** (finding 9 della review): `PLAYBOOK.md` §5 e §10 vogliono `ready-for-agent` su tutte le issue di
-  M2–M6, ma questi ticket chiedono sessioni interattive, il passaggio a `live` è una scelta dell'utente e il loop non può
-  modificare Trinity. Da decidere: label con un blocco esplicito per il loop, oppure niente label con l'eccezione scritta
-  nel playbook.
+- **Label di 34–45, decisa e applicata il 2026-11-15** (finding 9 della review): `ready-for-agent` su tutti i ticket 34–45 e sui
+  ticket degli strumenti, passaggi compresi, come vogliono `PLAYBOOK.md` §5 e §10. Il blocco per il loop è esplicito:
+  ogni ticket che chiede una sessione interattiva, una scelta dell'utente (per esempio il passaggio a `live`) o una
+  modifica a Trinity porta nel corpo la riga `Interattivo: richiede l'utente, il loop non lo prende.`. Scartato: niente
+  label, con l'eccezione scritta nel playbook.
 - **Dimensioni:** la review chiedeva di dividere anche la config (3) e il failcheck in shadow (9); la bozza li tiene
   interi. Se una sessione non basta, il ciclo del §10 li spezza.
-- **ICH-233** non ha la milestone M4 su Linear.
+- **ICH-233** ha la milestone M4 dal 2026-11-15; la sua descrizione su Linear ha la tabella delle schede della decisione
+  del 2026-11-15, uguale a `spec/ui/spec.md` §13.

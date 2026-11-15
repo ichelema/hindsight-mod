@@ -148,8 +148,13 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 
 ## 2026-10-27 (con l'utente: ICH-193, ticket e strumenti)
 
-- **Ticket di M2–M6:** bozza di 45 ticket in `spec/ticket-m2-m6.md`, corretta dopo la review; si
-  pubblicano con un solo giro di `/trinity:to-tickets`, dopo le spec degli strumenti.
+- **Ticket di M2–M6:** bozza di 45 ticket in `spec/ticket-m2-m6.md`, corretta dopo la review. I
+  ticket 1–33 sono pubblicati subito (ICH-235 … ICH-267), dopo una PR parziale che porta le spec su
+  `master`, così M2 parte mentre si scrivono le spec degli strumenti; i ticket 34–45 vanno nel secondo
+  giro. Scartato: un solo giro dopo le spec degli strumenti.
+- **Issue delle spec senza `ready-for-agent`:** ICH-195, ICH-196, ICH-197, ICH-213 e ICH-233 restano
+  in Todo come parent; il loop lavora solo sui ticket. Scartata: una regola in `LOOP.md` che salta le
+  spec.
 - **Strumenti:** quattro spec, una per sessione: benchmark per primi (M5 li usa prima del passaggio a
   `live`), poi tool MCP, comandi (`promote`, `reflect`, `dream` e mental model, mission), diagnostica
   con export e import. Scartata: una sola spec per tutti gli strumenti.
@@ -173,3 +178,39 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   in `CLAUDE.md`) contiene progettazione e codice della mod (`hindsight-mod/`). L'utente vuole progettarla e
   svilupparla come progetto a sé; più avanti deciderà se usarla dentro Trinity o dal
   marketplace. Il Python e il cutover in `hooks.json` restano PR su Trinity.
+- **Benchmark (2026-11-14, spec ICH-466, ADR 0021):** nella mod tre benchmark come script Bun sul
+  core, lanciati con `mise run bench` sulla VPS: `gate` (luna + Jev su `jev2`, soglia scelta con
+  l'ADR 0015), `filtro` (Haiku via API sulle 18 domande gold registrate), `recall` (recall della
+  mod sul server, in sola lettura). Il bench degli embedding resta in Trinity accanto al server;
+  duplicati, confronto dei contenuti, Jev sui claim e costruzione dei dataset non passano. Un solo
+  punto di test (core con `bun test`). Domande gold invariate (`q02` superata, segnalata). Nessuna
+  soglia di superamento: il rapporto confronta con il riferimento (righe di ICH-194 ricalcolate) e
+  decide l'utente; l'exit code segnala solo errori tecnici e dati mancanti.
+- **Tool MCP (2026-11-14, spec ICH-467, ADR 0022 e 0023):** la mod registra i 16 tool del server come
+  `mcp__hindsight-mod__*` e inoltra ogni chiamata all'endpoint MCP `/mcp/<bank>/` (sessione stateful, SSE),
+  con il bank `retain_bank` risolto a ogni chiamata. Punti di test: core con `bun test`, mod con `claude plugin test`.
+  Redazione (insieme stretto) di `retain`, `sync_retain` e `update_memory`. Permessi chiesti dalla mod con
+  `$.tool.check` e `$.ui.ask`; al passaggio 12 regole `allow` (sola lettura, `retain`, `sync_retain`), chiedono
+  `update_memory`, `invalidate_memory`, `delete_document`, `cancel_operation`. Passaggio a sessioni chiuse.
+- **Comandi (2026-11-15, spec ICH-480, ADR 0024, 0025 e 0026):** cinque comandi senza prefisso, `/hindsight-reflect`,
+  `/hindsight-promote`, `/hindsight-dream [apply]`, `/hindsight-mental-models`, `/hindsight-mission`, più sei tool della
+  mod per promote e dream (`promote_move` chiede il permesso, gli altri cinque `allow` al passaggio). Punti di test: core
+  con `bun test`, mod con `claude plugin test`. Mission e mental model sul bank del progetto corrente (`retain_bank`),
+  con i testi della config effettiva; definizioni dei mental model solo in `hindsight-mod.json` (ADR 0024). Daily note
+  di dream in `dream_daily_dir`, audit senza daily note se manca (ADR 0025). Cinque difetti del legacy corretti: move dal
+  core rifiutato, verdetto legato a `content_hash`, liste fino all'ultima pagina, `seed-pages` su tutto l'albero, errori
+  HTTP distinti (ADR 0026). Reflect e retain sincrono con `curl` via `$.process.run` (120 s), perché il reflect supera i
+  30 s di `$.http.fetch`. Nessun flag: il passaggio toglie i command da Trinity.
+- **2026-11-15, spec della diagnostica, di export e import (ICH-492, ADR 0027 e 0028):** tre comandi `/hindsight-check`,
+  `/hindsight-export [bank]`, `/hindsight-import [archivio] [--bank <nome> | --merge <bank>]`. Punti di test: core con
+  `bun test`, mod con `claude plugin test`. Diagnostica in sola lettura (niente documento `check-1234`, niente seed),
+  prova di ogni chiave impostata con una chiamata minima vera, core e bank del progetto, sei controlli del legacy
+  corretti (ADR 0027). Export e import con `transfer/export` e `transfer/import` del server: niente re-retain e niente
+  LLM; export del bank del progetto; ripristino nel bank dell'archivio, mai in un bank esistente; unione solo con
+  `--merge` e `skip`; la mod non cancella mai un bank (ADR 0028). Archivi scaricati e caricati con `curl` via
+  `$.process.run` (il core pesa 29,4 MB), file di conferma `<archivio>.json` perché `$.fs` non ha rename né delete.
+- **2026-11-15 (secondo giro di ticket):** ticket 58 in più, «Togliere da Trinity il Python condiviso e i benchmark del
+  legacy», dopo i tre passaggi degli strumenti (ICH-520). Schede del pannello `/hindsight` per le chiavi degli strumenti:
+  `mcp_tools_mode` in `Funzioni`; le 9 chiavi dei comandi con un campo in `/config` (`retain_mission` compresa, fuori
+  da `Retain`) ed `export_dir` in una scheda nuova `Comandi e strumenti` (`spec/ui/spec.md` §13). Le issue con la riga
+  `Interattivo: richiede l'utente, il loop non lo prende.` il loop non le prende (`LOOP.md` §4, `loop/prompt.md` §3).

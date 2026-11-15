@@ -117,13 +117,13 @@ Classe = prima parola della colonna «Proposta».
 | Gruppo | Righe | PRESERVE | REDESIGN | REPLACE | REMOVE |
 |---|---|---|---|---|---|
 | Hook di HJ | 5 | 2 | 3 | 0 | 0 |
-| File di `hooks/hindsight/` | 35 | 14 | 20 | 1 | 0 |
+| File di `hooks/hindsight/` | 35 | 15 | 18 | 1 | 1 |
 | Test | 9 | 3 | 0 | 0 | 6 |
 | Documentazione | 1 | 0 | 0 | 0 | 1 |
 | Funzioni | 158 | 82 | 44 | 12 | 20 |
 | Chiavi di config | 60 | 53 | 2 | 2 | 3 |
 | Variabili d'ambiente | 19 | 3 | 3 | 3 | 10 |
-| **Totale** | **287** | **157** | **72** | **18** | **40** |
+| **Totale** | **287** | **158** | **70** | **18** | **41** |
 
 Nessuna riga EVOLVE. Le righe del rapporto (13) non contano: sono i punti già decisi.
 
@@ -158,6 +158,7 @@ Per ogni riga: motivo, comportamento tolto, sostituto e test coinvolti (Gate A).
 | `HINDSIGHT_API_URL`, `HS_RETAIN_EVERY_N`, `HS_CONFIG_FILE`, `HS_INVALIDATE_PENDING_DIR`, `HS_RETAIN_PENDING_DIR`, `HS_RETAIN_OUTBOX_DIR`, `HS_RETAIN_STATE_DIR` | REMOVE | le impostano solo i test (punto 7) | override di URL, ritmo del retain, file di config e cartelle di stato (C:237-238, C:586; G:669-670, G:838-839; W:245-246, W:260-262) | config della mod e `$.store`, con i mock nei test | `test_hindsight_retain_gate.py`: `WorkerGateTests.setUp`, `ConsentTests.setUp`; `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`; `test_hindsight_recorder.py`; `test_hindsight_check_migrated.py`: `ThrottlingTests`, `MultiBankConfigTests`, `RecallTypesConfigTests`; `test_inject_core_behavior.py` (lo script resta fuori e continua a leggere `HS_CONFIG_FILE`) |
 | `API_URL` | REMOVE | la impostano solo i test; con un nome così generico, una `API_URL` nella shell dirotterebbe le scritture (punto 7) | bank di scrittura dall'ambiente, che vince su `retain_bank_url` (W:1161) | `bank.retain_bank` della mod | `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`, `test_slow_gate_does_not_stall_prompt_and_is_picked_up_next_prompt`; `test_hindsight_retain_gate.py`: `WorkerGateTests.setUp` |
 | `HS_RETAIN_FORCE` | REMOVE | la impostano solo i test e `hindsight-check.sh`; la diagnostica entra nella mod (decisione dell'utente) | valutazione a ogni prompt senza far avanzare il contatore (W:391-397, W:1020) | un'opzione del comando di diagnostica della mod che valuta subito, senza cambiare `retain_every_n_turns`; `retain_every_n_turns: 1` non basta, perché accorcia anche la finestra a 2 turni (W:1007-1009) | `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`; `test_hindsight_retain_gate.py`: `WorkerGateTests.setUp`, `test_force_env_bypasses_throttling_without_advancing_counter`; `test_hindsight_check_migrated.py`: `ThrottlingTests.test_should_retain_now_sequence_force_and_no_session` |
+| `benchmark/retain_gate_jev_dataset.py` | REMOVE | `jev2` è già congelato e redatto in `fixtures/` (ICH-185); il costruttore ha percorsi del PC e passi manuali (ADR 0021) | costruzione del pool e ricostruzione di `windows.jsonl` dai transcript | nessuno: il benchmark `gate` legge `fixtures/jev2/` | nessuno |
 | `HS_OPENAI_URL` | REMOVE | la impostano solo i test e `hindsight-check.sh` (decisione dell'utente) | URL di OpenAI sovrascrivibile (F:23), passato anche al figlio `--deferred` | mock di `http.fetch` nel kit di test della mod | `test_hindsight_recall_hook.py`: `HookE2ETests.run_hook`, `test_slow_gate_does_not_stall_prompt_and_is_picked_up_next_prompt` |
 
 ### INTENTIONAL CHANGE
@@ -276,15 +277,15 @@ funzionare (punto per il rapporto della parte 6).
 
 | Elemento | Righe | Chiamanti reali | Destino | Proposta | Prova | Stato |
 |---|---|---|---|---|---|---|
-| `benchmark/hindsight_embed_bench.py` | 281 | task mise `embed-bench`, manuale | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta | REDESIGN | MISE:310-313 | VERIFIED |
+| `benchmark/hindsight_embed_bench.py` | 281 | task mise `embed-bench`, manuale | resta in Trinity accanto al server (ADR 0021, 2026-11-14) | PRESERVE | MISE:310-313 | VERIFIED |
 | `benchmark/hindsight_recall_quality_bench.py` | 215 | nessuno: run manuale | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta | REDESIGN | — | VERIFIED |
 | `benchmark/hindsight_recall_result_filter_bench.py` | 353 | nessuno: run manuale; importa F | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/hindsight_recall_result_filter_bench.py:28` | VERIFIED |
-| `benchmark/hindsight_retain_gate_bench.py` | 524 | nessuno: run manuale; importa G e W | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5); serve subito all'ADR del modello del gate | REDESIGN | `benchmark/hindsight_retain_gate_bench.py:73,88` | VERIFIED |
+| `benchmark/hindsight_retain_gate_bench.py` | 524 | nessuno: run manuale; importa G e W | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5); serve subito all'ADR del modello del gate; passa solo `--evaluate` senza duplicati, come benchmark `gate` (duplicati, `--build-corpus` e `--compare-content` non passano, ADR 0021) | REDESIGN | `benchmark/hindsight_retain_gate_bench.py:73,88` | VERIFIED |
 | `benchmark/retain_gate_jev_bench.py` | 472 | nessuno: run manuale; importa G | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/retain_gate_jev_bench.py:50` | VERIFIED |
-| `benchmark/retain_gate_jev_dataset.py` | 172 | nessuno: run manuale; importa `hindsight_retain_gate_bench` | nella mod dopo il retain, come script sul core (decisione del 2026-10-21); fino ad allora resta; i moduli Python che importa restano finché serve (punto 5) | REDESIGN | `benchmark/retain_gate_jev_dataset.py:29` | VERIFIED |
+| `benchmark/retain_gate_jev_dataset.py` | 172 | nessuno: run manuale; importa `hindsight_retain_gate_bench` | non passa: `jev2` è già congelato in `fixtures/` (ADR 0021, 2026-11-14) | REMOVE | `benchmark/retain_gate_jev_dataset.py:29` | VERIFIED |
 | `benchmark/gold_questions.json` | 137 | letto da `hindsight_recall_quality_bench.py` | nella mod dopo il retain, con i benchmark; candidato per i dataset di ICH-185 | PRESERVE | `benchmark/hindsight_recall_quality_bench.py:20,146` | VERIFIED |
-| `benchmark/bench_corpus_rerank.json` | 368 | letto da `hindsight_embed_bench.py` (corpus di default) | nella mod dopo il retain, con i benchmark | PRESERVE | `benchmark/hindsight_embed_bench.py:18,37` | VERIFIED |
-| `benchmark/bench_corpus_embed_hard.json` | 490 | letto da `hindsight_embed_bench.py` con `EMBED_BENCH_CORPUS` | nella mod dopo il retain, con i benchmark | PRESERVE | `benchmark/hindsight_embed_bench.py:35` | VERIFIED |
+| `benchmark/bench_corpus_rerank.json` | 368 | letto da `hindsight_embed_bench.py` (corpus di default) | resta in Trinity con il bench degli embedding (ADR 0021) | PRESERVE | `benchmark/hindsight_embed_bench.py:18,37` | VERIFIED |
+| `benchmark/bench_corpus_embed_hard.json` | 490 | letto da `hindsight_embed_bench.py` con `EMBED_BENCH_CORPUS` | resta in Trinity con il bench degli embedding (ADR 0021) | PRESERVE | `benchmark/hindsight_embed_bench.py:35` | VERIFIED |
 
 ### Test
 
