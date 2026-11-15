@@ -178,5 +178,5 @@ finale del Python condiviso viene dopo l'ultimo strumento.
   label, con l'eccezione scritta nel playbook.
 - **Dimensioni:** la review chiedeva di dividere anche la config (3) e il failcheck in shadow (9); la bozza li tiene
   interi. Se una sessione non basta, il ciclo del §10 li spezza.
-- **ICH-233** ha la milestone M4 dal 2026-11-15. La sua descrizione su Linear ha ancora la tabella delle schede di prima
-  della decisione del 2026-11-15: vale `spec/ui/spec.md` §13.
+- **ICH-233** ha la milestone M4 dal 2026-11-15; la sua descrizione su Linear ha la tabella delle schede della decisione
+  del 2026-11-15, uguale a `spec/ui/spec.md` §13.
