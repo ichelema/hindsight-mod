@@ -1,6 +1,6 @@
 # Spec — Comandi della mod `hindsight-mod`: reflect, promote, dream, mental model e mission
 
-Milestone: M6 — Release · Area: strumenti, comandi (3 di 4) · Stato: bozza (2026-11-15) · Issue: ICH-193 ·
+Milestone: M6 — Release · Area: strumenti, comandi (3 di 4) · Stato: approvata (2026-11-15) · Issue: ICH-193, spec su Linear ICH-480 ·
 ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0011, 0013, 0014, 0022, 0023, 0024, 0025, 0026
 
 Fonti: `docs/adr/0004` (perimetro), `0023` (permessi dei tool), `0024` (bank dei comandi), `0025` (daily note),
