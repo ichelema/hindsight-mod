@@ -306,9 +306,11 @@ Una riga per chiave, nell'ordine della tabella. Le quattro chiamate partono insi
 3. **Attesa:** §9, sul bank `bank`.
 4. **Esito:** `result_metadata.download_url` stringa e `result_metadata.byte_size` intero; altrimenti `risposta non
    valida`.
-5. **File:** `<export_dir>/<nome sicuro>-<AAAAMMGG>T<HHMMSS>Z.zip`, con l'ora UTC dell'orologio. Nome sicuro: il bank
-   con ogni carattere fuori da `A-Z a-z 0-9 . _ -` sostituito da `_`. Se il file o la sua conferma (punto 7) esistono
-   già, il nome riceve `-2`, `-3` e così via prima di `.zip`: un export non sovrascrive mai un archivio.
+5. **File:** `<export_dir>/<nome sicuro>-<AAAAMMGG>T<HHMMSS>Z-<sessione>.zip`, con l'ora UTC dell'orologio e i primi
+   8 caratteri dell'id della sessione, come i file del log (fondamenta §10). Nome sicuro: il bank con ogni carattere
+   fuori da `A-Z a-z 0-9 . _ -` sostituito da `_`. Due sessioni non scelgono mai lo stesso nome. Dentro una sessione i
+   comandi vanno uno alla volta (§2, senza `immediate`): se il file o la sua conferma (punto 7) esistono già, il nome
+   riceve `-2`, `-3` e così via prima di `.zip`. Così un export non sovrascrive mai un archivio.
 6. **Download:** porta dei file (§8), URL `<origine><download_url>`, timeout 590 s. Dopo il download la dimensione del
    file (`$.fs.stat`) deve essere uguale a `byte_size`.
 7. **Conferma:** solo con la dimensione giusta la mod scrive con `$.fs.write` il file `<archivio>.json` accanto
@@ -492,8 +494,9 @@ della spec dei comandi (§14), e può uscire con il Python condiviso dopo l'ulti
     sezione 4 che risponde prima della sezione 1;
   - **export:** bank del progetto senza argomenti, `core` e un nome; POST senza corpo; attesa con `pending`,
     `processing`, `completed`; `failed` con `error_message`; tre errori di fila; 10 minuti superati con l'orologio
-    finto → testo `ancora in corso` e nessun download; nome sicuro del file; due export nello stesso secondo → `-2`,
-    nessun archivio sovrascritto; conferma scritta solo con la dimensione giusta; URL del download con l'origine;
+    finto → testo `ancora in corso` e nessun download; nome sicuro del file con l'id della sessione; due sessioni
+    nello stesso secondo, con i controlli di esistenza fatti prima di tutti e due i download → due nomi diversi; due
+    export della stessa sessione nello stesso secondo → `-2`; nessun archivio sovrascritto; conferma scritta solo con la dimensione giusta; URL del download con l'origine;
     dimensione diversa da `byte_size` → errore; risposta con percorso, MB e secondi;
   - **import:** argomenti (archivio, `--bank`, `--merge`, tutti e due, flag senza nome, percorso con spazi, percorso
     con `"`); archivio più recente per `mtimeMs` tra quelli con la conferma; un archivio più recente senza conferma o
