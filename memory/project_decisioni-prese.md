@@ -209,3 +209,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   LLM; export del bank del progetto; ripristino nel bank dell'archivio, mai in un bank esistente; unione solo con
   `--merge` e `skip`; la mod non cancella mai un bank (ADR 0028). Archivi scaricati e caricati con `curl` via
   `$.process.run` (il core pesa 29,4 MB), file di conferma `<archivio>.json` perché `$.fs` non ha rename né delete.
+- **2026-11-15 (secondo giro di ticket):** ticket 58 in più, «Togliere da Trinity il Python condiviso e i benchmark del
+  legacy», dopo i tre passaggi degli strumenti (ICH-520). Schede del pannello `/hindsight` per le chiavi degli strumenti:
+  `mcp_tools_mode` in `Funzioni`; le 9 chiavi dei comandi con un campo in `/config` (`retain_mission` compresa, fuori
+  da `Retain`) ed `export_dir` in una scheda nuova `Comandi e strumenti` (`spec/ui/spec.md` §13). Le issue con la riga
+  `Interattivo: richiede l'utente, il loop non lo prende.` il loop non le prende (`LOOP.md` §4, `loop/prompt.md` §3).
