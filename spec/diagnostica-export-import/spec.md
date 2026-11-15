@@ -166,6 +166,10 @@ Chiave nuova nel catalogo della fondamenta (§5):
 - **Import** (ADR 0028): ripristino nel bank scritto nell'archivio, oppure nel nome di `--bank`; unione nel bank di
   `--merge`. I due nomi passano dalla stessa regola.
 - Ogni risposta nomina il bank, così l'utente vede dove la mod ha letto o scritto.
+- **Codifica:** un nome di bank nel percorso usa la codifica dei nomi della fondamenta (§7). Ogni valore nella query
+  (`target_bank_id`, `q`, i flag del transfer) usa la stessa codifica, valore per valore: un nome con `&`, `=`, `#`,
+  `?` o spazi resta un solo valore. Esempio: `--bank copia&mode=merge` dà `target_bank_id=copia%26mode%3Dmerge`, e
+  l'URL ha un solo `mode`, `restore`.
 
 ### 5. `/hindsight-check`
 
@@ -220,8 +224,9 @@ diverso. URL del bank come fondamenta §7.
    `{"query": "diagnostica setup hindsight check"}`. Stato 2xx con JSON e `results` lista → OK `recall risponde
    (<n> memorie)`, anche con 0 memorie; altrimenti KO `recall non riuscito: <motivo>`.
 4. **Soglie `min_scores`** (solo sul core): POST come sopra, corpo `{"query": "diagnostica setup hindsight check",
-   "min_scores": {"final": 9.9}}`. `results` lista vuota → OK `min_scores rispettato`; lista non vuota → KO
-   `min_scores ignorato dal server (<n> risultati con soglia 9.9)`; altrimenti KO con il motivo.
+   "min_scores": {"final": 9.9}}`. Stato 2xx con JSON e `results` lista: lista vuota → OK `min_scores rispettato`;
+   lista non vuota → KO `min_scores ignorato dal server (<n> risultati con soglia 9.9)`. Ogni altro esito → KO con il
+   motivo, anche un corpo con `results` vuoto e uno stato diverso da 2xx.
 5. **Tag** (solo sul core): GET `/banks/{bank}/tags?q=claude-code&limit=100`, timeout 5 s. Una voce di `items` con
    `tag` = `claude-code` → OK `tag claude-code presente (<count> memorie)`; nessuna → KO `tag claude-code assente: il
    retain non ha mai salvato nel core`; altrimenti KO con il motivo.
@@ -237,8 +242,10 @@ diverso. URL del bank come fondamenta §7.
    Nessun id, o nessun bank di iniezione che risolve al core → SKIP `nessuna knowledge page da iniettare`.
 8. **Mental model definiti** (solo sul bank del progetto, anche quando è il core): per ogni voce di `mental_models`
    della config effettiva, nell'ordine: voce senza `id` o `source_query` stringa → KO `definizione incompleta (voce
-   <n>)`; id nella lista → OK `mental model <id> presente`; id assente → KO `mental model <id> assente:
-   /hindsight-mental-models seed`. Lista vuota → SKIP `nessun mental model definito in hindsight-mod.json`.
+   <n>)`; id assente → KO `mental model <id> assente: /hindsight-mental-models seed`; id nella lista → lettura del
+   contenuto come al punto 7, con gli stessi esiti (OK con i caratteri, KO `vuoto` con `/hindsight-mental-models
+   refresh <id>`, KO con il motivo). Un id già letto al punto 7 non si legge di nuovo: la riga riusa quell'esito. Lista
+   vuota → SKIP `nessun mental model definito in hindsight-mod.json`.
 9. **Knowledge page definite** (solo sul bank del progetto): GET `/banks/{bank}/pages/tree`, timeout 5 s; i nomi
    esistenti sono quelli dei nodi con `kind` `page` a ogni profondità, come `seed-pages` (spec dei comandi §8). Per ogni
    voce di `knowledge_pages`: voce senza `name` o `source_query` stringa → KO `definizione incompleta (voce <n>)`; nome
@@ -300,10 +307,16 @@ Una riga per chiave, nell'ordine della tabella. Le quattro chiamate partono insi
 4. **Esito:** `result_metadata.download_url` stringa e `result_metadata.byte_size` intero; altrimenti `risposta non
    valida`.
 5. **File:** `<export_dir>/<nome sicuro>-<AAAAMMGG>T<HHMMSS>Z.zip`, con l'ora UTC dell'orologio. Nome sicuro: il bank
-   con ogni carattere fuori da `A-Z a-z 0-9 . _ -` sostituito da `_`.
-6. **Download:** porta dei file (§8), URL `<origine><download_url>`, timeout 600 s. Dopo il download la dimensione del
-   file deve essere uguale a `byte_size`; altrimenti `archivio incompleto (<n> byte su <byte_size>)`.
-7. **Risposta:** `export del bank <bank> scritto in <percorso> (<MB con una cifra> MB, <secondi> s). Una copia resta
+   con ogni carattere fuori da `A-Z a-z 0-9 . _ -` sostituito da `_`. Se il file o la sua conferma (punto 7) esistono
+   già, il nome riceve `-2`, `-3` e così via prima di `.zip`: un export non sovrascrive mai un archivio.
+6. **Download:** porta dei file (§8), URL `<origine><download_url>`, timeout 590 s. Dopo il download la dimensione del
+   file (`$.fs.stat`) deve essere uguale a `byte_size`.
+7. **Conferma:** solo con la dimensione giusta la mod scrive con `$.fs.write` il file `<archivio>.json` accanto
+   all'archivio: `{"bank": <bank>, "byte_size": <n>, "exported_at": <ISO 8601 UTC>}`. La mod non può rinominare né
+   cancellare un file (`$.fs` non ha né rename né delete), quindi la conferma separa un archivio buono da uno
+   incompleto. Dimensione diversa → nessuna conferma e risposta `archivio incompleto (<n> byte su <byte_size>):
+   <percorso> resta su disco senza conferma, e l'import senza argomenti lo ignora.`.
+8. **Risposta:** `export del bank <bank> scritto in <percorso> (<MB con una cifra> MB, <secondi> s). Una copia resta
    sul server.`.
 
 ### 7. `/hindsight-import`
@@ -312,20 +325,22 @@ Una riga per chiave, nell'ordine della tabella. Le quattro chiamate partono insi
    percorso dell'archivio. Tutti e due i flag insieme, o un flag senza nome → l'uso del comando e nessun lavoro.
 2. **Archivio:**
    - percorso dato: assoluto, oppure relativo a `export_dir`; non esiste → `archivio non trovato: <percorso>.`;
-   - nessun percorso: il file `*.zip` di `export_dir` con `mtimeMs` più recente; nessuno → `nessun archivio in
-     <export_dir>: lancia prima /hindsight-export.`;
+   - nessun percorso: tra i file `*.zip` di `export_dir` con una conferma `<archivio>.json` valida (JSON con
+     `byte_size` uguale alla dimensione dell'archivio), quello con `mtimeMs` più recente; nessuno → `nessun archivio
+     confermato in <export_dir>: lancia prima /hindsight-export.`;
+   - un percorso dato si usa anche senza conferma: l'utente l'ha scelto;
    - un percorso che contiene `"` → `percorso non valido: <percorso>.` (la sintassi di `curl -F` non lo accetta).
 3. **Ripristino** (senza `--merge`):
    - il percorso dell'URL vuole un bank che esiste (prova del 2026-11-15): GET `{api_base}/banks`, timeout 5 s; il
      bank del percorso è `core_bank` se c'è nella lista, altrimenti il primo della lista. Lista vuota → `il server non
      ha nessun bank: il ripristino ne chiede uno che esiste. Lancia /hindsight-mission in un progetto per crearne uno.`;
-   - URL: `{api_base}/banks/<bank del percorso>/transfer/import?mode=restore`, più `&target_bank_id=<nome>` solo con
-     `--bank`. Senza `--bank` il server usa il bank scritto nell'archivio;
+   - URL: `{api_base}/banks/<bank del percorso>/transfer/import?mode=restore`, più `&target_bank_id=<nome
+     codificato>` solo con `--bank`. Senza `--bank` il server usa il bank scritto nell'archivio;
    - 400 → `import rifiutato dal server: <detail>.` più la riga `il ripristino non scrive in un bank che esiste: usa
      --bank <altro nome> oppure --merge <bank>.`. Il server rifiuta subito, senza operazione (prova del 2026-11-15).
 4. **Unione** (con `--merge <bank>`): URL `{api_base}/banks/<bank>/transfer/import?mode=merge&document_conflict=skip`.
    404 → `il bank <bank> non esiste: per crearlo dall'archivio togli --merge.`.
-5. **Upload:** porta dei file (§8), campo `file`, timeout 600 s. 2xx con `operation_id` → attesa (§9) sul bank del
+5. **Upload:** porta dei file (§8), campo `file`, timeout 590 s. 2xx con `operation_id` → attesa (§9) sul bank del
    percorso dell'URL.
 6. **Risposta del ripristino:** `ripristino nel bank <restored_bank_id> completato in <s> s: <documents_imported>
    documenti, <facts_imported> fatti, <observations_imported> observation, <mental_models_imported> mental model,
@@ -351,9 +366,16 @@ La mod non cancella mai un bank (ADR 0028): nessun DELETE in questi comandi.
 - **Adapter dell'upload:** `$.process.run(["curl", "-sS", "-X", "POST", "-F", "<field>=@\"<path>\"", "-m",
   "<secondi>", "-w", "\n%{http_code}", <url>], { timeoutMs: <timeoutMs + 5000> })`. L'ultima riga di `stdout` è lo
   stato, il resto è il corpo, come la porta lunga (spec dei comandi §10).
-- **Uscite di `curl`:** 0 → `ok`; 22 (solo il download, con `-f`) → `http` con lo stato di `-w`; 28 → `timeout`; 6 e 7
-  → `network`; un'altra uscita o un `$.process.run` che rifiuta → `network`. Nessuna shell: URL e percorso passano come
-  argomenti.
+- **Timeout:** `-m` riceve i secondi del timeout della chiamata; `timeoutMs` di `$.process.run` vale il timeout più
+  5000 ms, al massimo 600000, il tetto di `$.process.run`. Con 590 s il margine è di 5 s: `curl` scade per primo, e
+  `--remove-on-error` toglie il file parziale. Un timeout della chiamata oltre 595 s è un errore di programma.
+- **Uscite di `curl`:**
+  - 0 → lo stato di `-w` (l'ultima riga di `stdout` per l'upload, il primo numero per il download): 2xx → `ok`, ogni
+    altro stato → `http` con lo stato e, per l'upload, il corpo. Senza `-f` l'upload esce con 0 anche per un 400;
+  - 22 (solo il download, con `-f`) → `http` con lo stato di `-w`;
+  - 28 → `timeout`; 6 e 7 → `network`; un'altra uscita o un `$.process.run` che rifiuta → `network`.
+
+  Nessuna shell: URL e percorso passano come argomenti.
 - `curl` non è Python: l'ADR 0004 vieta solo `$.process.run` verso il Python. `--remove-on-error` chiede `curl` 7.83 o
   più recente: la VPS ha 8.23.
 
@@ -454,11 +476,12 @@ della spec dei comandi (§14), e può uscire con il Python condiviso dopo l'ulti
   - **mission:** tre righe, una vuota → KO con `/hindsight-mission`; suggerimento ` nel repo del core` per il core
     visto da un altro progetto;
   - **recall:** 200 con `results` vuoto → OK; 422 con `{"detail": …}`, 500, JSON senza `results` → KO; corpo senza
-    `limit`; `min_scores` con risultati → KO; solo sul core;
+    `limit`; `min_scores` con risultati → KO; `min_scores` con stato 500 e `{"results": []}` → KO; solo sul core;
   - **tag:** `q=claude-code` nell'URL; voce esatta → OK con il conteggio; solo `claude-code-x` → KO;
   - **mental model:** lista paginata (150 voci); id iniettato assente, presente vuoto, presente con contenuto; errore
     della lista → KO e nessun GET dei contenuti; nessun bank di iniezione che risolve al core → SKIP; definizioni del
-    progetto presenti, assenti, incomplete, lista vuota; pagine a ogni profondità dell'albero;
+    progetto presenti con contenuto, presenti vuote (bank diverso dal core → KO con `refresh`), assenti, incomplete,
+    lista vuota; id iniettato e definito nello stesso bank letto una volta sola; pagine a ogni profondità dell'albero;
   - **config:** note con file di progetto, chiavi ignorate, flag, bank, log e cartella degli archivi; nessuna chiave
     `sensitive` nel testo;
   - **chiavi:** richiesta esatta per servizio (URL, header, corpo, timeout); 200, 401, 403, 404, 500, `network`,
@@ -469,14 +492,18 @@ della spec dei comandi (§14), e può uscire con il Python condiviso dopo l'ulti
     sezione 4 che risponde prima della sezione 1;
   - **export:** bank del progetto senza argomenti, `core` e un nome; POST senza corpo; attesa con `pending`,
     `processing`, `completed`; `failed` con `error_message`; tre errori di fila; 10 minuti superati con l'orologio
-    finto → testo `ancora in corso` e nessun download; nome sicuro del file; URL del download con l'origine;
+    finto → testo `ancora in corso` e nessun download; nome sicuro del file; due export nello stesso secondo → `-2`,
+    nessun archivio sovrascritto; conferma scritta solo con la dimensione giusta; URL del download con l'origine;
     dimensione diversa da `byte_size` → errore; risposta con percorso, MB e secondi;
   - **import:** argomenti (archivio, `--bank`, `--merge`, tutti e due, flag senza nome, percorso con spazi, percorso
-    con `"`); archivio più recente per `mtimeMs`; nessun archivio; ripristino con `core_bank` nella lista e senza, lista
+    con `"`); archivio più recente per `mtimeMs` tra quelli con la conferma; un archivio più recente senza conferma o
+    con `byte_size` diverso ignorato; percorso dato senza conferma usato; nessun archivio; `--bank copia&mode=merge`,
+    `--bank` con `#` e Unicode → un solo `mode=restore` e il valore codificato; ripristino con `core_bank` nella lista e senza, lista
     vuota; `target_bank_id` solo con `--bank`; 400 → testo con il `detail` e la riga di aiuto; unione con
     `document_conflict=skip` e 404; risposte con i conteggi e con un campo assente (`?`); nessun DELETE;
-  - **porta dei file** (adapter con `process.run` finto): argomenti esatti di download e upload; stato dall'ultima
-    riga; uscite 0, 22, 28, 6, 7 e altre; rifiuto di `$.process.run`;
+  - **porta dei file** (adapter con `process.run` finto): argomenti esatti di download e upload; `timeoutMs` 595000
+    con 590 s e mai oltre 600000; stato dall'ultima riga; upload con `exitCode` 0 e stato 400, 404, 500 → `http` con il
+    corpo; uscite 0, 22, 28, 6, 7 e altre; rifiuto di `$.process.run`;
   - **log:** campi degli eventi `command` dei tre comandi; nessuna chiave, nessun testo di memoria.
 - **Punto di bordo: mod caricata con `claude plugin test`** e `$` finto. Pochi test di collegamento:
   - i tre comandi registrati con nome, `description` e `argumentHint`, anche con tutti i flag a `off`;
