@@ -16,7 +16,7 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic.
 - **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh`; mai `ANTHROPIC_API_KEY`. La mod non legge l'ambiente: andrà in `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
-- **Loop autonomo IN PAUSA:** `loop/STOP` (fuori da git). Riparte quando l'utente lancia `loop-start`.
+- **Loop autonomo ATTIVO** dal 2026-11-15 (`loop-start` dell'utente), prima iterazione il 2026-11-16 alle 07:00, dal pilota **ICH-235**. Quando l'utente lavora: `loop-pausa`.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo 4 file: i due di `benchmark/` (Trinity `75c67ef`) e `hindsight-ensure-up.sh` con il suo test (Trinity `aaf567f`). Da M2 vale la clean room: chi sviluppa non legge `hooks/hindsight/`.
 
 ## Prossimo passo
