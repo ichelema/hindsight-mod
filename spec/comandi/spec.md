@@ -841,7 +841,8 @@ della diagnostica. `hindsight.config.json` di Trinity e di questo repo esce con 
      comandi). Come i ticket 34–45, cambia Trinity e le macchine: la label la decide l'utente insieme a quella di 34–45.
 - **Rilievo per la spec dei tool MCP (ICH-467):** il tool `reflect` passa da `$.http.fetch` con il tetto di 30 s, ma il
   2026-11-15 sei reflect con `budget: high` e `max_tokens: 4096` sono durati 31–39 s. Con quei parametri il tool andrebbe
-  sempre in timeout. La correzione è una decisione di quella spec.
+  sempre in timeout. Decisione dell'utente del 2026-11-15: la spec dei tool MCP non cambia; decide il suo
+  ticket dopo una misura sul vivo (Note di ICH-467).
 - **Fatti provati sul server il 2026-11-15:**
   - reflect, sei richieste (tre domande su `hindsight-mod` e `trinity-project`): 34,1 · 39,4 · 31,3 · 36,0 · 32,8 ·
     32,8 s, tutte 200;

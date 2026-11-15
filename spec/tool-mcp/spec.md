@@ -399,6 +399,10 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
   - che un risultato stringa di un hook arrivi al modello come testo;
   - che Claude Code accetti gli `inputSchema` del server così come sono (con `anyOf` e `null`);
   - che i tool registrati siano disponibili anche ai subagenti;
+  - la durata di `reflect` e `sync_retain` sul vivo, contro il tetto di 30 s di `$.http.fetch`. Il 2026-11-15 sei
+    reflect con `budget: high` e `max_tokens: 4096` sono durati 31–39 s (`memory/reference_server-hindsight.md`). Se il
+    tetto non basta, il ticket decide con l'utente; una soluzione pronta è la porta HTTP lunga con `curl` della spec dei
+    comandi (§10). Decisione dell'utente del 2026-11-15: la spec non cambia prima di questa misura;
   - che `$.tool.check` su `mcp__hindsight-mod__<nome>` dia `allow` con una regola `allow`, `deny` con una regola `deny` e
     `ask` senza regole; che con un hook che risponde Claude Code non apra un suo dialogo (tipi 2.1.325: «with no
     permission prompt»); che `$.ui.ask` rifiuti in `claude -p` e funzioni dentro un gestore di `tool.call`;
