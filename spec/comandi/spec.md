@@ -1,10 +1,10 @@
 # Spec — Comandi della mod `hindsight-mod`: reflect, promote, dream, mental model e mission
 
 Milestone: M6 — Release · Area: strumenti, comandi (3 di 4) · Stato: bozza (2026-11-15) · Issue: ICH-193 ·
-ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0011, 0013, 0014, 0022, 0023, 0024, 0025
+ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0011, 0013, 0014, 0022, 0023, 0024, 0025, 0026
 
-Fonti: `docs/adr/0004` (perimetro), `0023` (permessi dei tool), `0024` (bank dei comandi), `0025` (daily note);
-`spec/fondamenta/spec.md` (§3–§5 config, §7 bank, §8 porta HTTP, §9 store, §10 log, §11 redazione);
+Fonti: `docs/adr/0004` (perimetro), `0023` (permessi dei tool), `0024` (bank dei comandi), `0025` (daily note),
+`0026` (difetti del legacy); `spec/fondamenta/spec.md` (§3–§5 config, §7 bank, §8 porta HTTP, §9 store, §10 log, §11 redazione);
 `spec/tool-mcp/spec.md` (§2 permessi, modulo di hook dei tool); `spec/retain/spec.md` (client OpenAI del gate);
 `spec/ui/spec.md` §3 (comandi senza prefisso); `doc/api/openapi-1.2.1.local.json` e i tipi 1.2.1; tipi di Claude Code
 2.1.325 (`CommandSpec`, `CommandRunResult`, `$.prompt.submit`, `$.process.run`); legacy al tag `legacy-baseline` (Trinity
@@ -235,9 +235,12 @@ triage.
 
 Argomenti: `{ "refresh"?: boolean, "include_keep"?: boolean }`.
 
+0. **Guardia:** in un turno con `agentId` (subagente) o in una sessione senza superfici (`claude -p`) i quattro tool di
+   promote rispondono con l'errore `Promote tools run only in the interactive main session.` prima del permesso e senza
+   richieste né scritture, come la regola dello store della fondamenta (§9) e dell'ADR 0006.
 1. **Freschezza:** se lo stato ha una lista dei candidati con `generated_at` di meno di 7 giorni e `refresh` non è
-   vero, la lista si riusa così com'è. Altrimenti parte il triage (punto 2). Il legacy lasciava il controllo dei 7 giorni
-   al modello; qui lo fa la mod.
+   vero, la lista si riusa, senza le voci che nel frattempo hanno una decisione in `reviewed`. Altrimenti parte il triage
+   (punto 2). Il legacy lasciava il controllo dei 7 giorni al modello; qui lo fa la mod.
 2. **Triage:**
    - bank di progetto: `GET {api_base}/banks` con `limit=100` e `offset` crescente finché una pagina porta meno di 100
      bank. Escono `core_bank` e ogni bank il cui nome contiene, senza distinguere maiuscole e minuscole, una voce di
@@ -248,12 +251,19 @@ Argomenti: `{ "refresh"?: boolean, "include_keep"?: boolean }`.
      passano da `GET {bank}/documents/{id}` (`original_text`) e dalla chiamata a OpenAI (§6.3). Un testo vuoto si salta
      senza cache. Un errore su un documento conta in `errors` e non ferma gli altri;
    - lo stato si salva dopo ogni verdetto nuovo, così un'interruzione non perde i verdetti già pagati.
-3. **Testo intero:** per ogni candidato (e per ogni documento `keep` con `include_keep`) la mod legge
+   - **id nei percorsi:** l'id del documento è un segmento del percorso codificato con la stessa regola del nome del bank
+     (fondamenta §7), in ogni GET e DELETE di promote, come il legacy (`quote(doc_id, safe="")`): un id con `#`, `?`, `%`,
+     spazi o Unicode indirizza lo stesso documento.
+3. **`include_keep`:** con `include_keep` vero la mod legge sempre le liste dei documenti (bank e documenti come nel
+   punto 2), anche con i candidati freschi, ma non chiama OpenAI. `keep` sono i documenti senza decisione in `reviewed` e
+   fuori dai candidati, con il `reason` della cache se c'è, altrimenti `null` (documento mai valutato). È il `--scan` di
+   oggi, che il command usa per promuovere un documento scartato dal triage.
+4. **Testo intero:** per ogni candidato (e per ogni documento `keep` con `include_keep`) la mod legge
    `original_text` con `GET {bank}/documents/{id}`, se non l'ha già letto nello stesso giro.
-4. **Risposta al modello:** JSON in testo con `generated_at`, `scanned`, `errors`, `count`, `candidates` (voci
+5. **Risposta al modello:** JSON in testo con `generated_at`, `scanned`, `errors`, `count`, `candidates` (voci
    `{ bank, doc_id, tags, created_at, reason, text }`), `keep` (solo con `include_keep`, stesse voci) e `status`
    (`{ reviewed, promoted, rejected }`).
-5. **Errori del tool:** server non raggiungibile o HTTP sulla lista dei bank → errore con il motivo. Triage necessario e
+6. **Errori del tool:** server non raggiungibile o HTTP sulla lista dei bank → errore con il motivo. Triage necessario e
    `openai_api_key` vuota → errore `openai_api_key is not set in /config: the triage cannot run.`.
 
 #### 6.3 Chiamata del triage
@@ -269,7 +279,8 @@ Con il client OpenAI del gate: POST `https://api.openai.com/v1/chat/completions`
   "reason": {"type": "string"}}, "required": ["verdict", "reason"]}}}`.
 
 La risposta è il JSON in `choices[0].message.content`; un JSON non valido, o un `verdict` fuori dall'enum, è un errore del
-documento. In cache vanno `verdict`, `reason`, i primi 500 caratteri del testo (`preview`) e `content_hash`.
+documento. In cache vanno `verdict`, `reason` e `content_hash`. Il legacy teneva anche i primi 500 caratteri
+(`preview`) per la lista dei candidati; la mod rilegge il testo intero (§6.2), quindi l'anteprima non serve.
 
 Prompt di sistema, uguale al legacy:
 
@@ -341,12 +352,18 @@ Argomenti: `{ "bank": string, "doc_id": string }`.
 
 #### 6.6 Stato di promote
 
-- Una chiave globale `promote` in `$.store`, fuori dal prefisso di sessione (fondamenta §9): non si cancella a
-  `session.end`. Forma: `{ reviewed: { "<bank>/<doc_id>": { decision, ts } }, triage: { "<bank>/<doc_id>": { verdict,
-  reason, preview, content_hash } }, candidates: { generated_at, scanned, errors, count, candidates: [...] } }`.
-- Le scritture passano dalla coda per chiave della fondamenta. Due sessioni con promote insieme possono perdere una
-  scrittura: `$.store` non ha compare-and-set (`ponytail:` raro, promote è manuale; se serve, una chiave per documento).
-- La lista dei candidati salvata non porta il testo intero: il tool lo rilegge (§6.2, punto 3).
+- **Una chiave per documento**, come l'ADR 0011 chiede (mai una lista condivisa riscritta da più sessioni), fuori dal
+  prefisso di sessione (fondamenta §9): le chiavi non si cancellano a `session.end`.
+  - `promote:reviewed:<bank>/<doc_id>` = `{ decision: "promoted" | "rejected", ts }`;
+  - `promote:triage:<bank>/<doc_id>` = `{ verdict, reason, content_hash }`;
+  - `promote:candidates` = `{ generated_at, scanned, errors, count, candidates: [{ bank, doc_id, tags, created_at,
+    reason }] }`, senza il testo intero (il tool lo rilegge, §6.2 punto 4).
+- `reviewed` e `triage` si leggono con `$.store.keys()` e il prefisso. Due sessioni che decidono documenti diversi
+  scrivono chiavi diverse, quindi nessuna decisione si perde (spike ICH-191: chiavi distinte di più sessioni non si
+  perdono). Due triage insieme riscrivono `promote:candidates`: vince l'ultimo, che è una lista completa; i verdetti
+  restano nelle loro chiavi.
+- Dimensione: il 2026-11-15 i bank hanno 865 documenti in tutto; una voce di `triage` pesa circa 200 byte, molto sotto i
+  4 MiB dello store.
 - Nessun import dello stato del legacy: sulla VPS `logs/promote-state.json` non esiste; sul PC lo controlla il
   passaggio (§14).
 
@@ -550,7 +567,8 @@ Lettura del report (come il lint di oggi):
 
 - azione: riga `^- \[( |x)\] \*\*A(\d+)\*\* · ([a-z-]+) · (.*)$` (spunta, id, tipo, resto); `→ FATTO` nella riga = fatta;
 - intestazione: `^- Azioni proposte: (\d+) \(obsolete: (\d+), aggiornamenti: (\d+), nuove: (\d+), policy: (\d+), mental model: (\d+)\)`;
-- sezioni, dalla riga che comincia con `## ` (senza spazi in coda): `## Obsolete` → obsolete, `## Da aggiornare` →
+- sezioni: una riga che comincia con `## ` cambia sezione; la riga senza spazi ai due lati si confronta con i nomi
+  (quindi `## Obsolete   ` vale come `## Obsolete`): `## Obsolete` → obsolete, `## Da aggiornare` →
   aggiornamenti, `## Nuove da salvare` → nuove, `## Violazioni policy MEMORY.md` → policy, `## Mental model` →
   mental model; ogni altra riga `## ` porta fuori da ogni sezione nota;
 - campi di un'azione, dopo la sua riga e dentro una sezione: `^\s+- ([A-Za-z ]+?)(?: \([^)]*\))?:\s*(.*)$` (nome senza
@@ -667,6 +685,9 @@ non passano dalla redazione: li scrive l'utente nella config.
 - **Permessi (ADR 0023):** lo stesso modulo dei tool MCP: `$.tool.check`, poi `$.ui.ask` per `ask`, con gli stessi testi
   di rifiuto. Ogni esito diverso dal via libera non manda nessuna richiesta.
 - Divisione come l'ADR 0023: chi legge o salva parte senza domanda, chi cancella chiede.
+- **Guardia dei tool di promote** (§6.2, punto 0): prima del permesso, perché `$.tool.check` non riceve `agentId`.
+  `dream_lint` e `refresh_core_mental_models` non scrivono nello store e servono anche ai subagenti di dream: niente
+  guardia.
 
 ### 12. Log di debug
 
@@ -685,9 +706,12 @@ Con l'ADR:
 - mission e mental model sul bank del progetto corrente, con i testi della config effettiva (ADR 0024);
 - cartella delle daily note in `dream_daily_dir`, audit senza daily note quando manca (ADR 0025);
 - permessi chiesti dalla mod per i sei tool (ADR 0023);
-- redazione del testo di `promote_curated_retain` (come l'ADR 0022 per il retain dei tool).
+- redazione del testo di `promote_curated_retain` (come l'ADR 0022 per il retain dei tool);
+- cinque difetti del legacy corretti (ADR 0026): `promote_move` rifiuta il core e i bank esclusi come origine; verdetto
+  del triage legato a `content_hash`; liste dei bank e dei mental model lette fino all'ultima pagina; `seed-pages` su
+  tutto l'albero; errori HTTP distinti dal server spento e delete fallito segnalato.
 
-Senza ADR, perché sono meccanismi o correzioni di difetti evidenti:
+Senza ADR, perché sono meccanismi:
 
 - tool della mod al posto degli script e del `curl` di promote; `curl` tramite la porta lunga per reflect e retain
   sincrono;
@@ -695,13 +719,11 @@ Senza ADR, perché sono meccanismi o correzioni di difetti evidenti:
   `context` deprecato; una sola domanda predefinita;
 - chiave OpenAI e modello da `/config` invece che dalla shell; nessun ripiego `gpt-4.1-nano`;
 - freschezza dei candidati controllata dalla mod; testo intero letto dalla mod;
-- cache dei verdetti legata a `content_hash`; stato salvato dopo ogni verdetto, in `$.store` invece che in
-  `logs/promote-state.json`;
-- liste dei bank, dei documenti e dei mental model lette fino all'ultima pagina;
-- errori HTTP distinti dal server spento; risposta del delete letta;
-- `promote_move` rifiuta il core e i bank esclusi come provenienza;
-- `seed-pages` guarda tutto l'albero e usa gli endpoint `pages` del contratto 1.2.1;
-- id dei mental model percent-encoded;
+- stato salvato dopo ogni verdetto, in `$.store` con una chiave per documento invece che in
+  `logs/promote-state.json`, senza l'anteprima di 500 caratteri;
+- guardia dei tool di promote per subagenti e sessioni senza superfici (regola dello store, ADR 0006);
+- `seed-pages` con gli endpoint `pages` del contratto 1.2.1;
+- id dei documenti e dei mental model percent-encoded (promote li codificava già);
 - URL del server dalla config, cartella di dream nella cartella dei log della mod;
 - nomi dei comandi `/hindsight-*` invece di `/trinity:*`.
 
@@ -747,14 +769,21 @@ della diagnostica. `hindsight.config.json` di Trinity e di questo repo esce con 
     testo vuoto saltato senza cache; errore di un documento contato e gli altri avanti; corpo della richiesta OpenAI
     (modello, prompt di sistema uguale alla spec, 4000 caratteri, schema, niente `temperature`); risposta fuori enum →
     errore del documento; candidati freschi riusati, vecchi di 7 giorni rifatti, `refresh` che rifà; chiave vuota con
-    triage necessario → errore; stato salvato dopo ogni verdetto;
+    triage necessario → errore; stato salvato dopo ogni verdetto; lista fresca senza le voci decise nel frattempo;
+    `include_keep` con candidati freschi dopo un reload: liste rilette, nessuna chiamata a OpenAI, un `keep` con il suo
+    `reason`, un documento mai valutato con `reason` `null`, un documento respinto assente;
+  - **store:** due sessioni finte che leggono lo stesso stato e decidono due documenti diversi (move di A, reject di B)
+    → tutte e due le decisioni restano; nessuna voce `triage` con l'anteprima;
+  - **guardia:** i quattro tool di promote con `agentId` e senza superfici → errore, nessuna richiesta, nessuna
+    scrittura, nessun `tool.check`;
+  - **id nei percorsi:** GET e DELETE con id che contengono `#`, `?`, `%`, spazi e Unicode → URL esatti codificati;
   - **move:** item esatto (tag senza `repo:` e `branch:`, scope, metadata con `promoted_from`, `document_id`,
     `timestamp` solo con `event_date`); retain sincrono sulla porta lunga; `success` falso → nessun delete; hash cambiato
     → nessun delete e messaggio; delete 500 → errore; core o bank escluso → errore senza richieste; stato `promoted`;
   - **curated e reject:** item con `#curato`, redazione di `content` e `context` con la riga di nota, stato `rejected`
     dopo il successo e non dopo un errore; reject senza rete;
   - **lint:** ogni messaggio del §7.6, report allineato, ordine dei controlli, campi con la parentesi
-    (`Proposta (testo esatto):`), `Verifica: Solo daily` in apply, `→ FATTO` che salta il controllo, percorso fuori
+    (`Proposta (testo esatto):`), riga di sezione con spazi in coda, `Verifica: Solo daily` in apply, `→ FATTO` che salta il controllo, percorso fuori
     dalla cartella di dream rifiutato. Le regole del lint di oggi (12 test sul lint, senza server) sono la base dei casi;
   - **dream:** modo da `args`, uso con un argomento diverso, apply senza stato o senza report → testo e nessun prompt;
     prompt con la cartella, `api_base`, la data e la variante con e senza daily note (chiave vuota, cartella assente);
@@ -828,7 +857,7 @@ della diagnostica. `hindsight.config.json` di Trinity e di questo repo esce con 
   - che `$.process.run` con `stdin` e `curl` funzioni sul PC (MSYS2) e sulla VPS;
   - che il modello non possa lanciare da solo i comandi registrati (il legacy aveva `disable-model-invocation: true`).
 - **Decisioni dell'utente del 2026-11-15:** punti di test (core con `bun test`, mod con `claude plugin test`); mission e
-  mental model sul bank del progetto corrente (ADR 0024); cartella delle daily note in `dream_daily_dir` (ADR 0025). Il
-  resto segue il legacy, con i meccanismi della fondamenta.
+  mental model sul bank del progetto corrente (ADR 0024); cartella delle daily note in `dream_daily_dir` (ADR 0025);
+  cinque difetti del legacy corretti (ADR 0026). Il resto segue il legacy, con i meccanismi della fondamenta.
 - **Scelte dell'agente, da rivedere se servono:** nomi `/hindsight-*`; reflect chiamato dalla mod con `curl` invece che
   dal modello con il tool MCP; sei tool nuovi con la divisione dei permessi dell'ADR 0023.
