@@ -158,10 +158,11 @@ finale del Python condiviso viene dopo l'ultimo strumento.
 
 ## Decisioni aperte
 
-- **Label di 34–45** (finding 9 della review): `PLAYBOOK.md` §5 e §10 vogliono `ready-for-agent` su tutte le issue di
-  M2–M6, ma questi ticket chiedono sessioni interattive, il passaggio a `live` è una scelta dell'utente e il loop non può
-  modificare Trinity. Da decidere: label con un blocco esplicito per il loop, oppure niente label con l'eccezione scritta
-  nel playbook.
+- **Label di 34–45, decisa il 2026-11-15** (finding 9 della review): `ready-for-agent` su tutti i ticket 34–45 e sui
+  ticket degli strumenti, passaggi compresi, come vogliono `PLAYBOOK.md` §5 e §10. Il blocco per il loop è esplicito:
+  ogni ticket che chiede una sessione interattiva, una scelta dell'utente (per esempio il passaggio a `live`) o una
+  modifica a Trinity porta nel corpo la riga `Interattivo: richiede l'utente, il loop non lo prende.`. Scartato: niente
+  label, con l'eccezione scritta nel playbook.
 - **Dimensioni:** la review chiedeva di dividere anche la config (3) e il failcheck in shadow (9); la bozza li tiene
   interi. Se una sessione non basta, il ciclo del §10 li spezza.
 - **ICH-233** non ha la milestone M4 su Linear.
