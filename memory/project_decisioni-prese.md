@@ -192,3 +192,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Redazione (insieme stretto) di `retain`, `sync_retain` e `update_memory`. Permessi chiesti dalla mod con
   `$.tool.check` e `$.ui.ask`; al passaggio 12 regole `allow` (sola lettura, `retain`, `sync_retain`), chiedono
   `update_memory`, `invalidate_memory`, `delete_document`, `cancel_operation`. Passaggio a sessioni chiuse.
+- **Comandi (2026-11-15, spec ICH-480, ADR 0024, 0025 e 0026):** cinque comandi senza prefisso, `/hindsight-reflect`,
+  `/hindsight-promote`, `/hindsight-dream [apply]`, `/hindsight-mental-models`, `/hindsight-mission`, più sei tool della
+  mod per promote e dream (`promote_move` chiede il permesso, gli altri cinque `allow` al passaggio). Punti di test: core
+  con `bun test`, mod con `claude plugin test`. Mission e mental model sul bank del progetto corrente (`retain_bank`),
+  con i testi della config effettiva; definizioni dei mental model solo in `hindsight-mod.json` (ADR 0024). Daily note
+  di dream in `dream_daily_dir`, audit senza daily note se manca (ADR 0025). Cinque difetti del legacy corretti: move dal
+  core rifiutato, verdetto legato a `content_hash`, liste fino all'ultima pagina, `seed-pages` su tutto l'albero, errori
+  HTTP distinti (ADR 0026). Reflect e retain sincrono con `curl` via `$.process.run` (120 s), perché il reflect supera i
+  30 s di `$.http.fetch`. Nessun flag: il passaggio toglie i command da Trinity.

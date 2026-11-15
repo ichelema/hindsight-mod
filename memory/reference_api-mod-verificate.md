@@ -52,3 +52,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   e senza il classificatore della modalità auto; `$.ui.ask(domanda, opzioni)` apre il dialogo AskUserQuestion e
   rifiuta in `claude -p`.
 - `$.http.fetch` restituisce `headers`, ma `HttpPort` della fondamenta non li passa: la spec dei tool MCP li aggiunge.
+- Dai tipi 2.1.325 (letti il 2026-11-15, non ancora provati): un gestore di `command.run` risponde con `{ text, context? }`
+  e non avvia un turno; il turno lo avvia `$.prompt.submit({ text })`, che parte quando la sessione è libera.
+  `$.process.run(argv, { cwd, env, stdin, timeoutMs })` ha 30 s di default e 10 minuti al massimo, senza shell, con 4 MiB
+  per stream. L'evento `tool.call` porta `agentId` (assente nel main loop); `$.tool.check` no.
