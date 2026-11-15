@@ -4,12 +4,12 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-strumenti · Milestone corrente: **M2 — Foundation** pronta a partire; **M1** si chiude con il merge della PR #14 (ICH-193)
+Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-strumenti · Milestone corrente: **M2 — Foundation** pronta a partire; **M1** chiusa (ICH-193 Done, PR #14 unita in `fe8200f`)
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-193** (spec per area, Gate C): **PR #14** aperta, con `Fixes ICH-193`, in attesa del merge dell'utente. Porta le quattro spec degli strumenti, le ADR 0021–0028, lo script `spec/pubblica-ticket.mjs`, la regola «Interattivo» del loop e la tabella delle schede della UI. Branch `miboscol/ich-193-scrivere-le-spec-per-area`, worktree `.claude/worktrees/miboscol+ich-193-scrivere-le-spec-per-area`.
+- **ICH-193** (spec per area, Gate C) **Done**: PR #14 unita in `fe8200f`, worktree e branch rimossi. Su `master` ci sono le nove spec, le ADR 0016–0028, lo script `spec/pubblica-ticket.mjs` e la regola «Interattivo» del loop.
 - **Spec approvate**, parent dei ticket, in Todo **senza** `ready-for-agent`: fondamenta **ICH-195**, knowledge page e failcheck **ICH-196**, recall **ICH-197**, retain **ICH-213**, UI **ICH-233** (milestone M4), benchmark **ICH-466**, tool MCP **ICH-467**, comandi **ICH-480**, diagnostica con export e import **ICH-492**.
 - **Ticket pubblicati, tutti in Todo con `ready-for-agent`:** primo giro ICH-235 … ICH-267 (ticket `n` = ICH-`234+n`, M2–M4); secondo giro ICH-496 … ICH-520 (M5–M6, 47 archi), con la mappa in `spec/ticket-m2-m6.md`. Il pilota è **ICH-235**.
 - **Lavoro per il loop nel secondo giro:** benchmark ICH-496, ICH-497, ICH-498; tool MCP ICH-511; comandi ICH-513, ICH-514, ICH-515; export e import ICH-517; diagnostica ICH-518. Gli altri 16 hanno la riga `Interattivo: richiede l'utente, il loop non lo prende.`.
@@ -22,10 +22,8 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`.
-2. **Merge della PR #14 (utente), con un merge commit e non con squash:** i corpi dei ticket citano hash del branch.
-3. **Dopo il merge:** `git pull`; guarda i file ignorati del worktree, poi `git worktree remove .claude/worktrees/miboscol+ich-193-scrivere-le-spec-per-area` e `git branch -d miboscol/ich-193-scrivere-le-spec-per-area`; se il merge non ha chiuso ICH-193, controllala su Linear.
-4. **Pilota ICH-235:** sviluppo dopo il merge di ICH-193 (scelta dell'utente del 2026-11-15), in una sessione interattiva o con il loop (`loop-start`, `PLAYBOOK.md` §10). Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
-5. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
+2. **Pilota ICH-235:** in una sessione interattiva o con il loop (`loop-start`, `PLAYBOOK.md` §10). Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
+3. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
 ## In attesa dell'utente, fuori dalle PR
 
@@ -40,7 +38,7 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 - **Decisioni dell'utente:** comportamenti e scelte, una domanda alla volta, in testo, con la raccomandazione; mai liste di funzioni né blocchi di `AskUserQuestion` (`memory/feedback_decisioni-utente.md`).
 - **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
-- **Riga «Interattivo»:** il loop la rispetta solo dopo il merge della PR #14, che porta la regola in `LOOP.md` §4 e `loop/prompt.md` §3: non lanciare `loop-start` prima.
+- **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
 - **Issue delle spec senza `ready-for-agent`:** ICH-195, ICH-196, ICH-197, ICH-213, ICH-233, ICH-466, ICH-467, ICH-480 e ICH-492 sono parent dei ticket, non lavoro per il loop.
 - **Ciclo di ogni issue:** branch `miboscol/ich-NNN-…` (il `branchName` di Linear), con il loop `improvments/ICH-NNN-<modello>`; worktree in `.claude/worktrees/<prefisso>+<nome>`; PR con `Fixes ICH-NNN`; merge solo dell'utente; dopo il merge `git pull`, `git worktree remove`, `git branch -d`. Prima del merge unisci `master` nel branch.
 - **Subagenti `gpt-bridge:*`:** servono LiteLLM attivo e `CLAUDE_CODE_AUTO_MODE_SERVER=0`. La unit `litellm` è `disabled`: dopo un riavvio della VPS va riaccesa con `systemctl --user start litellm`.
@@ -59,7 +57,7 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 
 - `/trinity:to-tickets` del secondo giro: 25 ticket (34–45, 12 degli strumenti, 58 aggiunto dall'utente) pubblicati come ICH-496 … ICH-520 con lo script nuovo (`dee49ea`); mappa in `spec/ticket-m2-m6.md` (`d958042`).
 - Review di `gpt-bridge:reviewer` (6 rilievi veri) e di `trinity:reviewer` su Fable, chiesta dall'utente (20 rilievi più 7 residui, tutti corretti); decisione dell'utente sulle schede delle chiavi degli strumenti (`36d4d00`); regola «Interattivo» nel loop (`6b26b00`); memorie `3d7cb35`.
-- Milestone M4 e tabella delle schede nuova su ICH-233; `master` unito nel branch; **PR #14**. Fuori dal repo: `typescript-language-server` 6.1.0 installato con mise per il plugin `typescript-lsp`.
+- Milestone M4 e tabella delle schede nuova su ICH-233; **PR #14** unita dall'utente (`fe8200f`), worktree e branch rimossi. Fuori dal repo: `typescript-language-server` 6.1.0 installato con mise per il plugin `typescript-lsp`.
 
 ---
 
