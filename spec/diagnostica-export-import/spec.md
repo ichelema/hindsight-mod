@@ -1,6 +1,6 @@
 # Spec — Diagnostica, export e import della mod `hindsight-mod`
 
-Milestone: M6 — Release · Area: strumenti, diagnostica (4 di 4) · Stato: approvata (2026-11-15) · Issue: ICH-193 ·
+Milestone: M6 — Release · Area: strumenti, diagnostica (4 di 4) · Stato: approvata (2026-11-15) · Issue: ICH-193, spec su Linear ICH-492 ·
 ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0013, 0024, 0027, 0028
 
 Fonti: `docs/adr/0004` (perimetro), `0024` (bank dei comandi), `0027` (diagnostica in sola lettura), `0028` (export e

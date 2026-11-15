@@ -149,6 +149,9 @@ tool (bloccato da 2, 3, 4, 5 e 43) e passaggio a `live` interattivo (sezione «N
 La spec dei comandi è `spec/comandi/spec.md`, su Linear ICH-480 (ADR 0024, 0025, 0026): propone quattro ticket dopo il 43, porta lunga con reflect,
 mental model e mission (bloccato da 3, 4, 5 e 43), promote (bloccato anche da 20 e dal ticket 1 dei tool MCP), dream e
 passaggio interattivo (sezione «Note» della spec).
+La spec della diagnostica, di export e import è `spec/diagnostica-export-import/spec.md`, su Linear ICH-492 (ADR 0027,
+0028): propone tre ticket dopo il 43, diagnostica (bloccato da 3, 4, 5, dal ticket 1 dei comandi e da 43), export e
+import (bloccato da 3, 4, 5 e 43) e passaggio interattivo (sezione «Note» della spec).
 
 I ticket degli strumenti vengono dopo il 43, salvo quelli dei benchmark che la loro spec mette prima di M5. La rimozione
 finale del Python condiviso viene dopo l'ultimo strumento.
