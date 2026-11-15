@@ -391,21 +391,24 @@ altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sar
 
 - **Id:** `hindsight-impostazioni`, aperto da `/hindsight`, quindi collocato a ogni larghezza.
 - **Righe:** da `$.config.list()`, solo quelle con `key` che comincia con `hindsight-mod.`. Le 59 chiavi del catalogo
-  della fondamenta (§5) e `debug_panel` hanno ognuna una sola scheda, in questa tabella, che sta nel core della UI;
-  dentro una scheda le righe seguono l'ordine del catalogo.
+  della fondamenta (§5), `debug_panel` e le chiavi degli strumenti hanno ognuna una sola scheda, in questa tabella, che
+  sta nel core della UI; dentro una scheda le righe seguono l'ordine del catalogo.
 
   | Scheda | Chiavi |
   |---|---|
-  | `Funzioni` | `knowledge_page_mode`, `failcheck_mode`, `recall_mode`, `retain_mode` |
+  | `Funzioni` | `knowledge_page_mode`, `failcheck_mode`, `recall_mode`, `retain_mode`; `mcp_tools_mode` (tool MCP) |
   | `Consenso` | le 5 chiavi `consent_*` |
   | `Recall` | le 22 chiavi `recall_*` tranne `recall_mode` e `recall_banks` |
-  | `Retain` | le 11 chiavi `retain_*` tranne `retain_mode` e `retain_bank` |
+  | `Retain` | le 11 chiavi `retain_*` tranne `retain_mode` e `retain_bank`; `retain_mission` no (sta in `Comandi e strumenti`) |
   | `Knowledge page e failcheck` | `mental_models_inject_ids`, `mental_models_inject_max_chars`, `mental_model_inject_banks`, `failcheck_window_hours`, `failcheck_timeout`, `failcheck_page_limit` |
   | `Server e bank` | `api_base`, `core_bank`, `retain_bank`, `recall_banks`, `core_repo` |
   | `Log e debug` | `debug_log_enabled`, `debug_log_dir`, `debug_panel` |
   | `Chiavi API` | `openai_api_key`, `typesafe_api_key`, `anthropic_api_key`, `voyage_api_key` |
+  | `Comandi e strumenti` | le 9 chiavi dei comandi con un campo in `/config` (spec dei comandi §3, `retain_mission` compresa; `mental_models` e `knowledge_pages` vengono solo dal file di progetto) ed `export_dir` (spec della diagnostica §3) |
 
-  Una chiave nuova del catalogo entra anche in questa tabella. Una riga della mod che il catalogo non conosce va in una
+  Le chiavi degli strumenti stanno in `Funzioni` e in `Comandi e strumenti` per decisione dell'utente del 2026-11-15; ogni
+  ticket che aggiunge una di queste chiavi la aggiunge anche qui. Una chiave nuova del catalogo entra anche in questa
+  tabella. Una riga della mod che il catalogo non conosce va in una
   scheda `Altre`, mostrata solo se non è vuota.
 - **Schede:** la prima riga del pannello ha un bottone per scheda, che va a capo dentro `bodyColumns` (`flexWrap`). La
   scheda scelta ha `▸` davanti ed è in grassetto. All'apertura vale `Funzioni`. La scheda scelta sta in
