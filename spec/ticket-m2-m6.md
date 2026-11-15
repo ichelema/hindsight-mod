@@ -146,6 +146,9 @@ gli altri vanno rifatti all'inizio della sessione della loro spec. La spec dei b
 0021): propone tre ticket (`gate`, `filtro`, `recall`) che bloccano i ticket 36 e 38 (sezione «Note» della spec).
 La spec dei tool MCP è `spec/tool-mcp/spec.md`, su Linear ICH-467 (ADR 0022, 0023): propone due ticket dopo il 43, client e
 tool (bloccato da 2, 3, 4, 5 e 43) e passaggio a `live` interattivo (sezione «Note» della spec).
+La spec dei comandi è `spec/comandi/spec.md` (ADR 0024, 0025): propone quattro ticket dopo il 43, porta lunga con reflect,
+mental model e mission (bloccato da 3, 4, 5 e 43), promote (bloccato anche da 20 e dal ticket 1 dei tool MCP), dream e
+passaggio interattivo (sezione «Note» della spec).
 
 I ticket degli strumenti vengono dopo il 43, salvo quelli dei benchmark che la loro spec mette prima di M5. La rimozione
 finale del Python condiviso viene dopo l'ultimo strumento.
