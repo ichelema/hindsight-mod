@@ -201,3 +201,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   core rifiutato, verdetto legato a `content_hash`, liste fino all'ultima pagina, `seed-pages` su tutto l'albero, errori
   HTTP distinti (ADR 0026). Reflect e retain sincrono con `curl` via `$.process.run` (120 s), perché il reflect supera i
   30 s di `$.http.fetch`. Nessun flag: il passaggio toglie i command da Trinity.
+- **2026-11-15, spec della diagnostica, di export e import (ICH-492, ADR 0027 e 0028):** tre comandi `/hindsight-check`,
+  `/hindsight-export [bank]`, `/hindsight-import [archivio] [--bank <nome> | --merge <bank>]`. Punti di test: core con
+  `bun test`, mod con `claude plugin test`. Diagnostica in sola lettura (niente documento `check-1234`, niente seed),
+  prova di ogni chiave impostata con una chiamata minima vera, core e bank del progetto, sei controlli del legacy
+  corretti (ADR 0027). Export e import con `transfer/export` e `transfer/import` del server: niente re-retain e niente
+  LLM; export del bank del progetto; ripristino nel bank dell'archivio, mai in un bank esistente; unione solo con
+  `--merge` e `skip`; la mod non cancella mai un bank (ADR 0028). Archivi scaricati e caricati con `curl` via
+  `$.process.run` (il core pesa 29,4 MB), file di conferma `<archivio>.json` perché `$.fs` non ha rename né delete.

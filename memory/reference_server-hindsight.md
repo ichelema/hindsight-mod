@@ -20,3 +20,16 @@ metadata:
 - `GET /mental-models` elenca anche le knowledge page (`is_page`); il contratto 1.2.1 ha `pages` e `pages/tree` accanto
   a `knowledge-base/*`. `/reflect` non ha un modo asincrono; `context` è deprecato.
 - Sulla VPS non esistono `logs/promote-state.json` né `logs/dream/` di Trinity: promote e dream non sono mai partiti qui.
+- **Transfer nativo** (prove del 2026-11-15 per ICH-492): `POST /banks/{b}/transfer/export` asincrono, poi
+  `GET /operations/{id}` e download da `GET /v1/default/files/download/<storage_key>`. `hindsight-mod` < 1 s, 57 KB;
+  `trinity-project` 6 s, 29,4 MB. L'archivio ZIP ha `manifest.json` (`schema_version` 1), documenti con i fatti,
+  observation, mental model, pagine e `banks.json` con config e mission; resta anche nello storage del server, senza un
+  endpoint per toglierlo. `transfer/import`: il bank nel percorso deve esistere (404 altrimenti), la destinazione va in
+  `target_bank_id` (default: il bank dell'archivio); ripristino di 10 documenti in ~4 s senza LLM; ripristino su un
+  bank esistente → 400 subito; unione con `document_conflict=skip` salta i documenti, mental model e pagine senza
+  doppioni. Bank di prova `hsmod-prova-import` cancellato con il consenso dell'utente.
+- **Altre letture:** `GET /` → 404; `/health` → 200 `healthy`; `/version` con `document_export_api` e
+  `document_import_api`; il recall ignora `limit`; una lettura su un bank inesistente → 404 senza crearlo; `GET /tags`
+  ordina per conteggio e accetta `q`; nel core `event_date` sta in 281 `retain_params` su 705, `observation_scopes` in 68,
+  e ci sono 3 documenti `check-1234-…` della diagnostica del legacy.
+
