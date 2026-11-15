@@ -12,7 +12,7 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-spec-coma
 - **ICH-193** (spec per area, Gate C) in Todo. La PR parziale #12 ha portato su `master` le cinque spec, le ADR 0016–0020, `mise.toml` e la bozza dei ticket; il merge ha chiuso ICH-193 su Linear ed è stata riportata in Todo. Il branch `miboscol/ich-193-scrivere-le-spec-per-area` (worktree `.claude/worktrees/miboscol+ich-193-scrivere-le-spec-per-area`) continua per le spec degli strumenti; la PR finale avrà `Fixes ICH-193`. Il branch non ha ancora `edb00a4` di `master`.
 - **Spec approvate** in `spec/<area>/spec.md`, tutte in Todo **senza** `ready-for-agent`: fondamenta **ICH-195**, knowledge page e failcheck **ICH-196**, recall **ICH-197**, retain **ICH-213**, UI **ICH-233**; sul branch benchmark **ICH-466** (M5, ADR 0021), tool MCP **ICH-467** (M6, ADR 0022 e 0023), comandi **ICH-480** (M6, ADR 0024, 0025 e 0026).
 - **Ticket pubblicati:** i ticket 1–33 di `spec/ticket-m2-m6.md` sono ICH-235 … ICH-267 (ticket `n` = ICH-`234+n`), in Todo con `ready-for-agent`, milestone M2–M4, 49 archi di blocco. Il pilota è **ICH-235**. I ticket 34–45 restano in bozza.
-- **Strumenti (ADR 0004): quattro spec, una per sessione.** Fatte: benchmark (ICH-466), tool MCP (ICH-467), comandi (ICH-480: cinque comandi `/hindsight-*`, sei tool, reflect e retain sincrono con `curl` via `$.process.run`; quattro ticket dopo il 43). Resta la diagnostica con export e import. In `~/.claude/tmp/hindsight-mod-strumenti/` ci sono `benchmark.md`, `shim-mcp.md`, `tools-mcp.json`, `ops.md` e `cfg-tag.json`; ogni sessione rifà il suo estratto con un agente che legge solo `legacy-baseline` (clean room).
+- **Strumenti (ADR 0004): quattro spec, una per sessione.** Fatte: benchmark (ICH-466), tool MCP (ICH-467; la durata di `reflect` e `sync_retain` oltre i 30 s la misura e la decide il suo ticket, decisione del 2026-11-15), comandi (ICH-480: cinque comandi `/hindsight-*`, sei tool, reflect e retain sincrono con `curl` via `$.process.run`; quattro ticket dopo il 43). Resta la diagnostica con export e import. In `~/.claude/tmp/hindsight-mod-strumenti/` ci sono `benchmark.md`, `shim-mcp.md`, `tools-mcp.json`, `ops.md` e `cfg-tag.json`; ogni sessione rifà il suo estratto con un agente che legge solo `legacy-baseline` (clean room).
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic.
 - **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh`; mai `ANTHROPIC_API_KEY`. La mod non legge l'ambiente: andrà in `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
@@ -30,7 +30,6 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-spec-coma
 
 ## In attesa dell'utente, fuori dalle PR
 
-- **Reflect del tool MCP (ICH-467):** il 2026-11-15 il reflect con `budget: high` è durato 31–39 s, oltre i 30 s di `$.http.fetch`; il tool `reflect` della spec dei tool MCP andrebbe sempre in timeout. La spec dei comandi usa `curl` via `$.process.run`; la correzione di ICH-467 la decide l'utente (`memory/reference_server-hindsight.md`, sul branch di ICH-193).
 - **Label di M5 e M6:** `PLAYBOOK.md` §5 e §10 vogliono `ready-for-agent` su ogni issue di M2–M6, ma i ticket 34–45 e i passaggi degli strumenti chiedono sessioni interattive e modifiche a Trinity (`spec/ticket-m2-m6.md`, «Decisioni aperte»).
 - **ICH-233** non ha la milestone M4 su Linear.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
@@ -61,7 +60,7 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-spec-coma
 ## Ultima sessione (2026-11-15, vps-interattiva-20261115-spec-comandi)
 
 - Estratto del legacy rifatto in clean room (`ops.md`, `cfg-tag.json`); misure sul server: reflect 31–39 s, mission e mental model già per bank (`memory/reference_server-hindsight.md`).
-- `/trinity:to-spec` dei comandi: quattro decisioni dell'utente (punti di test; bank del progetto per mission e mental model, ADR 0024; `dream_daily_dir`, ADR 0025; cinque difetti del legacy corretti, ADR 0026). Spec `6be66cd`; review di `gpt-bridge:reviewer` (6 rilievi, 1 alto, tutti veri) → `4a0db4c`; controllo delle correzioni (3 rilievi veri) → `22778a1`; pubblicata come **ICH-480** (`f0c2a5f`); memorie `32ab1fe`.
+- `/trinity:to-spec` dei comandi: quattro decisioni dell'utente (punti di test; bank del progetto per mission e mental model, ADR 0024; `dream_daily_dir`, ADR 0025; cinque difetti del legacy corretti, ADR 0026). Spec `6be66cd`; review di `gpt-bridge:reviewer` (6 rilievi, 1 alto, tutti veri) → `4a0db4c`; controllo delle correzioni (3 rilievi veri) → `22778a1`; pubblicata come **ICH-480** (`f0c2a5f`); memorie `32ab1fe`. Reflect oltre i 30 s nei tool MCP: decide il loro ticket dopo una misura (`f00e356`, ICH-467 e ICH-480 aggiornate).
 
 ---
 
