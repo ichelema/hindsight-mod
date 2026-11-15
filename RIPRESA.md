@@ -29,7 +29,6 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 
 ## In attesa dell'utente, fuori dalle PR
 
-- **ICH-233:** la descrizione su Linear ha ancora la tabella delle schede di prima della decisione del 2026-11-15; vale `spec/ui/spec.md` §13. Dire se aggiornarla.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
@@ -60,7 +59,7 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 
 - `/trinity:to-tickets` del secondo giro: 25 ticket (34–45, 12 degli strumenti, 58 aggiunto dall'utente) pubblicati come ICH-496 … ICH-520 con lo script nuovo (`dee49ea`); mappa in `spec/ticket-m2-m6.md` (`d958042`).
 - Review di `gpt-bridge:reviewer` (6 rilievi veri) e di `trinity:reviewer` su Fable, chiesta dall'utente (20 rilievi più 7 residui, tutti corretti); decisione dell'utente sulle schede delle chiavi degli strumenti (`36d4d00`); regola «Interattivo» nel loop (`6b26b00`); memorie `3d7cb35`.
-- Milestone M4 su ICH-233; `master` unito nel branch; **PR #14**. Fuori dal repo: `typescript-language-server` 6.1.0 installato con mise per il plugin `typescript-lsp`.
+- Milestone M4 e tabella delle schede nuova su ICH-233; `master` unito nel branch; **PR #14**. Fuori dal repo: `typescript-language-server` 6.1.0 installato con mise per il plugin `typescript-lsp`.
 
 ---
 
