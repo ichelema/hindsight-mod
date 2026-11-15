@@ -22,14 +22,13 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-spec-diag
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master` e nel worktree di ICH-193. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`. Lavora nel worktree.
-2. **Secondo giro di ticket:** l'utente lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti (12 ticket proposti nelle «Note»); gli archi verso i ticket già pubblicati usano ICH-`234+n`. Label `ready-for-agent` su tutti (decisione del 2026-11-15); i ticket interattivi, quelli con una scelta dell'utente o con modifiche a Trinity portano nel corpo `Interattivo: richiede l'utente, il loop non lo prende.` (`spec/ticket-m2-m6.md`, «Decisioni aperte»). Lo script di pubblicazione del primo giro è perso: va riscritto.
+2. **Secondo giro di ticket:** l'utente lancia `/trinity:to-tickets` con `spec/ticket-m2-m6.md` (ticket 34–45) e le quattro spec degli strumenti (12 ticket proposti nelle «Note»); gli archi verso i ticket già pubblicati usano ICH-`234+n`. Label `ready-for-agent` su tutti (decisione del 2026-11-15); i ticket interattivi, quelli con una scelta dell'utente o con modifiche a Trinity portano nel corpo `Interattivo: richiede l'utente, il loop non lo prende.` (`spec/ticket-m2-m6.md`, «Decisioni aperte»). Lo script di pubblicazione del primo giro è perso: va riscritto. Nella stessa sessione: milestone M4 su ICH-233. Lo sviluppo di ICH-235 parte dopo il merge di ICH-193 (scelta dell'utente del 2026-11-15).
 3. **Dopo i ticket:** unisci di nuovo `master` nel branch; PR con `Fixes ICH-193`; il merge lo fa l'utente.
 4. **Loop:** quando l'utente si allontana lancia `loop-start`; il loop parte dal pilota **ICH-235** (`PLAYBOOK.md` §10). Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
 5. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
 
 ## In attesa dell'utente, fuori dalle PR
 
-- **ICH-233** non ha la milestone M4 su Linear.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
