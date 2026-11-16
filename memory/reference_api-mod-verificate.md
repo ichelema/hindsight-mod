@@ -56,3 +56,9 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   e non avvia un turno; il turno lo avvia `$.prompt.submit({ text })`, che parte quando la sessione è libera.
   `$.process.run(argv, { cwd, env, stdin, timeoutMs })` ha 30 s di default e 10 minuti al massimo, senza shell, con 4 MiB
   per stream. L'evento `tool.call` porta `agentId` (assente nel main loop); `$.tool.check` no.
+- Provato il 2026-11-16 con `claude plugin test` 2.1.325 (ICH-235): il caricatore rifiuta il modulo di hook se `$` va a
+  una funzione non dichiarata al livello alto del file o se compare in una forma diversa da `$.noun.event(...)`. Quindi
+  `$.fs` non si passa come oggetto: l'adapter di una porta è una funzione al livello alto con una freccia per metodo.
+  Nei test `clock.after` e il risultato di `session.end` (con `sessionId`) vanno finti. `claude plugin validate` fa un
+  suo typecheck senza il `tsconfig.json` della mod: import senza estensione `.ts`, e i `*.spec.ts` di bun danno solo
+  avvisi. Un hook senza `.catch` che fallisce viene saltato e l'evento prosegue.
