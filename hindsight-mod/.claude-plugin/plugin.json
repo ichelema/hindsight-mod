@@ -1,0 +1,79 @@
+{
+  "name": "hindsight-mod",
+  "version": "0.1.0",
+  "description": "Memoria Hindsight dentro Claude Code: knowledge page, failcheck, recall e retain",
+  "author": { "name": "Ichelema", "url": "https://github.com/ichelema/hindsight-mod" },
+  "userConfig": {
+    "knowledge_page_mode": {
+      "type": "string",
+      "title": "Knowledge page",
+      "description": "Pagine di conoscenza all'avvio della sessione. off: spenta; shadow: lavora e scrive solo nel log di debug; live: entra nel contesto.",
+      "options": ["off", "shadow", "live"],
+      "default": "off"
+    },
+    "failcheck_mode": {
+      "type": "string",
+      "title": "Failcheck",
+      "description": "Avviso quando il retain delle ultime ore è fallito. off: spento; shadow: solo nel log di debug; live: avviso nella fascia.",
+      "options": ["off", "shadow", "live"],
+      "default": "off"
+    },
+    "recall_mode": {
+      "type": "string",
+      "title": "Recall",
+      "description": "Ricerca delle memorie a ogni prompt. off: spenta; shadow: cerca e scrive solo nel log di debug; live: propone le memorie trovate.",
+      "options": ["off", "shadow", "live"],
+      "default": "off"
+    },
+    "retain_mode": {
+      "type": "string",
+      "title": "Retain",
+      "description": "Salvataggio delle memorie dai turni della sessione. off: spento; shadow: decide e scrive solo nel log di debug; live: salva nel bank.",
+      "options": ["off", "shadow", "live"],
+      "default": "off"
+    },
+    "api_base": {
+      "type": "string",
+      "title": "Indirizzo del server Hindsight",
+      "description": "URL base dell'API di Hindsight, con il namespace.",
+      "default": "http://127.0.0.1:8888/v1/default"
+    },
+    "core_bank": {
+      "type": "string",
+      "title": "Bank del core",
+      "description": "Bank del repo indicato in «Repo del core»: «core» nelle liste dei bank indica questo bank.",
+      "default": "trinity-project"
+    },
+    "retain_bank": {
+      "type": "string",
+      "title": "Bank in cui salvare",
+      "description": "auto: il bank del progetto corrente; core: il bank del core; altrimenti il nome di un bank.",
+      "default": "auto"
+    },
+    "recall_banks": {
+      "type": "string",
+      "multiple": true,
+      "title": "Bank in cui cercare",
+      "description": "Lista di bank: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank.",
+      "default": ["auto", "core"]
+    },
+    "core_repo": {
+      "type": "string",
+      "title": "Repo del core",
+      "description": "Identità del repo che usa il bank del core, nella forma host/owner/nome.",
+      "default": "github.com/ichelema/trinity"
+    },
+    "debug_log_enabled": {
+      "type": "boolean",
+      "title": "Log di debug",
+      "description": "Scrive un file JSONL per sessione con gli eventi della mod. Il log non entra mai nel contesto del modello.",
+      "default": true
+    },
+    "debug_log_dir": {
+      "type": "string",
+      "title": "Cartella del log di debug",
+      "description": "Percorso della cartella dei file di log. Vuota: la cartella logs nella radice della mod.",
+      "default": ""
+    }
+  }
+}

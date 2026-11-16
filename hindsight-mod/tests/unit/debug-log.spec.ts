@@ -1,0 +1,142 @@
+import { describe, expect, test } from 'bun:test'
+import { createDebugLog } from '../../src/core/debug-log'
+import type { ClockPort, FsPort } from '../../src/ports/ports'
+
+const START = Date.UTC(2026, 10, 16, 23, 59, 59, 5)
+const FILE = '/logs/hindsight-mod-2026-11-16-abcdef12.jsonl'
+
+function fakes(files = new Map<string, string>()) {
+  const calls: string[] = []
+  const timers: (() => void)[] = []
+  let now = START
+  const fs: FsPort = {
+    read: async p => (calls.push(`read ${p}`), files.get(p) ?? ''),
+    write: async (p, t) => void (calls.push(`write ${p}`), files.set(p, t)),
+    stat: async p => (calls.push(`stat ${p}`), { size: Buffer.byteLength(files.get(p) ?? ''), mtimeMs: 0 }),
+    exists: async p => (calls.push(`exists ${p}`), files.has(p)),
+  }
+  const clock: ClockPort = {
+    now: async () => now,
+    sleep: async () => undefined,
+    after: (_ms, fn) => {
+      timers.push(fn)
+      return { cancel: () => timers.splice(timers.indexOf(fn), 1) }
+    },
+    every: () => ({ cancel: () => undefined }),
+  }
+  const tick = (ms: number) => (now += ms)
+  const fire = async () => {
+    for (const fn of timers.splice(0)) fn()
+    await new Promise(r => setTimeout(r, 0))
+  }
+  return { fs, clock, files, calls, timers, tick, fire }
+}
+
+const make = (f: ReturnType<typeof fakes>, enabled = true) =>
+  createDebugLog(f.fs, f.clock, { enabled, dir: '/logs' }, 'abcdef1234567890', START)
+
+describe('log di debug', () => {
+  test('riga JSON con ts ISO UTC con millisecondi e Z, senza escape dei caratteri non ASCII', async () => {
+    const f = fakes()
+    const log = make(f)
+    f.tick(1000)
+    await log.event('session_start', { session_id: 'abcdef1234567890', luogo: 'città' })
+    await log.flush()
+    const text = f.files.get(FILE) ?? ''
+    expect(text).toBe('{"ts":"2026-11-17T00:00:00.005Z","event":"session_start","session_id":"abcdef1234567890","luogo":"città"}\n')
+  })
+
+  test('il file prende la data UTC di inizio della sessione e i primi 8 caratteri dell id', async () => {
+    const f = fakes()
+    const log = make(f)
+    f.tick(86_400_000)
+    await log.event('x')
+    await log.flush()
+    expect([...f.files.keys()]).toEqual([FILE])
+  })
+
+  test('il buffer va nel file solo dopo 1 s, con un solo timer per più eventi', async () => {
+    const f = fakes()
+    const log = make(f)
+    await log.event('a')
+    await log.event('b')
+    expect(f.calls).toEqual([])
+    expect(f.timers.length).toBe(1)
+    await f.fire()
+    expect(f.files.get(FILE)?.split('\n').filter(Boolean).map(l => JSON.parse(l).event)).toEqual(['a', 'b'])
+  })
+
+  test('flush scrive subito, cancella il timer e aggiunge le righe al file esistente', async () => {
+    const f = fakes(new Map([[FILE, '{"ts":"t","event":"vecchia"}\n']]))
+    const log = make(f)
+    await log.event('nuova')
+    await log.flush()
+    expect(f.timers.length).toBe(0)
+    expect(f.files.get(FILE)).toStartWith('{"ts":"t","event":"vecchia"}\n{"ts":')
+    expect(f.files.get(FILE)).toContain('"event":"nuova"')
+  })
+
+  test('flush in serie: due scritture insieme non perdono righe', async () => {
+    const f = fakes()
+    const log = make(f)
+    await log.event('a')
+    const first = log.flush()
+    await log.event('b')
+    await Promise.all([first, log.flush()])
+    expect(f.files.get(FILE)?.split('\n').filter(Boolean).length).toBe(2)
+  })
+
+  test('un file oltre 3 MiB non riceve più righe: il log continua in -2, poi in -3', async () => {
+    const big = 'x'.repeat(3 * 1024 * 1024 + 1)
+    const f = fakes(new Map([[FILE, big]]))
+    const log = make(f)
+    await log.event('a')
+    await log.flush()
+    const second = FILE.replace('.jsonl', '-2.jsonl')
+    expect(f.files.get(FILE)).toBe(big)
+    expect(f.files.get(second)).toContain('"event":"a"')
+    f.files.set(second, big)
+    await log.event('b')
+    await log.flush()
+    expect(f.files.get(FILE.replace('.jsonl', '-3.jsonl'))).toContain('"event":"b"')
+  })
+
+  test('un file di 3 MiB esatti riceve ancora righe', async () => {
+    const f = fakes(new Map([[FILE, 'x'.repeat(3 * 1024 * 1024)]]))
+    const log = make(f)
+    await log.event('a')
+    await log.flush()
+    expect(f.files.get(FILE)).toContain('"event":"a"')
+  })
+
+  test('un errore di write si ignora e il log continua', async () => {
+    const f = fakes()
+    const write = f.fs.write
+    f.fs.write = async () => Promise.reject(new Error('EACCES'))
+    const log = make(f)
+    await log.event('persa')
+    await log.flush()
+    f.fs.write = write
+    await log.event('dopo')
+    await log.flush()
+    expect(f.files.get(FILE)).toContain('"event":"dopo"')
+  })
+
+  test('un orologio che rifiuta non fa lanciare event', async () => {
+    const f = fakes()
+    f.clock.now = async () => Promise.reject(new Error('no'))
+    const log = make(f)
+    await log.event('a')
+    await log.flush()
+    expect(f.calls).toEqual([])
+  })
+
+  test('log spento: nessuna chiamata a fs e nessun timer', async () => {
+    const f = fakes()
+    const log = make(f, false)
+    await log.event('a')
+    await log.flush()
+    expect(f.calls).toEqual([])
+    expect(f.timers.length).toBe(0)
+  })
+})

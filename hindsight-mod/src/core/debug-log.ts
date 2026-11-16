@@ -1,0 +1,55 @@
+import type { ClockPort, FsPort, Timer } from '../ports/ports'
+
+// spec/fondamenta/spec.md §10: oltre 3 MiB il file continua nel successivo, sotto i 4 MiB di $.fs.read.
+const MAX_BYTES = 3 * 1024 * 1024
+const FLUSH_MS = 1000
+
+export type DebugLogConfig = { enabled: boolean; dir: string }
+export type DebugLog = ReturnType<typeof createDebugLog>
+
+// Log di debug JSONL di una sessione: un file per sessione, buffer scritto al più tardi dopo 1 s.
+// Non lancia mai: ogni errore del log si ignora.
+export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig, sessionId: string, startedAtMs: number) {
+  const base = `${cfg.dir}/hindsight-mod-${new Date(startedAtMs).toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`
+  let part = 1
+  let lines: string[] = []
+  let timer: Timer | undefined
+  let chain: Promise<void> = Promise.resolve()
+
+  // $.fs non ha append: legge il file, aggiunge le righe e lo riscrive.
+  const append = async (text: string) => {
+    for (;;) {
+      const path = part === 1 ? `${base}.jsonl` : `${base}-${part}.jsonl`
+      const exists = await fs.exists(path)
+      if (exists && (await fs.stat(path)).size > MAX_BYTES) {
+        part++
+        continue
+      }
+      return fs.write(path, (exists ? await fs.read(path) : '') + text)
+    }
+  }
+
+  // Le scritture vanno in serie: due letture e riscritture insieme perderebbero righe.
+  const flush = (): Promise<void> => {
+    timer?.cancel()
+    timer = undefined
+    if (lines.length === 0) return chain
+    const text = lines.join('')
+    lines = []
+    chain = chain.then(() => append(text)).catch(() => undefined)
+    return chain
+  }
+
+  const event = async (name: string, fields: Record<string, unknown> = {}): Promise<void> => {
+    if (!cfg.enabled) return
+    try {
+      const ts = new Date(await clock.now()).toISOString()
+      lines.push(`${JSON.stringify({ ts, event: name, ...fields })}\n`)
+      timer ??= clock.after(FLUSH_MS, () => void flush())
+    } catch {
+      // il log non rompe mai un hook
+    }
+  }
+
+  return { event, flush }
+}
