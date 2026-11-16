@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-16 · Sessione: loop-20261116-0800 · Milestone corrente: **M2 — Foundation**, pilota ICH-235 in PR #15
+Ultimo aggiornamento: 2026-11-16 · Sessione: loop-20261116-0900 · Milestone corrente: **M2 — Foundation**, pilota ICH-235 in PR #15
 
 ## Dove siamo
 
@@ -12,7 +12,7 @@ Ultimo aggiornamento: 2026-11-16 · Sessione: loop-20261116-0800 · Milestone co
 - **Pilota ICH-235** In Progress: **PR #15** (https://github.com/ichelema/hindsight-mod/pull/15), branch `improvments/ICH-235-opus`, worktree `.claude/worktrees/improvments+ICH-235-opus`. Scheletro della mod in `hindsight-mod/`, log di debug per sessione, regola `deny` in `.claude/settings.json`; `mise run test-mod` verde (10 test bun, 9 della mod). Review `trinity:reviewer`: 3 round, round 3 senza finding; ciclo finito, manca solo il merge. Registro: `~/.claude/tmp/issue-cycle/20261116-0731-ICH-235.md`.
 - **Rimandati a ICH-240** (commento sulla issue): data del file e `session_start` doppio dopo un reload; gara tra `session.start` e `prompt.submit` con due istanze del log.
 - **Spec approvate**, parent dei ticket, in Todo **senza** `ready-for-agent`: ICH-195, ICH-196, ICH-197, ICH-213, ICH-233 (M4), ICH-466, ICH-467, ICH-480, ICH-492.
-- **Ticket pubblicati**, tutti con `ready-for-agent`: ICH-235 … ICH-267 (M2–M4) e ICH-496 … ICH-520 (M5–M6), mappa in `spec/ticket-m2-m6.md`. Oggi **nessun altro ticket è libero**: alle 08:00 i 57 ticket `ready-for-agent` in Todo avevano tutti un blocco aperto (relazioni `blocks` in Linear).
+- **Ticket pubblicati**, tutti con `ready-for-agent`: ICH-235 … ICH-267 (M2–M4) e ICH-496 … ICH-520 (M5–M6), mappa in `spec/ticket-m2-m6.md`. Oggi **nessun altro ticket è libero**: alle 09:00 i 57 ticket `ready-for-agent` in Todo avevano tutti un blocco aperto (relazioni `blocks` in Linear).
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
 - **Loop autonomo ATTIVO** dal 2026-11-15. Quando l'utente lavora: `loop-pausa`.
@@ -56,9 +56,9 @@ Ultimo aggiornamento: 2026-11-16 · Sessione: loop-20261116-0800 · Milestone co
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-16, loop-20261116-0800)
+## Ultima sessione (2026-11-16, loop-20261116-0900)
 
-- Nessun passo possibile: PR #15 senza commenti nuovi dell'utente, ICH-235 senza istruzioni nuove.
+- Nessun passo possibile, come alle 08:00: PR #15 senza commenti nuovi dell'utente, ICH-235 senza istruzioni nuove, nessun ticket libero.
 - Commit della PR #15 (sessione loop-20261116-0731): `c6883a8` (scheletro e log), `028fb3b` (memoria), `7fee620` (test), `74d6d88` (fix di `session.end`).
 - La prova di `multiple` in `/config` e il caricamento reale restano all'utente.
 
