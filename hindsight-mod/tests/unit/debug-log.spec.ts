@@ -8,6 +8,7 @@ const FILE = '/logs/hindsight-mod-2026-11-16-abcdef12.jsonl'
 function fakes(files = new Map<string, string>()) {
   const calls: string[] = []
   const timers: (() => void)[] = []
+  const delays: number[] = []
   let now = START
   const fs: FsPort = {
     read: async p => (calls.push(`read ${p}`), files.get(p) ?? ''),
@@ -18,7 +19,8 @@ function fakes(files = new Map<string, string>()) {
   const clock: ClockPort = {
     now: async () => now,
     sleep: async () => undefined,
-    after: (_ms, fn) => {
+    after: (ms, fn) => {
+      delays.push(ms)
       timers.push(fn)
       return { cancel: () => timers.splice(timers.indexOf(fn), 1) }
     },
@@ -29,7 +31,7 @@ function fakes(files = new Map<string, string>()) {
     for (const fn of timers.splice(0)) fn()
     await new Promise(r => setTimeout(r, 0))
   }
-  return { fs, clock, files, calls, timers, tick, fire }
+  return { fs, clock, files, calls, timers, delays, tick, fire }
 }
 
 const make = (f: ReturnType<typeof fakes>, enabled = true) =>
@@ -62,6 +64,7 @@ describe('log di debug', () => {
     await log.event('b')
     expect(f.calls).toEqual([])
     expect(f.timers.length).toBe(1)
+    expect(f.delays).toEqual([1000])
     await f.fire()
     expect(f.files.get(FILE)?.split('\n').filter(Boolean).map(l => JSON.parse(l).event)).toEqual(['a', 'b'])
   })

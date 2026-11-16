@@ -72,3 +72,66 @@ test('ogni gestore chiama next(e) con l evento invariato, anche quando il log fa
   await $.session.end(end as never)
   expect(seen).toEqual([start, submit, turn, end].map(e => expect.objectContaining(e)))
 })
+
+test('un id nuovo arriva anche a turn.complete: apre il file della sessione nuova', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let id = 'aaaaaaaa11111111'
+  on('session.id', () => ({ value: id }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 16, 8) }) as never)
+  on('session.start', () => ({ cwd: '/w' }) as never)
+  on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  id = 'bbbbbbbb22222222'
+  await $.turn.complete({ answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' } as never)
+  await $.session.end({ sessionId: id, reason: 'exit' } as never)
+
+  expect([...files.keys()].map(p => p.slice(-14)).sort()).toEqual(['aaaaaaaa.jsonl', 'bbbbbbbb.jsonl'])
+})
+
+test('next(e) arriva anche quando session.id e clock.now rifiutano', async ($, on) => {
+  const calls: string[] = []
+  on('fs.write', () => (calls.push('write'), { value: undefined }) as never)
+  on('session.id', () => {
+    throw new Error('no')
+  })
+  on('clock.now', () => {
+    throw new Error('no')
+  })
+  on('session.start', () => ({ cwd: 'dal-core' }) as never)
+  on('prompt.submit', () => ({ text: 'dal-core' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  expect(await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)).toMatchObject({ cwd: 'dal-core' })
+  expect(await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)).toMatchObject({ text: 'dal-core' })
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(calls).toEqual([])
+})
+
+test('con debug_log_enabled a false nessuna chiamata a fs', { options: { debug_log_enabled: false } }, async ($, on) => {
+  const calls: string[] = []
+  for (const ev of ['fs.exists', 'fs.stat', 'fs.read', 'fs.write'] as const) on(ev, () => (calls.push(ev), { value: undefined }) as never)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(calls).toEqual([])
+})
+
+test('con debug_log_dir il log va in quella cartella', { options: { debug_log_dir: '/tmp/hs-log' } }, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 16, 8) }) as never)
+  on('session.start', () => ({ cwd: '/w' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect([...files.keys()]).toEqual(['/tmp/hs-log/hindsight-mod-2026-11-16-abcdef12.jsonl'])
+})
