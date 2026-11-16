@@ -4,29 +4,30 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-strumenti · Milestone corrente: **M2 — Foundation** pronta a partire; **M1** chiusa (ICH-193 Done, PR #14 unita in `fe8200f`)
+Ultimo aggiornamento: 2026-11-16 · Sessione: loop-20261116-0731 · Milestone corrente: **M2 — Foundation**, pilota ICH-235 in PR #15
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-193** (spec per area, Gate C) **Done**: PR #14 unita in `fe8200f`, worktree e branch rimossi. Su `master` ci sono le nove spec, le ADR 0016–0028, lo script `spec/pubblica-ticket.mjs` e la regola «Interattivo» del loop.
-- **Spec approvate**, parent dei ticket, in Todo **senza** `ready-for-agent`: fondamenta **ICH-195**, knowledge page e failcheck **ICH-196**, recall **ICH-197**, retain **ICH-213**, UI **ICH-233** (milestone M4), benchmark **ICH-466**, tool MCP **ICH-467**, comandi **ICH-480**, diagnostica con export e import **ICH-492**.
-- **Ticket pubblicati, tutti in Todo con `ready-for-agent`:** primo giro ICH-235 … ICH-267 (ticket `n` = ICH-`234+n`, M2–M4); secondo giro ICH-496 … ICH-520 (M5–M6, 47 archi), con la mappa in `spec/ticket-m2-m6.md`. Il pilota è **ICH-235**.
-- **Lavoro per il loop nel secondo giro:** benchmark ICH-496, ICH-497, ICH-498; tool MCP ICH-511; comandi ICH-513, ICH-514, ICH-515; export e import ICH-517; diagnostica ICH-518. Gli altri 16 hanno la riga `Interattivo: richiede l'utente, il loop non lo prende.`.
-- **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic.
-- **Chiave Anthropic:** `HINDSIGHT_ANTHROPIC_API_KEY` in `~/.config/zsh/api-keys.zsh`; mai `ANTHROPIC_API_KEY`. La mod non legge l'ambiente: andrà in `/config`.
+- **Pilota ICH-235** In Progress: **PR #15** (https://github.com/ichelema/hindsight-mod/pull/15), branch `improvments/ICH-235-opus`, worktree `.claude/worktrees/improvments+ICH-235-opus`. Scheletro della mod in `hindsight-mod/`, log di debug per sessione, regola `deny` in `.claude/settings.json`; `mise run test-mod` verde (10 test bun, 9 della mod). Review `trinity:reviewer`: 3 round, round 3 senza finding; ciclo finito, manca solo il merge. Registro: `~/.claude/tmp/issue-cycle/20261116-0731-ICH-235.md`.
+- **Rimandati a ICH-240** (commento sulla issue): data del file e `session_start` doppio dopo un reload; gara tra `session.start` e `prompt.submit` con due istanze del log.
+- **Spec approvate**, parent dei ticket, in Todo **senza** `ready-for-agent`: ICH-195, ICH-196, ICH-197, ICH-213, ICH-233 (M4), ICH-466, ICH-467, ICH-480, ICH-492.
+- **Ticket pubblicati**, tutti con `ready-for-agent`: ICH-235 … ICH-267 (M2–M4) e ICH-496 … ICH-520 (M5–M6), mappa in `spec/ticket-m2-m6.md`. Oggi **nessun altro ticket è libero**: tutti dipendono, anche in modo indiretto, da ICH-235.
+- **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1).
-- **Loop autonomo ATTIVO** dal 2026-11-15 (`loop-start` dell'utente), prima iterazione il 2026-11-16 alle 07:00, dal pilota **ICH-235**. Quando l'utente lavora: `loop-pausa`.
+- **Loop autonomo ATTIVO** dal 2026-11-15. Quando l'utente lavora: `loop-pausa`.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo 4 file: i due di `benchmark/` (Trinity `75c67ef`) e `hindsight-ensure-up.sh` con il suo test (Trinity `aaf567f`). Da M2 vale la clean room: chi sviluppa non legge `hooks/hindsight/`.
 
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Controlla che `loop/STOP` esista; se manca, lancia `loop-pausa`.
-2. **Pilota ICH-235:** in una sessione interattiva o con il loop (`loop-start`, `PLAYBOOK.md` §10). Dopo il pilota, in parallelo solo ticket senza blocchi in comune.
-3. **Fine della sessione:** riscrivi questo file, commit e push. `loop-start` solo se c'è lavoro per il loop e l'utente conferma.
+2. **Utente, PR #15:** le prove dal vivo che il loop non può fare (sotto), poi il merge. Dopo il merge: `git pull`, `git worktree remove .claude/worktrees/improvments+ICH-235-opus`, `git branch -d improvments/ICH-235-opus`.
+3. **Loop:** fermo fino al merge della PR #15: nessun altro ticket è libero. Non riaprire ICH-235 e non creare un secondo worktree.
+4. **Fine della sessione:** riscrivi questo file, commit e push.
 
 ## In attesa dell'utente, fuori dalle PR
 
+- **Prove dal vivo della PR #15:** `claude --plugin-dir hindsight-mod` carica la mod e scrive il file in `hindsight-mod/logs/`; in `/config`, `recall_banks` (campo `multiple`) si mostra, si modifica e arriva come lista (se no, diventa stringa con virgole, ICH-237); con un subagente non nasce un secondo file di log; sul PC la regola `Read(//d/AI/Claude/Trinity/hooks/hindsight/**)` blocca la lettura. Esiti nella PR.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
@@ -39,6 +40,8 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 - **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
 - **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
+- **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
+- **Sessioni annidate:** non lanciare `claude --plugin-dir` dal loop: partirebbero anche gli hook Hindsight del legacy.
 - **Issue delle spec senza `ready-for-agent`:** ICH-195, ICH-196, ICH-197, ICH-213, ICH-233, ICH-466, ICH-467, ICH-480 e ICH-492 sono parent dei ticket, non lavoro per il loop.
 - **Ciclo di ogni issue:** branch `miboscol/ich-NNN-…` (il `branchName` di Linear), con il loop `improvments/ICH-NNN-<modello>`; worktree in `.claude/worktrees/<prefisso>+<nome>`; PR con `Fixes ICH-NNN`; merge solo dell'utente; dopo il merge `git pull`, `git worktree remove`, `git branch -d`. Prima del merge unisci `master` nel branch.
 - **Subagenti `gpt-bridge:*`:** servono LiteLLM attivo e `CLAUDE_CODE_AUTO_MODE_SERVER=0`. La unit `litellm` è `disabled`: dopo un riavvio della VPS va riaccesa con `systemctl --user start litellm`.
@@ -53,11 +56,11 @@ Ultimo aggiornamento: 2026-11-15 · Sessione: vps-interattiva-20261115-ticket-st
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-15, vps-interattiva-20261115-ticket-strumenti)
+## Ultima sessione (2026-11-16, loop-20261116-0731)
 
-- `/trinity:to-tickets` del secondo giro: 25 ticket (34–45, 12 degli strumenti, 58 aggiunto dall'utente) pubblicati come ICH-496 … ICH-520 con lo script nuovo (`dee49ea`); mappa in `spec/ticket-m2-m6.md` (`d958042`).
-- Review di `gpt-bridge:reviewer` (6 rilievi veri) e di `trinity:reviewer` su Fable, chiesta dall'utente (20 rilievi più 7 residui, tutti corretti); decisione dell'utente sulle schede delle chiavi degli strumenti (`36d4d00`); regola «Interattivo» nel loop (`6b26b00`); memorie `3d7cb35`.
-- Milestone M4 e tabella delle schede nuova su ICH-233; **PR #14** unita dall'utente (`fe8200f`), worktree e branch rimossi. Fuori dal repo: `typescript-language-server` 6.1.0 installato con mise per il plugin `typescript-lsp`.
+- Pilota ICH-235: worktree `improvments+ICH-235-opus`, issue in In Progress, PR #15 con i commit `c6883a8` (scheletro e log), `028fb3b` (memoria), `7fee620` (test), `74d6d88` (fix di `session.end`).
+- Review `trinity:reviewer` in 3 round (fix in `7fee620` e `74d6d88`, round 3 senza finding); commenti su PR #15, ICH-235 e ICH-240.
+- La prova di `multiple` in `/config` e il caricamento reale restano all'utente.
 
 ---
 
