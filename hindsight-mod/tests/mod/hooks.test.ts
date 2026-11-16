@@ -70,7 +70,7 @@ test('ogni gestore chiama next(e) con l evento invariato, anche quando il log fa
   expect(await $.prompt.submit(submit as never)).toMatchObject({ text: 'dal-core' })
   expect(await $.turn.complete(turn as never)).toMatchObject({ text: 'dal-core' })
   await $.session.end(end as never)
-  expect(seen).toEqual([start, submit, turn, end].map(e => expect.objectContaining(e)))
+  expect(seen).toEqual([start, submit, turn, end])
 })
 
 test('un id nuovo arriva anche a turn.complete: apre il file della sessione nuova', async ($, on) => {
@@ -88,18 +88,19 @@ test('un id nuovo arriva anche a turn.complete: apre il file della sessione nuov
   await $.turn.complete({ answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' } as never)
   await $.session.end({ sessionId: id, reason: 'exit' } as never)
 
-  expect([...files.keys()].map(p => p.slice(-14)).sort()).toEqual(['aaaaaaaa.jsonl', 'bbbbbbbb.jsonl'])
+  const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
+  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start'], 'bbbbbbbb.jsonl': ['session_start', 'session_end'] })
 })
 
-test('next(e) arriva anche quando session.id e clock.now rifiutano', async ($, on) => {
+for (const failing of ['session.id', 'clock.now'] as const)
+test(`next(e) arriva anche quando ${failing} rifiuta`, async ($, on) => {
   const calls: string[] = []
   on('fs.write', () => (calls.push('write'), { value: undefined }) as never)
-  on('session.id', () => {
+  const fail = () => {
     throw new Error('no')
-  })
-  on('clock.now', () => {
-    throw new Error('no')
-  })
+  }
+  on('session.id', failing === 'session.id' ? fail : () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', failing === 'clock.now' ? fail : () => ({ value: 0 }) as never)
   on('session.start', () => ({ cwd: 'dal-core' }) as never)
   on('prompt.submit', () => ({ text: 'dal-core' }) as never)
   on('session.end', (_, e) => e as never)
@@ -134,4 +135,20 @@ test('con debug_log_dir il log va in quella cartella', { options: { debug_log_di
   await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
   expect([...files.keys()]).toEqual(['/tmp/hs-log/hindsight-mod-2026-11-16-abcdef12.jsonl'])
+})
+
+test('un secondo session.end (/clear e poi /exit) non scrive nel file della sessione chiusa', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 16, 8) }) as never)
+  on('session.start', () => ({ cwd: '/w' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'clear' } as never)
+  await $.session.end({ sessionId: 'bbbbbbbb22222222', reason: 'exit' } as never)
+
+  const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
+  expect(events).toEqual(['session_start', 'session_end'])
 })

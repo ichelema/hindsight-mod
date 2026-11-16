@@ -44,8 +44,10 @@ async function ensure($: EngineInterface, always: boolean) {
   if (always || id !== current?.id) await start($, id)
 }
 
+// Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.
 async function end() {
   const cur = current
+  current = undefined
   if (!cur) return
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
