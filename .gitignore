@@ -12,3 +12,5 @@ fixtures/redact.local.json
 hindsight-mod/.claude-plugin/types/
 # comportamento dei modelli (copie di Trinity, iniettate dal suo hook inject-model-behavior.sh): locali a ogni macchina
 CLAUDE_*.md
+# log di debug della mod (spec/fondamenta/spec.md §10)
+hindsight-mod/logs/

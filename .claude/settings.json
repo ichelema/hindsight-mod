@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//mnt/data/AI/Claude/Trinity/hooks/hindsight/**)",
+      "Read(//Dati/AI/Claude/Trinity/hooks/hindsight/**)",
+      "Read(//d/AI/Claude/Trinity/hooks/hindsight/**)"
+    ]
+  }
+}
