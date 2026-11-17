@@ -138,11 +138,11 @@ describe('log di debug', () => {
     const f = fakes()
     const log = make(f)
     const secret = `password=${'finto'.repeat(3)}`
-    await log.event('x', { testo: `prima ${secret} dopo`, dentro: { lista: [secret, 3] } })
+    await log.event('x', { testo: `prima ${secret} dopo`, dentro: { lista: [secret, 3], [secret]: 'chiave' } })
     await log.flush()
     const text = f.files.get(FILE) ?? ''
     expect(text).not.toContain('finto')
-    expect(JSON.parse(text)).toMatchObject({ event: 'x', testo: 'prima [REDACTED] dopo', dentro: { lista: ['[REDACTED]', 3] } })
+    expect(JSON.parse(text)).toMatchObject({ event: 'x', testo: 'prima [REDACTED] dopo', dentro: { lista: ['[REDACTED]', 3], '[REDACTED]': 'chiave' } })
   })
 
   test('log spento: nessuna chiamata a fs e nessun timer', async () => {

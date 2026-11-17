@@ -6,6 +6,12 @@ const MAX_BYTES = 3 * 1024 * 1024
 const FLUSH_MS = 1000
 
 export type DebugLogConfig = { enabled: boolean; dir: string }
+
+const redactJson = (_key: string, v: unknown): unknown => {
+  if (typeof v === 'string') return redact(v)
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return v
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [redact(k), x]))
+}
 export type DebugLog = ReturnType<typeof createDebugLog>
 
 // Log di debug JSONL di una sessione: un file per sessione, buffer scritto al più tardi dopo 1 s.
@@ -45,8 +51,8 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     if (!cfg.enabled) return
     try {
       const ts = new Date(await clock.now()).toISOString()
-      // Redazione centrale (§10): ogni stringa dell'evento, anche annidata, passa da redact prima del buffer.
-      lines.push(`${JSON.stringify({ ts, event: name, ...fields }, (_k, v) => (typeof v === 'string' ? redact(v) : v))}\n`)
+      // Redazione centrale (§10): ogni stringa dell'evento, anche annidata e anche nei nomi dei campi, passa da redact prima del buffer.
+      lines.push(`${JSON.stringify({ ts, event: name, ...fields }, redactJson)}\n`)
       timer ??= clock.after(FLUSH_MS, () => void flush())
     } catch {
       // il log non rompe mai un hook
