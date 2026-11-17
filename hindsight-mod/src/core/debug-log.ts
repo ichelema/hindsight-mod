@@ -8,7 +8,8 @@ const FLUSH_MS = 1000
 export type DebugLogConfig = { enabled: boolean; dir: string }
 
 // Un oggetto si ricrea solo se un nome di campo cambia: così JSON.stringify riconosce ancora un ciclo e rinuncia subito.
-// ponytail: due nomi redatti uguali tengono solo l'ultimo campo; oggi i nomi dei campi li scrive il codice.
+// ponytail: due nomi redatti uguali tengono solo l'ultimo campo, e un ciclo che passa da un oggetto ricreato ricorre
+// fino allo stack overflow (errore ignorato dopo ~650 ms); oggi i nomi dei campi li scrive il codice, upgrade se diventano dati.
 const redactJson = (_key: string, v: unknown): unknown => {
   if (typeof v === 'string') return redact(v)
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return v
