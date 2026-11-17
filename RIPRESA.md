@@ -16,13 +16,13 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: utente-20261117 · Milestone corre
 - **Ticket pubblicati**: ICH-235 … ICH-267 (M2–M4) e ICH-496 … ICH-520 (M5–M6), mappa in `spec/ticket-m2-m6.md`.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1). Le prove dal vivo della mod si fanno sulla VPS o sulla macchina Linux locale, mai sul PC Windows.
-- **Loop autonomo in pausa:** `loop/STOP` esiste dal 2026-11-16 09:32.
+- **Loop autonomo ATTIVO** dal 2026-11-17 06:55 (`loop-start`). Quando l'utente lavora: `loop-pausa`.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo 4 file: i due di `benchmark/` (Trinity `75c67ef`) e `hindsight-ensure-up.sh` con il suo test (Trinity `aaf567f`). Da M2 vale la clean room: chi sviluppa non legge `hooks/hindsight/`.
 
 ## Prossimo passo
 
-1. **Avvio:** `git pull` su `master`. Controlla che `loop/STOP` esista; se manca e l'utente lavora, lancia `loop-pausa`.
-2. **Loop:** quando l'utente smette di lavorare, togli `loop/STOP`. Il loop prende uno dei ticket liberi (ICH-236, ICH-239, ICH-240), una issue per sessione.
+1. **Avvio:** `git pull` su `master`. Se l'utente lavora, lancia `loop-pausa`.
+2. **Loop:** prende uno dei ticket liberi (ICH-236, ICH-239, ICH-240), una issue per sessione.
 3. **Fine della sessione:** riscrivi questo file, commit e push.
 
 ## In attesa dell'utente, fuori dalle PR
