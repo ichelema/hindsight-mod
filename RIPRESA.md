@@ -4,7 +4,7 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0700 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0800 · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
@@ -12,7 +12,8 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0700 · Milestone co
 - **ICH-235 Done** (PR #15, `c7dafbb`): scheletro della mod e log di debug per sessione su `master`.
 - **ICH-236 in PR:** PR #16 (https://github.com/ichelema/hindsight-mod/pull/16), branch `improvments/ICH-236-opus`, worktree `.claude/worktrees/improvments+ICH-236-opus`. `redact` e `hasOutcomeSecret` nel core, log di debug redatto; review del loop in 3 round (solo Fable), `mise run test-mod` verde. Aspetta il merge dell'utente. Dopo il merge si liberano ICH-237 e ICH-251, se non hanno altri blocchi.
 - **Issue nuove dalla review di ICH-236** (Bug, priorità 4, `related` a ICH-236, senza `ready-for-agent`): **ICH-526** (tempo quadratico di `redact` su catene S3 e su S5), **ICH-527** (caratteri Unicode rari che Python trova e la mod no: serve una decisione dell'utente).
-- **Ticket liberi**, tutti senza riga «Interattivo»: **ICH-239** (porta HTTP), **ICH-240** (stato in `$.store`; contiene anche i due casi rimandati da ICH-235: `session_start` doppio dopo un reload, gara tra due istanze del log).
+- **ICH-239 in PR:** PR #17 (https://github.com/ichelema/hindsight-mod/pull/17), branch `improvments/ICH-239-opus`, worktree `.claude/worktrees/improvments+ICH-239-opus`. Porta HTTP con scadenza (`fetchWithin`) e client tipizzato `callHindsight`; review del loop in 3 round (solo Fable), `mise run test-mod` verde. Aspetta il merge dell'utente. Dopo il merge si liberano ICH-242, ICH-243, ICH-246 e ICH-253, se non hanno altri blocchi.
+- **Ticket libero**, senza riga «Interattivo»: **ICH-240** (stato in `$.store`; contiene anche i due casi rimandati da ICH-235: `session_start` doppio dopo un reload, gara tra due istanze del log).
 - **Ticket pubblicati**: ICH-235 … ICH-267 (M2–M4) e ICH-496 … ICH-520 (M5–M6), mappa in `spec/ticket-m2-m6.md`.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1). Le prove dal vivo della mod si fanno sulla VPS o sulla macchina Linux locale, mai sul PC Windows.
@@ -22,12 +23,13 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0700 · Milestone co
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Se l'utente lavora, lancia `loop-pausa`.
-2. **Loop:** prende ICH-239 o ICH-240, una issue per sessione. ICH-236 non si riprende: la PR #16 aspetta il merge.
+2. **Loop:** prende ICH-240. ICH-236 e ICH-239 non si riprendono: le PR #16 e #17 aspettano il merge.
 3. **Fine della sessione:** riscrivi questo file, commit e push.
 
 ## In attesa dell'utente, fuori dalle PR
 
 - **PR #16 (ICH-236):** merge; poi `git pull`, `git worktree remove .claude/worktrees/improvments+ICH-236-opus` (dentro c'è solo la copia ignorata dei tipi) e `git branch -d improvments/ICH-236-opus`.
+- **PR #17 (ICH-239):** merge; poi `git pull`, `git worktree remove .claude/worktrees/improvments+ICH-239-opus` (stessa copia ignorata dei tipi) e `git branch -d improvments/ICH-239-opus`. Le due PR toccano file diversi: nessun conflitto previsto.
 - **ICH-527:** con caratteri rari (`ſ`, segno Kelvin, `\x1c`–`\x1f`, `\x85`) la mod redige meno del legacy. Scelta: flag `u` nei pattern o differenza dichiarata nel §11 della spec della fondamenta. Raccomandazione: dichiararla, perché i caratteri sono rari e i pattern restano alla lettera. Va decisa prima di ICH-251.
 - **ICH-526:** triage; con `ready-for-agent` la prende il loop.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
@@ -43,6 +45,7 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0700 · Milestone co
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
 - **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
 - **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
+- **Client Hindsight (PR #17):** niente parametri di percorso né query, i percorsi con `{…}` non compilano; la prima area che li usa li aggiunge in `callHindsight`, non chiama `fetchWithin` a mano. I test di tipo stanno in `tests/typecheck/` (li legge `tsc`, non `bun`).
 - **Tipi della mod:** `hindsight-mod/.claude-plugin/types/` è ignorato da git. Un worktree nuovo non lo ha: copialo dal checkout di `master`.
 - **Liste in `/config`:** stringhe con valori separati da virgola, mai `multiple: true` (`/config` non mostra quei campi).
 - **Sessioni annidate:** non lanciare `claude --plugin-dir` dal loop: partirebbero anche gli hook Hindsight del legacy.
@@ -60,11 +63,10 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0700 · Milestone co
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-17, loop-20261117-0700)
+## Ultima sessione (2026-11-17, loop-20261117-0800)
 
-- ICH-236: PR #16 con 7 commit (`ce6ea8e` … `f70f5f3`): `src/core/redact.ts` (pattern S1–S5 e W6–W11, punto fisso per l'idempotenza, PEM intero), log di debug che redige valori e nomi dei campi; prova di W6 nella mod caricata riuscita.
-- Review del loop, solo Fable, 3 round senza BLOCKER, HIGH o MEDIUM: 4 fix, 2 LOW del terzo round dichiarati con `ponytail:`; i LOW senza fix minimo sono in ICH-526 e ICH-527. Commenti sulla PR e su ICH-236.
-- Da sapere: la redazione del log è per stringa, quindi un valore grezzo in un campo `password` resta in chiaro (conforme al §10).
+- ICH-239: PR #17 con 6 commit (`96d8f2e` … `404d8bb`): copia identica dei tipi 1.2.1 in `src/core/`, `fetchWithin` in `src/core/http.ts`, `callHindsight` in `src/core/hindsight.ts`, adapter `http` in `hooks/register.ts`.
+- Review del loop, solo Fable, 3 round senza BLOCKER, HIGH o MEDIUM: 5 LOW fixati, l'ultimo (`404d8bb`) senza nuova review. Commenti sulla PR, su ICH-239 e una nota sui parametri di percorso su ICH-242 e ICH-243.
 
 ---
 
