@@ -1,0 +1,18 @@
+// Typecheck come test (spec/fondamenta/spec.md, «Decisioni sui test»): lo controlla tsc in mise run test-mod, nessuno lo esegue.
+import { callHindsight } from '../../src/core/hindsight'
+import type { ClockPort, HttpPort } from '../../src/ports/ports'
+
+declare const http: HttpPort
+declare const clock: ClockPort
+const bankUrl = 'http://127.0.0.1:8888/v1/default/banks/b'
+
+export const checks = [
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000, body: { query: 'q' } }),
+  // @ts-expect-error: `limit` non esiste nel body del recall del contratto 1.2.1.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000, body: { query: 'q', limit: 5 } }),
+  // @ts-expect-error: il percorso non esiste nel contratto.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recal', timeoutMs: 10_000 }),
+  // @ts-expect-error: il recall non ha GET.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/memories/recall', timeoutMs: 10_000 }),
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000 }),
+]
