@@ -8,22 +8,28 @@ type Bank = '/v1/default/banks/{bank_id}'
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 // Percorsi del contratto sotto il bank, senza il prefisso: il prefisso sta nell'URL del bank già risolto (§7).
-// ponytail: niente parametri di percorso né query, quindi i percorsi con {…} non compilano; li aggiunge la prima area che li usa (ICH-242, ICH-243).
+// ponytail: niente parametri di percorso né query, quindi i percorsi con {…} non compilano; li aggiunge la prima area che li usa (ICH-242, ICH-243, ICH-253, ICH-259).
 export type BankPath = {
   [K in keyof paths]: K extends `${Bank}${infer R}` ? (R extends `${string}{${string}` ? never : R) : never
 }[keyof paths]
 type Item<P extends BankPath> = `${Bank}${P}` extends keyof paths ? paths[`${Bank}${P}`] : never
 export type MethodOf<P extends BankPath> = { [M in Method]: [Item<P>[M]] extends [undefined] ? never : M }[Method]
-export type BodyOf<P extends BankPath, M extends MethodOf<P>> =
-  NonNullable<Item<P>[M]> extends { requestBody: { content: { 'application/json': infer B } } } ? B : never
+type Op<P extends BankPath, M extends MethodOf<P>> = NonNullable<Item<P>[M]>
+// Distributiva su R: un requestBody?: never resta never, non unknown.
+type JsonOf<R> = R extends { content: { 'application/json': infer B } } ? B : never
+export type BodyOf<P extends BankPath, M extends MethodOf<P>> = Op<P, M> extends { requestBody?: infer R } ? JsonOf<R> : never
 
-// Il body è obbligatorio dove il contratto ha requestBody, vietato altrove.
+// Il body segue il contratto: obbligatorio con requestBody, facoltativo con requestBody?, vietato senza.
 export type HindsightCall<P extends BankPath, M extends MethodOf<P>> = {
   bankUrl: string
   method: M
   path: P
   timeoutMs: number
-} & ([BodyOf<P, M>] extends [never] ? { body?: undefined } : { body: BodyOf<P, M> })
+} & ([BodyOf<P, M>] extends [never]
+  ? { body?: undefined }
+  : Op<P, M> extends { requestBody: unknown }
+    ? { body: BodyOf<P, M> }
+    : { body?: BodyOf<P, M> })
 
 // Il corpo 2xx resta unknown: può uscire dal contratto (ADR 0018), e ogni area lo controlla.
 export type HindsightEsito =
