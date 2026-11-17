@@ -14,8 +14,10 @@ export async function fetchWithin(
   init: HttpInit,
   timeoutMs: number,
 ): Promise<HttpEsito> {
+  // Un orologio che rifiuta dà ms 0 e non cambia l'esito della richiesta.
+  const now = () => clock.now().catch(() => NaN)
   try {
-    const start = await clock.now()
+    const start = await now()
     const r = await Promise.race([
       http.fetch(url, init).catch(() => 'network' as const),
       // Uno sleep rifiutato vale come scadenza: senza timer l'attesa non avrebbe più un limite.
@@ -24,12 +26,12 @@ export async function fetchWithin(
         () => 'timeout' as const,
       ),
     ])
-    const ms = (await clock.now()) - start
+    const ms = (await now()) - start || 0
     if (typeof r === 'string') return { ok: false, kind: r, ms }
     if (!r.ok) return { ok: false, kind: 'http', status: r.status, text: r.text, ms }
     return { ok: true, status: r.status, text: r.text, ms }
   } catch {
-    // Solo una porta che lancia in modo sincrono, o un orologio che rifiuta, arriva qui.
+    // Solo una porta o un orologio che lanciano in modo sincrono arrivano qui.
     return { ok: false, kind: 'network', ms: 0 }
   }
 }

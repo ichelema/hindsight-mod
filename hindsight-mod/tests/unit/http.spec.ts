@@ -58,6 +58,13 @@ describe('fetchWithin', () => {
     expect(asked).toEqual([1234])
   })
 
+  test('orologio che rifiuta: la risposta resta ok, con ms 0', async () => {
+    const { http } = fakeHttp(reply(200, '{}'))
+    const clock = fakeClock()
+    clock.now = () => Promise.reject(new Error('rifiutato'))
+    expect(await fetchWithin(http, clock, 'u', {}, 1000)).toEqual({ ok: true, status: 200, text: '{}', ms: 0 })
+  })
+
   test('sleep rifiutato: timeout', async () => {
     const { http } = fakeHttp(() => new Promise(() => {}))
     const clock = fakeClock(() => Promise.reject(new Error('rifiutato')))
