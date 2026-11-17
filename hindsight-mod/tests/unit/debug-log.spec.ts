@@ -134,6 +134,17 @@ describe('log di debug', () => {
     expect(f.calls).toEqual([])
   })
 
+  test('ogni stringa dell evento arriva redatta nella riga scritta, anche nei campi annidati', async () => {
+    const f = fakes()
+    const log = make(f)
+    const secret = `password=${'finto'.repeat(3)}`
+    await log.event('x', { testo: `prima ${secret} dopo`, dentro: { lista: [secret, 3] } })
+    await log.flush()
+    const text = f.files.get(FILE) ?? ''
+    expect(text).not.toContain('finto')
+    expect(JSON.parse(text)).toMatchObject({ event: 'x', testo: 'prima [REDACTED] dopo', dentro: { lista: ['[REDACTED]', 3] } })
+  })
+
   test('log spento: nessuna chiamata a fs e nessun timer', async () => {
     const f = fakes()
     const log = make(f, false)

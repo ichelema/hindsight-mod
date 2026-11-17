@@ -1,4 +1,5 @@
 import type { ClockPort, FsPort, Timer } from '../ports/ports'
+import { redact } from './redact'
 
 // spec/fondamenta/spec.md §10: oltre 3 MiB il file continua nel successivo, sotto i 4 MiB di $.fs.read.
 const MAX_BYTES = 3 * 1024 * 1024
@@ -44,7 +45,8 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     if (!cfg.enabled) return
     try {
       const ts = new Date(await clock.now()).toISOString()
-      lines.push(`${JSON.stringify({ ts, event: name, ...fields })}\n`)
+      // Redazione centrale (§10): ogni stringa dell'evento, anche annidata, passa da redact prima del buffer.
+      lines.push(`${JSON.stringify({ ts, event: name, ...fields }, (_k, v) => (typeof v === 'string' ? redact(v) : v))}\n`)
       timer ??= clock.after(FLUSH_MS, () => void flush())
     } catch {
       // il log non rompe mai un hook
