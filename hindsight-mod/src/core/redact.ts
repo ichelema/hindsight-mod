@@ -39,4 +39,8 @@ export function redact(text: string): string {
 }
 
 // Semantica di re.search del legacy: vero se un pattern dell'insieme largo trova qualcosa in un punto qualsiasi della riga.
-export const hasOutcomeSecret = (line: string): boolean => OUTCOME.some(re => re.test(line))
+// Il `$` di Python vale anche prima di un `\n` finale: senza quel `\n` W11 dà lo stesso esito, gli altri pattern non cambiano.
+export const hasOutcomeSecret = (line: string): boolean => {
+  const text = line.endsWith('\n') ? line.slice(0, -1) : line
+  return OUTCOME.some(re => re.test(text))
+}

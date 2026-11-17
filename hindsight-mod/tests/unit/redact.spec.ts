@@ -114,6 +114,11 @@ describe('hasOutcomeSecret: insieme largo', () => {
     ['--keyword', `--keyword=${a20}`],
   ])('%s: passa', (_: string, line: string) => expect(hasOutcomeSecret(line)).toBe(false))
 
+  test('W11 con il \\n finale: trovato, come il $ di Python', () => {
+    expect(hasOutcomeSecret(`${B64}\n`)).toBe(true)
+    expect(hasOutcomeSecret(`${SHA}\n`)).toBe(false)
+  })
+
   test('PEM intero trovato', () => expect(hasOutcomeSecret(`${BEGIN}\n${BODY}\n${END}`)).toBe(true))
 
   test('stesso risultato a chiamate ripetute (nessuno stato nelle espressioni)', () => {
