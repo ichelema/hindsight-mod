@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati, push dopo il merge che ricrea il branch, macchina Linux locale), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
 metadata:
   type: feedback
 ---
@@ -64,6 +64,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - `git worktree remove` senza `--force` rifiuta solo file cambiati o non tracciati: i file
   ignorati (`*.bak`, la copia di `fixtures/redact.local.json`) li cancella insieme alla cartella.
   Guardali prima con `git -C <worktree> status --porcelain --ignored` (2026-10-22, ICH-186).
+- **Push e merge:** dopo il merge GitHub cancella il branch della PR; un push sul branch arrivato dopo il
+  merge lo ricrea (risposta `pull/new/...`). Non fare push sul branch di una PR mentre l'utente può unirla;
+  se succede, `git push origin --delete <branch>` e `git branch -D` (2026-11-17, PR #15).
+- **Macchina Linux locale** (dal 2026-11-17): l'utente lancia `claude` anche sulla sua macchina Linux, con
+  repo e Trinity in `/Dati/AI/Claude/` come sulla VPS. Un testo incollato può venire da lì: una sessione
+  che dice «sono sulla VPS» non lo prova. I percorsi `D:` esistono solo sul PC Windows.
 
 ## Solo PC (Windows, MSYS2)
 

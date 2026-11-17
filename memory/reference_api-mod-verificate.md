@@ -62,3 +62,9 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   Nei test `clock.after` e il risultato di `session.end` (con `sessionId`) vanno finti. `claude plugin validate` fa un
   suo typecheck senza il `tsconfig.json` della mod: import senza estensione `.ts`, e i `*.spec.ts` di bun danno solo
   avvisi. Un hook senza `.catch` che fallisce viene saltato e l'evento prosegue.
+- Provato dal vivo il 2026-11-17 con Claude Code 2.1.326 (ICH-235, esiti nella PR #15): `/config` **non mostra** i
+  campi `userConfig` con `multiple: true` (gli altri campi della mod sì), quindi le liste di `/config` sono stringhe con
+  valori separati da virgola (piano B di `spec/fondamenta/spec.md` §3, in ICH-237). Il salvataggio di `/config`
+  ricarica la mod (`options changed — reloaded`) e `session.start` riparte con lo stesso id. Un subagente non cambia
+  `$.session.id()`. La regola `deny` `Read(//Dati/...)` nel `.claude/settings.json` del progetto blocca Read con
+  `File is in a directory that is denied by your permission settings`.

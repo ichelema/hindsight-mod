@@ -8,13 +8,13 @@ Sulla VPS è previsto un loop autonomo che lavora le issue e riscrive `RIPRESA.m
 
 ## PC e VPS
 
-Il repo si usa da due macchine. Nei comandi usa `$TRINITY_PLUGIN_DIR` per Trinity e percorsi relativi alla radice di questo repo. I percorsi Windows rimasti nei documenti storici valgono solo sul PC.
+Il repo si usa da tre macchine. Nei comandi usa `$TRINITY_PLUGIN_DIR` per Trinity e percorsi relativi alla radice di questo repo. I percorsi Windows rimasti nei documenti storici valgono solo sul PC.
 
-| | PC Windows (MSYS2) | VPS `infomaniak` (Arch Linux) |
-|---|---|---|
-| Questo repo | `D:\Sviluppo\Progetti\hindsight-mod` | `/Dati/AI/Claude/hindsight-mod` |
-| Trinity (`$TRINITY_PLUGIN_DIR`) | `D:/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` |
-| Hindsight su `127.0.0.1:8888` | tramite il tunnel SSH | in locale, senza tunnel né SSH |
+| | PC Windows (MSYS2) | VPS `infomaniak` (Arch Linux) | Linux locale |
+|---|---|---|---|
+| Questo repo | `D:\Sviluppo\Progetti\hindsight-mod` | `/Dati/AI/Claude/hindsight-mod` | `/Dati/AI/Claude/hindsight-mod` |
+| Trinity (`$TRINITY_PLUGIN_DIR`) | `D:/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` |
+| Hindsight su `127.0.0.1:8888` | tramite il tunnel SSH | in locale, senza tunnel né SSH | non verificato |
 
 Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
 
