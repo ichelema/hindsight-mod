@@ -4,15 +4,15 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-17 · Sessione: utente-20261117 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0700 · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **ICH-235 Done:** PR #15 unita (`c7dafbb`). Scheletro della mod in `hindsight-mod/`, log di debug per sessione, regola `deny` in `.claude/settings.json`; `mise run test-mod` verde su `master` (10 test bun, 9 della mod). Worktree e branch rimossi.
-- **Prove dal vivo (esiti nella PR #15):** caricamento, log, subagente e `session_end` riusciti; `deny` su `/Dati/...` riuscito sulla macchina Linux locale. `/config` **non mostra** i campi `multiple`: le liste diventano stringhe con virgole (piano B della spec della fondamenta §3), nota su ICH-237.
-- **Ticket liberi**, tutti senza riga «Interattivo»: **ICH-236** (redazione dei segreti), **ICH-239** (porta HTTP), **ICH-240** (stato in `$.store`; contiene anche i due casi rimandati da ICH-235: `session_start` doppio dopo un reload, gara tra due istanze del log). Gli altri 54 ticket `ready-for-agent` hanno un blocco aperto.
-- **Spec approvate**, parent dei ticket, in Todo **senza** `ready-for-agent`: ICH-195, ICH-196, ICH-197, ICH-213, ICH-233 (M4), ICH-466, ICH-467, ICH-480, ICH-492.
+- **ICH-235 Done** (PR #15, `c7dafbb`): scheletro della mod e log di debug per sessione su `master`.
+- **ICH-236 in PR:** PR #16 (https://github.com/ichelema/hindsight-mod/pull/16), branch `improvments/ICH-236-opus`, worktree `.claude/worktrees/improvments+ICH-236-opus`. `redact` e `hasOutcomeSecret` nel core, log di debug redatto; review del loop in 3 round (solo Fable), `mise run test-mod` verde. Aspetta il merge dell'utente. Dopo il merge si liberano ICH-237 e ICH-251, se non hanno altri blocchi.
+- **Issue nuove dalla review di ICH-236** (Bug, priorità 4, `related` a ICH-236, senza `ready-for-agent`): **ICH-526** (tempo quadratico di `redact` su catene S3 e su S5), **ICH-527** (caratteri Unicode rari che Python trova e la mod no: serve una decisione dell'utente).
+- **Ticket liberi**, tutti senza riga «Interattivo»: **ICH-239** (porta HTTP), **ICH-240** (stato in `$.store`; contiene anche i due casi rimandati da ICH-235: `session_start` doppio dopo un reload, gara tra due istanze del log).
 - **Ticket pubblicati**: ICH-235 … ICH-267 (M2–M4) e ICH-496 … ICH-520 (M5–M6), mappa in `spec/ticket-m2-m6.md`.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui, con il server locale (`PLAYBOOK.md` §1). Le prove dal vivo della mod si fanno sulla VPS o sulla macchina Linux locale, mai sul PC Windows.
@@ -22,11 +22,14 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: utente-20261117 · Milestone corre
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Se l'utente lavora, lancia `loop-pausa`.
-2. **Loop:** prende uno dei ticket liberi (ICH-236, ICH-239, ICH-240), una issue per sessione.
+2. **Loop:** prende ICH-239 o ICH-240, una issue per sessione. ICH-236 non si riprende: la PR #16 aspetta il merge.
 3. **Fine della sessione:** riscrivi questo file, commit e push.
 
 ## In attesa dell'utente, fuori dalle PR
 
+- **PR #16 (ICH-236):** merge; poi `git pull`, `git worktree remove .claude/worktrees/improvments+ICH-236-opus` (dentro c'è solo la copia ignorata dei tipi) e `git branch -d improvments/ICH-236-opus`.
+- **ICH-527:** con caratteri rari (`ſ`, segno Kelvin, `\x1c`–`\x1f`, `\x85`) la mod redige meno del legacy. Scelta: flag `u` nei pattern o differenza dichiarata nel §11 della spec della fondamenta. Raccomandazione: dichiararla, perché i caratteri sono rari e i pattern restano alla lettera. Va decisa prima di ICH-251.
+- **ICH-526:** triage; con `ready-for-agent` la prende il loop.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
@@ -57,11 +60,11 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: utente-20261117 · Milestone corre
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-17, utente-20261117)
+## Ultima sessione (2026-11-17, loop-20261117-0700)
 
-- Prove dal vivo della PR #15 con l'utente (VPS e macchina Linux locale); esiti nel commento della PR, nota sul piano B delle liste su ICH-237.
-- Merge della PR #15 (`c7dafbb`): ICH-235 Done; worktree, branch locale e branch remoto rimossi.
-- Memoria: `/config` senza campi `multiple`, reload al salvataggio, macchina Linux locale, push dopo il merge.
+- ICH-236: PR #16 con 7 commit (`ce6ea8e` … `f70f5f3`): `src/core/redact.ts` (pattern S1–S5 e W6–W11, punto fisso per l'idempotenza, PEM intero), log di debug che redige valori e nomi dei campi; prova di W6 nella mod caricata riuscita.
+- Review del loop, solo Fable, 3 round senza BLOCKER, HIGH o MEDIUM: 4 fix, 2 LOW del terzo round dichiarati con `ponytail:`; i LOW senza fix minimo sono in ICH-526 e ICH-527. Commenti sulla PR e su ICH-236.
+- Da sapere: la redazione del log è per stringa, quindi un valore grezzo in un campo `password` resta in chiaro (conforme al §10).
 
 ---
 
