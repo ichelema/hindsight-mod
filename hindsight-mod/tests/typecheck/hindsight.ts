@@ -15,4 +15,10 @@ export const checks = [
   // @ts-expect-error: il recall non ha GET.
   () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/memories/recall', timeoutMs: 10_000 }),
   () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000 }),
+  // @ts-expect-error: il recall vuole il body.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000 }),
+  // @ts-expect-error: un GET non ha body.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000, body: { query: 'q' } }),
+  // @ts-expect-error: i parametri di percorso non sono ancora supportati, il segnaposto partirebbe alla lettera.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 10_000 }),
 ]

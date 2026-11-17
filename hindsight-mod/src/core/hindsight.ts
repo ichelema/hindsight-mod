@@ -8,20 +8,22 @@ type Bank = '/v1/default/banks/{bank_id}'
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 // Percorsi del contratto sotto il bank, senza il prefisso: il prefisso sta nell'URL del bank già risolto (§7).
-export type BankPath = { [K in keyof paths]: K extends `${Bank}${infer R}` ? R : never }[keyof paths]
+// ponytail: niente parametri di percorso né query, quindi i percorsi con {…} non compilano; li aggiunge la prima area che li usa (ICH-242, ICH-243).
+export type BankPath = {
+  [K in keyof paths]: K extends `${Bank}${infer R}` ? (R extends `${string}{${string}` ? never : R) : never
+}[keyof paths]
 type Item<P extends BankPath> = `${Bank}${P}` extends keyof paths ? paths[`${Bank}${P}`] : never
 export type MethodOf<P extends BankPath> = { [M in Method]: [Item<P>[M]] extends [undefined] ? never : M }[Method]
 export type BodyOf<P extends BankPath, M extends MethodOf<P>> =
   NonNullable<Item<P>[M]> extends { requestBody: { content: { 'application/json': infer B } } } ? B : never
 
-// ponytail: path ed eventuali parametri ({memory_id}, query) passano alla lettera; li sostituisce la prima area che li usa (ICH-242, ICH-253, ICH-259).
+// Il body è obbligatorio dove il contratto ha requestBody, vietato altrove.
 export type HindsightCall<P extends BankPath, M extends MethodOf<P>> = {
   bankUrl: string
   method: M
   path: P
   timeoutMs: number
-  body?: BodyOf<P, M>
-}
+} & ([BodyOf<P, M>] extends [never] ? { body?: undefined } : { body: BodyOf<P, M> })
 
 // Il corpo 2xx resta unknown: può uscire dal contratto (ADR 0018), e ogni area lo controlla.
 export type HindsightEsito =
