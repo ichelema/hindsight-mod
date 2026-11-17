@@ -4,6 +4,7 @@ import type { ClockPort, HttpPort } from '../../src/ports/ports'
 
 declare const http: HttpPort
 declare const clock: ClockPort
+declare const either: 'get' | 'post'
 const bankUrl = 'http://127.0.0.1:8888/v1/default/banks/b'
 
 export const checks = [
@@ -22,6 +23,10 @@ export const checks = [
   // requestBody? nel contratto: body facoltativo.
   () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000 }),
   () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000, body: {} }),
+  // @ts-expect-error: anche il body facoltativo segue il contratto.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000, body: { nope: 1 } }),
+  // @ts-expect-error: con un metodo di tipo unione il POST vuole comunque il body.
+  () => callHindsight(http, clock, { bankUrl, method: either, path: '/mental-models', timeoutMs: 1_000 }),
   // @ts-expect-error: i parametri di percorso non sono ancora supportati, il segnaposto partirebbe alla lettera.
   () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 10_000 }),
 ]

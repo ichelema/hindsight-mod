@@ -20,7 +20,9 @@ type JsonOf<R> = R extends { content: { 'application/json': infer B } } ? B : ne
 export type BodyOf<P extends BankPath, M extends MethodOf<P>> = Op<P, M> extends { requestBody?: infer R } ? JsonOf<R> : never
 
 // Il body segue il contratto: obbligatorio con requestBody, facoltativo con requestBody?, vietato senza.
-export type HindsightCall<P extends BankPath, M extends MethodOf<P>> = {
+// Distributiva su M: con un metodo di tipo unione ogni metodo porta la sua regola.
+export type HindsightCall<P extends BankPath, M extends MethodOf<P>> = M extends unknown ? Call<P, M> : never
+type Call<P extends BankPath, M extends MethodOf<P>> = {
   bankUrl: string
   method: M
   path: P
