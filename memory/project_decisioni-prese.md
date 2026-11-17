@@ -51,7 +51,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   tool, non prima: il tool non esiste ancora.
 - **Solo VPS:** l'utente lavora solo sulla VPS e usa il PC solo in emergenza. Baseline, spike e
   misure si fanno sulla VPS, dove il server è locale; la latenza via tunnel dal PC (ICH-191,
-  domanda 4) serve solo se il PC torna in uso.
+  domanda 4) serve solo se il PC torna in uso. Dal 2026-11-17 le prove dal vivo della mod si fanno
+  sulla VPS o sulla macchina Linux locale (`/Dati`, come la VPS), mai sul PC Windows.
 - **Baseline dai dati esistenti** (ICH-186), senza progetti pilota né giorni di raccolta: log di
   debug dell'uso reale (dal 2026-08-10 al 2026-10-15), benchmark del gate del legacy sulle 200
   finestre di `jev2`, hook del recall rilanciato con `HINDSIGHT_RECORD=1` su domande gold e prompt
