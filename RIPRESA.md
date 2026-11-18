@@ -32,6 +32,7 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0800 · Milestone co
 - **PR #17 (ICH-239):** merge; poi `git pull`, `git worktree remove .claude/worktrees/improvments+ICH-239-opus` (stessa copia ignorata dei tipi) e `git branch -d improvments/ICH-239-opus`. Le due PR toccano file diversi: nessun conflitto previsto.
 - **ICH-527:** con caratteri rari (`ſ`, segno Kelvin, `\x1c`–`\x1f`, `\x85`) la mod redige meno del legacy. Scelta: flag `u` nei pattern o differenza dichiarata nel §11 della spec della fondamenta. Raccomandazione: dichiararla, perché i caratteri sono rari e i pattern restano alla lettera. Va decisa prima di ICH-251.
 - **ICH-526:** triage; con `ready-for-agent` la prende il loop.
+- **Ricetta di verifica della mod:** chiedi all'utente se crearla adesso, in una sessione interattiva sulla VPS o sulla macchina Linux. È `.claude/skills/verify/SKILL.md`, letta da `2_work-verify` di Trinity: come guidare la mod senza effetti reali (server finto `doc/spike-ich191/server-muto.mjs` al posto di Hindsight, mai `mise run install-memory-mod`, attenzione a «Sessioni annidate»). Finché manca, il loop salta lo step 2c di `issue-cycle` (`loop/prompt.md` §4). Raccomandazione: crearla prima di affidare al loop issue con un comportamento da osservare dal vivo.
 - **Chiavi:** resta da cancellare sul PC `~/.claude/settings.json.bak`.
 - **PC, `CLAUDE_FABLE.md`:** dal 2026-11-14 i file `CLAUDE_*.md` sono fuori da git (`ca5ff15`). Sul PC il prossimo `git pull` cancella `CLAUDE_FABLE.md`: copialo fuori dal repo prima del pull e rimettilo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
@@ -58,7 +59,7 @@ Ultimo aggiornamento: 2026-11-17 · Sessione: loop-20261117-0800 · Milestone co
 - **Sostituzioni in JavaScript:** in `String.replace` con una stringa, `` $` `` e `$'` sono segnaposti: usa una funzione come secondo argomento.
 - **zsh:** una variabile con spazi non si divide in parole; `====` all'inizio di una parola è un'espansione (usa `'----'`).
 - **Loop:** dalle 07 alle 14 (ora italiana) anche il loop riscrive questo file e lavora su `master`; quando l'utente lavora, `loop-pausa`. Log: `~/.local/state/hindsight-mod-loop/esiti.log`.
-- **Cancellazioni e push forzati:** Blast Radius mette in coda l'intero comando se contiene `rm -r`, `rm -f` o `--force`. Non aggirarlo, e non mettere `rm` nei comandi composti.
+- **Cancellazioni e push forzati:** Blast Radius mette in coda l'intero comando se contiene `rm -r`, `rm -f` o `--force`, tranne le cancellazioni sotto `~/.claude/tmp/` e in `.review-tmp/` dei worktree di review. Non aggirarlo, e non mettere `rm` nei comandi composti.
 - **Worktree:** mai `git worktree prune`. `git worktree remove` cancella anche i file ignorati del worktree: guardali prima.
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
