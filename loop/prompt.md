@@ -50,6 +50,11 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
   follow it with the arguments `review master <ISSUE-ID> opus`. From milestone M2 on, use `loop`
   instead of `review`. The LiteLLM proxy does not run on the VPS: the review is done by
   `trinity:reviewer` only.
+- In `issue-cycle`, skip step 2c (verification) unless `master` of this repo has
+  `.claude/skills/verify/SKILL.md`. Without that recipe, driving the mod means a nested Claude
+  Code session, which also starts the legacy Hindsight hooks, or installing the mod in
+  `~/.claude/mods/`. Record the skip in the issue-cycle log. Step 2b (simplification) runs as
+  written.
 - Delegate as Trinity's orchestrator rules say: `trinity:deep-reasoner` (Fable) for hard analysis
   and trade-offs, `trinity:fast-worker` (Sonnet) for defined edits, `trinity:bulk-worker` (Haiku)
   for repetitive work with an exact rule. Reviews go to `trinity:reviewer` (Fable): you wrote the
@@ -86,9 +91,9 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
 - `--force` in any command (git, gh, the Linear CLI); `git reset --hard`, `git clean`,
   `git branch -D`, deleting remote branches, `git worktree prune`.
 - `rm -r` or `rm -f`, except on the reviewer's scratch folder
-  `<repo>/.claude/worktrees/review+<name>/.review-tmp/`, written with its absolute path: Blast
-  Radius lets only that through and refuses the rest. Leave other leftovers in place and note
-  them in `RIPRESA.md`.
+  `<repo>/.claude/worktrees/review+<name>/.review-tmp/`, written with its absolute path, and on
+  folders under `$HOME/.claude/tmp/`: Blast Radius lets only these through and refuses the rest.
+  Leave other leftovers in place and note them in `RIPRESA.md`.
 - Change files in Trinity. The only write allowed there is the tag `legacy-baseline`.
 - Save memories in Hindsight (`retain`): durable knowledge goes in `memory/` of this repo,
   through the PR of the issue. Recall is allowed. Never touch `~/.pg0` or `~/backups`.
