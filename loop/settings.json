@@ -1,4 +1,5 @@
 {
+  "disableBundledSkills": true,
   "permissions": {
     "deny": [
       "Read(~/.pg0/**)",
