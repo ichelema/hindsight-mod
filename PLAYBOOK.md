@@ -119,6 +119,8 @@ CON LA MOD · dentro Claude Code
 | Issue di M2–M6 dalle specifiche | `/trinity:to-tickets`: Linear, blocchi nativi, label `ready-for-agent` |
 | Worktree per issue | `/trinity:workflow:1_create-worktree` |
 | Implementazione | `/trinity:workflow:2_work-issue` con `trinity:tdd`; prima review con `trinity:code-review` |
+| Semplificazione (facoltativa) | `/trinity:workflow:2_work-simplify` |
+| Verifica end-to-end (facoltativa) | `/trinity:workflow:2_work-verify`; nel loop solo con la ricetta `.claude/skills/verify/SKILL.md` |
 | Review avversaria | `/trinity:workflow:3_independent-review` + `gpt-bridge:reviewer` |
 | Correzioni | `/trinity:workflow:4_review-fix-loop` (massimo 3 giri) |
 | Pulizia | `/trinity:workflow:5_remove-worktree` |
@@ -337,6 +339,7 @@ Definition of Done:
    - TDD sui contratti con `trinity:tdd`, solo lo scope della issue;
    - test mirati, typecheck, suite completa e `claude plugin validate`;
    - prima review con `trinity:code-review`;
+   - poi, facoltativi, `/trinity:workflow:2_work-simplify` (semplificazione) e `/trinity:workflow:2_work-verify` (verifica end-to-end; nel loop solo con la ricetta di progetto);
    - davanti a un'ambiguità ci si ferma e si chiede all'Architect.
 3. **Review avversaria.** `/trinity:workflow:3_independent-review` + `gpt-bridge:reviewer`.
    - Cosa cerca: controesempi, input avversi, eventi duplicati, race, errori remoti, regressioni di sicurezza, codice non richiesto.
@@ -662,7 +665,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 - **Server locale Arch Linux:** ZFS, copia completa di tutto ciò che riguarda Trinity. Posto giusto per le prove di restore (dal file `.dump`, non da una copia a caldo di `~/.pg0`) e per un'eventuale istanza di test con dati reali, con snapshot/rollback ZFS tra un giro e l'altro.
 - **Client:** tunnel SSH aperto da `hindsight-ensure-up.sh` (`HINDSIGHT_SSH_TUNNEL=hindsight-vps`), porte `127.0.0.1:8888` (API + MCP) e `localhost:9999` (Control Plane); nessun fallback locale.
 - **Linear prima delle modifiche:** progetto «Hindsight-mod» in backlog, senza milestone; ICH-145, 165, 172, 174 in Backlog; ICH-171 in Todo; ICH-173 Done. Stati del team ICH: Maybe, Backlog, Todo, In Progress, In Review, Done, Duplicate, Canceled.
-- **Workflow Trinity:** `commands/workflow/0_create-issue.md` … `5_remove-worktree.md`; `3_independent-review.md` con `model: fable`, `effort: high`; `4_review-fix-loop.md` con 3 round al massimo.
+- **Workflow Trinity:** `commands/workflow/0_create-issue.md` … `5_remove-worktree.md`; `3_independent-review.md` con `model: fable`, `effort: high`; `4_review-fix-loop.md` con 3 round al massimo; `2_work-simplify.md` e `2_work-verify.md`, facoltativi, dopo `2_work-issue.md`, che accetta anche `auto [review|loop]`; `issue-cycle.md` esegue anche gli step 2b e 2c.
 - **Piani paralleli:** `C:\Download\Hindsight_semplificazione_plan.md` (semplificazione a parità di comportamento, D0 deciso: recall e retain torneranno). Proposta di raccordo: un solo inventario con la colonna «destino» (ICH-184); semplificare solo ciò che resta fuori dalla mod; tenere il recorder (D1) e i dataset (D2, ICH-185).
 
 ---
