@@ -4,14 +4,15 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich237 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich238 · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`, merge `fe1a758`).
-- **Ticket liberi:** ICH-238 (bank, ora sbloccata), ICH-240, ICH-242, ICH-243, ICH-253, ICH-504, ICH-526; ICH-543 (bug, `session.end` in coda dietro un gestore lento, nato dalla review di ICH-237). ICH-246 aspetta ICH-238 e ICH-526; ICH-265 e ICH-266 aspettano ICH-240.
+- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`, merge `041e3d4`).
+- **Ticket liberi:** ICH-242 e ICH-243 (ora sbloccate), ICH-240, ICH-504, ICH-526; ICH-543 (bug, `session.end` in coda dietro un gestore lento); ICH-544 (bug, nomi di bank `.` e `..`: serve una tua decisione, ADR 0001); ICH-545 (bug basso, falsi positivi della redazione dell'evento `bank`). ICH-246 aspetta ICH-526; ICH-253 aspetta ICH-252; ICH-265 e ICH-266 aspettano ICH-240.
 - **Gestori della mod in serie** (`hooks/register.ts`, `serial`): una chiamata `$` lenta ritarda anche gli eventi dopo; ICH-543 ne tratta il caso di `session.end`.
+- **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-242, 243, 246, 253) passa la stessa porta. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`.
 - **Evento `config`:** chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`. Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.
 - **Loop in pausa** (`loop/STOP` dal 2026-11-17 08:00): l'utente lavora in modo interattivo.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
@@ -21,7 +22,7 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich237 · Mil
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **ICH-238 in modo interattivo:** `/trinity:issue-cycle loop master ICH-238`. Usa la config effettiva di ICH-237 (`resolveConfig`, `projectFileReader`) e l'evento `bank` del §10.
+2. **Prossima issue:** scegli tra ICH-243 (failcheck) e ICH-242 (knowledge page), sbloccate da ICH-238; in modo interattivo `/trinity:issue-cycle loop master ICH-NNN`. Prima, una decisione su ICH-544 se vuoi chiuderla presto.
 3. **Quando l'utente finisce:** `loop-start`.
 4. **Fine della sessione:** riscrivi questo file, commit e push.
 
@@ -59,11 +60,11 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich237 · Mil
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-19, interattiva-20261119-ich237)
+## Ultima sessione (2026-11-19, interattiva-20261119-ich238)
 
-- ICH-237 con `issue-cycle loop`: PR #18 (merge `fe1a758`), semplificazione 1 fix, verifica dal vivo PASS, 3 round Fable + GPT con 17 fix.
-- Residuo `MEDIUM` in ICH-543; worktree e branch di ICH-237 rimossi.
-- Memorie aggiornate: `pluginConfigs` fuori dalle `options` → default del manifest, `$` dentro una freccia accettato, errori degli hook finti nei test.
+- ICH-238 con `issue-cycle loop`: PR #19 (merge `041e3d4`), semplificazione 0 fix, verifica dal vivo PASS, 3 round Fable + GPT con 8 commit di fix (credenziali nel log, un `repo()` per evento, evento `bank` sul cambio, radici di volume Windows e UNC).
+- Residui in ICH-544 (`MEDIUM`) e ICH-545 (`LOW`); worktree e branch di ICH-238 rimossi.
+- Memoria aggiornata: `$.session.repo()` in un worktree senza `origin` dà la radice del working tree principale.
 
 ---
 

@@ -73,3 +73,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   Il caricatore accetta `$` passato dentro una freccia a una funzione al livello alto (`serial(() => ensure($, true))`).
   Con `claude plugin test`, un hook del `$` finto che lancia viene saltato e la mod riceve l'errore del hook di fondo,
   senza il messaggio originale (niente `ENOENT`): un codice d'errore non si prova con un fake che lancia.
+- Provato dal vivo il 2026-11-19 con Claude Code 2.1.328 (ICH-238, PR #19, `claude -p` con `.claude/skills/verify/`):
+  in un worktree senza `origin`, `$.session.repo()` restituisce `{ root: <working tree principale>, remote: null }`,
+  quindi lo slug di ripiego del §7 è il nome del working tree principale. Fuori da git `repo()` restituisce `null`; in
+  un repo con `origin` HTTPS con credenziali `remote` le contiene: non va mai scritto nel log. Con `claude plugin
+  test`, un hook `session.repo` del `$` finto che lancia fa rifiutare `$.session.repo()` nella mod.
