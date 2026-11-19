@@ -252,6 +252,40 @@ test('se repo() rifiuta, l evento bank dice error e i bank vanno nel core', asyn
   expect(events(files).find(e => e.event === 'bank')).toMatchObject({ retain_bank: 'trinity-project', recall_banks: ['trinity-project'], repo: 'error' })
 })
 
+test('un rifiuto di repo() a file invariato dà un evento bank nel core, e il prompt dopo risolve di nuovo', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let calls = 0
+  let fails = false
+  on('session.repo', () => {
+    calls++
+    if (fails) throw new Error('git muto')
+    return { value: { root: '/w/x', remote: 'https://github.com/o/x' } } as never
+  })
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w/x' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+  const submit = () => $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+
+  await $.session.start({ cwd: '/w/x', surface: null, isInteractive: true } as never)
+  await submit()
+  fails = true
+  await submit()
+  fails = false
+  await submit()
+  await submit()
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  expect(calls).toBe(5)
+  expect(events(files).filter(e => e.event === 'bank').map(e => [e.retain_bank, e.repo])).toEqual([
+    ['x', 'git'],
+    ['trinity-project', 'error'],
+    ['x', 'git'],
+  ])
+})
+
 test('con i flag off nessuna chiamata http.fetch', async ($, on) => {
   const fetched: string[] = []
   on('http.fetch', (_, e) => (fetched.push(e.url), { value: { status: 200, ok: true, text: '{}' } }) as never)
