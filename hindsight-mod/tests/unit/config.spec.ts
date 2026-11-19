@@ -232,7 +232,7 @@ describe('evento config', () => {
     const r = resolveConfig({ recall_mode: 'shadow' }, { recall_mode: 'off', api_base: 'x', foo: 1 })
     expect(configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })).toEqual({
       file: { path: '/repo/hindsight-mod.json', status: 'read' },
-      applied: { config: { recall_mode: 'shadow' }, project: { recall_mode: 'off' } },
+      applied: { config: ['recall_mode'], project: ['recall_mode'] },
       ignored: [
         { source: 'project', key: 'api_base', reason: 'blocked' },
         { source: 'project', key: 'foo', reason: 'unknown' },
@@ -243,10 +243,17 @@ describe('evento config', () => {
   })
 
   test('le chiavi sensitive compaiono solo come set o unset', () => {
-    const r = resolveConfig({ anthropic_api_key: 'sk-ant-segreto-lungo-abcdefghijklmnop', openai_api_key: '' }, { voyage_api_key: 'pa-segreto' })
+    const r = resolveConfig({ anthropic_api_key: 'sk-ant-segreto-lungo-abcdefghijklmnop', openai_api_key: '', typesafe_api_key: '   ' }, { voyage_api_key: 'pa-segreto' })
     const event = configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })
-    expect(event.applied.config).toEqual({ anthropic_api_key: 'set', openai_api_key: 'unset' })
+    expect(event.applied.config).toEqual(['anthropic_api_key', 'openai_api_key', 'typesafe_api_key'])
     expect(event.secrets).toEqual({ openai_api_key: 'unset', typesafe_api_key: 'unset', anthropic_api_key: 'set', voyage_api_key: 'unset' })
     expect(JSON.stringify(event)).not.toContain('segreto')
+  })
+
+  test('i valori applicati non entrano: niente credenziali di api_base', () => {
+    const r = resolveConfig({ api_base: 'http://utente:passwordlunga@host:8888/v1/default' }, undefined)
+    const event = configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })
+    expect(event.applied.config).toEqual(['api_base'])
+    expect(JSON.stringify(event)).not.toContain('passwordlunga')
   })
 })

@@ -179,8 +179,9 @@ test('session.start legge /config e il file del progetto e scrive l evento confi
 
   const config = events(files).find(e => e.event === 'config')
   expect(config.file).toEqual({ path: '/repo/hindsight-mod.json', status: 'read' })
-  expect(config.applied.config).toMatchObject({ recall_mode: 'shadow', anthropic_api_key: 'set', recall_banks: ['auto', 'core'] })
-  expect(config.applied.project).toEqual({ recall_mode: 'off', recall_timeout: 4 })
+  expect(['recall_mode', 'anthropic_api_key', 'recall_banks'].filter(k => !config.applied.config.includes(k))).toEqual([])
+  expect(config.applied.project).toEqual(['recall_mode', 'recall_timeout'])
+  expect(config.secrets.anthropic_api_key).toBe('set')
   expect(config.ignored).toEqual([
     { source: 'project', key: 'retain_mode', reason: 'raise_not_allowed' },
     { source: 'project', key: 'api_base', reason: 'blocked' },
@@ -232,5 +233,5 @@ test('una modifica al file del progetto vale dal prompt successivo, e solo allor
   const log = events(files)
   expect(log.map(e => e.event)).toEqual(['session_start', 'config', 'config'])
   expect(log.map(e => e.file?.status)).toEqual([undefined, 'absent', 'read'])
-  expect(log[2].applied.project).toEqual({ recall_timeout: 4 })
+  expect(log[2].applied.project).toEqual(['recall_timeout'])
 })

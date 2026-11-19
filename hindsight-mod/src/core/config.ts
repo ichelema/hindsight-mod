@@ -188,16 +188,15 @@ export function projectFileReader() {
   }
 }
 
-// Campi dell'evento config (§10): le chiavi sensitive compaiono solo come set o unset, le ignorate senza valore.
+// Campi dell'evento config (§10): chiavi applicate e ignorate solo per nome, perché un valore può contenere
+// un segreto che redact non riconosce (credenziali in api_base); le chiavi sensitive solo come set o unset.
 export function configEvent(r: Resolved, file: ProjectFile) {
-  const shown = (values: Record<string, Value>) =>
-    Object.fromEntries(Object.entries(values).map(([k, v]) => [k, CATALOG[k as ConfigKey].sensitive ? (v === '' ? 'unset' : 'set') : v]))
-  const secrets = (Object.keys(CATALOG) as ConfigKey[]).filter(k => CATALOG[k].sensitive).map(k => [k, r.config[k]] as const)
+  const secrets = (Object.keys(CATALOG) as ConfigKey[]).filter(k => CATALOG[k].sensitive)
   return {
     file: { path: file.path, status: file.status },
-    applied: { config: shown(r.applied.config), project: shown(r.applied.project) },
+    applied: { config: Object.keys(r.applied.config), project: Object.keys(r.applied.project) },
     ignored: r.ignored,
     flags: Object.fromEntries(FLAGS.map(k => [k, r.config[k]])),
-    secrets: shown(Object.fromEntries(secrets)),
+    secrets: Object.fromEntries(secrets.map(k => [k, String(r.config[k]).trim() === '' ? 'unset' : 'set'])),
   }
 }
