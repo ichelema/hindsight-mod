@@ -462,6 +462,13 @@ W11  ^(?=[A-Za-z0-9+/]*[G-Zg-z+/])[A-Za-z0-9+/]{40,}={0,2}$
 - **Differenza nota:** in JavaScript `\b` considera parola solo `A-Z a-z 0-9 _`, in Python anche le
   lettere accentate. Davanti a una lettera accentata (`èpassword=…`) JavaScript redige e Python no.
   La differenza va solo verso più redazione ed è ammessa.
+- **Differenza nota, verso meno redazione:** senza il flag `u`, il flag `i` di JavaScript non piega
+  la s lunga `ſ` (U+017F) in `s` né il segno Kelvin (U+212A) in `k`. Il `\s` di JavaScript non
+  contiene `\x1c`–`\x1f` e `\x85`, e contiene U+FEFF; quello di Python fa il contrario. Con questi
+  caratteri `redact` e `hasOutcomeSecret` trovano meno del legacy: per esempio
+  `paſſword=hunter2hunter2`, `Authorization:\x1cBearer\x1cabcdef` e `password=` seguito da U+FEFF e
+  `abcdefg`. **Decisione dell'utente del 2026-11-19 (ICH-527):** la differenza è ammessa, perché
+  questi caratteri sono rari in un testo reale, e i pattern restano copiati alla lettera, senza `u`.
 
 ### 12. Scheletro, comandi e regola della clean room
 
