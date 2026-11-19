@@ -31,6 +31,15 @@ describe('catalogo e precedenza', () => {
     expect(ignored).toEqual([])
   })
 
+  test('null su una chiave sconosciuta o bloccata resta tra le ignorate', () => {
+    const { config, ignored } = project({ pippo: null, api_base: null, recall_timeout: null })
+    expect(ignored).toEqual([
+      { source: 'project', key: 'pippo', reason: 'unknown' },
+      { source: 'project', key: 'api_base', reason: 'blocked' },
+    ])
+    expect(config.api_base).toBe('http://127.0.0.1:8888/v1/default')
+  })
+
   test('una chiave sconosciuta si ignora, anche quelle del legacy e i nomi di Object', () => {
     const { ignored } = project({ api_url: 'x', recall_enabled: true, toString: 1 })
     expect(ignored.map(i => [i.key, i.reason])).toEqual([
@@ -180,6 +189,51 @@ describe('file del progetto', () => {
     expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
     f.setRepo(new Error('git muto'))
     expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
+  })
+
+  test('a metà sessione un rifiuto di repo() lascia la config com è', async () => {
+    const f = fakes()
+    const read = projectFileReader()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
+    expect((await read(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
+    f.setRepo(new Error('git muto'))
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    f.setRepo({ root: '/repo', remote: null })
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+  })
+
+  test('una stat rifiutata su un file che esiste vale unreadable', async () => {
+    const f = fakes()
+    f.files.set('/repo/hindsight-mod.json', { text: '{}', mtimeMs: 1 })
+    f.fs.stat = async () => {
+      throw new Error('EACCES')
+    }
+    expect(await projectFileReader()(f.fs, f.session, true)).toEqual({ path: '/repo/hindsight-mod.json', status: 'unreadable' })
+  })
+
+  test('il separatore finale si toglie: / ovunque, \\ solo fuori da POSIX', async () => {
+    const path = async (root: string) => (await projectFileReader()(fakes({ root, remote: null }).fs, fakes({ root, remote: null }).session, true))?.path
+    expect(await path('/repo/')).toBe('/repo/hindsight-mod.json')
+    expect(await path('/strano\\')).toBe('/strano\\/hindsight-mod.json')
+    expect(await path('C:\\')).toBe('C:/hindsight-mod.json')
+    expect(await path('D:\\progetti\\repo')).toBe('D:\\progetti\\repo/hindsight-mod.json')
+  })
+
+  test('le letture vanno in serie: una lettura vecchia non finisce dopo una nuova', async () => {
+    const f = fakes()
+    const read = projectFileReader()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
+    let release = () => undefined as void
+    const slow = f.fs.read
+    f.fs.read = p => new Promise(r => (release = () => r(slow(p))))
+    const order: string[] = []
+    const first = read(f.fs, f.session, true).then(x => order.push(`1:${x?.status}`))
+    const second = read(f.fs, f.session, true).then(x => order.push(`2:${x?.status}`))
+    await new Promise(r => setTimeout(r, 0))
+    f.fs.read = slow
+    release()
+    await Promise.all([first, second])
+    expect(order).toEqual(['1:read', '2:read'])
   })
 
   test('letto, assente, illeggibile, JSON non valido, radice non oggetto', async () => {

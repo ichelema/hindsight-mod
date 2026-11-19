@@ -115,19 +115,20 @@ const hasKind = (kind: Kind, v: unknown) =>
 // /config non mostra i campi multiple (prova di ICH-235): una lista arriva come stringa con valori separati da virgola.
 const splitList = (v: string) => v.split(',').map(x => x.trim()).filter(x => x !== '')
 
-// Precedenza del §3: ogni fonte parte dal valore sotto. Un null lascia il valore sotto senza finire tra le ignorate.
+// Precedenza del §3: ogni fonte parte dal valore sotto.
 export function resolveConfig(options: Readonly<Record<string, unknown>>, project: Readonly<Record<string, unknown>> | undefined): Resolved {
   const config: Record<string, Value> = Object.fromEntries(Object.entries(CATALOG).map(([k, e]) => [k, e.def]))
   const applied: Resolved['applied'] = { config: {}, project: {} }
   const ignored: Ignored[] = []
   const take = (source: Source, values: Readonly<Record<string, unknown>>) => {
     for (const [key, raw] of Object.entries(values)) {
-      if (raw === null || raw === undefined) continue
       if (!Object.hasOwn(CATALOG, key)) {
         ignored.push({ source, key, reason: 'unknown' })
         continue
       }
       const e: Entry<Value> = CATALOG[key as ConfigKey]
+      // null lascia il valore sotto, ma una chiave sconosciuta o bloccata resta tra le ignorate.
+      if ((raw === null || raw === undefined) && !(source === 'project' && e.project === 'blocked')) continue
       const v = source === 'config' && e.kind === 'list' && typeof raw === 'string' ? splitList(raw) : raw
       const reason: Reason | undefined =
         source === 'project' && e.project === 'blocked' ? 'blocked'
@@ -153,24 +154,31 @@ export type ProjectFile = { path: string; status: FileStatus; values?: Record<st
 
 // Lettore del file di progetto: con force legge sempre; senza, legge solo se la radice o mtimeMs e size di $.fs.stat
 // sono cambiati, altrimenti restituisce undefined. Non lancia mai: un file che non si legge vale come assente.
+// Le letture vanno in serie: una lettura vecchia che finisse dopo una nuova rimetterebbe una config superata.
 export function projectFileReader() {
   let seen: string | undefined
-  return async (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
+  let queue: Promise<unknown> = Promise.resolve()
+  const read = async (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
     let dir: string
     try {
-      // Radice git (in un worktree quella del working tree principale); fuori da git, o se repo() rifiuta, la radice della sessione.
-      dir = (await session.repo().catch(() => null))?.root ?? (await session.root())
+      // Radice git (in un worktree quella del working tree principale); fuori da git la radice della sessione.
+      // Se repo() rifiuta non si sa dove sia il file: a metà sessione la config resta com'è, all'avvio vale la radice della sessione.
+      const repo = await session.repo().then(r => r, () => (force ? null : undefined))
+      if (repo === undefined) return undefined
+      dir = repo?.root ?? (await session.root())
     } catch {
       if (!force && seen === '') return undefined
       seen = ''
       return { path: '', status: 'no_root' }
     }
-    const path = `${dir.replace(/[\\/]+$/, '')}/${PROJECT_FILE}`
+    // Su Windows la radice di un disco finisce con \ (C:\); su POSIX \ è un carattere del nome.
+    const path = `${dir.replace(dir.startsWith('/') ? /\/+$/ : /[\\/]+$/, '')}/${PROJECT_FILE}`
     const stat = await fs.stat(path).catch(() => undefined)
     const key = `${path}\n${stat ? `${stat.mtimeMs}:${stat.size}` : 'absent'}`
     if (!force && key === seen) return undefined
     seen = key
-    if (!stat) return { path, status: 'absent' }
+    // stat rifiuta anche senza permessi: exists distingue un file assente da uno che non si legge.
+    if (!stat) return { path, status: (await fs.exists(path).catch(() => false)) ? 'unreadable' : 'absent' }
     let text: string
     try {
       text = await fs.read(path)
@@ -185,6 +193,11 @@ export function projectFileReader() {
     }
     if (values === null || typeof values !== 'object' || Array.isArray(values)) return { path, status: 'not_object' }
     return { path, status: 'read', values: values as Record<string, unknown> }
+  }
+  return (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
+    const run = queue.then(() => read(fs, session, force))
+    queue = run.catch(() => undefined)
+    return run
   }
 }
 
