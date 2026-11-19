@@ -61,8 +61,10 @@ async function ensure($: EngineInterface, always: boolean) {
   const file = await readProjectFile(fs, session, false)
   if (!file) return
   const r = resolveConfig(options, file.values)
-  current.logCfg.enabled = r.config.debug_log_enabled
+  // Il file che accende o spegne il log lascia comunque nel log l'evento config che lo dice.
+  current.logCfg.enabled ||= r.config.debug_log_enabled
   await current.log.event('config', configEvent(r, file))
+  current.logCfg.enabled = r.config.debug_log_enabled
 }
 
 // Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.

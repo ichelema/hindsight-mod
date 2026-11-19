@@ -225,13 +225,14 @@ test('una modifica al file del progetto vale dal prompt successivo, e solo allor
   files.set('/repo/hindsight-mod.json', '{"recall_timeout":4}')
   await submit()
   await submit()
-  // Il file spegne il log: la sessione non scrive più righe, neanche session_end.
+  // Il file spegne il log: l'evento config che lo dice è l'ultima riga, senza session_end.
   files.set('/repo/hindsight-mod.json', '{"debug_log_enabled":false}')
   await submit()
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
 
   const log = events(files)
-  expect(log.map(e => e.event)).toEqual(['session_start', 'config', 'config'])
-  expect(log.map(e => e.file?.status)).toEqual([undefined, 'absent', 'read'])
+  expect(log.map(e => e.event)).toEqual(['session_start', 'config', 'config', 'config'])
+  expect(log.map(e => e.file?.status)).toEqual([undefined, 'absent', 'read', 'read'])
   expect(log[2].applied.project).toEqual(['recall_timeout'])
+  expect(log[3].applied.project).toEqual(['debug_log_enabled'])
 })
