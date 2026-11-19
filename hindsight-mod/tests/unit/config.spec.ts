@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { CATALOG, configEvent, projectFileReader, resolveConfig } from '../../src/core/config'
 import type { FsPort, SessionPort, SessionRepo } from '../../src/ports/ports'
+import manifest from '../../.claude-plugin/plugin.json'
 
 const project = (values: Record<string, unknown>) => resolveConfig({}, values)
 
@@ -16,6 +17,13 @@ describe('catalogo e precedenza', () => {
     })
     expect(applied).toEqual({ config: {}, project: {} })
     expect(ignored).toEqual([])
+  })
+
+  test('i default del manifest sono quelli del catalogo, le liste come stringhe con virgole', () => {
+    for (const [key, field] of Object.entries(manifest.userConfig)) {
+      const def = CATALOG[key as keyof typeof CATALOG].def
+      expect([key, field.default]).toEqual([key, Array.isArray(def) ? def.join(',') : def])
+    }
   })
 
   test('il file del progetto vince su /config, che vince sul default', () => {
