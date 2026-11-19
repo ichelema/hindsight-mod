@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { createDebugLog, type DebugLog } from '../src/core/debug-log'
-import type { ClockPort, FsPort } from '../src/ports/ports'
+import type { ClockPort, FsPort, HttpPort } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono
 // solo il log di debug e chiamano sempre next(e) senza cambiare l'evento, anche quando il log fallisce.
@@ -11,7 +11,7 @@ let logConfig = { enabled: true, dir: '' }
 let current: { id: string; log: DebugLog } | undefined
 
 // Adapter delle porte su $.
-function ports($: EngineInterface): { fs: FsPort; clock: ClockPort } {
+function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort } {
   return {
     fs: {
       read: path => $.fs.read(path),
@@ -24,6 +24,9 @@ function ports($: EngineInterface): { fs: FsPort; clock: ClockPort } {
       sleep: ms => $.clock.sleep(ms),
       after: (ms, fn) => $.clock.after(ms, fn),
       every: (ms, fn) => $.clock.every(ms, fn),
+    },
+    http: {
+      fetch: (url, init) => $.http.fetch(url, init),
     },
   }
 }

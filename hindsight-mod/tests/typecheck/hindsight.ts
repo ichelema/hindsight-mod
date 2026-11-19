@@ -1,0 +1,32 @@
+// Typecheck come test (spec/fondamenta/spec.md, «Decisioni sui test»): lo controlla tsc in mise run test-mod, nessuno lo esegue.
+import { callHindsight } from '../../src/core/hindsight'
+import type { ClockPort, HttpPort } from '../../src/ports/ports'
+
+declare const http: HttpPort
+declare const clock: ClockPort
+declare const either: 'get' | 'post'
+const bankUrl = 'http://127.0.0.1:8888/v1/default/banks/b'
+
+export const checks = [
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000, body: { query: 'q' } }),
+  // @ts-expect-error: `limit` non esiste nel body del recall del contratto 1.2.1.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000, body: { query: 'q', limit: 5 } }),
+  // @ts-expect-error: il percorso non esiste nel contratto.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recal', timeoutMs: 10_000 }),
+  // @ts-expect-error: il recall non ha GET.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/memories/recall', timeoutMs: 10_000 }),
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000 }),
+  // @ts-expect-error: il recall vuole il body.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000 }),
+  // @ts-expect-error: un GET non ha body.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000, body: { query: 'q' } }),
+  // requestBody? nel contratto: body facoltativo.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000 }),
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000, body: {} }),
+  // @ts-expect-error: anche il body facoltativo segue il contratto.
+  () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000, body: { nope: 1 } }),
+  // @ts-expect-error: con un metodo di tipo unione il POST vuole comunque il body.
+  () => callHindsight(http, clock, { bankUrl, method: either, path: '/mental-models', timeoutMs: 1_000 }),
+  // @ts-expect-error: i parametri di percorso non sono ancora supportati, il segnaposto partirebbe alla lettera.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 10_000 }),
+]
