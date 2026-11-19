@@ -1,5 +1,5 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
-import { resolveBanks } from '../src/core/banks'
+import { bankEvent, resolveBanks } from '../src/core/banks'
 import { configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/ports'
@@ -51,7 +51,7 @@ async function start($: EngineInterface, id: string) {
   current = { id, log, logCfg }
   await log.event('session_start', { session_id: id })
   await log.event('config', configEvent(r, file))
-  await log.event('bank', await resolveBanks(r.config, session))
+  await log.event('bank', bankEvent(await resolveBanks(r.config, session)))
 }
 
 // Dopo /clear non arriva session.start: un id nuovo al primo prompt.submit o turn.complete fa lo stesso lavoro.
@@ -67,7 +67,7 @@ async function ensure($: EngineInterface, always: boolean) {
   current.logCfg.enabled ||= r.config.debug_log_enabled
   await current.log.event('config', configEvent(r, file))
   current.logCfg.enabled = r.config.debug_log_enabled
-  await current.log.event('bank', await resolveBanks(r.config, session))
+  await current.log.event('bank', bankEvent(await resolveBanks(r.config, session)))
 }
 
 // Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.

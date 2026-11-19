@@ -63,3 +63,15 @@ export async function resolveBanks(cfg: BankConfig, session: SessionPort): Promi
     repo: !found ? 'error' : repo ? 'git' : 'none',
   }
 }
+
+// Campi dell'evento bank (§10): slug, identità e nomi vengono dal remote, che può portare credenziali dove le
+// espressioni del §7 non le tolgono (schema non riconosciuto, password con / o @, token nella query) e redact non
+// le riconosce. Nel log vanno senza tutto quello che precede l'ultima @ (dopo lo schema) e senza query o frammento.
+const hide = (s: string) => s.replace(/^([^@]*?:\/\/)?.*@/, '$1').replace(/[?#].*$/, '')
+export const bankEvent = (b: Banks) => ({
+  ...b,
+  retain_bank: hide(b.retain_bank),
+  recall_banks: b.recall_banks.map(hide),
+  slug: b.slug === null ? null : hide(b.slug),
+  identity: b.identity === null ? null : hide(b.identity),
+})

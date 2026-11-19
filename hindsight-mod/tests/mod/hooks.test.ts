@@ -213,6 +213,28 @@ test('session.start scrive l evento bank con i bank risolti, slug e identità', 
   expect(JSON.stringify([...files.values()])).not.toContain('segreto')
 })
 
+for (const remote of [
+  'ftp://deploy:segretoSEGRETO99@host/o/r.git',
+  'https://deploy:pa/segretoSEGRETO99@host/o/r.git',
+  'https://deploy:p@segretoSEGRETO99@host/o/r.git',
+  'https://host/o/repo.git?token=segretoSEGRETO99',
+])
+test(`le credenziali del remote non entrano nel log: ${remote}`, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/w/r', remote } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w/r' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w/r', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  expect(events(files).map(e => e.event)).toContain('bank')
+  expect(JSON.stringify([...files.values()]).toLowerCase()).not.toContain('segretosegreto99')
+})
+
 test('se repo() rifiuta, l evento bank dice error e i bank vanno nel core', async ($, on) => {
   const files = new Map<string, string>()
   fakeFs(on, files)

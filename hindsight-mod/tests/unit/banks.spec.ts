@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type BankConfig, bankUrl, encodeBank, remoteIdentity, resolveBanks, slugOf } from '../../src/core/banks'
+import { type BankConfig, bankEvent, bankUrl, encodeBank, remoteIdentity, resolveBanks, slugOf } from '../../src/core/banks'
 import { CATALOG } from '../../src/core/config'
 import type { SessionPort, SessionRepo } from '../../src/ports/ports'
 
@@ -146,5 +146,24 @@ describe('risoluzione dei bank', () => {
     expect((await resolve(repo, { recall_banks: [] })).recall_banks).toEqual(['trinity-project'])
     expect((await resolve({ root: '/w/trinity', remote: TRINITY_SSH }, { recall_banks: ['auto', 'core'] })).recall_banks)
       .toEqual(['trinity-project'])
+  })
+})
+
+describe('evento bank', () => {
+  test.each([
+    ['ftp://deploy:segretoSEGRETO99@host/o/r', 'ftp://host/o/r'],
+    ['deploy:pa/ssword12@host/o/r', 'host/o/r'],
+    ['ssword12@host/o/r', 'host/o/r'],
+    ['repo.git?token=abcdefghijklmnop', 'repo.git'],
+    ['host/o/r#frammento', 'host/o/r'],
+    ['github.com/o/mio-repo', 'github.com/o/mio-repo'],
+  ])('%p → %p nel log', (value, logged) => {
+    const e = bankEvent({ retain_bank: value, recall_banks: [value, 'core'], slug: value, identity: value, repo: 'git' })
+    expect(e).toEqual({ retain_bank: logged, recall_banks: [logged, 'core'], slug: logged, identity: logged, repo: 'git' })
+  })
+
+  test('slug e identità null restano null', () => {
+    const b = { retain_bank: 'trinity-project', recall_banks: ['trinity-project'], slug: null, identity: null, repo: 'none' } as const
+    expect(bankEvent(b)).toEqual(b)
   })
 })
