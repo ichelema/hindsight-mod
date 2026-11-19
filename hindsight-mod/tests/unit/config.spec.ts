@@ -104,6 +104,7 @@ describe('validità del §5', () => {
     expect(invalid({ recall_timeout: '5' })).toEqual(['recall_timeout'])
     expect(resolveConfig({ recall_timeout: Number.POSITIVE_INFINITY }, undefined).ignored.map(i => i.reason)).toEqual(['invalid'])
     expect(project({ recall_timeout: 0.5 }).config.recall_timeout).toBe(0.5)
+    expect(invalid({ failcheck_timeout: 0, retain_gate_timeout: -1 })).toEqual(['failcheck_timeout', 'retain_gate_timeout'])
   })
 
   test('retain_window_max_chars: intero maggiore di 0', () => {
@@ -190,33 +191,42 @@ describe('file del progetto', () => {
     }
   }
 
-  test('sta nella radice di $.session.repo(); fuori da git, o se repo() rifiuta, in $.session.root()', async () => {
+  test('sta nella radice di $.session.repo(); fuori da git in $.session.root()', async () => {
     const f = fakes()
     expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
     f.setRepo(null)
     expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
-    f.setRepo(new Error('git muto'))
+    f.session.repo = async () => undefined as never
     expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
   })
 
-  test('a metà sessione un rifiuto di repo() lascia la config com è', async () => {
+  test('se repo() rifiuta all avvio la radice non si sa: no_root, mai la radice della sessione', async () => {
+    const f = fakes(new Error('git muto'))
+    f.files.set('/sessione/hindsight-mod.json', { text: '{"debug_log_enabled":false}', mtimeMs: 1 })
+    expect(await projectFileReader()(f.fs, f.session, true)).toEqual({ path: '', status: 'no_root' })
+  })
+
+  test('se repo() rifiuta a metà sessione vale l ultima radice nota, e il suo file si controlla ancora', async () => {
     const f = fakes()
     const read = projectFileReader()
     f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
     expect((await read(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
     f.setRepo(new Error('git muto'))
     expect(await read(f.fs, f.session, false)).toBeUndefined()
-    f.setRepo({ root: '/repo', remote: null })
-    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"retain_mode":"off"}', mtimeMs: 2 })
+    expect(await read(f.fs, f.session, false)).toEqual({ path: '/repo/hindsight-mod.json', status: 'read', values: { retain_mode: 'off' } })
+    expect((await read(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
   })
 
-  test('una stat rifiutata su un file che esiste vale unreadable', async () => {
+  test('una stat rifiutata senza ENOENT vale unreadable, anche se exists non vede il file', async () => {
     const f = fakes()
     f.files.set('/repo/hindsight-mod.json', { text: '{}', mtimeMs: 1 })
     f.fs.stat = async () => {
       throw new Error('EACCES')
     }
     expect(await projectFileReader()(f.fs, f.session, true)).toEqual({ path: '/repo/hindsight-mod.json', status: 'unreadable' })
+    f.files.clear()
+    expect((await projectFileReader()(f.fs, f.session, true))?.status).toBe('unreadable')
   })
 
   test('il separatore finale si toglie: / ovunque, \\ solo fuori da POSIX', async () => {
@@ -225,23 +235,6 @@ describe('file del progetto', () => {
     expect(await path('/strano\\')).toBe('/strano\\/hindsight-mod.json')
     expect(await path('C:\\')).toBe('C:/hindsight-mod.json')
     expect(await path('D:\\progetti\\repo')).toBe('D:\\progetti\\repo/hindsight-mod.json')
-  })
-
-  test('le letture vanno in serie: una lettura vecchia non finisce dopo una nuova', async () => {
-    const f = fakes()
-    const read = projectFileReader()
-    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
-    let release = () => undefined as void
-    const slow = f.fs.read
-    f.fs.read = p => new Promise(r => (release = () => r(slow(p))))
-    const order: string[] = []
-    const first = read(f.fs, f.session, true).then(x => order.push(`1:${x?.status}`))
-    const second = read(f.fs, f.session, true).then(x => order.push(`2:${x?.status}`))
-    await new Promise(r => setTimeout(r, 0))
-    f.fs.read = slow
-    release()
-    await Promise.all([first, second])
-    expect(order).toEqual(['1:read', '2:read'])
   })
 
   test('letto, assente, illeggibile, JSON non valido, radice non oggetto', async () => {

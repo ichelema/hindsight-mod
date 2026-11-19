@@ -52,7 +52,7 @@ export const CATALOG = {
   mental_models_inject_max_chars: num(9500),
   mental_model_inject_banks: list(['auto', 'core'], blocked),
   failcheck_window_hours: num(24),
-  failcheck_timeout: num(3),
+  failcheck_timeout: num(3, positive),
   failcheck_page_limit: num(100),
   recall_budget: oneOf('mid', ['low', 'mid', 'high']),
   recall_max_tokens: num(2048),
@@ -154,31 +154,33 @@ export type ProjectFile = { path: string; status: FileStatus; values?: Record<st
 
 // Lettore del file di progetto: con force legge sempre; senza, legge solo se la radice o mtimeMs e size di $.fs.stat
 // sono cambiati, altrimenti restituisce undefined. Non lancia mai: un file che non si legge vale come assente.
-// Le letture vanno in serie: una lettura vecchia che finisse dopo una nuova rimetterebbe una config superata.
 export function projectFileReader() {
   let seen: string | undefined
-  let queue: Promise<unknown> = Promise.resolve()
-  const read = async (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
-    let dir: string
-    try {
-      // Radice git (in un worktree quella del working tree principale); fuori da git la radice della sessione.
-      // Se repo() rifiuta non si sa dove sia il file: a metà sessione la config resta com'è, all'avvio vale la radice della sessione.
-      const repo = await session.repo().then(r => r, () => (force ? null : undefined))
-      if (repo === undefined) return undefined
-      dir = repo?.root ?? (await session.root())
-    } catch {
+  let lastDir: string | undefined
+  return async (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
+    // Radice git (in un worktree quella del working tree principale); fuori da git la radice della sessione.
+    // Se repo() rifiuta, la radice git non si sa: vale l'ultima nota, mai la radice della sessione (ADR 0005).
+    const found = await session.repo().then(repo => ({ repo }), () => undefined)
+    const dir = found ? (found.repo?.root ?? (await session.root().catch(() => undefined))) : lastDir
+    if (dir === undefined) {
       if (!force && seen === '') return undefined
       seen = ''
       return { path: '', status: 'no_root' }
     }
+    lastDir = dir
     // Su Windows la radice di un disco finisce con \ (C:\); su POSIX \ è un carattere del nome.
     const path = `${dir.replace(dir.startsWith('/') ? /\/+$/ : /[\\/]+$/, '')}/${PROJECT_FILE}`
-    const stat = await fs.stat(path).catch(() => undefined)
+    let err = ''
+    const stat = await fs.stat(path).catch((e: unknown) => void (err = String(e)))
     const key = `${path}\n${stat ? `${stat.mtimeMs}:${stat.size}` : 'absent'}`
     if (!force && key === seen) return undefined
     seen = key
-    // stat rifiuta anche senza permessi: exists distingue un file assente da uno che non si legge.
-    if (!stat) return { path, status: (await fs.exists(path).catch(() => false)) ? 'unreadable' : 'absent' }
+    // stat rifiuta con ENOENT per un file assente. Con i permessi negati anche exists può non vedere il file;
+    // un errore senza codice (per esempio da un hook di un'altra mod) si decide con exists.
+    if (!stat) {
+      const absent = err.includes('ENOENT') || (!/EACCES|EPERM/.test(err) && !(await fs.exists(path).catch(() => false)))
+      return { path, status: absent ? 'absent' : 'unreadable' }
+    }
     let text: string
     try {
       text = await fs.read(path)
@@ -193,11 +195,6 @@ export function projectFileReader() {
     }
     if (values === null || typeof values !== 'object' || Array.isArray(values)) return { path, status: 'not_object' }
     return { path, status: 'read', values: values as Record<string, unknown> }
-  }
-  return (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
-    const run = queue.then(() => read(fs, session, force))
-    queue = run.catch(() => undefined)
-    return run
   }
 }
 
