@@ -219,4 +219,5 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   all'inizio della sessione, di ogni issue e prima delle decisioni architetturali; `retain` subito dopo decisioni,
   scelte architetturali, cause radice, comportamenti provati dal vivo, vincoli e lavoro aperto, con tag
   `claude-code` e `repo:hindsight-mod`. Regole in `CLAUDE.md` («Memoria Hindsight»), passo 7 di «Come riscrivere» in
-  `RIPRESA.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1).
+  `RIPRESA.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1): l'utente lo ha confermato lo
+  stesso giorno, il retain nel loop non serve.
