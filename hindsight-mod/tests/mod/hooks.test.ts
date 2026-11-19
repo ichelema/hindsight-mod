@@ -236,3 +236,21 @@ test('una modifica al file del progetto vale dal prompt successivo, e solo allor
   expect(log[2].applied.project).toEqual(['recall_timeout'])
   expect(log[3].applied.project).toEqual(['debug_log_enabled'])
 })
+
+test('session.start e prompt.submit insieme avviano la sessione una volta sola', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await Promise.all([
+    $.session.start({ cwd: '/repo', surface: null, isInteractive: true } as never),
+    $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never),
+  ])
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'session_end'])
+})

@@ -76,28 +76,33 @@ async function end() {
   await cur.log.flush()
 }
 
-const quiet = (work: Promise<unknown>) => work.catch(() => undefined)
+// I gestori lavorano uno alla volta, e un errore non ferma i successivi: due eventi insieme non avviano due volte
+// la sessione e una config letta prima non si applica dopo una letta più tardi.
+// ponytail: una chiamata $ che non risponde mai blocca anche gli eventi successivi.
+let queue: Promise<unknown> = Promise.resolve()
+const serial = (work: () => Promise<unknown>) => (queue = queue.then(work).catch(() => undefined))
 
 // Un cambio in /config ricarica la mod: register riparte con le options nuove e rilegge il file del progetto.
 export const register: Register = (on, opts) => {
   options = opts
   readProjectFile = projectFileReader()
   current = undefined
+  queue = Promise.resolve()
 
   on('session.start', async ($, e, next) => {
-    await quiet(ensure($, true))
+    await serial(() => ensure($, true))
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
-    await quiet(ensure($, false))
+    await serial(() => ensure($, false))
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
-    await quiet(ensure($, false))
+    await serial(() => ensure($, false))
     return next(e)
   })
   on('session.end', async (_$, e, next) => {
-    await quiet(end())
+    await serial(end)
     return next(e)
   })
 }
