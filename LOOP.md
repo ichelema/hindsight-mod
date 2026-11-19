@@ -197,5 +197,5 @@ I testi contengono solo issue, passo e stato: `ntfy.sh` è un server pubblico.
 ## 10. Da fare dopo il loop
 
 - `OnFailure=` su `hindsight.service` e sul backup di Hindsight, con `avviso`: un avviso se il server o il backup si rompono.
-- Firewall della VPS, controllato il 2026-11-19: nftables è attivo (`policy drop`; aperte 22, 80, 443, la 3389 di xrdp con un limite di 6 connessioni nuove al minuto per IP, UDP 443 e 60000–61000 per mosh). `systemctl status nftables` mostra `inactive (dead)` perché la unit è `oneshot` senza `RemainAfterExit`: le regole restano nel kernel (`sudo nft list ruleset`). La 5355 è chiusa (`LLMNR=no` in `resolved.conf`). Resta da controllare il firewall di Infomaniak.
+- Firewall della VPS, controllato il 2026-11-19: nftables è attivo (`policy drop`; aperte 22, 80, 443, la 3389 di xrdp con un limite di 6 connessioni nuove al minuto per IP, UDP 443 e 60000–61000 per mosh). `systemctl status nftables` mostra `inactive (dead)` perché la unit è `oneshot` senza `RemainAfterExit`: le regole restano nel kernel (`sudo nft list ruleset`). La 5355 è chiusa (`LLMNR=no` in `resolved.conf`). Il firewall del pannello di Infomaniak chiude la 3389 (controllato dall'utente il 2026-11-19).
 - **Utente:** cambiare le chiavi OpenRouter e TypeSafe.
