@@ -29,6 +29,7 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich237 · Mil
 
 - **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare `CLAUDE_FABLE.md` fuori dal repo (il pull lo cancella, `ca5ff15`) e rimetterlo dopo.
 - **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
+- **Retain nel loop:** il loop deve fare anche `retain` in Hindsight? Oggi lo vieta `LOOP.md` §1 (raccomandazione: no, le sue conoscenze arrivano con le PR in `memory/`).
 - **Catalogo delle chiavi:** con la mod in uso l'utente valuterà quali delle 60 chiavi togliere (proposta nelle Note di `spec/ui/spec.md`).
 
 ## Attenzione
