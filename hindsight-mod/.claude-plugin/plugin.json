@@ -52,10 +52,9 @@
     },
     "recall_banks": {
       "type": "string",
-      "multiple": true,
       "title": "Bank in cui cercare",
-      "description": "Lista di bank: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank.",
-      "default": ["auto", "core"]
+      "description": "Bank separati da virgola: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank.",
+      "default": "auto,core"
     },
     "core_repo": {
       "type": "string",
