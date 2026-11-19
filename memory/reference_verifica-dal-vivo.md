@@ -19,9 +19,11 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   `HS_CFG_FAILCHECK_ENABLED`, `HS_CFG_MENTAL_MODELS_INJECT_ON_START` a `false` e `HINDSIGHT_API_URL`
   sulla porta 9 (dall'inventario: l'ambiente vince sui file). Non provata da sola.
 - **Opzioni della mod senza `/config`:** `--settings` con
-  `{"pluginConfigs":{"hindsight-mod@inline":{"options":{...}}}}`. Claude Code non controlla i valori
-  contro le `options` del manifest: `recall_mode: "sbagliato"` carica il modulo senza errori
-  (conta per ICH-237).
+  `{"pluginConfigs":{"hindsight-mod@inline":{"options":{...}}}}`. Un valore fuori dalle `options`
+  del manifest carica il modulo senza errori, ma `register` riceve il default del manifest al suo
+  posto: `recall_mode: "sbagliato"` arriva come `off` (provato il 2026-11-19 con ICH-237). Le chiavi
+  senza campo nel manifest arrivano invariate (`retain_jev_threshold: 7`, `anthropic_api_key`): su
+  quelle lavora il controllo della mod.
 - **Log di debug:** di default in `hindsight-mod/logs/` (ignorata da git); la ricetta lo porta in
   `~/.claude/tmp/verify.*/logs`.
 - **Il server Hindsight non registra le richieste HTTP** nel journal: non prova l'assenza di retain.

@@ -33,7 +33,9 @@ the local Linux machine, never on the Windows PC.
 
 More mod options: `HSV_OPZIONI='"recall_mode":"shadow","failcheck_mode":"shadow"'` (JSON pairs,
 comma-separated, no braces). Claude Code 2.1.328 does not check these values against the
-`options` list of `plugin.json`: `"recall_mode":"sbagliato"` loads the module with no error. Spell
+`options` list of `plugin.json`: `"recall_mode":"sbagliato"` loads the module with no error, and
+`register` receives the manifest default instead (`off`). Keys without a manifest field arrive
+unchanged. Spell
 the values exactly, and check the debug log to see what the mod did with them.
 
 ## Setup

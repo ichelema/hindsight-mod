@@ -68,3 +68,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   ricarica la mod (`options changed — reloaded`) e `session.start` riparte con lo stesso id. Un subagente non cambia
   `$.session.id()`. La regola `deny` `Read(//Dati/...)` nel `.claude/settings.json` del progetto blocca Read con
   `File is in a directory that is denied by your permission settings`.
+- Provato il 2026-11-19 con Claude Code 2.1.328 (ICH-237, PR #18): un valore di `pluginConfigs` fuori dalle `options`
+  del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
+  Il caricatore accetta `$` passato dentro una freccia a una funzione al livello alto (`serial(() => ensure($, true))`).
+  Con `claude plugin test`, un hook del `$` finto che lancia viene saltato e la mod riceve l'errore del hook di fondo,
+  senza il messaggio originale (niente `ENOENT`): un codice d'errore non si prova con un fake che lancia.
