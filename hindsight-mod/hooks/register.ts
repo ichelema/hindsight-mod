@@ -1,5 +1,6 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
-import { configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
+import { bankEvent, resolveBanks } from '../src/core/banks'
+import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/ports'
 
@@ -10,7 +11,10 @@ import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/port
 let options: PluginOptions = {}
 let readProjectFile = projectFileReader()
 // logCfg.enabled cambia con il file del progetto: createDebugLog lo legge a ogni evento.
-let current: { id: string; log: DebugLog; logCfg: DebugLogConfig } | undefined
+// config: l'ultima config effettiva, per risolvere i bank senza rileggere il file; banks: l'ultima risoluzione scritta
+// nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string }
+let current: Current | undefined
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort } {
@@ -37,34 +41,58 @@ function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPo
   }
 }
 
+// Un solo $.session.repo() per evento: il file del progetto e i bank vedono lo stesso esito, anche lo stesso rifiuto.
+function oneRepo(session: SessionPort): SessionPort {
+  const repo = Promise.resolve().then(() => session.repo())
+  repo.catch(() => undefined)
+  return { ...session, repo: () => repo }
+}
+
+// Evento bank dopo ogni evento config, a ogni rifiuto di repo() (il core vale solo per quell'evento, §7) e quando
+// il risultato cambia a radice invariata (git init, git remote add, ritorno di repo() dopo un rifiuto).
+async function logBanks(cur: Current, session: SessionPort, always: boolean) {
+  const banks = await resolveBanks(cur.config, session)
+  const key = JSON.stringify(banks)
+  if (!always && banks.repo !== 'error' && key === cur.banks) return
+  cur.banks = key
+  await cur.log.event('bank', bankEvent(banks))
+}
+
 // ponytail: dopo un reload la data del file è quella del reload, non dell'inizio; lo stato in $.store arriva con ICH-240.
-async function start($: EngineInterface, id: string) {
+async function start($: EngineInterface, id: string, session: SessionPort) {
   await current?.log.flush()
-  const { fs, clock, session } = ports($)
+  const { fs, clock } = ports($)
   // Con force il lettore restituisce sempre un file.
   const file = (await readProjectFile(fs, session, true)) as ProjectFile
   const r = resolveConfig(options, file.values)
   // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
   const logCfg = { enabled: r.config.debug_log_enabled, dir: r.config.debug_log_dir.trim() || `${$.plugin.root}/logs` }
   const log = createDebugLog(fs, clock, logCfg, id, await $.clock.now())
-  current = { id, log, logCfg }
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '' }
+  current = cur
   await log.event('session_start', { session_id: id })
   await log.event('config', configEvent(r, file))
+  await logBanks(cur, session, true)
 }
 
 // Dopo /clear non arriva session.start: un id nuovo al primo prompt.submit o turn.complete fa lo stesso lavoro.
-// Con lo stesso id la mod rilegge il file del progetto solo se è cambiato o se è cambiata la radice (anche dopo /cd).
+// Con lo stesso id la mod rilegge il file del progetto solo se il file o la radice sono cambiati (anche dopo /cd).
 async function ensure($: EngineInterface, always: boolean) {
   const id = await $.session.id()
-  if (always || id !== current?.id) return start($, id)
-  const { fs, session } = ports($)
+  const { fs, session: port } = ports($)
+  const session = oneRepo(port)
+  if (always || id !== current?.id) return start($, id, session)
+  const cur = current
   const file = await readProjectFile(fs, session, false)
-  if (!file) return
-  const r = resolveConfig(options, file.values)
-  // Il file che accende o spegne il log lascia comunque nel log l'evento config che lo dice.
-  current.logCfg.enabled ||= r.config.debug_log_enabled
-  await current.log.event('config', configEvent(r, file))
-  current.logCfg.enabled = r.config.debug_log_enabled
+  if (file) {
+    const r = resolveConfig(options, file.values)
+    // Il file che accende o spegne il log lascia comunque nel log l'evento config che lo dice.
+    cur.logCfg.enabled ||= r.config.debug_log_enabled
+    await cur.log.event('config', configEvent(r, file))
+    cur.logCfg.enabled = r.config.debug_log_enabled
+    cur.config = r.config
+  }
+  await logBanks(cur, session, file !== undefined)
 }
 
 // Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.
