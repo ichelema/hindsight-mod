@@ -1,5 +1,5 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code'
-import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
+import { configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/ports'
 
@@ -10,7 +10,7 @@ import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/port
 let options: PluginOptions = {}
 let readProjectFile = projectFileReader()
 // logCfg.enabled cambia con il file del progetto: createDebugLog lo legge a ogni evento.
-let current: { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config } | undefined
+let current: { id: string; log: DebugLog; logCfg: DebugLogConfig } | undefined
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort } {
@@ -47,7 +47,7 @@ async function start($: EngineInterface, id: string) {
   // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
   const logCfg = { enabled: r.config.debug_log_enabled, dir: r.config.debug_log_dir.trim() || `${$.plugin.root}/logs` }
   const log = createDebugLog(fs, clock, logCfg, id, await $.clock.now())
-  current = { id, log, logCfg, config: r.config }
+  current = { id, log, logCfg }
   await log.event('session_start', { session_id: id })
   await log.event('config', configEvent(r, file))
 }
@@ -61,7 +61,6 @@ async function ensure($: EngineInterface, always: boolean) {
   const file = await readProjectFile(fs, session, false)
   if (!file) return
   const r = resolveConfig(options, file.values)
-  current.config = r.config
   current.logCfg.enabled = r.config.debug_log_enabled
   await current.log.event('config', configEvent(r, file))
 }
