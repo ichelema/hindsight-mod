@@ -4,18 +4,16 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-19 · Sessione: vps-interattiva-20261119 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich237 · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16, redazione dei segreti), ICH-239 (PR #17, `fetchWithin` e `callHindsight`).
-- **Ticket liberi:** ICH-237, ICH-240, ICH-242, ICH-243, ICH-246, ICH-253; ICH-526 (`ready-for-agent`, priorità bassa, blocca ICH-246).
-- **ICH-527 Done:** differenza nota nel §11 di `spec/fondamenta/spec.md` (`a9eabe2`), pattern senza flag `u`. ICH-251 non aspetta più.
-- **Issue «Spec: …» chiuse a mano** su decisione dell'utente, con un commento ciascuna (eccezione in `docs/agents/issue-tracker.md`).
-- **Ricetta di verifica su `master`:** `.claude/skills/verify/SKILL.md` con `avvia.sh` (`d544cd6`); fatti in `memory/reference_verifica-dal-vivo.md`. Il loop non salta più lo step 2c di `issue-cycle`.
+- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`, merge `fe1a758`).
+- **Ticket liberi:** ICH-238 (bank, ora sbloccata), ICH-240, ICH-242, ICH-243, ICH-253, ICH-504, ICH-526; ICH-543 (bug, `session.end` in coda dietro un gestore lento, nato dalla review di ICH-237). ICH-246 aspetta ICH-238 e ICH-526; ICH-265 e ICH-266 aspettano ICH-240.
+- **Gestori della mod in serie** (`hooks/register.ts`, `serial`): una chiamata `$` lenta ritarda anche gli eventi dopo; ICH-543 ne tratta il caso di `session.end`.
+- **Evento `config`:** chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`. Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.
 - **Loop in pausa** (`loop/STOP` dal 2026-11-17 08:00): l'utente lavora in modo interattivo.
-- **`LOOP.md` §10 chiuso:** firewall attivo, avvisi di server e backup con `ExecStopPost=`, `avviso` su `curl -4`, chiave OpenRouter ruotata.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui (`PLAYBOOK.md` §1). Prove dal vivo della mod sulla VPS o sulla macchina Linux locale, mai sul PC Windows.
 - **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo 4 file: i due di `benchmark/` (Trinity `75c67ef`) e `hindsight-ensure-up.sh` con il suo test (Trinity `aaf567f`). Da M2 vale la clean room.
@@ -23,7 +21,7 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: vps-interattiva-20261119 · Milest
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **ICH-237 in modo interattivo** con `issue-cycle`: branch `miboscol/ich-237-leggere-la-config-effettiva-da-config-e-da`, worktree in `.claude/worktrees/`. Claude Code 2.1.328 non controlla i valori di `pluginConfigs` contro le `options` del manifest (`recall_mode: "sbagliato"` carica il modulo): la mod li deve controllare da sola. Prova dal vivo con `.claude/skills/verify/`.
+2. **ICH-238 in modo interattivo:** `/trinity:issue-cycle loop master ICH-238`. Usa la config effettiva di ICH-237 (`resolveConfig`, `projectFileReader`) e l'evento `bank` del §10.
 3. **Quando l'utente finisce:** `loop-start`.
 4. **Fine della sessione:** riscrivi questo file, commit e push.
 
@@ -36,10 +34,13 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: vps-interattiva-20261119 · Milest
 ## Attenzione
 
 - **Decisioni dell'utente:** comportamenti e scelte, una domanda alla volta, in testo, con la raccomandazione; mai liste di funzioni né blocchi di `AskUserQuestion` (`memory/feedback_decisioni-utente.md`).
+- **`issue-cycle` in questo repo:** il branch è il `branchName` di Linear, non `improvments/ICH-NNN-<modello>`; ai reviewer va detto in modo esplicito branch, PR e SHA, perché la regola `/<issue-id>-<model>` non lo trova. Nei worktree di review copia anche i tipi della mod.
 - **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
 - **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
-- **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
+- **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; dentro una freccia passata a `serial` va bene; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
+- **`pluginConfigs`:** un valore fuori dalle `options` del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
+- **Test della mod:** un hook del `$` finto che lancia viene saltato e la mod riceve un errore senza il messaggio originale: un codice come `ENOENT` si prova nel core con `bun test`.
 - **Client Hindsight:** niente parametri di percorso né query, i percorsi con `{…}` non compilano; la prima area che li usa li aggiunge in `callHindsight`, non chiama `fetchWithin` a mano. I test di tipo stanno in `tests/typecheck/` (li legge `tsc`, non `bun`).
 - **Tipi della mod:** `hindsight-mod/.claude-plugin/types/` è ignorato da git. Un worktree nuovo non lo ha: copialo dal checkout di `master`.
 - **Liste in `/config`:** stringhe con valori separati da virgola, mai `multiple: true` (`/config` non mostra quei campi).
@@ -58,12 +59,11 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: vps-interattiva-20261119 · Milest
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-19, vps-interattiva-20261119)
+## Ultima sessione (2026-11-19, interattiva-20261119-ich237)
 
-- Merge delle PR #16 e #17 dall'utente; worktree e branch rimossi, `mise run test-mod` verde su `master`.
-- ICH-527 decisa (`a9eabe2`), ICH-526 con `ready-for-agent`; nove issue «Spec: …» chiuse (`31cca22`).
-- Ricetta di verifica dal vivo (`d544cd6`, `9e9fef1`), provata headless e nella REPL in tmux.
-- `LOOP.md` §10 chiuso (`54ac8af`, `98f0f8d`, `3e19d24`, `48c807d`); dotfiles `c91f06c` (`claude-notifica` su IPv4) e `ae44222` (chiave OpenRouter).
+- ICH-237 con `issue-cycle loop`: PR #18 (merge `fe1a758`), semplificazione 1 fix, verifica dal vivo PASS, 3 round Fable + GPT con 17 fix.
+- Residuo `MEDIUM` in ICH-543; worktree e branch di ICH-237 rimossi.
+- Memorie aggiornate: `pluginConfigs` fuori dalle `options` → default del manifest, `$` dentro una freccia accettato, errori degli hook finti nei test.
 
 ---
 
