@@ -218,6 +218,45 @@ describe('file del progetto', () => {
     expect((await read(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
   })
 
+  test('fuori da git, se root() rifiuta vale l ultima radice nota', async () => {
+    const f = fakes(null)
+    const read = projectFileReader()
+    f.files.set('/sessione/hindsight-mod.json', { text: '{"retain_mode":"off"}', mtimeMs: 1 })
+    expect((await read(f.fs, f.session, true))?.status).toBe('read')
+    f.session.root = async () => {
+      throw new Error('no')
+    }
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    expect((await read(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
+  })
+
+  test('il codice dell errore viene dal campo code o dalla testa del messaggio, non dal percorso', async () => {
+    const f = fakes({ root: '/work/ENOENT-note', remote: null })
+    const fail = (e: unknown) => {
+      f.fs.stat = async () => {
+        throw e
+      }
+      return projectFileReader()(f.fs, f.session, true)
+    }
+    expect((await fail(new Error("EACCES: permission denied, stat '/work/ENOENT-note/hindsight-mod.json'")))?.status).toBe('unreadable')
+    expect((await fail(Object.assign(new Error('negato /work/ENOENT-note'), { code: 'EPERM' })))?.status).toBe('unreadable')
+    expect((await fail(new Error("ENOENT: no such file or directory, stat '/work/EACCES/hindsight-mod.json'")))?.status).toBe('absent')
+  })
+
+  test('un cambio tra illeggibile e assente si vede senza force', async () => {
+    const f = fakes()
+    const read = projectFileReader()
+    let code = 'EACCES'
+    f.fs.stat = async () => {
+      throw new Error(code)
+    }
+    expect((await read(f.fs, f.session, true))?.status).toBe('unreadable')
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    code = 'ENOENT'
+    expect((await read(f.fs, f.session, false))?.status).toBe('absent')
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+  })
+
   test('una stat rifiutata senza ENOENT vale unreadable, anche se exists non vede il file', async () => {
     const f = fakes()
     f.files.set('/repo/hindsight-mod.json', { text: '{}', mtimeMs: 1 })

@@ -154,14 +154,20 @@ export type ProjectFile = { path: string; status: FileStatus; values?: Record<st
 
 // Lettore del file di progetto: con force legge sempre; senza, legge solo se la radice o mtimeMs e size di $.fs.stat
 // sono cambiati, altrimenti restituisce undefined. Non lancia mai: un file che non si legge vale come assente.
+// Codice di un errore di $.fs: il campo code, oppure il codice in testa al messaggio, mai un pezzo del percorso.
+const errorCode = (e: unknown) => {
+  const code = (e as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code : (/^(?:\w*Error: )?(E[A-Z]+)\b/.exec(String(e))?.[1] ?? '')
+}
+
 export function projectFileReader() {
   let seen: string | undefined
   let lastDir: string | undefined
   return async (fs: FsPort, session: SessionPort, force: boolean): Promise<ProjectFile | undefined> => {
     // Radice git (in un worktree quella del working tree principale); fuori da git la radice della sessione.
-    // Se repo() rifiuta, la radice git non si sa: vale l'ultima nota, mai la radice della sessione (ADR 0005).
+    // Se repo() o root() rifiutano, la radice non si sa: vale l'ultima nota, mai la radice della sessione (ADR 0005).
     const found = await session.repo().then(repo => ({ repo }), () => undefined)
-    const dir = found ? (found.repo?.root ?? (await session.root().catch(() => undefined))) : lastDir
+    const dir = found ? (found.repo?.root ?? (await session.root().catch(() => lastDir))) : lastDir
     if (dir === undefined) {
       if (!force && seen === '') return undefined
       seen = ''
@@ -170,17 +176,17 @@ export function projectFileReader() {
     lastDir = dir
     // Su Windows la radice di un disco finisce con \ (C:\); su POSIX \ è un carattere del nome.
     const path = `${dir.replace(dir.startsWith('/') ? /\/+$/ : /[\\/]+$/, '')}/${PROJECT_FILE}`
-    let err = ''
-    const stat = await fs.stat(path).catch((e: unknown) => void (err = String(e)))
-    const key = `${path}\n${stat ? `${stat.mtimeMs}:${stat.size}` : 'absent'}`
-    if (!force && key === seen) return undefined
-    seen = key
+    let code = ''
+    const stat = await fs.stat(path).catch((e: unknown) => void (code = errorCode(e)))
     // stat rifiuta con ENOENT per un file assente. Con i permessi negati anche exists può non vedere il file;
     // un errore senza codice (per esempio da un hook di un'altra mod) si decide con exists.
-    if (!stat) {
-      const absent = err.includes('ENOENT') || (!/EACCES|EPERM/.test(err) && !(await fs.exists(path).catch(() => false)))
-      return { path, status: absent ? 'absent' : 'unreadable' }
-    }
+    const failed: FileStatus | undefined = stat ? undefined
+      : code === 'ENOENT' || (code !== 'EACCES' && code !== 'EPERM' && !(await fs.exists(path).catch(() => false))) ? 'absent'
+      : 'unreadable'
+    const key = `${path}\n${stat ? `${stat.mtimeMs}:${stat.size}` : failed}`
+    if (!force && key === seen) return undefined
+    seen = key
+    if (failed) return { path, status: failed }
     let text: string
     try {
       text = await fs.read(path)
