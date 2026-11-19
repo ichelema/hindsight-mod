@@ -39,6 +39,11 @@ describe('slug', () => {
     [{ root: 'C:/', remote: null }, ''],
     [{ root: '/', remote: null }, ''],
     [{ root: '/C:', remote: null }, 'C:'],
+    [{ root: '\\\\server\\share\\', remote: null }, ''],
+    [{ root: '\\\\server\\share', remote: null }, ''],
+    [{ root: '\\\\server\\share\\repo', remote: null }, 'repo'],
+    [{ root: '\\\\?\\C:\\', remote: null }, ''],
+    [{ root: '\\\\?\\C:\\repo', remote: null }, 'repo'],
   ])('%p → %p', (repo, slug) => {
     expect(slugOf(repo)).toBe(slug)
   })

@@ -18,8 +18,10 @@ export function slugOf(repo: SessionRepo): string {
   const slug = (repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, '') ?? ''
   if (slug !== '') return slug
   if (repo.root.startsWith('/')) return repo.root.split('/').filter(Boolean).pop() ?? ''
-  // La radice di un disco (C:\) non ha un nome di cartella: slug vuoto, come per / su POSIX.
-  return repo.root.split(/[\\/]+/).filter(Boolean).pop()?.replace(/^[A-Za-z]:$/, '') ?? ''
+  // La radice di un volume (C:\, \\server\share, \\?\C:\) non ha un nome di cartella: slug vuoto, come per / su POSIX.
+  const parts = repo.root.split(/[\\/]+/).filter(Boolean)
+  const volume = repo.root.startsWith('\\\\') ? 2 : /^[A-Za-z]:$/.test(parts[0] ?? '') ? 1 : 0
+  return parts.length > volume ? (parts.pop() ?? '') : ''
 }
 
 // Come urllib.parse.quote(nome, safe=""): restano solo A-Z a-z 0-9 - . _ ~, ogni altro byte UTF-8 diventa %XX.
