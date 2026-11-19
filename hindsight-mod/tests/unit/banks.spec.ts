@@ -35,6 +35,10 @@ describe('slug', () => {
     [{ root: '/w/cartella', remote: 'https://host/o/.git' }, 'cartella'],
     [{ root: 'C:\\w\\cartella\\', remote: null }, 'cartella'],
     [{ root: '/w/a\\b', remote: null }, 'a\\b'],
+    [{ root: 'C:\\', remote: null }, ''],
+    [{ root: 'C:/', remote: null }, ''],
+    [{ root: '/', remote: null }, ''],
+    [{ root: '/C:', remote: null }, 'C:'],
   ])('%p → %p', (repo, slug) => {
     expect(slugOf(repo)).toBe(slug)
   })
@@ -112,6 +116,7 @@ describe('risoluzione dei bank', () => {
 
   test('remote vuoto: lo slug è il nome della cartella root', async () => {
     expect((await resolve({ root: '/w/cartella', remote: null })).retain_bank).toBe('cartella')
+    expect((await resolve({ root: 'C:\\', remote: null })).retain_bank).toBe('trinity-project')
   })
 
   test('guardia: Trinity in SSH o HTTPS va nel core, Trinity di un altro owner nel suo bank', async () => {

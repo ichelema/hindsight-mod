@@ -17,8 +17,9 @@ export function remoteIdentity(remote: string): string {
 export function slugOf(repo: SessionRepo): string {
   const slug = (repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, '') ?? ''
   if (slug !== '') return slug
-  const sep = repo.root.startsWith('/') ? /\/+/ : /[\\/]+/
-  return repo.root.split(sep).filter(Boolean).pop() ?? ''
+  if (repo.root.startsWith('/')) return repo.root.split('/').filter(Boolean).pop() ?? ''
+  // La radice di un disco (C:\) non ha un nome di cartella: slug vuoto, come per / su POSIX.
+  return repo.root.split(/[\\/]+/).filter(Boolean).pop()?.replace(/^[A-Za-z]:$/, '') ?? ''
 }
 
 // Come urllib.parse.quote(nome, safe=""): restano solo A-Z a-z 0-9 - . _ ~, ogni altro byte UTF-8 diventa %XX.
