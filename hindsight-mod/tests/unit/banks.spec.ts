@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type BankConfig, bankEvent, bankUrl, encodeBank, remoteIdentity, resolveBanks, slugOf } from '../../src/core/banks'
+import { type BankConfig, type Banks, bankEvent, bankUrl, encodeBank, remoteIdentity, resolveBanks, slugOf } from '../../src/core/banks'
 import { CATALOG } from '../../src/core/config'
 import type { SessionPort, SessionRepo } from '../../src/ports/ports'
 
@@ -155,20 +155,45 @@ describe('risoluzione dei bank', () => {
 })
 
 describe('evento bank', () => {
+  const resolveFor = (remote: string, cfg: Partial<BankConfig> = {}) =>
+    resolveBanks(
+      { core_bank: 'trinity-project', core_repo: 'github.com/ichelema/trinity', retain_bank: 'auto', recall_banks: ['auto', 'core'], ...cfg },
+      { root: async () => '/w', repo: async () => ({ root: '/w/r', remote }) },
+    )
+
   test.each([
-    ['ftp://deploy:segretoSEGRETO99@host/o/r', 'ftp://host/o/r'],
-    ['deploy:pa/ssword12@host/o/r', 'host/o/r'],
-    ['ssword12@host/o/r', 'host/o/r'],
-    ['repo.git?token=abcdefghijklmnop', 'repo.git'],
-    ['host/o/r#frammento', 'host/o/r'],
-    ['github.com/o/mio-repo', 'github.com/o/mio-repo'],
-  ])('%p → %p nel log', (value, logged) => {
-    const e = bankEvent({ retain_bank: value, recall_banks: [value, 'core'], slug: value, identity: value, repo: 'git' })
-    expect(e).toEqual({ retain_bank: logged, recall_banks: [logged, 'core'], slug: logged, identity: logged, repo: 'git' })
+    'ftp://deploy:FAKE_DEMO_3619@host/o/r.git',
+    'ftp://FAKE_DEMO_3619@host/o/r.git',
+    'https://deploy:pa/FAKE_DEMO_3619@host/o/r.git',
+    'https://deploy:p@FAKE_DEMO_3619@host/o/r.git',
+    'https://host/o/repo.git?token=FAKE_DEMO_3619',
+    'https://host/o/r.git?src=/&token=FAKE_DEMO_3619',
+    'https://host/o/r.git?a=@b&token=FAKE_DEMO_3619',
+    'https://host/o/r.git#FAKE_DEMO_3619',
+    'https://host/o/r.git;token=FAKE_DEMO_3619',
+  ])('%p: niente credenziali nell evento, segnaposto al posto dei campi del remote', async remote => {
+    const e = bankEvent(await resolveFor(remote, { recall_banks: ['auto', 'core', 'team@west'] }))
+    expect(JSON.stringify(e)).not.toContain('FAKE_DEMO_3619')
+    expect(e).toMatchObject({ retain_bank: '[REDACTED]', slug: '[REDACTED]', identity: '[REDACTED]', repo: 'git' })
+    expect(e.recall_banks).toEqual(['[REDACTED]', 'trinity-project', 'team@west'])
   })
 
-  test('slug e identità null restano null', () => {
-    const b = { retain_bank: 'trinity-project', recall_banks: ['trinity-project'], slug: null, identity: null, repo: 'none' } as const
+  test('un remote senza credenziali residue passa invariato, anche con l utente tolto dal §7', async () => {
+    for (const remote of ['git@github.com:o/mio-repo.git', 'https://user:segreto@github.com/o/mio-repo.git', 'ssh://git@host:22/o/mio-repo']) {
+      const b = await resolveFor(remote)
+      expect(bankEvent(b)).toEqual(b)
+      expect(b.slug).toBe('mio-repo')
+    }
+  })
+
+  test('i nomi della config restano letterali e distinti: @, ? e # non si tagliano', async () => {
+    const b = await resolveFor('https://github.com/o/x', { retain_bank: 'team@west', recall_banks: ['team@west', 'west', 'release?candidate', 'release', 'C#', 'C'] })
+    expect(bankEvent(b)).toEqual(b)
+    expect(b.recall_banks).toEqual(['team@west', 'west', 'release?candidate', 'release', 'C#', 'C'])
+  })
+
+  test('fuori da git l evento è invariato', () => {
+    const b: Banks = { retain_bank: 'trinity-project', recall_banks: ['trinity-project'], slug: null, identity: null, repo: 'none' }
     expect(bankEvent(b)).toEqual(b)
   })
 })
