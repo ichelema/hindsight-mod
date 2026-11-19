@@ -134,6 +134,28 @@ describe('log di debug', () => {
     expect(f.calls).toEqual([])
   })
 
+  test('ogni stringa dell evento arriva redatta nella riga scritta, anche nei campi annidati', async () => {
+    const f = fakes()
+    const log = make(f)
+    const secret = `password=${'finto'.repeat(3)}`
+    await log.event('x', { testo: `prima ${secret} dopo`, dentro: { lista: [secret, 3], [secret]: 'chiave' } })
+    await log.flush()
+    const text = f.files.get(FILE) ?? ''
+    expect(text).not.toContain('finto')
+    expect(JSON.parse(text)).toMatchObject({ event: 'x', testo: 'prima [REDACTED] dopo', dentro: { lista: ['[REDACTED]', 3], '[REDACTED]': 'chiave' } })
+  })
+
+  test('un oggetto ciclico non fa lanciare event e non scrive la riga', async () => {
+    const f = fakes()
+    const log = make(f)
+    const c: Record<string, unknown> = {}
+    c.self = c
+    await log.event('ciclo', { c })
+    await log.event('dopo')
+    await log.flush()
+    expect(f.files.get(FILE)?.split('\n').filter(Boolean).map(l => JSON.parse(l).event)).toEqual(['dopo'])
+  })
+
   test('log spento: nessuna chiamata a fs e nessun timer', async () => {
     const f = fakes()
     const log = make(f, false)

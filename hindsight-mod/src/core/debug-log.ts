@@ -1,10 +1,21 @@
 import type { ClockPort, FsPort, Timer } from '../ports/ports'
+import { redact } from './redact'
 
 // spec/fondamenta/spec.md §10: oltre 3 MiB il file continua nel successivo, sotto i 4 MiB di $.fs.read.
 const MAX_BYTES = 3 * 1024 * 1024
 const FLUSH_MS = 1000
 
 export type DebugLogConfig = { enabled: boolean; dir: string }
+
+// Un oggetto si ricrea solo se un nome di campo cambia: così JSON.stringify riconosce ancora un ciclo e rinuncia subito.
+// ponytail: due nomi redatti uguali tengono solo l'ultimo campo, e un ciclo che passa da un oggetto ricreato ricorre
+// fino allo stack overflow (errore ignorato dopo ~650 ms); oggi i nomi dei campi li scrive il codice, upgrade se diventano dati.
+const redactJson = (_key: string, v: unknown): unknown => {
+  if (typeof v === 'string') return redact(v)
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return v
+  if (Object.keys(v).every(k => redact(k) === k)) return v
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [redact(k), x]))
+}
 export type DebugLog = ReturnType<typeof createDebugLog>
 
 // Log di debug JSONL di una sessione: un file per sessione, buffer scritto al più tardi dopo 1 s.
@@ -44,7 +55,8 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     if (!cfg.enabled) return
     try {
       const ts = new Date(await clock.now()).toISOString()
-      lines.push(`${JSON.stringify({ ts, event: name, ...fields })}\n`)
+      // Redazione centrale (§10): ogni stringa dell'evento, anche annidata e anche nei nomi dei campi, passa da redact prima del buffer.
+      lines.push(`${JSON.stringify({ ts, event: name, ...fields }, redactJson)}\n`)
       timer ??= clock.after(FLUSH_MS, () => void flush())
     } catch {
       // il log non rompe mai un hook
