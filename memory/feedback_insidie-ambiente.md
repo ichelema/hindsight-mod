@@ -110,6 +110,14 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Remote Control è spento (`disableRemoteControl`): `PushNotification` non arriva al telefono.
   Gli avvisi passano da `~/.local/bin/avviso <fonte> <evento> <testo> [url]` (ntfy, solo VPS,
   fuori da git; canale in `~/.config/avviso/ntfy-topic`): `LOOP.md` §6.
+- **ntfy.sh e IPv6:** su IPv6 ntfy.sh conta la quota giornaliera sul prefisso condiviso di
+  Infomaniak, sempre esaurita (`429`, `daily message quota reached`): dal 2026-11-10 al 2026-11-19
+  nessun avviso è arrivato. Con `curl -4` passa: `avviso` e `claude-notifica` (dotfiles) lo usano
+  dal 2026-11-19. Un `curl` nuovo verso ntfy.sh vuole `-4`. `avviso` scrive
+  `~/.local/state/avviso/<fonte>` solo se ntfy accetta il messaggio.
+- **Avvisi delle unit:** `hindsight.service` e `hindsight-backup.service` hanno un drop-in
+  `avviso.conf` con `ExecStopPost=` (avviso se `$SERVICE_RESULT` non è `success`, al massimo uno
+  al giorno). Non `OnFailure=`: con `Restart=always` la unit non entra mai in `failed`.
 - Claude Code risolve il collegamento `/Dati` → `/mnt/data`: per lui questo repo è
   `/mnt/data/AI/Claude/hindsight-mod` (transcript in `~/.claude/projects/-mnt-data-AI-Claude-hindsight-mod/`),
   quindi le regole dei permessi con percorsi vanno scritte anche con `/mnt/data/…`. Nelle regole
