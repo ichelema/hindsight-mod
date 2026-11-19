@@ -11,9 +11,9 @@ import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/port
 let options: PluginOptions = {}
 let readProjectFile = projectFileReader()
 // logCfg.enabled cambia con il file del progetto: createDebugLog lo legge a ogni evento.
-// config: l'ultima config effettiva, per ririsolvere i bank senza rileggere il file; bankError: l'ultima risoluzione
-// non ha avuto il repo, quindi l'evento dopo risolve di nuovo (il core vale solo per l'evento del rifiuto, §7).
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; bankError: boolean }
+// config: l'ultima config effettiva, per risolvere i bank senza rileggere il file; banks: l'ultima risoluzione scritta
+// nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string }
 let current: Current | undefined
 
 // Adapter delle porte su $.
@@ -48,9 +48,13 @@ function oneRepo(session: SessionPort): SessionPort {
   return { ...session, repo: () => repo }
 }
 
-async function logBanks(cur: Current, session: SessionPort) {
+// Evento bank dopo ogni evento config, a ogni rifiuto di repo() (il core vale solo per quell'evento, §7) e quando
+// il risultato cambia a radice invariata (git init, git remote add, ritorno di repo() dopo un rifiuto).
+async function logBanks(cur: Current, session: SessionPort, always: boolean) {
   const banks = await resolveBanks(cur.config, session)
-  cur.bankError = banks.repo === 'error'
+  const key = JSON.stringify(banks)
+  if (!always && banks.repo !== 'error' && key === cur.banks) return
+  cur.banks = key
   await cur.log.event('bank', bankEvent(banks))
 }
 
@@ -64,16 +68,15 @@ async function start($: EngineInterface, id: string, session: SessionPort) {
   // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
   const logCfg = { enabled: r.config.debug_log_enabled, dir: r.config.debug_log_dir.trim() || `${$.plugin.root}/logs` }
   const log = createDebugLog(fs, clock, logCfg, id, await $.clock.now())
-  const cur: Current = { id, log, logCfg, config: r.config, bankError: false }
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '' }
   current = cur
   await log.event('session_start', { session_id: id })
   await log.event('config', configEvent(r, file))
-  await logBanks(cur, session)
+  await logBanks(cur, session, true)
 }
 
 // Dopo /clear non arriva session.start: un id nuovo al primo prompt.submit o turn.complete fa lo stesso lavoro.
-// Con lo stesso id la mod rilegge il file del progetto solo se il file o la radice sono cambiati (anche dopo /cd), e
-// ririsolve i bank allora, quando repo() rifiuta e all'evento dopo un rifiuto.
+// Con lo stesso id la mod rilegge il file del progetto solo se il file o la radice sono cambiati (anche dopo /cd).
 async function ensure($: EngineInterface, always: boolean) {
   const id = await $.session.id()
   const { fs, session: port } = ports($)
@@ -88,8 +91,8 @@ async function ensure($: EngineInterface, always: boolean) {
     await cur.log.event('config', configEvent(r, file))
     cur.logCfg.enabled = r.config.debug_log_enabled
     cur.config = r.config
-  } else if (!cur.bankError && (await session.repo().then(() => true, () => false))) return
-  await logBanks(cur, session)
+  }
+  await logBanks(cur, session, file !== undefined)
 }
 
 // Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.

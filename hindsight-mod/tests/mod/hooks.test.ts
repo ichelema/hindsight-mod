@@ -286,6 +286,58 @@ test('un rifiuto di repo() a file invariato dà un evento bank nel core, e il pr
   ])
 })
 
+test('a radice invariata un risultato nuovo dà un evento bank: git init, poi git remote add', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let repo: { root: string; remote: string | null } | null = null
+  on('session.repo', () => ({ value: repo }) as never)
+  on('session.root', () => ({ value: '/w/x' }) as never)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w/x' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+  const submit = () => $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+
+  await $.session.start({ cwd: '/w/x', surface: null, isInteractive: true } as never)
+  await submit()
+  repo = { root: '/w/x', remote: null }
+  await submit()
+  await submit()
+  repo = { root: '/w/x', remote: 'git@github.com:o/altro.git' }
+  await submit()
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  expect(events(files).map(e => [e.event, e.retain_bank, e.repo])).toEqual([
+    ['session_start', undefined, undefined],
+    ['config', undefined, undefined],
+    ['bank', 'trinity-project', 'none'],
+    ['bank', 'x', 'git'],
+    ['bank', 'altro', 'git'],
+    ['session_end', undefined, undefined],
+  ])
+})
+
+test('dopo /cd in un altro repo config e bank sono quelli del repo nuovo', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let repo = { root: '/w/a', remote: 'https://github.com/o/a' }
+  on('session.repo', () => ({ value: repo }) as never)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w/a' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w/a', surface: null, isInteractive: true } as never)
+  repo = { root: '/w/b', remote: 'https://github.com/o/b' }
+  await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  const log = events(files).filter(e => e.event === 'config' || e.event === 'bank')
+  expect(log.map(e => e.file?.path ?? e.retain_bank)).toEqual(['/w/a/hindsight-mod.json', 'a', '/w/b/hindsight-mod.json', 'b'])
+})
+
 test('con i flag off nessuna chiamata http.fetch', async ($, on) => {
   const fetched: string[] = []
   on('http.fetch', (_, e) => (fetched.push(e.url), { value: { status: 200, ok: true, text: '{}' } }) as never)
