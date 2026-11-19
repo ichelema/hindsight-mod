@@ -42,6 +42,11 @@ describe('slug', () => {
     [{ root: '\\\\server\\share\\', remote: null }, ''],
     [{ root: '\\\\server\\share', remote: null }, ''],
     [{ root: '\\\\server\\share\\repo', remote: null }, 'repo'],
+    [{ root: '\\\\?\\UNC\\server\\share\\', remote: null }, ''],
+    [{ root: '\\\\?\\UNC\\server\\share\\repo', remote: null }, 'repo'],
+    [{ root: '//server/share', remote: null }, ''],
+    [{ root: '//server/share/repo', remote: null }, 'repo'],
+    [{ root: '///w/repo', remote: null }, 'repo'],
     [{ root: '\\\\?\\C:\\', remote: null }, ''],
     [{ root: '\\\\?\\C:\\repo', remote: null }, 'repo'],
   ])('%p → %p', (repo, slug) => {
@@ -195,6 +200,12 @@ describe('evento bank', () => {
     const b = await resolveFor('https://github.com/o/x', { retain_bank: 'team@west', recall_banks: ['team@west', 'west', 'release?candidate', 'release', 'C#', 'C'] })
     expect(bankEvent(b)).toEqual(b)
     expect(b.recall_banks).toEqual(['team@west', 'west', 'release?candidate', 'release', 'C#', 'C'])
+  })
+
+  // Compromesso voluto: una @ che il §7 non toglie basta per il segnaposto, anche senza password.
+  test('un remote non riconosciuto con @ va nel log come segnaposto anche senza credenziali', async () => {
+    const e = bankEvent(await resolveFor('git+ssh://git@github.com/o/mio.git'))
+    expect(e).toMatchObject({ retain_bank: '[REDACTED]', slug: '[REDACTED]', identity: '[REDACTED]' })
   })
 
   test('fuori da git l evento è invariato', () => {
