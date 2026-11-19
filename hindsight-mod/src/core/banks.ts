@@ -1,0 +1,65 @@
+import type { SessionPort, SessionRepo } from '../ports/ports'
+import type { Config } from './config'
+
+// Risoluzione dei bank (spec/fondamenta/spec.md §7): logica del legacy, repo letto da $.session.repo() a ogni
+// risoluzione. Niente git lanciato dalla mod e niente cache dello slug.
+
+// Identità di un remote: host/percorso in minuscolo, senza utente, porta e .git (§7, sei passi).
+export function remoteIdentity(remote: string): string {
+  const s = remote.trim().replace(/\/+$/, '').replace(/\.git$/, '')
+  const m = /^[^@/]+@([^:/]+):(.+)$/.exec(s) ?? /^(?:https?|ssh|git):\/\/(?:[^@/]+@)?([^/]+)\/(.+)$/.exec(s)
+  if (!m) return s.toLowerCase()
+  return `${(m[1] ?? '').replace(/:\d+$/, '').toLowerCase()}/${(m[2] ?? '').toLowerCase()}`
+}
+
+// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto → nome della cartella root.
+// Su Windows la radice usa anche \; su POSIX \ è un carattere del nome (come il lettore del file del progetto).
+export function slugOf(repo: SessionRepo): string {
+  const slug = (repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, '') ?? ''
+  if (slug !== '') return slug
+  const sep = repo.root.startsWith('/') ? /\/+/ : /[\\/]+/
+  return repo.root.split(sep).filter(Boolean).pop() ?? ''
+}
+
+// Come urllib.parse.quote(nome, safe=""): restano solo A-Z a-z 0-9 - . _ ~, ogni altro byte UTF-8 diventa %XX.
+// Non è encodeURIComponent, che lascia ! ' ( ) * e lancia su un surrogato isolato.
+export const encodeBank = (name: string) =>
+  Array.from(new TextEncoder().encode(name), b => {
+    const c = String.fromCharCode(b)
+    return /[A-Za-z0-9\-._~]/.test(c) ? c : `%${b.toString(16).toUpperCase().padStart(2, '0')}`
+  }).join('')
+
+export const bankUrl = (apiBase: string, bank: string) => `${apiBase.replace(/\/+$/, '')}/banks/${encodeBank(bank)}`
+
+export type BankConfig = Pick<Config, 'core_bank' | 'core_repo' | 'retain_bank' | 'recall_banks'>
+// repo: git (dentro un repo), none (fuori da git), error (repo() ha rifiutato: il core vale solo per questa risoluzione).
+export type Banks = {
+  retain_bank: string
+  recall_banks: string[]
+  slug: string | null
+  identity: string | null
+  repo: 'git' | 'none' | 'error'
+}
+
+// Bank di scrittura e di lettura con un solo repo() per risoluzione. Non lancia mai.
+export async function resolveBanks(cfg: BankConfig, session: SessionPort): Promise<Banks> {
+  const found = await session.repo().then(repo => ({ repo }), () => undefined)
+  const repo = found?.repo ?? null
+  const slug = repo ? slugOf(repo) : null
+  const identity = repo ? remoteIdentity(repo.remote ?? '') : null
+  const core = remoteIdentity(cfg.core_repo)
+  // Senza repo, o con il repo del core, auto vale il core. Con slug e cartella vuoti (repo nella radice del disco) anche.
+  const auto = !slug || (core !== '' && identity === core) ? cfg.core_bank : slug
+  const resolve = (name: string) => {
+    const n = name.trim()
+    return n === '' || n === 'core' ? cfg.core_bank : n === 'auto' ? auto : n
+  }
+  const recall = [...new Set((cfg.recall_banks.length ? cfg.recall_banks : ['core']).map(resolve).filter(Boolean))]
+  return {
+    retain_bank: resolve(cfg.retain_bank),
+    recall_banks: recall.length ? recall : [cfg.core_bank],
+    slug,
+    identity,
+    repo: !found ? 'error' : repo ? 'git' : 'none',
+  }
+}

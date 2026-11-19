@@ -33,7 +33,7 @@ test('il log della sessione va nel suo file, con session_start e session_end', a
   expect(paths.length).toBe(1)
   expect(paths[0]).toMatch(/\/logs\/hindsight-mod-2026-11-16-abcdef12\.jsonl$/)
   const events = (files.get(paths[0] ?? '') ?? '').split('\n').filter(Boolean).map(l => JSON.parse(l).event)
-  expect(events).toEqual(['session_start', 'config', 'session_end'])
+  expect(events).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
 test('un id nuovo dopo /clear apre il file della sessione nuova al primo prompt.submit', async ($, on) => {
@@ -52,7 +52,7 @@ test('un id nuovo dopo /clear apre il file della sessione nuova al primo prompt.
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
 
   const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
-  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'session_end'] })
+  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config', 'bank'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'bank', 'session_end'] })
 })
 
 test('ogni gestore chiama next(e) con l evento invariato, anche quando il log fallisce', async ($, on) => {
@@ -92,7 +92,7 @@ test('un id nuovo arriva anche a turn.complete: apre il file della sessione nuov
   await $.session.end({ sessionId: id, reason: 'exit' } as never)
 
   const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
-  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'session_end'] })
+  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config', 'bank'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'bank', 'session_end'] })
 })
 
 for (const failing of ['session.id', 'clock.now'] as const)
@@ -159,7 +159,7 @@ test('un secondo session.end (/clear e poi /exit) non scrive nel file della sess
   await $.session.end({ sessionId: 'bbbbbbbb22222222', reason: 'exit' } as never)
 
   const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
-  expect(events).toEqual(['session_start', 'config', 'session_end'])
+  expect(events).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
 const events = (files: Map<string, string>) =>
@@ -190,6 +190,46 @@ test('session.start legge /config e il file del progetto e scrive l evento confi
   expect(JSON.stringify([...files.values()])).not.toContain('sk-ant-')
 })
 
+test('session.start scrive l evento bank con i bank risolti, slug e identità', { options: { recall_banks: 'auto, core, auto, altro' } }, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/w/mio-repo', remote: 'https://user:segreto@github.com/o/mio-repo.git' } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w/mio-repo' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w/mio-repo', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  const bank = events(files).find(e => e.event === 'bank')
+  expect(bank).toMatchObject({
+    retain_bank: 'mio-repo',
+    recall_banks: ['mio-repo', 'trinity-project', 'altro'],
+    slug: 'mio-repo',
+    identity: 'github.com/o/mio-repo',
+    repo: 'git',
+  })
+  expect(JSON.stringify([...files.values()])).not.toContain('segreto')
+})
+
+test('se repo() rifiuta, l evento bank dice error e i bank vanno nel core', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => {
+    throw new Error('git muto')
+  })
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/w' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  expect(events(files).find(e => e.event === 'bank')).toMatchObject({ retain_bank: 'trinity-project', recall_banks: ['trinity-project'], repo: 'error' })
+})
+
 test('con i flag off nessuna chiamata http.fetch', async ($, on) => {
   const fetched: string[] = []
   on('http.fetch', (_, e) => (fetched.push(e.url), { value: { status: 200, ok: true, text: '{}' } }) as never)
@@ -209,7 +249,7 @@ test('con i flag off nessuna chiamata http.fetch', async ($, on) => {
   expect(fetched).toEqual([])
 })
 
-test('una modifica al file del progetto vale dal prompt successivo, e solo allora la mod scrive config', async ($, on) => {
+test('una modifica al file del progetto vale dal prompt successivo, e solo allora la mod scrive config e bank', async ($, on) => {
   const files = new Map<string, string>()
   fakeFs(on, files)
   on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
@@ -225,16 +265,16 @@ test('una modifica al file del progetto vale dal prompt successivo, e solo allor
   files.set('/repo/hindsight-mod.json', '{"recall_timeout":4}')
   await submit()
   await submit()
-  // Il file spegne il log: l'evento config che lo dice è l'ultima riga, senza session_end.
+  // Il file spegne il log: l'evento config che lo dice è l'ultima riga, senza bank e session_end.
   files.set('/repo/hindsight-mod.json', '{"debug_log_enabled":false}')
   await submit()
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
 
   const log = events(files)
-  expect(log.map(e => e.event)).toEqual(['session_start', 'config', 'config', 'config'])
-  expect(log.map(e => e.file?.status)).toEqual([undefined, 'absent', 'read', 'read'])
-  expect(log[2].applied.project).toEqual(['recall_timeout'])
-  expect(log[3].applied.project).toEqual(['debug_log_enabled'])
+  expect(log.map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'config', 'bank', 'config'])
+  expect(log.map(e => e.file?.status)).toEqual([undefined, 'absent', undefined, 'read', undefined, 'read'])
+  expect(log[3].applied.project).toEqual(['recall_timeout'])
+  expect(log[5].applied.project).toEqual(['debug_log_enabled'])
 })
 
 test('session.start e prompt.submit insieme avviano la sessione una volta sola', async ($, on) => {
@@ -252,10 +292,10 @@ test('session.start e prompt.submit insieme avviano la sessione una volta sola',
     $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never),
   ])
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
-  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'session_end'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
-test('il file che riaccende il log a metà sessione lascia nel log config e session_end', { options: { debug_log_enabled: false } }, async ($, on) => {
+test('il file che riaccende il log a metà sessione lascia nel log config, bank e session_end', { options: { debug_log_enabled: false } }, async ($, on) => {
   const files = new Map<string, string>()
   fakeFs(on, files)
   on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
@@ -269,5 +309,5 @@ test('il file che riaccende il log a metà sessione lascia nel log config e sess
   files.set('/repo/hindsight-mod.json', '{"debug_log_enabled":true}')
   await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
-  expect(events(files).map(e => [e.event, e.applied?.project])).toEqual([['config', ['debug_log_enabled']], ['session_end', undefined]])
+  expect(events(files).map(e => [e.event, e.applied?.project])).toEqual([['config', ['debug_log_enabled']], ['bank', undefined], ['session_end', undefined]])
 })
