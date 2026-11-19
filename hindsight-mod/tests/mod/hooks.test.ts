@@ -4,7 +4,10 @@ import { expect, test } from 'claude-code/testing'
 // $ finto: file in memoria, nessun fs, rete o store veri.
 function fakeFs(on: On, files: Map<string, string>, failWrite = false) {
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
-  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
+  on('fs.stat', (_, e) => {
+    if (!files.has(e.path)) throw new Error('ENOENT')
+    return { value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } } as never
+  })
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
   // Il timer di 1 s scatta subito: il buffer va nel file a ogni evento.
   on('clock.after', () => ({ value: undefined }) as never)
@@ -30,7 +33,7 @@ test('il log della sessione va nel suo file, con session_start e session_end', a
   expect(paths.length).toBe(1)
   expect(paths[0]).toMatch(/\/logs\/hindsight-mod-2026-11-16-abcdef12\.jsonl$/)
   const events = (files.get(paths[0] ?? '') ?? '').split('\n').filter(Boolean).map(l => JSON.parse(l).event)
-  expect(events).toEqual(['session_start', 'session_end'])
+  expect(events).toEqual(['session_start', 'config', 'session_end'])
 })
 
 test('un id nuovo dopo /clear apre il file della sessione nuova al primo prompt.submit', async ($, on) => {
@@ -49,7 +52,7 @@ test('un id nuovo dopo /clear apre il file della sessione nuova al primo prompt.
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
 
   const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
-  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start'], 'bbbbbbbb.jsonl': ['session_start', 'session_end'] })
+  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'session_end'] })
 })
 
 test('ogni gestore chiama next(e) con l evento invariato, anche quando il log fallisce', async ($, on) => {
@@ -89,7 +92,7 @@ test('un id nuovo arriva anche a turn.complete: apre il file della sessione nuov
   await $.session.end({ sessionId: id, reason: 'exit' } as never)
 
   const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
-  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start'], 'bbbbbbbb.jsonl': ['session_start', 'session_end'] })
+  expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'session_end'] })
 })
 
 for (const failing of ['session.id', 'clock.now'] as const)
@@ -111,9 +114,15 @@ test(`next(e) arriva anche quando ${failing} rifiuta`, async ($, on) => {
   expect(calls).toEqual([])
 })
 
-test('con debug_log_enabled a false nessuna chiamata a fs', { options: { debug_log_enabled: false } }, async ($, on) => {
+// La mod legge ancora il file del progetto, che può riaccendere il log: nessuna chiamata a fs fuori da quel file.
+test('con debug_log_enabled a false nessuna chiamata a fs per il log', { options: { debug_log_enabled: false } }, async ($, on) => {
   const calls: string[] = []
-  for (const ev of ['fs.exists', 'fs.stat', 'fs.read', 'fs.write'] as const) on(ev, () => (calls.push(ev), { value: undefined }) as never)
+  for (const ev of ['fs.exists', 'fs.stat', 'fs.read', 'fs.write'] as const)
+    on(ev, ((_: unknown, e: { path: string }) => {
+      if (e.path !== '/w/hindsight-mod.json') calls.push(ev)
+      throw new Error('ENOENT')
+    }) as never)
+  on('session.repo', () => ({ value: { root: '/w', remote: null } }) as never)
   on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
   on('clock.now', () => ({ value: 0 }) as never)
   on('session.start', () => ({ cwd: '/w' }) as never)
@@ -150,5 +159,115 @@ test('un secondo session.end (/clear e poi /exit) non scrive nel file della sess
   await $.session.end({ sessionId: 'bbbbbbbb22222222', reason: 'exit' } as never)
 
   const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
-  expect(events).toEqual(['session_start', 'session_end'])
+  expect(events).toEqual(['session_start', 'config', 'session_end'])
+})
+
+const events = (files: Map<string, string>) =>
+  [...files].filter(([p]) => p.endsWith('.jsonl')).flatMap(([, t]) => t.split('\n').filter(Boolean).map(l => JSON.parse(l)))
+
+test('session.start legge /config e il file del progetto e scrive l evento config', { options: { recall_mode: 'shadow', anthropic_api_key: 'sk-ant-abcdefghijklmnopqrstuvwxyz' } }, async ($, on) => {
+  const files = new Map<string, string>([['/repo/hindsight-mod.json', '{"recall_mode":"off","retain_mode":"live","api_base":"http://altro","recall_timeout":4}']])
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: 'git@github.com:ichelema/x.git' } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/repo/sub' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/repo/sub', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  const config = events(files).find(e => e.event === 'config')
+  expect(config.file).toEqual({ path: '/repo/hindsight-mod.json', status: 'read' })
+  expect(['recall_mode', 'anthropic_api_key', 'recall_banks'].filter(k => !config.applied.config.includes(k))).toEqual([])
+  expect(config.applied.project).toEqual(['recall_mode', 'recall_timeout'])
+  expect(config.secrets.anthropic_api_key).toBe('set')
+  expect(config.ignored).toEqual([
+    { source: 'project', key: 'retain_mode', reason: 'raise_not_allowed' },
+    { source: 'project', key: 'api_base', reason: 'blocked' },
+  ])
+  expect(config.flags).toEqual({ knowledge_page_mode: 'off', failcheck_mode: 'off', recall_mode: 'off', retain_mode: 'off' })
+  expect(JSON.stringify([...files.values()])).not.toContain('sk-ant-')
+})
+
+test('con i flag off nessuna chiamata http.fetch', async ($, on) => {
+  const fetched: string[] = []
+  on('http.fetch', (_, e) => (fetched.push(e.url), { value: { status: 200, ok: true, text: '{}' } }) as never)
+  fakeFs(on, new Map())
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true } as never)
+  await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+  await $.turn.complete({ answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(fetched).toEqual([])
+})
+
+test('una modifica al file del progetto vale dal prompt successivo, e solo allora la mod scrive config', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+  const submit = () => $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true } as never)
+  await submit()
+  files.set('/repo/hindsight-mod.json', '{"recall_timeout":4}')
+  await submit()
+  await submit()
+  // Il file spegne il log: l'evento config che lo dice è l'ultima riga, senza session_end.
+  files.set('/repo/hindsight-mod.json', '{"debug_log_enabled":false}')
+  await submit()
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  const log = events(files)
+  expect(log.map(e => e.event)).toEqual(['session_start', 'config', 'config', 'config'])
+  expect(log.map(e => e.file?.status)).toEqual([undefined, 'absent', 'read', 'read'])
+  expect(log[2].applied.project).toEqual(['recall_timeout'])
+  expect(log[3].applied.project).toEqual(['debug_log_enabled'])
+})
+
+test('session.start e prompt.submit insieme avviano la sessione una volta sola', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await Promise.all([
+    $.session.start({ cwd: '/repo', surface: null, isInteractive: true } as never),
+    $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never),
+  ])
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'session_end'])
+})
+
+test('il file che riaccende il log a metà sessione lascia nel log config e session_end', { options: { debug_log_enabled: false } }, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('prompt.submit', () => ({ text: 'ciao' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true } as never)
+  files.set('/repo/hindsight-mod.json', '{"debug_log_enabled":true}')
+  await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(events(files).map(e => [e.event, e.applied?.project])).toEqual([['config', ['debug_log_enabled']], ['session_end', undefined]])
 })

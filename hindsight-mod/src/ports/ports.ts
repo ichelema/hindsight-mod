@@ -1,5 +1,5 @@
 // Porte del core (spec/fondamenta/spec.md §1). Hanno la forma di $.fs, $.clock e $.http: l'adapter è $.fs, $.clock o $.http stesso.
-// StorePort e SessionPort arrivano con i ticket che le usano (ICH-240, ICH-237).
+// StorePort arriva con ICH-240; SessionPort ha solo i metodi che il core usa, gli altri arrivano con i loro ticket.
 
 export type HttpInit = { method?: string; headers?: Record<string, string>; body?: string }
 
@@ -22,4 +22,12 @@ export type ClockPort = {
   sleep: (ms: number) => Promise<void>
   after: (ms: number, fn: () => void) => Timer
   every: (ms: number, fn: () => void) => Timer
+}
+
+// Forma di $.session.repo(): root è la radice del working tree principale anche in un worktree; null fuori da git.
+export type SessionRepo = { root: string; remote: string | null }
+
+export type SessionPort = {
+  root: () => Promise<string>
+  repo: () => Promise<SessionRepo | null>
 }

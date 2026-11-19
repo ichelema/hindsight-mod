@@ -1,0 +1,353 @@
+import { describe, expect, test } from 'bun:test'
+import { CATALOG, configEvent, projectFileReader, resolveConfig } from '../../src/core/config'
+import type { FsPort, SessionPort, SessionRepo } from '../../src/ports/ports'
+import manifest from '../../.claude-plugin/plugin.json'
+
+const project = (values: Record<string, unknown>) => resolveConfig({}, values)
+
+describe('catalogo e precedenza', () => {
+  test('senza fonti valgono i default del §5, con i quattro flag a off', () => {
+    const { config, applied, ignored } = resolveConfig({}, undefined)
+    expect(Object.keys(config).length).toBe(59)
+    expect(config).toMatchObject({
+      knowledge_page_mode: 'off', failcheck_mode: 'off', recall_mode: 'off', retain_mode: 'off',
+      api_base: 'http://127.0.0.1:8888/v1/default', recall_banks: ['auto', 'core'], debug_log_enabled: true,
+      recall_result_filter_model: 'claude-haiku-5-5', retain_jev_threshold: 0.49, recall_min_semantic: null,
+      retain_window_max_chars: 10000, consent_recall_medium: 'ask',
+    })
+    expect(applied).toEqual({ config: {}, project: {} })
+    expect(ignored).toEqual([])
+  })
+
+  test('i default del manifest sono quelli del catalogo, le liste come stringhe con virgole', () => {
+    for (const [key, field] of Object.entries(manifest.userConfig)) {
+      const def = CATALOG[key as keyof typeof CATALOG].def
+      expect([key, field.default]).toEqual([key, Array.isArray(def) ? def.join(',') : def])
+    }
+  })
+
+  test('il file del progetto vince su /config, che vince sul default', () => {
+    const { config, applied } = resolveConfig({ recall_budget: 'high', recall_timeout: 4 }, { recall_timeout: 7 })
+    expect(config.recall_budget).toBe('high')
+    expect(config.recall_timeout).toBe(7)
+    expect(applied).toEqual({ config: { recall_budget: 'high', recall_timeout: 4 }, project: { recall_timeout: 7 } })
+  })
+
+  test('null lascia il valore sotto, senza finire tra le ignorate', () => {
+    const { config, ignored } = resolveConfig({ recall_timeout: 4 }, { recall_timeout: null })
+    expect(config.recall_timeout).toBe(4)
+    expect(ignored).toEqual([])
+  })
+
+  test('null su una chiave sconosciuta o bloccata resta tra le ignorate', () => {
+    const { config, ignored } = project({ pippo: null, api_base: null, recall_timeout: null })
+    expect(ignored).toEqual([
+      { source: 'project', key: 'pippo', reason: 'unknown' },
+      { source: 'project', key: 'api_base', reason: 'blocked' },
+    ])
+    expect(config.api_base).toBe('http://127.0.0.1:8888/v1/default')
+  })
+
+  test('una chiave sconosciuta si ignora, anche quelle del legacy e i nomi di Object', () => {
+    const { ignored } = project({ api_url: 'x', recall_enabled: true, toString: 1 })
+    expect(ignored.map(i => [i.key, i.reason])).toEqual([
+      ['api_url', 'unknown'], ['recall_enabled', 'unknown'], ['toString', 'unknown'],
+    ])
+    expect(JSON.parse('{"__proto__": 1}')).toHaveProperty('__proto__')
+    expect(project(JSON.parse('{"__proto__": 1}')).ignored).toEqual([{ source: 'project', key: '__proto__', reason: 'unknown' }])
+  })
+})
+
+describe('chiavi bloccate e flag', () => {
+  const BLOCKED = ['api_base', 'core_bank', 'retain_bank', 'recall_banks', 'core_repo', 'debug_log_dir',
+    'mental_model_inject_banks', 'openai_api_key', 'typesafe_api_key', 'anthropic_api_key', 'voyage_api_key']
+
+  test('le chiavi bloccate del §4 si ignorano nel file con blocked, anche con un valore valido', () => {
+    const values = Object.fromEntries(BLOCKED.map(k => [k, CATALOG[k as keyof typeof CATALOG].kind === 'list' ? ['x'] : 'x']))
+    const { config, ignored } = project(values)
+    expect(ignored).toEqual(BLOCKED.map(key => ({ source: 'project', key, reason: 'blocked' })))
+    expect(config.api_base).toBe('http://127.0.0.1:8888/v1/default')
+  })
+
+  test('le chiavi bloccate valgono da /config', () => {
+    const { config } = resolveConfig({ core_bank: 'altro', anthropic_api_key: 'k' }, undefined)
+    expect(config.core_bank).toBe('altro')
+    expect(config.anthropic_api_key).toBe('k')
+  })
+
+  test('un flag nel file scende e non sale', () => {
+    const opts = { recall_mode: 'shadow', retain_mode: 'shadow', failcheck_mode: 'live' }
+    const { config, ignored } = resolveConfig(opts, { recall_mode: 'off', retain_mode: 'live', failcheck_mode: 'shadow', knowledge_page_mode: 'shadow' })
+    expect([config.recall_mode, config.retain_mode, config.failcheck_mode, config.knowledge_page_mode]).toEqual(['off', 'shadow', 'shadow', 'off'])
+    expect(ignored).toEqual([
+      { source: 'project', key: 'retain_mode', reason: 'raise_not_allowed' },
+      { source: 'project', key: 'knowledge_page_mode', reason: 'raise_not_allowed' },
+    ])
+  })
+
+  test('un flag uguale a quello sotto si applica', () => {
+    expect(resolveConfig({ recall_mode: 'live' }, { recall_mode: 'live' }).ignored).toEqual([])
+  })
+
+  test('un flag non valido nel file vale invalid, non raise_not_allowed', () => {
+    expect(project({ recall_mode: 'acceso' }).ignored).toEqual([{ source: 'project', key: 'recall_mode', reason: 'invalid' }])
+  })
+})
+
+describe('validità del §5', () => {
+  const invalid = (values: Record<string, unknown>) => project(values).ignored.filter(i => i.reason === 'invalid').map(i => i.key)
+
+  test('timeout: numero finito, non booleano, maggiore di 0', () => {
+    expect(invalid({ recall_timeout: 0 })).toEqual(['recall_timeout'])
+    expect(invalid({ recall_timeout: -1 })).toEqual(['recall_timeout'])
+    expect(invalid({ recall_timeout: true })).toEqual(['recall_timeout'])
+    expect(invalid({ recall_timeout: '5' })).toEqual(['recall_timeout'])
+    expect(resolveConfig({ recall_timeout: Number.POSITIVE_INFINITY }, undefined).ignored.map(i => i.reason)).toEqual(['invalid'])
+    expect(project({ recall_timeout: 0.5 }).config.recall_timeout).toBe(0.5)
+    expect(invalid({ failcheck_timeout: 0, retain_gate_timeout: -1 })).toEqual(['failcheck_timeout', 'retain_gate_timeout'])
+  })
+
+  test('retain_window_max_chars: intero maggiore di 0', () => {
+    expect(invalid({ retain_window_max_chars: 10.5 })).toEqual(['retain_window_max_chars'])
+    expect(invalid({ retain_window_max_chars: 0 })).toEqual(['retain_window_max_chars'])
+    expect(project({ retain_window_max_chars: 5000 }).config.retain_window_max_chars).toBe(5000)
+  })
+
+  test('soglie tra 0 e 1, estremi compresi', () => {
+    expect(invalid({ retain_jev_threshold: 1.01, recall_result_filter_threshold: -0.1 })).toEqual(['retain_jev_threshold', 'recall_result_filter_threshold'])
+    expect(project({ retain_jev_threshold: 0, recall_result_filter_threshold: 1 }).ignored).toEqual([])
+  })
+
+  test('modelli: stringa non vuota dopo il trim', () => {
+    expect(invalid({ retain_gate_model: '   ', recall_result_filter_model: '' })).toEqual(['retain_gate_model', 'recall_result_filter_model'])
+  })
+
+  test('valori elencati tra quelli della colonna', () => {
+    expect(invalid({ recall_budget: 'max', recall_tags_match: 'some', consent_retain_uncertain: 'save' }))
+      .toEqual(['recall_budget', 'recall_tags_match', 'consent_retain_uncertain'])
+    expect(invalid({ recall_types: ['world', 'fact'] })).toEqual(['recall_types'])
+    expect(project({ recall_types: ['world'] }).config.recall_types).toEqual(['world'])
+  })
+
+  test('ogni valore del file ha il tipo del default', () => {
+    expect(invalid({ debug_log_enabled: 'false', recall_tags: 'claude-code', mental_models_inject_ids: ['a', 1], recall_max_results: '3' }))
+      .toEqual(['debug_log_enabled', 'recall_tags', 'mental_models_inject_ids', 'recall_max_results'])
+  })
+
+  test('un campo «numero o vuoto» accetta un numero', () => {
+    expect(project({ recall_min_semantic: 0.3 }).config.recall_min_semantic).toBe(0.3)
+  })
+})
+
+describe('valori di /config', () => {
+  test('un valore non valido lascia il default', () => {
+    const { config, ignored } = resolveConfig({ recall_mode: 'sbagliato', debug_log_enabled: 'no', api_base: '' }, undefined)
+    expect([config.recall_mode, config.debug_log_enabled, config.api_base]).toEqual(['off', true, 'http://127.0.0.1:8888/v1/default'])
+    expect(ignored.map(i => [i.source, i.key, i.reason])).toEqual([
+      ['config', 'recall_mode', 'invalid'], ['config', 'debug_log_enabled', 'invalid'], ['config', 'api_base', 'invalid'],
+    ])
+  })
+
+  test('una lista arriva come stringa con valori separati da virgola', () => {
+    expect(resolveConfig({ recall_banks: ' auto, mio-bank ,,core ' }, undefined).config.recall_banks).toEqual(['auto', 'mio-bank', 'core'])
+    expect(resolveConfig({ recall_banks: '' }, undefined).config.recall_banks).toEqual([])
+    expect(resolveConfig({ recall_banks: ['core'] }, undefined).config.recall_banks).toEqual(['core'])
+  })
+
+  test('nel file una lista come stringa non vale', () => {
+    expect(project({ recall_tags: 'a,b' }).ignored).toEqual([{ source: 'project', key: 'recall_tags', reason: 'invalid' }])
+  })
+})
+
+describe('file del progetto', () => {
+  function fakes(repo: SessionRepo | null | Error = { root: '/repo', remote: null }) {
+    const files = new Map<string, { text: string; mtimeMs: number }>()
+    const unreadable = new Set<string>()
+    let root = '/sessione'
+    const fs: FsPort = {
+      read: async p => {
+        if (unreadable.has(p) || !files.has(p)) throw new Error('EACCES')
+        return files.get(p)?.text ?? ''
+      },
+      write: async () => undefined,
+      stat: async p => {
+        const f = files.get(p)
+        if (!f) throw new Error('ENOENT')
+        return { size: f.text.length, mtimeMs: f.mtimeMs }
+      },
+      exists: async p => files.has(p),
+    }
+    const session: SessionPort = {
+      root: async () => root,
+      repo: async () => {
+        if (repo instanceof Error) throw repo
+        return repo
+      },
+    }
+    return {
+      fs, session, files, unreadable,
+      setRepo: (r: SessionRepo | null | Error) => (repo = r),
+      setRoot: (r: string) => (root = r),
+    }
+  }
+
+  test('sta nella radice di $.session.repo(); fuori da git in $.session.root()', async () => {
+    const f = fakes()
+    expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
+    f.setRepo(null)
+    expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
+    f.session.repo = async () => undefined as never
+    expect((await projectFileReader()(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
+  })
+
+  test('se repo() rifiuta all avvio la radice non si sa: no_root, mai la radice della sessione', async () => {
+    const f = fakes(new Error('git muto'))
+    f.files.set('/sessione/hindsight-mod.json', { text: '{"debug_log_enabled":false}', mtimeMs: 1 })
+    expect(await projectFileReader()(f.fs, f.session, true)).toEqual({ path: '', status: 'no_root' })
+  })
+
+  test('se repo() rifiuta a metà sessione vale l ultima radice nota, e il suo file si controlla ancora', async () => {
+    const f = fakes()
+    const read = projectFileReader()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
+    expect((await read(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
+    f.setRepo(new Error('git muto'))
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"retain_mode":"off"}', mtimeMs: 2 })
+    expect(await read(f.fs, f.session, false)).toEqual({ path: '/repo/hindsight-mod.json', status: 'read', values: { retain_mode: 'off' } })
+    expect((await read(f.fs, f.session, true))?.path).toBe('/repo/hindsight-mod.json')
+  })
+
+  test('fuori da git, se root() rifiuta vale l ultima radice nota', async () => {
+    const f = fakes(null)
+    const read = projectFileReader()
+    f.files.set('/sessione/hindsight-mod.json', { text: '{"retain_mode":"off"}', mtimeMs: 1 })
+    expect((await read(f.fs, f.session, true))?.status).toBe('read')
+    f.session.root = async () => {
+      throw new Error('no')
+    }
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    expect((await read(f.fs, f.session, true))?.path).toBe('/sessione/hindsight-mod.json')
+  })
+
+  test('il codice dell errore viene dal campo code o dalla testa del messaggio, non dal percorso', async () => {
+    const f = fakes({ root: '/work/ENOENT-note', remote: null })
+    const fail = (e: unknown) => {
+      f.fs.stat = async () => {
+        throw e
+      }
+      return projectFileReader()(f.fs, f.session, true)
+    }
+    expect((await fail(new Error("EACCES: permission denied, stat '/work/ENOENT-note/hindsight-mod.json'")))?.status).toBe('unreadable')
+    expect((await fail(Object.assign(new Error('negato /work/ENOENT-note'), { code: 'EPERM' })))?.status).toBe('unreadable')
+    expect((await fail(new Error("ENOENT: no such file or directory, stat '/work/EACCES/hindsight-mod.json'")))?.status).toBe('absent')
+  })
+
+  test('un cambio tra illeggibile e assente si vede senza force', async () => {
+    const f = fakes()
+    const read = projectFileReader()
+    let code = 'EACCES'
+    f.fs.stat = async () => {
+      throw new Error(code)
+    }
+    expect((await read(f.fs, f.session, true))?.status).toBe('unreadable')
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    code = 'ENOENT'
+    expect((await read(f.fs, f.session, false))?.status).toBe('absent')
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+  })
+
+  test('una stat rifiutata senza ENOENT vale unreadable, anche se exists non vede il file', async () => {
+    const f = fakes()
+    f.files.set('/repo/hindsight-mod.json', { text: '{}', mtimeMs: 1 })
+    f.fs.stat = async () => {
+      throw new Error('EACCES')
+    }
+    expect(await projectFileReader()(f.fs, f.session, true)).toEqual({ path: '/repo/hindsight-mod.json', status: 'unreadable' })
+    f.files.clear()
+    expect((await projectFileReader()(f.fs, f.session, true))?.status).toBe('unreadable')
+  })
+
+  test('il separatore finale si toglie: / ovunque, \\ solo fuori da POSIX', async () => {
+    const path = async (root: string) => (await projectFileReader()(fakes({ root, remote: null }).fs, fakes({ root, remote: null }).session, true))?.path
+    expect(await path('/repo/')).toBe('/repo/hindsight-mod.json')
+    expect(await path('/strano\\')).toBe('/strano\\/hindsight-mod.json')
+    expect(await path('C:\\')).toBe('C:/hindsight-mod.json')
+    expect(await path('D:\\progetti\\repo')).toBe('D:\\progetti\\repo/hindsight-mod.json')
+  })
+
+  test('letto, assente, illeggibile, JSON non valido, radice non oggetto', async () => {
+    const f = fakes()
+    const read = () => projectFileReader()(f.fs, f.session, true)
+    expect(await read()).toEqual({ path: '/repo/hindsight-mod.json', status: 'absent' })
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
+    expect(await read()).toEqual({ path: '/repo/hindsight-mod.json', status: 'read', values: { recall_mode: 'off' } })
+    f.unreadable.add('/repo/hindsight-mod.json')
+    expect((await read())?.status).toBe('unreadable')
+    f.unreadable.clear()
+    for (const [text, status] of [['{rotto', 'invalid_json'], ['[1]', 'not_object'], ['null', 'not_object'], ['"x"', 'not_object']]) {
+      f.files.set('/repo/hindsight-mod.json', { text: text as string, mtimeMs: 1 })
+      expect(await read()).toEqual({ path: '/repo/hindsight-mod.json', status: status as never })
+    }
+  })
+
+  test('senza radice vale no_root', async () => {
+    const f = fakes(null)
+    f.session.root = async () => {
+      throw new Error('no')
+    }
+    const read = projectFileReader()
+    expect(await read(f.fs, f.session, true)).toEqual({ path: '', status: 'no_root' })
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+  })
+
+  test('si rilegge solo se cambiano mtimeMs, size o radice', async () => {
+    const f = fakes()
+    const read = projectFileReader()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 1 })
+    expect((await read(f.fs, f.session, true))?.status).toBe('read')
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"off"}', mtimeMs: 2 })
+    expect((await read(f.fs, f.session, false))?.status).toBe('read')
+    f.files.set('/repo/hindsight-mod.json', { text: '{"recall_mode":"shadow"}', mtimeMs: 2 })
+    expect((await read(f.fs, f.session, false))?.values).toEqual({ recall_mode: 'shadow' })
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    f.files.delete('/repo/hindsight-mod.json')
+    expect((await read(f.fs, f.session, false))?.status).toBe('absent')
+    expect(await read(f.fs, f.session, false)).toBeUndefined()
+    f.setRepo({ root: '/altro', remote: null })
+    expect((await read(f.fs, f.session, false))?.path).toBe('/altro/hindsight-mod.json')
+    expect(await read(f.fs, f.session, true)).toEqual({ path: '/altro/hindsight-mod.json', status: 'absent' })
+  })
+})
+
+describe('evento config', () => {
+  test('dice file, chiavi applicate, ignorate con il motivo e flag effettivi', () => {
+    const r = resolveConfig({ recall_mode: 'shadow' }, { recall_mode: 'off', api_base: 'x', foo: 1 })
+    expect(configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })).toEqual({
+      file: { path: '/repo/hindsight-mod.json', status: 'read' },
+      applied: { config: ['recall_mode'], project: ['recall_mode'] },
+      ignored: [
+        { source: 'project', key: 'api_base', reason: 'blocked' },
+        { source: 'project', key: 'foo', reason: 'unknown' },
+      ],
+      flags: { knowledge_page_mode: 'off', failcheck_mode: 'off', recall_mode: 'off', retain_mode: 'off' },
+      secrets: { openai_api_key: 'unset', typesafe_api_key: 'unset', anthropic_api_key: 'unset', voyage_api_key: 'unset' },
+    })
+  })
+
+  test('le chiavi sensitive compaiono solo come set o unset', () => {
+    const r = resolveConfig({ anthropic_api_key: 'sk-ant-segreto-lungo-abcdefghijklmnop', openai_api_key: '', typesafe_api_key: '   ' }, { voyage_api_key: 'pa-segreto' })
+    const event = configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })
+    expect(event.applied.config).toEqual(['anthropic_api_key', 'openai_api_key', 'typesafe_api_key'])
+    expect(event.secrets).toEqual({ openai_api_key: 'unset', typesafe_api_key: 'unset', anthropic_api_key: 'set', voyage_api_key: 'unset' })
+    expect(JSON.stringify(event)).not.toContain('segreto')
+  })
+
+  test('i valori applicati non entrano: niente credenziali di api_base', () => {
+    const r = resolveConfig({ api_base: 'http://utente:passwordlunga@host:8888/v1/default' }, undefined)
+    const event = configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })
+    expect(event.applied.config).toEqual(['api_base'])
+    expect(JSON.stringify(event)).not.toContain('passwordlunga')
+  })
+})
