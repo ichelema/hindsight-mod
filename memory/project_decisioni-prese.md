@@ -215,3 +215,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `mcp_tools_mode` in `Funzioni`; le 9 chiavi dei comandi con un campo in `/config` (`retain_mission` compresa, fuori
   da `Retain`) ed `export_dir` in una scheda nuova `Comandi e strumenti` (`spec/ui/spec.md` §13). Le issue con la riga
   `Interattivo: richiede l'utente, il loop non lo prende.` il loop non le prende (`LOOP.md` §4, `loop/prompt.md` §3).
+- **2026-11-19 (memoria manuale dell'agente):** nelle sessioni interattive l'agente usa Hindsight a mano: `recall`
+  all'inizio della sessione, di ogni issue e prima delle decisioni architetturali; `retain` subito dopo decisioni,
+  scelte architetturali, cause radice, comportamenti provati dal vivo, vincoli e lavoro aperto, con tag
+  `claude-code` e `repo:hindsight-mod`. Regole in `CLAUDE.md` («Memoria Hindsight»), passo 7 di «Come riscrivere» in
+  `RIPRESA.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1).

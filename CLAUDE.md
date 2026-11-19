@@ -18,6 +18,18 @@ Il repo si usa da tre macchine. Nei comandi usa `$TRINITY_PLUGIN_DIR` per Trinit
 
 Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
 
+## Memoria Hindsight: recall e retain manuali dell'agente
+
+La memoria è consultiva: repo, `memory/`, Linear e `RIPRESA.md` valgono di più. Usa i tool `mcp__hindsight__*` come dice la skill `trinity:hindsight`; il bank lo risolve lo shim MCP. Tag sempre e solo `["claude-code", "repo:hindsight-mod"]`.
+
+- **Recall** (`budget: "high"`, `tags_match: "any"`): all'inizio della sessione, dopo `/clear` o una compattazione, all'inizio di ogni issue (query sul tema della issue) e prima di una decisione architetturale. Ogni fatto mutabile richiamato si controlla nel repo.
+- **Retain subito, non a fine sessione,** quando succede una di queste cose: una decisione dell'utente o un'ADR; una scelta architetturale o un cambio di convenzione; una causa radice non ovvia, un workaround, un'incompatibilità o un requisito di versione; un comportamento di Claude Code, del server o degli strumenti provato dal vivo; un vincolo o una preferenza dell'utente; lavoro aperto che una sessione futura deve conoscere.
+- **Forma:** `content` ricco e crudo, con il perché e i riferimenti (issue, PR, commit, file); azioni in forma attiva con soggetto `Claude Code`; `context` di una riga che comincia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio. Nessun tag oltre ai due.
+- **Mai:** segreti, dati personali, log e stack trace interi, ciò che sta già nel codice o nella git history, lo stato effimero della sessione.
+- **Non sostituisce `memory/`:** un fatto durevole va anche nel suo file di `memory/`, come dice la regola sopra.
+- **Fine sessione:** un passo di «Come riscrivere» in `RIPRESA.md` salva ciò che manca.
+- **Loop autonomo:** solo recall; il retain resta vietato (`LOOP.md` §1 e §5).
+
 ## Agent skills
 
 ### Issue tracker

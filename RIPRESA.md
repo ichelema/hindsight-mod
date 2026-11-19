@@ -77,4 +77,5 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich237 · Mil
    - Le decisioni vanno in `PLAYBOOK.md` o in un'ADR.
 5. «Ultima sessione»: 3–5 righe con gli hash dei commit e le PR. Sostituisce quella vecchia.
 6. Al massimo circa 60 righe.
-7. Commit diretto su `master` (`docs: ripresa dopo la sessione <nome>`) e push: questo file non passa da PR.
+7. Solo nelle sessioni interattive: `retain` in Hindsight di decisioni, fatti verificati e lavoro aperto della sessione non ancora salvati (`CLAUDE.md`, «Memoria Hindsight»). Il loop salta questo passo.
+8. Commit diretto su `master` (`docs: ripresa dopo la sessione <nome>`) e push: questo file non passa da PR.
