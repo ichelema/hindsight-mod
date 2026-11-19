@@ -58,7 +58,10 @@ della issue (`id`): seleziona `id` ogni volta che crei o leggi una issue.
 - **Applicare o togliere label**: `issueAddLabel(id: "<issue-uuid>", labelId: "<label-id>")` /
   `issueRemoveLabel(...)`.
 - **Chiudere**: mai a mano. Il merge della PR con `Fixes ICH-NNN` sposta la issue in Done tramite
-  l'integrazione GitHub → Linear.
+  l'integrazione GitHub → Linear. Eccezione, solo su decisione dell'utente: una issue senza PR (una
+  spec entrata con una PR che non la nominava, una decisione scritta con un commit diretto) si
+  chiude a mano con un commento che dice cosa la chiude e perché (2026-11-19: ICH-527 e le nove
+  issue «Spec: …»).
 
 ## Archi di blocco
 
