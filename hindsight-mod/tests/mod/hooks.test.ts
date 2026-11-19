@@ -273,14 +273,17 @@ test('un rifiuto di repo() a file invariato dà un evento bank nel core, e il pr
   await submit()
   fails = true
   await submit()
+  await submit()
   fails = false
   await submit()
   await submit()
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
 
-  expect(calls).toBe(5)
+  // Ogni rifiuto scrive il suo evento bank, anche se il risultato è uguale al precedente.
+  expect(calls).toBe(6)
   expect(events(files).filter(e => e.event === 'bank').map(e => [e.retain_bank, e.repo])).toEqual([
     ['x', 'git'],
+    ['trinity-project', 'error'],
     ['trinity-project', 'error'],
     ['x', 'git'],
   ])
