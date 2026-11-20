@@ -23,8 +23,10 @@ export const injectsOn = (source: string) => ['startup', 'clear', 'compact'].inc
 // U+001C–U+001F e U+0085).
 const cp = (s: string) => Array.from(s)
 const PY_SPACE = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]'
-const strip = (s: string) => s.replace(new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, 'g'), '')
-const rstrip = (s: string) => s.replace(new RegExp(`${PY_SPACE}+$`), '')
+const STRIP = new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, 'g')
+const RSTRIP = new RegExp(`${PY_SPACE}+$`)
+const strip = (s: string) => s.replace(STRIP, '')
+const rstrip = (s: string) => s.replace(RSTRIP, '')
 
 // Taglio proporzionale del §4, punto 8, alla lettera. Il trailer non si taglia mai: il retain lo usa come ancora.
 function block(pieces: string[], maxChars: number) {
