@@ -114,12 +114,13 @@ async function knowledge($: EngineInterface, source: string, remainingMs: () => 
   try {
     const { http, clock, session: port } = ports($)
     const session = oneRepo(port)
-    await serial(() => ensure($, session))
-    const cur = current
+    // La sessione aperta da questo evento, letta in coda: se ensure rifiuta resta undefined, mai quella di prima.
+    const cur = await serial(async () => (await ensure($, session), current))
     if (!cur) return null
     const kp = await knowledgePage({ http, clock, session }, cur.config, source, remainingMs)
     if (!kp) return null
-    await cur.log.event('knowledge_page', kp.event)
+    // Una sessione chiusa durante l'attesa non riceve righe dopo session_end.
+    if (current === cur) await cur.log.event('knowledge_page', kp.event)
     return kp.text
   } catch {
     return null
@@ -130,7 +131,11 @@ async function knowledge($: EngineInterface, source: string, remainingMs: () => 
 // la sessione e una config letta prima non si applica dopo una letta più tardi.
 // ponytail: una chiamata $ che non risponde mai blocca anche gli eventi successivi.
 let queue: Promise<unknown> = Promise.resolve()
-const serial = (work: () => Promise<unknown>) => (queue = queue.then(work).catch(() => undefined))
+const serial = <T>(work: () => Promise<T>): Promise<T | undefined> => {
+  const done = queue.then(work).catch(() => undefined)
+  queue = done
+  return done
+}
 
 // Un cambio in /config ricarica la mod: register riparte con le options nuove e rilegge il file del progetto.
 export const register: Register = (on, opts) => {

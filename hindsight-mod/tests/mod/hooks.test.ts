@@ -535,3 +535,46 @@ test('classic.SessionStart e poi session.start con lo stesso id aprono la sessio
   const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
   expect(events).toEqual(['session_start', 'config', 'bank', 'knowledge_page', 'session_end'])
 })
+
+test('se la sessione non si apre (session.id rifiuta) il gestore non usa la config di prima', { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map())
+  let fail = false
+  on('session.id', () => {
+    if (fail) throw new Error('no')
+    return { value: 'abcdef1234567890' } as never
+  })
+  on('http.fetch', (_, e) => (fetched.push(e.url), { value: { status: 200, ok: true, text: '{"content":"c"}' } }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  on('classic.SessionStart', () => ({ additionalContext: ['sotto'] }) as never)
+
+  await $.classic.SessionStart({ source: 'startup' } as never)
+  expect(fetched).toEqual(PAGES)
+  fail = true
+  expect(await $.classic.SessionStart({ source: 'compact' } as never)).toEqual({ additionalContext: ['sotto'] })
+  expect(fetched).toEqual(PAGES)
+})
+
+test('una sessione chiusa durante l attesa del server non riceve righe dopo session_end', { options: { knowledge_page_mode: 'shadow' } }, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  // Ogni lettura dell'orologio avanza di 4 s: l'attesa finisce dopo pochi tentativi.
+  let t = 0
+  on('clock.now', () => ({ value: (t += 4000) }) as never)
+  on('clock.sleep', async () => (await wait(20), { value: undefined }) as never)
+  on('http.fetch', async () => (await wait(5), { value: { status: 503, ok: false, text: '' } }) as never)
+  on('classic.SessionStart', () => ({ additionalContext: ['sotto'] }) as never)
+  on('session.end', (_, e) => e as never)
+
+  const kp = $.classic.SessionStart({ source: 'startup' } as never)
+  await wait(30)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  expect(await kp).toEqual({ additionalContext: ['sotto'] })
+  await wait(50)
+  const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
+  expect(events).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
