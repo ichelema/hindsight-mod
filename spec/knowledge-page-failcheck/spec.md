@@ -133,10 +133,12 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
 | `mental_model_inject_banks` | `auto`, `core` | come `recall_banks` | bloccata |
 | `failcheck_window_hours` | `24` | numero finito maggiore di 0 | sì |
 | `failcheck_timeout` | `3` | regola dei timeout della fondamenta: numero finito, non booleano, maggiore di 0 | sì |
-| `failcheck_page_limit` | `100` | numero finito; la mod usa `max(1, parte intera del valore)`, come oggi | sì |
+| `failcheck_page_limit` | `100` | numero finito con parte intera al massimo 100 (ADR 0030); la mod usa `max(1, parte intera del valore)`, come oggi | sì |
 
 - Le regole aggiunte sono più strette del legacy solo per valori senza senso (ADR 0018). Nel legacy un tetto `0` valeva
   9500 e un tetto negativo toglieva il taglio. Nella mod un valore non valido lascia il valore sotto, come vuole la fondamenta.
+- `failcheck_page_limit` oltre 100 non è valido (ADR 0030, decisione dell'utente del 2026-11-20, ICH-565): il contratto
+  OpenAPI 1.2.1 di `/operations` vuole `limit` tra 1 e 100, e un server conforme risponde `422`.
 - Il campo nel manifest di ogni chiave lo aggiunge la issue che porta la funzione.
 
 ### 3. Knowledge page: quando

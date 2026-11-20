@@ -60,7 +60,8 @@ export const CATALOG = {
   // Il failcheck fa i conti con questi tre valori: mai null.
   failcheck_window_hours: entry<number>('number', 24, { valid: positive }),
   failcheck_timeout: entry<number>('number', 3, { valid: positive }),
-  failcheck_page_limit: entry<number>('number', 100),
+  // ADR 0030: /operations vuole limit al massimo 100; il failcheck usa max(1, parte intera).
+  failcheck_page_limit: entry<number>('number', 100, { valid: (v: number) => Math.trunc(v) <= 100 }),
   recall_budget: oneOf('mid', ['low', 'mid', 'high']),
   recall_max_tokens: num(2048),
   recall_max_results: num(3),

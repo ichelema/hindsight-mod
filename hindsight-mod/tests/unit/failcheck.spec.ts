@@ -127,9 +127,9 @@ describe('pagine (§7, punti 2–3)', () => {
   test('tetto di 1000 per bank', async () => {
     const full = (limit: number) => ({ operations: Array.from({ length: limit }, () => op('2026-11-20T08:00:00Z')) })
     const { env, run } = world((_b, _o, limit) => full(limit))
-    const r = await run({ failcheck_page_limit: 400 })
-    expect(env.urls.map(u => u.slice(u.lastIndexOf('=') + 1))).toEqual(['0', '400', '800'])
-    expect(r?.event.banks[0]).toMatchObject({ pages: 3, ops: 1200 })
+    const r = await run({ failcheck_page_limit: 100 })
+    expect(env.urls.map(u => u.slice(u.lastIndexOf('=') + 1))).toEqual(['0', '100', '200', '300', '400', '500', '600', '700', '800', '900'])
+    expect(r?.event.banks[0]).toMatchObject({ pages: 10, ops: 1000 })
   })
 
   test('pagina vuota o lista operations assente: il bank si ferma senza errore', async () => {
@@ -364,10 +364,11 @@ describe('dati fuori contratto (review)', () => {
     expect(r?.event).toMatchObject({ raw: 1, crit: 1, outcome: 'would_show', ms: 0 })
   })
 
+  // Fuori contratto: il server ignora limit (al massimo 100, ADR 0030) e manda un milione di record.
   test('una pagina da un milione di record non fa lanciare il controllo', async () => {
     const big = Array.from({ length: 1_000_000 }, () => op('2026-11-20T08:00:00Z'))
     const { run } = world((_b, offset) => (offset === 0 ? { operations: big } : { operations: [] }))
-    const r = await run({ failcheck_page_limit: 1_000_000 })
+    const r = await run()
     expect(r?.event).toMatchObject({ raw: 1_000_000, fresh: 1 })
   })
 

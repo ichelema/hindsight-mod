@@ -107,7 +107,7 @@
     "failcheck_page_limit": {
       "type": "number",
       "title": "Pagina del failcheck",
-      "description": "Operazioni fallite chieste al server in ogni pagina. La mod usa la parte intera, almeno 1.",
+      "description": "Operazioni fallite chieste al server in ogni pagina, al massimo 100. La mod usa la parte intera, almeno 1.",
       "default": 100
     }
   }
