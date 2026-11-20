@@ -578,3 +578,36 @@ test('una sessione chiusa durante l attesa del server non riceve righe dopo sess
   const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
   expect(events).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
+
+test('il blocco iniettato non si redige, la sua copia nel log sì', { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  on('http.fetch', () => ({ value: { status: 200, ok: true, text: '{"content":"password: supersegreto123"}' } }) as never)
+  on('classic.SessionStart', () => ({}) as never)
+  on('session.end', (_, e) => e as never)
+
+  const r = await $.classic.SessionStart({ source: 'startup' } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  expect(r.additionalContext?.[0]).toContain('password: supersegreto123')
+  const kp = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l))).find(e => e.event === 'knowledge_page')
+  expect(kp.text).toContain('[REDACTED]')
+  expect(kp.text).not.toContain('supersegreto123')
+})
+
+test('off nel file del progetto con shadow in /config: nessuna GET e nessun evento knowledge_page', { options: { knowledge_page_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>([['/repo/hindsight-mod.json', '{"knowledge_page_mode":"off"}']])
+  fakeFs(on, files)
+  fakePages(on, fetched)
+  on('session.end', (_, e) => e as never)
+
+  expect(await $.classic.SessionStart({ source: 'startup' } as never)).toEqual({ additionalContext: ['sotto'] })
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  expect(fetched).toEqual([])
+  const events = (files.get([...files.keys()].find(p => p.endsWith('.jsonl')) ?? '') ?? '').split('\n').filter(Boolean).map(l => JSON.parse(l).event)
+  expect(events).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
