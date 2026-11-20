@@ -184,9 +184,9 @@ aggiunge la issue che porta l'area. Nomi uguali al legacy dove la chiave esiste 
 | `recall_mode` | `off` | come sopra | solo verso il basso | fondamenta |
 | `retain_mode` | `off` | come sopra | solo verso il basso | fondamenta |
 | `api_base` | `http://127.0.0.1:8888/v1/default` | stringa non vuota | bloccata | fondamenta |
-| `core_bank` | `trinity-project` | stringa non vuota | bloccata | fondamenta |
-| `retain_bank` | `auto` | `auto`, `core` o un nome | bloccata | fondamenta |
-| `recall_banks` | `auto`, `core` | lista di `auto`, `core` o nomi | bloccata | fondamenta |
+| `core_bank` | `trinity-project` | stringa non vuota, non `.` né `..` (§7) | bloccata | fondamenta |
+| `retain_bank` | `auto` | `auto`, `core` o un nome, non `.` né `..` (§7) | bloccata | fondamenta |
+| `recall_banks` | `auto`, `core` | lista di `auto`, `core` o nomi, non `.` né `..` (§7) | bloccata | fondamenta |
 | `core_repo` | `github.com/ichelema/trinity` | identità di un repo (§7) | bloccata | fondamenta |
 | `debug_log_enabled` | `true` | booleano | sì | fondamenta |
 | `debug_log_dir` | vuoto = cartella `logs` nella radice della mod | percorso | bloccata | fondamenta |
@@ -194,7 +194,7 @@ aggiunge la issue che porta l'area. Nomi uguali al legacy dove la chiave esiste 
 | `typesafe_api_key` | vuoto, `sensitive` | stringa | bloccata | retain (Jev) |
 | `anthropic_api_key` | vuoto, `sensitive` | stringa | bloccata | recall (filtro) |
 | `voyage_api_key` | vuoto, `sensitive` | stringa | bloccata | recall (multi-bank) |
-| `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe | sì | knowledge page |
+| `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe, non `.` né `..` (§7) | sì | knowledge page |
 | `mental_models_inject_max_chars` | `9500` | numero | sì | knowledge page |
 | `mental_model_inject_banks` | `auto`, `core` | lista come `recall_banks` | bloccata | knowledge page |
 | `failcheck_window_hours` | `24` | numero | sì | failcheck |
@@ -290,7 +290,8 @@ C:488-577); meccanismo nuovo per leggere il repo.
   2. `$.session.repo()` rifiuta → `core_bank` per questo evento, senza memoria del risultato, con un
      evento `bank` nel log (nel legacy: «git muto»);
   3. slug: se `remote` non è vuoto, l'ultimo pezzo di `remote` senza `/` finale, diviso su `/` e
-     `:`, senza `.git` finale; se lo slug è vuoto, il nome della cartella `root`;
+     `:`, senza `.git` finale; se lo slug è vuoto, `.` o `..` (ADR 0029), il nome della cartella
+     `root`;
   4. se l'identità di `remote` (sotto) è uguale all'identità di `core_repo` → `core_bank`;
   5. altrimenti → lo slug.
 - **Identità di un remote** (`_remote_identity`, C:395-414), da copiare alla lettera:
@@ -312,6 +313,12 @@ C:488-577); meccanismo nuovo per leggere il repo.
 - **URL del bank:** `api_base` senza `/` finali + `/banks/` + nome codificato. La codifica tiene
   solo `A-Z a-z 0-9 - . _ ~` e scrive ogni altro byte UTF-8 come `%XX` maiuscolo (come
   `urllib.parse.quote(nome, safe="")`). Non è `encodeURIComponent`, che lascia `! ' ( ) *`.
+- **Nomi `.` e `..` (ADR 0029):** un parser URL toglie questi segmenti, anche scritti `%2E`, e la
+  richiesta non arriva al bank. In `core_bank`, `retain_bank`, `recall_banks`,
+  `mental_model_inject_banks` e `mental_models_inject_ids` un nome così non è un valore valido (§3);
+  una lista che lo contiene si ignora intera. Conta il nome come va nell'URL: dopo il trim per
+  `retain_bank` e per le due liste di bank, alla lettera per `core_bank` e per gli id. Uno slug `.`
+  o `..` vale come uno slug vuoto (regola di `auto`, punto 3).
 - **Cartella:** `$.session.repo()` segue la cartella della sessione, anche dopo `/cd` (ADR 0005).
 - **Differenze di meccanismo, senza ADR:**
   - niente `git` lanciato dalla mod e niente cache dello slug: lo dà `$.session.repo()`;
@@ -504,7 +511,8 @@ W11  ^(?=[A-Za-z0-9+/]*[G-Zg-z+/])[A-Za-z0-9+/]{40,}={0,2}$
     o di radice;
   - bank: tabella di vettori per l'identità (SSH e HTTPS di Trinity, porta, utente, maiuscole,
     `.git`, `/` finale, forma non riconosciuta), per lo slug (remote senza `.git`, remote vuoto,
-    fuori da git, `repo()` che rifiuta), per la guardia (`Trinity` di un altro owner va nel suo
+    slug `.` e `..` con l'URL finale interpretato da `new URL`, fuori da git, `repo()` che
+    rifiuta), per la guardia (`Trinity` di un altro owner va nel suo
     bank), per i doppioni di `recall_banks` e per la codifica (`mio progetto` → `mio%20progetto`,
     `città` → `citt%C3%A0`, `repo.git?token=x` → `repo.git%3Ftoken%3Dx`, `a/b` → `a%2Fb`,
     `(x)` → `%28x%29`);
