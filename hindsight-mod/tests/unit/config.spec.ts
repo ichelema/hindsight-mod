@@ -140,6 +140,10 @@ describe('validità del §5', () => {
     expect(invalid({ mental_models_inject_ids: ['.'] })).toEqual(['mental_models_inject_ids'])
     // Vale il nome come va nell'URL: core_bank e gli id alla lettera, gli altri dopo il trim.
     expect(resolveConfig({ core_bank: ' .. ', retain_bank: '.a', recall_banks: '..., a..', mental_models_inject_ids: '.x' }, { mental_models_inject_ids: [' . '] }).ignored).toEqual([])
+    // Resta il valore sotto, non il default: una lista del file con .. non tocca gli id scelti in /config.
+    const under = resolveConfig({ mental_models_inject_ids: 'pagina-a' }, { mental_models_inject_ids: ['pagina-b', '..'] })
+    expect(under.config.mental_models_inject_ids).toEqual(['pagina-a'])
+    expect(under.ignored).toEqual([{ source: 'project', key: 'mental_models_inject_ids', reason: 'invalid' }])
   })
 
   test('ogni valore del file ha il tipo del default', () => {
