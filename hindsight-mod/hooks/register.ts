@@ -1,7 +1,8 @@
-import type { EngineInterface, PluginOptions, Register } from 'claude-code'
+import type { EngineInterface, PluginOptions, PromptSubmitInput, Register } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
+import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/ports'
 
@@ -130,6 +131,30 @@ async function knowledge($: EngineInterface, source: string, remainingMs: () => 
   }
 }
 
+// Failcheck (spec/knowledge-page-failcheck/spec.md §6, ADR 0016): solo i prompt scritti dalla persona, solo dove c'è la
+// fascia (terminale o desktop; in claude -p le superfici sono vuote, i subagenti non hanno prompt.submit della persona).
+// Il gestore non lo aspetta. Al massimo un controllo in volo per sessione. Non lancia mai.
+const checking = new Set<string>()
+async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort) {
+  if (cur.config.failcheck_mode === 'off' || e.origin?.kind !== 'composer' || e.isMeta || checking.has(cur.id)) return
+  checking.add(cur.id)
+  try {
+    const surfaces = await $.session.surfaces()
+    if (!surfaces.some(s => s === 'terminal' || s === 'desktop')) return
+    const { http, clock } = ports($)
+    const r = await failcheck({ http, clock, session }, cur.config)
+    if (!r) return
+    // Come la knowledge page: niente righe dopo session_end, controllo e scrittura in coda.
+    await serial(async () => {
+      if (current === cur) await cur.log.event('failcheck', r.event)
+    })
+  } catch {
+    // il failcheck non rompe mai un prompt
+  } finally {
+    checking.delete(cur.id)
+  }
+}
+
 // I gestori lavorano uno alla volta, e un errore non ferma i successivi: due eventi insieme non avviano due volte
 // la sessione e una config letta prima non si applica dopo una letta più tardi.
 // ponytail: una chiamata $ che non risponde mai blocca anche gli eventi successivi.
@@ -152,7 +177,10 @@ export const register: Register = (on, opts) => {
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
-    await serial(() => ensure($))
+    const session = oneRepo(ports($).session)
+    // La sessione aperta da questo evento, letta in coda: se ensure rifiuta resta undefined, mai quella di prima.
+    const cur = await serial(async () => (await ensure($, session), current))
+    if (cur) void failcheckOn($, e, cur, session)
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {

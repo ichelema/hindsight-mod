@@ -57,9 +57,10 @@ export const CATALOG = {
   // ADR 0018: un tetto che non è un intero maggiore di 0 lascia il valore sotto.
   mental_models_inject_max_chars: entry<number>('number', 9500, { valid: (v: number) => Number.isInteger(v) && v > 0 }),
   mental_model_inject_banks: list(['auto', 'core'], { valid: bankNames, ...blocked }),
-  failcheck_window_hours: num(24),
-  failcheck_timeout: num(3, positive),
-  failcheck_page_limit: num(100),
+  // Il failcheck fa i conti con questi tre valori: mai null.
+  failcheck_window_hours: entry<number>('number', 24, { valid: positive }),
+  failcheck_timeout: entry<number>('number', 3, { valid: positive }),
+  failcheck_page_limit: entry<number>('number', 100),
   recall_budget: oneOf('mid', ['low', 'mid', 'high']),
   recall_max_tokens: num(2048),
   recall_max_results: num(3),
