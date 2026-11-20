@@ -64,10 +64,9 @@ export type FailcheckEvent = {
 }
 
 export type FailcheckPorts = { http: HttpPort; clock: ClockPort; session: SessionPort }
-type Cfg = Pick<Config, 'failcheck_mode' | 'failcheck_window_hours' | 'failcheck_timeout' | 'failcheck_page_limit' | 'api_base' | 'core_bank' | 'core_repo' | 'retain_bank' | 'recall_banks'>
 
 // Pagine di un bank (§7, punti 2–3), in serie. Restituisce i record grezzi nella finestra, nell'ordine del server.
-async function readBank(ports: FailcheckPorts, cfg: Cfg, url: string, log: BankLog, limitMs: number): Promise<unknown[]> {
+async function readBank(ports: FailcheckPorts, cfg: Config, url: string, log: BankLog, limitMs: number): Promise<unknown[]> {
   const page = Math.max(1, Math.trunc(cfg.failcheck_page_limit))
   const records: unknown[] = []
   let offset = 0
@@ -109,17 +108,16 @@ const CRIT = new Set(['retain', 'batch_retain'])
 const line = (o: Op, name: (bank: string) => string) =>
   `- ${o.task_type} [bank: ${name(o.bank)}, ${o.created.slice(11, 16)}] — ${cp(o.error).slice(0, LINE_ERROR_CP).join('')}`
 
-// Avviso del §8 senza P3 e senza righe locali (ICH-245); null senza gruppi.
-function warning(groups: Op[], name: (bank: string) => string): string | null {
-  const crit = groups.filter(g => CRIT.has(g.task_type)).map(g => line(g, name))
-  const maint = groups.filter(g => !CRIT.has(g.task_type)).map(g => line(g, name))
+// Avviso del §8 senza P3 e senza righe locali (ICH-245), dai gruppi gravi e di manutenzione; null senza gruppi.
+function warning(crit: Op[], maint: Op[], name: (bank: string) => string): string | null {
   if (crit.length + maint.length === 0) return null
-  return [P0, ...(crit.length ? [P1 + crit.join('\n')] : []), ...(maint.length ? [P2 + maint.join('\n')] : [])].join('\n')
+  const part = (head: string, groups: Op[]) => (groups.length ? [head + groups.map(g => line(g, name)).join('\n')] : [])
+  return [P0, ...part(P1, crit), ...part(P2, maint)].join('\n')
 }
 
 // Il controllo intero: null con il flag off. live vale come shadow fino a ICH-244: nessun testo per la fascia.
 // Non lancia: ogni errore di un bank resta nel suo BankLog.
-export async function failcheck(ports: FailcheckPorts, cfg: Cfg): Promise<{ event: FailcheckEvent } | null> {
+export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ event: FailcheckEvent } | null> {
   if (cfg.failcheck_mode === 'off') return null
   const t0 = await ports.clock.now()
   const limitMs = t0 - cfg.failcheck_window_hours * 3_600_000
@@ -128,7 +126,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Cfg): Promise<{ even
   const banks = await resolveBanks(cfg, ports.session)
   const urls = [...new Set([banks.retain_bank, ...banks.recall_banks].map(b => bankUrl(cfg.api_base, b)))]
   // Lo slug può portare credenziali del remote: nel log vale la regola dell'evento bank (ICH-238).
-  const hidden = bankEvent(banks).slug !== banks.slug && banks.slug ? encodeBank(banks.slug) : undefined
+  const hidden = banks.slug && bankEvent(banks).slug !== banks.slug ? encodeBank(banks.slug) : undefined
   const logName = (bank: string) => (bank === hidden ? '[REDACTED]' : bank)
 
   const logs: BankLog[] = urls.map(u => ({ bank: u.slice(u.lastIndexOf('/') + 1), pages: 0, ops: 0 }))
@@ -161,16 +159,17 @@ export async function failcheck(ports: FailcheckPorts, cfg: Cfg): Promise<{ even
   })
 
   const all = [...groups.values()]
-  const text = warning(all, logName)
-  const crit = all.filter(g => CRIT.has(g.task_type)).length
+  const crit = all.filter(g => CRIT.has(g.task_type))
+  const maint = all.filter(g => !CRIT.has(g.task_type))
+  const text = warning(crit, maint, logName)
   const event: FailcheckEvent = {
     mode: cfg.failcheck_mode,
     banks: logs.map(l => ({ ...l, bank: logName(l.bank) })),
     raw: perBank.reduce((n, r) => n + r.length, 0),
     malformed,
     fresh: all.length,
-    crit,
-    maint: all.length - crit,
+    crit: crit.length,
+    maint: maint.length,
     outcome: text === null ? 'none' : 'would_show',
     ms: (await ports.clock.now()) - t0,
     ...(text === null ? {} : { text }),
