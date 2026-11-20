@@ -111,6 +111,12 @@ describe('pagine (§7, punti 2–3)', () => {
     expect((await run())?.event).toMatchObject({ raw: 1, fresh: 1 })
   })
 
+  // Con 0.333333 ore il limite cade a 09:40:00.0012: vale 09:40:00.001, come le date lette al millisecondo.
+  test('con una finestra in ore decimali un record appena dopo il limite resta e uno prima ferma il bank', async () => {
+    const { run } = world(onePage([op('2026-11-20T09:40:00.0013Z'), op('2026-11-20T09:40:00.0009Z'), op('2026-11-20T09:30:00Z')]))
+    expect((await run({ failcheck_window_hours: 0.333333 }))?.event).toMatchObject({ raw: 1, fresh: 1 })
+  })
+
   test('tetto di 1000 per bank', async () => {
     const full = (limit: number) => ({ operations: Array.from({ length: limit }, () => op('2026-11-20T08:00:00Z')) })
     const { env, run } = world((_b, _o, limit) => full(limit))
