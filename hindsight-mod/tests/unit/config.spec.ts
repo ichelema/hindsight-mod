@@ -136,7 +136,7 @@ describe('validità del §5', () => {
       undefined,
     )
     expect(ignored).toEqual(keys.map(key => ({ source: 'config', key, reason: 'invalid' })))
-    expect(config).toMatchObject(Object.fromEntries(keys.map(k => [k, CATALOG[k as keyof typeof CATALOG].def])))
+    expect(config).toEqual(resolveConfig({}, undefined).config)
     expect(invalid({ mental_models_inject_ids: ['.'] })).toEqual(['mental_models_inject_ids'])
     // Vale il nome come va nell'URL: core_bank e gli id alla lettera, gli altri dopo il trim.
     expect(resolveConfig({ core_bank: ' .. ', retain_bank: '.a', recall_banks: '..., a..', mental_models_inject_ids: '.x' }, { mental_models_inject_ids: [' . '] }).ignored).toEqual([])
