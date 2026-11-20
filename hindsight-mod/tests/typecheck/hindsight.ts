@@ -27,6 +27,14 @@ export const checks = [
   () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/consolidate', timeoutMs: 1_000, body: { nope: 1 } }),
   // @ts-expect-error: con un metodo di tipo unione il POST vuole comunque il body.
   () => callHindsight(http, clock, { bankUrl, method: either, path: '/mental-models', timeoutMs: 1_000 }),
-  // @ts-expect-error: i parametri di percorso non sono ancora supportati, il segnaposto partirebbe alla lettera.
+  // @ts-expect-error: senza params il segnaposto partirebbe alla lettera.
   () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 10_000 }),
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 3_000, params: { mental_model_id: 'p' }, query: { detail: 'content' } }),
+  // @ts-expect-error: detail ha solo i valori del contratto.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 3_000, params: { mental_model_id: 'p' }, query: { detail: 'tutto' } }),
+  // @ts-expect-error: bank_id sta già nell'URL del bank.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models/{mental_model_id}', timeoutMs: 3_000, params: { mental_model_id: 'p', bank_id: 'b' } }),
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000, query: { status: 'failed', limit: 100, offset: 0 } }),
+  // @ts-expect-error: /operations non ha parametri di percorso.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000, params: { id: 'x' } }),
 ]
