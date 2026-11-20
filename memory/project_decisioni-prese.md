@@ -225,5 +225,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Un parser URL toglie quei segmenti, anche scritti `%2E` (prova con `new URL` di Bun), quindi nessuna codifica
   raggiunge il bank. Nella config (`core_bank`, `retain_bank`, `recall_banks`, `mental_model_inject_banks`,
   `mental_models_inject_ids`) il valore va tra le chiavi ignorate con motivo `invalid` e resta il valore sotto; uno
-  slug `.` o `..` vale come uno slug vuoto. Scartati: limite documentato, codifica `%2E`. Non provato: il parser di
-  `$.http.fetch` e il comportamento del legacy con questi nomi.
+  slug `.` o `..` vale come uno slug vuoto, e con un nome di cartella `.` o `..` (radice non canonica) `auto` vale il
+  core. Scartati: limite documentato, codifica `%2E`. Non provato: il parser di `$.http.fetch` e il comportamento del
+  legacy con questi nomi.
