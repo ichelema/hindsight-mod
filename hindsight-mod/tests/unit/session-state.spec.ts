@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { bornState, clearSession, openSession } from '../../src/core/session-state'
-import type { StorePort } from '../../src/ports/ports'
+import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, openSession, sweeper } from '../../src/core/session-state'
+import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
 const META = `s:${ID}:meta`
@@ -291,5 +291,204 @@ describe('fine sessione', () => {
     const f = fakeStore(new Map<string, unknown>([[`s:${ID}0:meta`, FRESH]]))
     expect(await clearSession(f.store, ID)).toEqual([])
     expect(f.data.size).toBe(1)
+  })
+})
+
+// Battito e sessioni morte (§9, ICH-241): orologio finto, i periodi di every li fa scattare il test.
+function fakeClock(start: number) {
+  const timers: { ms: number; fn: () => void; cancelled: boolean }[] = []
+  let now = start
+  const clock: ClockPort = {
+    now: async () => now,
+    sleep: async () => undefined,
+    after: () => ({ cancel() {} }),
+    every: (ms, fn) => {
+      const t = { ms, fn, cancelled: false }
+      timers.push(t)
+      return { cancel: () => void (t.cancelled = true) }
+    },
+  }
+  // Fa passare ms e chiama i timer attivi, come un periodo di $.clock.every.
+  const advance = async (ms: number) => {
+    now += ms
+    for (const t of timers) if (!t.cancelled) t.fn()
+    for (let i = 0; i < 5; i++) await tick()
+  }
+  return { clock, timers, advance }
+}
+
+describe('battito', () => {
+  test('ogni 60 s seenAt va all ora del battito, nella coda della scheda', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    const c = fakeClock(1000)
+    const errors: unknown[] = []
+    heartbeat(c.clock, s.state, e => errors.push(e))
+    expect(c.timers.map(t => t.ms)).toEqual([BEAT_MS])
+    await c.advance(BEAT_MS)
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 1000 + BEAT_MS })
+    await c.advance(BEAT_MS)
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 1000 + 2 * BEAT_MS })
+    expect(errors).toEqual([])
+  })
+
+  test('un battito aspetta la scrittura della scheda già in coda', async () => {
+    const f = fakeStore()
+    f.fail.set(`set ${META}`, 1)
+    const s = await open(f.store)
+    f.hold.add(`set ${META}`)
+    const late = s.state.set('x', 1)
+    await tick()
+    const beat = s.state.beat(9000)
+    await tick()
+    expect(f.ops.filter(op => op === `set ${META}`).length).toBe(2)
+    f.release(`set ${META}`)
+    expect(await late).toEqual({ ok: true })
+    expect(await beat).toEqual({ ok: true })
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 9000 })
+  })
+
+  test('dopo un reload lo stato nuovo trova la scheda e il battito riparte da lì', async () => {
+    const f = fakeStore()
+    const first = await open(f.store)
+    heartbeat(fakeClock(1000).clock, first.state, () => undefined)
+    // Reload: la mod riparte, $.clock.every di prima è fermo.
+    const again = await open(f.store)
+    expect(again.known).toBe(true)
+    const c = fakeClock(1000 + 3 * BEAT_MS)
+    heartbeat(c.clock, again.state, () => undefined)
+    await c.advance(BEAT_MS)
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 1000 + 4 * BEAT_MS })
+  })
+
+  test('un battito che rifiuta va a onError; dopo close il battito non scrive più', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    const c = fakeClock(1000)
+    const errors: unknown[] = []
+    heartbeat(c.clock, s.state, e => errors.push(e))
+    f.fail.set(`set ${META}`, 1)
+    await c.advance(BEAT_MS)
+    expect(errors).toEqual([{ ok: false, op: 'set', key: META, error: 'no set' }])
+    await s.state.close()
+    await c.advance(BEAT_MS)
+    expect(f.data.size).toBe(0)
+    expect(errors.at(-1)).toEqual({ ok: false, op: 'set', key: META, error: 'session closed' })
+  })
+
+  test('la scheda riscritta dopo un rifiuto porta l ultimo seenAt, non quello della nascita', async () => {
+    const f = fakeStore()
+    f.fail.set(`set ${META}`, 2)
+    const s = await open(f.store)
+    expect(await s.state.beat(5000)).toMatchObject({ ok: false })
+    expect(await s.state.set('x', 1)).toEqual({ ok: true })
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 5000 })
+  })
+
+  test('un battito riuscito rimette la scheda: la set dopo non la riscrive', async () => {
+    const f = fakeStore()
+    f.fail.set(`set ${META}`, 1)
+    const s = await open(f.store)
+    expect(await s.state.beat(5000)).toEqual({ ok: true })
+    await s.state.set('x', 1)
+    expect(f.ops.filter(op => op === `set ${META}`).length).toBe(2)
+  })
+})
+
+describe('sessioni morte', () => {
+  const NOW = 100 * DEAD_MS
+  const meta = (seenAt: number) => ({ startedAt: 1, seenAt, root: '/w' })
+
+  test('appena sotto la soglia la sessione è viva, appena sopra è morta', async () => {
+    const f = fakeStore(new Map<string, unknown>([
+      ['s:viva:meta', meta(NOW - DEAD_MS)],
+      ['s:morta:meta', meta(NOW - DEAD_MS - 1)],
+    ]))
+    expect(await sweeper()(f.store, ID, NOW)).toEqual({ sessions: 1, keys: 1, lost: [{ sessionId: 'morta', n: 0 }], errors: [] })
+    expect([...f.data.keys()]).toEqual(['s:viva:meta'])
+  })
+
+  test('una seconda ricerca entro un minuto non fa niente; dopo un minuto sì', async () => {
+    const f = fakeStore()
+    const sweep = sweeper()
+    expect(await sweep(f.store, ID, NOW)).toMatchObject({ sessions: 0 })
+    f.data.set('s:morta:meta', meta(0))
+    const ops = f.ops.length
+    expect(await sweep(f.store, ID, NOW + 59_999)).toBeUndefined()
+    expect(f.ops.length).toBe(ops)
+    expect(await sweep(f.store, ID, NOW + 60_000)).toMatchObject({ sessions: 1 })
+  })
+
+  test('conta le domande aperte, cancella tutte le chiavi della sessione morta (la scheda per ultima) e le orfane', async () => {
+    const f = fakeStore(new Map<string, unknown>([
+      ['s:morta:meta', meta(0)],
+      ['s:morta:q:1', 'a'],
+      ['s:morta:q:2', 'b'],
+      ['s:morta:retain:count', 3],
+      ['s:orfana:q:9', 'c'],
+      ['s:rotta:meta', { startedAt: 'ieri' }],
+      ['fc:abc', 1],
+      ['ui:lost:x', { n: 1 }],
+      [META, meta(0)],
+      [`s:${ID}:q:1`, 'mia'],
+    ]))
+    const r = await sweeper()(f.store, ID, NOW)
+    expect(r).toEqual({
+      sessions: 3,
+      keys: 6,
+      lost: [{ sessionId: 'morta', n: 2 }, { sessionId: 'orfana', n: 1 }, { sessionId: 'rotta', n: 0 }],
+      errors: [],
+    })
+    // fc:, ui:lost: e la sessione corrente restano; la scheda vecchia della sessione corrente la tratta openSession.
+    expect([...f.data.keys()]).toEqual(['fc:abc', 'ui:lost:x', META, `s:${ID}:q:1`])
+    expect(f.ops.filter(op => op.startsWith('delete s:morta'))).toEqual(['delete s:morta:q:1', 'delete s:morta:q:2', 'delete s:morta:retain:count', 'delete s:morta:meta'])
+  })
+
+  test('una delete che rifiuta torna come errore, la scheda resta e la ricerca dopo la finisce', async () => {
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:altra:meta', meta(0)]]))
+    f.fail.set('delete s:morta:q:1', 1)
+    const r = await sweeper()(f.store, ID, NOW)
+    expect(r).toEqual({ sessions: 2, keys: 1, lost: [{ sessionId: 'morta', n: 1 }, { sessionId: 'altra', n: 0 }], errors: [{ op: 'delete', key: 's:morta:q:1', error: 'no delete' }] })
+    expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:1'])
+    expect(await sweeper()(f.store, ID, NOW)).toMatchObject({ sessions: 1, keys: 2, errors: [] })
+    expect(f.data.size).toBe(0)
+  })
+
+  test('keys o get che rifiutano: errore restituito, niente cancellato', async () => {
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)]]))
+    f.fail.set('keys *', 1)
+    expect(await sweeper()(f.store, ID, NOW)).toEqual({ sessions: 0, keys: 0, lost: [], errors: [{ op: 'keys', key: 's:*', error: 'no keys' }] })
+    f.fail.set('get s:morta:meta', 1)
+    expect(await sweeper()(f.store, ID, NOW)).toEqual({ sessions: 0, keys: 0, lost: [], errors: [{ op: 'get', key: 's:morta:meta', error: 'no get' }] })
+    expect(f.data.size).toBe(1)
+  })
+
+  // Commento della review di ICH-240 su ICH-241: claude --resume dopo un crash riusa l'id.
+  test('alla nascita una scheda dello stesso id senza battito da più di 10 minuti è di un processo morto', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, meta(NOW - DEAD_MS - 1)], [`s:${ID}:q:1`, 'domanda']]))
+    const s = await openSession(f.store, ID, { startedAt: NOW, seenAt: NOW, root: '/w' })
+    expect(s).toMatchObject({ known: false, startedAt: NOW, errors: [], swept: { sessions: 1, keys: 2, lost: [{ sessionId: ID, n: 1 }], errors: [] } })
+    expect([...f.data.entries()]).toEqual([[META, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  })
+
+  test('alla nascita una scheda dello stesso id con un battito recente resta (reload)', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, meta(NOW - DEAD_MS)], [`s:${ID}:q:1`, 'domanda']]))
+    const s = await openSession(f.store, ID, { startedAt: NOW, seenAt: NOW, root: '/w' })
+    expect(s).toMatchObject({ known: true, startedAt: 1, swept: undefined })
+    expect(f.data.size).toBe(2)
+  })
+
+  test('nel turno di un subagente una scheda di un processo morto non fa una sessione nota', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, meta(NOW - DEAD_MS - 1)]]))
+    const born = await bornState(f.store, { surfaces: async () => ['terminal'], root: async () => '/w' }, ID, NOW, false)
+    expect(born).toMatchObject({ known: false, startedAt: NOW, stored: true })
+  })
+
+  test('nascita con la scheda di un processo morto e keys che rifiuta: nessuno stato, si riprova all evento dopo', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, meta(0)]]))
+    f.fail.set('keys *', 1)
+    const s = await openSession(f.store, ID, { startedAt: NOW, seenAt: NOW, root: '/w' })
+    expect(s).toMatchObject({ state: undefined, errors: [{ op: 'keys', key: `s:${ID}:*`, error: 'no keys' }] })
+    expect(f.data.get(META)).toEqual(meta(0))
   })
 })

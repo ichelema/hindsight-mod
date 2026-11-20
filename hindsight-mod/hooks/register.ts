@@ -4,8 +4,8 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { bornState, clearSession, type SessionState, type StoreFailure } from '../src/core/session-state'
-import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort } from '../src/ports/ports'
+import { bornState, clearSession, heartbeat, type SessionState, type StoreFailure, type Swept, sweeper } from '../src/core/session-state'
+import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
 // di debug e lo stato di sessione, e chiamano sempre next(e) senza cambiare l'evento, anche quando log o store falliscono.
@@ -18,11 +18,17 @@ let readProjectFile = projectFileReader()
 // nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
 // state: lo stato in $.store, assente finché un evento del loop principale non trova un'interfaccia e una scheda leggibile.
 // stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
-// startedAt: l'inizio della sessione su cui sta il file del log.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number }
+// startedAt: l'inizio della sessione su cui sta il file del log. beat: il battito, che c'è solo insieme a state.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer }
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
+// Ricerca delle sessioni morte, al massimo una al minuto per processo (§9).
+let sweepDead = sweeper()
+
+// Aggancio della UI per l'avviso delle domande perse (spec/ui/spec.md §11): lo collega ICH-264, fino ad allora il
+// conteggio si ferma qui.
+function recordLostQuestions(_sessionId: string, _n: number) {}
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {
@@ -77,6 +83,61 @@ async function logStore(cur: Current, errors: StoreFailure[] = []) {
   for (const error of errors) await cur.log.event('store_error', error)
 }
 
+// Esito di una pulizia nel log: gli errori, e store_sweep solo se la pulizia ha trovato almeno una sessione morta o
+// orfana (una ricerca al minuto senza niente non scrive righe).
+async function logSwept(cur: Current, swept: Swept) {
+  await logStore(cur, swept.errors)
+  if (swept.sessions > 0) await cur.log.event('store_sweep', { sessions: swept.sessions, keys: swept.keys })
+}
+
+// Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita.
+async function bornSwept(cur: Current, swept: Swept | undefined) {
+  if (!swept) return
+  for (const { sessionId, n } of swept.lost) recordLostQuestions(sessionId, n)
+  await logSwept(cur, swept)
+}
+
+// Battito della sessione con lo stato. known: scheda trovata nello store (reload): il primo battito parte subito,
+// perché con $.clock.every fermo dal reload seenAt è vecchio. Un errore va nel log solo se la sessione è ancora aperta.
+async function beating($: EngineInterface, cur: Current, known: boolean) {
+  const state = cur.state
+  if (!state) return
+  const { clock } = ports($)
+  const report = (f: StoreFailure) => void serial(async () => current === cur && (await logStore(cur, [f])))
+  cur.beat = heartbeat(clock, state, report)
+  if (!known) return
+  let now: number
+  try {
+    now = await $.clock.now()
+  } catch {
+    return // il battito dopo riprova
+  }
+  const r = await state.beat(now)
+  if (!r.ok) await logStore(cur, [r])
+}
+
+// Ricerca delle sessioni morte a session.start e a prompt.submit, solo con lo stato della sessione (sessione interattiva).
+// Il gestore non la aspetta: uno store fermo non deve fermare gli eventi in coda. Al massimo una ricerca in volo.
+// Le righe del log in coda e solo se la sessione è ancora aperta, come il failcheck. Non lancia mai.
+let sweeping = false
+async function sweep($: EngineInterface, cur: Current | undefined) {
+  if (!cur?.state || sweeping) return
+  sweeping = true
+  try {
+    const { store } = ports($)
+    const swept = await sweepDead(store, cur.id, await $.clock.now())
+    if (!swept) return
+    for (const { sessionId, n } of swept.lost) recordLostQuestions(sessionId, n)
+    await serial(async () => {
+      if (current === cur) await logSwept(cur, swept)
+    })
+  } catch {
+    // un orologio che rifiuta salta la ricerca
+  } finally {
+    sweeping = false
+  }
+}
+
 // main: l'evento viene dal loop principale, non da un subagente.
 async function start($: EngineInterface, id: string, session: SessionPort, main: boolean) {
   await current?.log.flush()
@@ -91,9 +152,12 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
+  current?.beat?.cancel()
   current = cur
   if (!born.known) await log.event('session_start', { session_id: id })
   await logStore(cur, born.errors)
+  await bornSwept(cur, born.swept)
+  await beating($, cur, born.known)
   await log.event('config', configEvent(r, file))
   await logBanks(cur, session, true)
 }
@@ -127,6 +191,8 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
       cur.startedAt = born.startedAt
     }
     await logStore(cur, born.errors)
+    await bornSwept(cur, born.swept)
+    await beating($, cur, born.known)
   }
   const file = await readProjectFile(fs, session, false)
   if (file) {
@@ -150,6 +216,7 @@ async function end($: EngineInterface, sessionId: string) {
   const cur = current?.id === sessionId ? current : undefined
   if (!cur) return void (await clearSession(store, sessionId))
   current = undefined
+  cur.beat?.cancel()
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
   const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close() : cur.stored ? clearSession(store, sessionId) : []])
@@ -221,17 +288,20 @@ const serial = <T>(work: () => Promise<T>): Promise<T | undefined> => {
 export const register: Register = (on, opts) => {
   options = opts
   readProjectFile = projectFileReader()
+  current?.beat?.cancel()
   current = undefined
   queue = Promise.resolve()
+  sweepDead = sweeper()
 
   on('session.start', async ($, e, next) => {
-    await serial(() => ensure($))
+    void sweep($, await serial(async () => (await ensure($), current)))
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
     const session = oneRepo(ports($).session)
     // La sessione aperta da questo evento, letta in coda: se ensure rifiuta resta undefined, mai quella di prima.
     const cur = await serial(async () => (await ensure($, session), current))
+    void sweep($, cur)
     if (cur) void failcheckOn($, e, cur, session)
     return next(e)
   })

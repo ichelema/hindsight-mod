@@ -934,6 +934,9 @@ test('un cambio di config durante il controllo non cambia la finestra del contro
 
 // Stato di sessione in $.store (spec/fondamenta/spec.md §9, ICH-240).
 const ID = 'abcdef1234567890'
+// L'ora di clock.now nei test, e il seenAt di una sessione viva: battito di un minuto prima (ICH-241).
+const NOW = Date.UTC(2026, 10, 20, 8)
+const ALIVE = NOW - 60_000
 function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] | (() => string[]); now?: () => number } = {}) {
   on('session.id', () => ({ value: opts.id?.() ?? ID }) as never)
   on('session.surfaces', () => ({ value: typeof opts.surfaces === 'function' ? opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
@@ -949,7 +952,7 @@ const startTerminal = { cwd: '/w', surface: 'terminal', isInteractive: true }
 const turnDone = { answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' }
 
 test('le chiavi dello store hanno il prefisso della sessione e session.end le cancella', async ($, on) => {
-  const store = new Map<string, unknown>([['s:altra-sessione:meta', { startedAt: 1, seenAt: 1, root: '/x' }]])
+  const store = new Map<string, unknown>([['s:altra-sessione:meta', { startedAt: 1, seenAt: ALIVE, root: '/x' }]])
   const ops: string[] = []
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1009,8 +1012,8 @@ test('dopo /clear session.end cancella le chiavi della sessione vecchia e il pri
 })
 
 // Dopo un reload register riparte da zero: il primo evento trova la scheda già nello store.
-test('una sessione già nello store resta com è: stesso file del log, nessun secondo session_start', async ($, on) => {
-  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: Date.UTC(2026, 10, 19, 23), root: '/w' }
+test('una sessione già nello store resta com è: stesso file del log, nessun secondo session_start, battito subito', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: ALIVE, root: '/w' }
   const store = new Map<string, unknown>([[`s:${ID}:meta`, meta]])
   const ops: string[] = []
   const files = new Map<string, string>()
@@ -1019,8 +1022,9 @@ test('una sessione già nello store resta com è: stesso file del log, nessun se
   fakeSessionState(on)
 
   await $.session.start(startTerminal as never)
-  expect(store.get(`s:${ID}:meta`)).toEqual(meta)
-  expect(ops.filter(op => op.startsWith('set'))).toEqual([])
+  // $.clock.every si è fermato con il reload: seenAt torna all'ora dell'evento senza aspettare il primo periodo.
+  expect(store.get(`s:${ID}:meta`)).toEqual({ ...meta, seenAt: NOW })
+  expect(ops.filter(op => op.startsWith('set'))).toEqual([`set s:${ID}:meta`])
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
   expect([...files.keys()].length).toBe(1)
   expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
@@ -1080,7 +1084,7 @@ test('un interfaccia che si collega dopo l avvio (desktop) fa nascere lo stato a
 })
 
 test('reload con la prima lettura della scheda che rifiuta: dal prompt dopo il log torna nel file dell inizio', async ($, on) => {
-  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: Date.UTC(2026, 10, 19, 23), root: '/w' }
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: ALIVE, root: '/w' }
   const store = new Map<string, unknown>([[`s:${ID}:meta`, meta]])
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1121,7 +1125,7 @@ test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel 
 })
 
 test('session.end con un id diverso dalla sessione corrente cancella le chiavi di quell id e non chiude il log corrente', async ($, on) => {
-  const store = new Map<string, unknown>([['s:vecchia:meta', { startedAt: 0, seenAt: 0, root: '/w' }]])
+  const store = new Map<string, unknown>([['s:vecchia:meta', { startedAt: 0, seenAt: ALIVE, root: '/w' }]])
   const files = new Map<string, string>()
   fakeFs(on, files)
   fakeStore(on, store)
@@ -1136,7 +1140,7 @@ test('session.end con un id diverso dalla sessione corrente cancella le chiavi d
 })
 
 test('dopo un reload il primo evento di un subagente riconosce la sessione nota: stesso file, nessun session_start', async ($, on) => {
-  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: Date.UTC(2026, 10, 19, 23), root: '/w' }
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: ALIVE, root: '/w' }
   const store = new Map<string, unknown>([[`s:${ID}:meta`, meta], [`s:${ID}:q:1`, 'domanda']])
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1201,4 +1205,136 @@ test('a session.end il log va nel file anche con uno store fermo', async ($, on)
   release = true
   await ending
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+// Battito e sessioni morte (spec/fondamenta/spec.md §9, ICH-241).
+const DEAD = NOW - 10 * 60_000 - 1
+const deadMeta = { startedAt: 1, seenAt: DEAD, root: '/x' }
+
+test('session.start cancella le sessioni morte e le orfane, lascia fc: e le vive e scrive store_sweep', async ($, on) => {
+  const store = new Map<string, unknown>([
+    ['s:morta:meta', deadMeta],
+    ['s:morta:q:1', 'a'],
+    ['s:morta:q:2', 'b'],
+    ['s:orfana:q:1', 'c'],
+    ['s:viva:meta', { startedAt: 1, seenAt: ALIVE, root: '/x' }],
+    ['fc:abc', 1],
+  ])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  await until(() => events(files).some(e => e.event === 'store_sweep'))
+  expect([...store.keys()]).toEqual(['s:viva:meta', 'fc:abc', `s:${ID}:meta`])
+  expect(events(files).find(e => e.event === 'store_sweep')).toMatchObject({ sessions: 2, keys: 4 })
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+})
+
+test('una seconda ricerca entro un minuto non parte; con un minuto in più al prompt sì', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const ops: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store, ops)
+  let now = NOW
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  await until(() => ops.includes('keys'))
+  store.set('s:morta:meta', deadMeta)
+  now = NOW + 59_999
+  await $.prompt.submit(composer as never)
+  await wait(30)
+  expect(store.has('s:morta:meta')).toBe(true)
+  now = NOW + 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => !store.has('s:morta:meta'))
+  expect(store.has('s:morta:meta')).toBe(false)
+  expect(ops.filter(op => op === 'keys').length).toBe(2)
+})
+
+// Commento della review di ICH-240 su ICH-241: claude --resume dopo un crash riusa l'id.
+test('session.start con la scheda dello stesso id senza battito: session_start, scheda nuova, q:1 cancellata e contata', async ($, on) => {
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: DEAD, root: '/w' }], [`s:${ID}:q:1`, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect([...files.keys()]).toHaveLength(1)
+  expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-20-abcdef12\.jsonl$/)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_sweep', 'config', 'bank', 'session_end'])
+  expect(events(files).find(e => e.event === 'store_sweep')).toMatchObject({ sessions: 1, keys: 2 })
+})
+
+test('il battito riscrive seenAt ogni 60 s; session.end lo ferma', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const periods: number[] = []
+  fakeFs(on, new Map())
+  fakeStore(on, store)
+  let now = NOW
+  fakeSessionState(on, { now: () => now })
+  // Un periodo risponde solo quando il test lo libera (open): ogni periodo liberato è un battito.
+  let open = 0
+  on('clock.every', async (_, e) => {
+    periods.push(e.ms)
+    while (open === 0) await wait(2)
+    open--
+    return { value: undefined }
+  })
+
+  await $.session.start(startTerminal as never)
+  expect(periods).toEqual([60_000])
+  now = NOW + 60_000
+  open = 1
+  await until(() => (store.get(`s:${ID}:meta`) as { seenAt: number } | undefined)?.seenAt === NOW + 60_000)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW + 60_000, root: '/w' })
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  now = NOW + 120_000
+  open = 1
+  await wait(30)
+  expect(store.size).toBe(0)
+})
+
+test('senza interfaccia nessun battito e nessuna ricerca', async ($, on) => {
+  const store = new Map<string, unknown>([['s:morta:meta', deadMeta]])
+  const ops: string[] = []
+  const periods: number[] = []
+  fakeFs(on, new Map())
+  fakeStore(on, store, ops)
+  fakeSessionState(on, { surfaces: [] })
+  on('clock.every', (_, e) => (periods.push(e.ms), { value: undefined }) as never)
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: false } as never)
+  await $.prompt.submit(composer as never)
+  await wait(30)
+  expect(periods).toEqual([])
+  expect(ops).toEqual([])
+  expect(store.has('s:morta:meta')).toBe(true)
+})
+
+test('una delete della pulizia che rifiuta non rompe l hook: store_error e store_sweep nel log', async ($, on) => {
+  const store = new Map<string, unknown>([['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => {
+    if (e.key === 's:morta:q:1') throw new Error('store bloccato')
+    store.delete(e.key)
+    return { value: undefined }
+  })
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  fakeSessionState(on)
+
+  expect(await $.session.start(startTerminal as never)).toMatchObject({ cwd: '/w' })
+  await until(() => events(files).some(e => e.event === 'store_sweep'))
+  expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: 's:morta:q:1' })
+  expect(events(files).find(e => e.event === 'store_sweep')).toMatchObject({ sessions: 1, keys: 0 })
+  expect(store.has('s:morta:meta')).toBe(true)
 })
