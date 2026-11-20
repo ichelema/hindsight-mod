@@ -1,5 +1,5 @@
 import type { SessionPort, SessionRepo } from '../ports/ports'
-import type { Config } from './config'
+import { type Config, dotSegment } from './config'
 
 // Risoluzione dei bank (spec/fondamenta/spec.md §7): logica del legacy, repo letto da $.session.repo() a ogni
 // risoluzione. Niente git lanciato dalla mod e niente cache dello slug.
@@ -12,10 +12,7 @@ export function remoteIdentity(remote: string): string {
   return `${(m[1] ?? '').replace(/:\d+$/, '').toLowerCase()}/${(m[2] ?? '').toLowerCase()}`
 }
 
-// ADR 0029: un parser URL toglie i segmenti . e .., anche scritti %2E: quel nome non indirizza né un bank né una pagina.
-export const dotSegment = (name: string) => name === '.' || name === '..'
-
-// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto, . o .. → nome della cartella root.
+// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto, . o .. (ADR 0029) → nome della cartella root.
 // Su Windows la radice usa anche \; su POSIX \ è un carattere del nome (come il lettore del file del progetto).
 export function slugOf(repo: SessionRepo): string {
   const slug = (repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, '') ?? ''

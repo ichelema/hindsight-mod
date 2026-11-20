@@ -1,5 +1,4 @@
 import type { FsPort, SessionPort } from '../ports/ports'
-import { dotSegment } from './banks'
 
 // Config effettiva (spec/fondamenta/spec.md §3–§6, ADR 0005): default del catalogo → /config → file del progetto.
 // Niente hindsight.config.json di Trinity, niente variabili d'ambiente, niente api_url.
@@ -30,8 +29,9 @@ const positive = (v: number) => v > 0
 const unit = (v: number) => v >= 0 && v <= 1
 const blocked = { project: 'blocked' } as const
 const secret = () => str('', { project: 'blocked', sensitive: true })
-// ADR 0029: vale il nome come va nell'URL, cioè dopo il trim del §7 per i bank da risolvere, alla lettera per core_bank
-// e per gli id delle pagine.
+// ADR 0029: un parser URL toglie i segmenti . e .., anche scritti %2E: quel nome non indirizza né un bank né una pagina.
+// Vale il nome come va nell'URL: dopo il trim del §7 per i bank da risolvere, alla lettera per core_bank e per gli id.
+export const dotSegment = (name: string) => name === '.' || name === '..'
 const bankName = (v: string) => !dotSegment(v.trim())
 const bankNames = (v: readonly string[]) => v.every(bankName)
 
