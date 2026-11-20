@@ -78,12 +78,14 @@ async function start($: EngineInterface, id: string, session: SessionPort) {
 
 // Dopo /clear non arriva session.start: un id nuovo al primo prompt.submit o turn.complete fa lo stesso lavoro.
 // Con lo stesso id la mod rilegge il file del progetto solo se il file o la radice sono cambiati (anche dopo /cd).
+// Vale anche per session.start: classic.SessionStart arriva prima (provato dal vivo con 2.1.328, ICH-242) e ha
+// già aperto la sessione; una seconda apertura darebbe due log sullo stesso file.
 // eventSession: la porta dell'evento, quando anche il gestore la usa (un solo repo() per evento).
-async function ensure($: EngineInterface, always: boolean, eventSession?: SessionPort) {
+async function ensure($: EngineInterface, eventSession?: SessionPort) {
   const id = await $.session.id()
   const { fs, session: port } = ports($)
   const session = eventSession ?? oneRepo(port)
-  if (always || id !== current?.id) return start($, id, session)
+  if (id !== current?.id) return start($, id, session)
   const cur = current
   const file = await readProjectFile(fs, session, false)
   if (file) {
@@ -112,7 +114,7 @@ async function knowledge($: EngineInterface, source: string, remainingMs: () => 
   try {
     const { http, clock, session: port } = ports($)
     const session = oneRepo(port)
-    await serial(() => ensure($, false, session))
+    await serial(() => ensure($, session))
     const cur = current
     if (!cur) return null
     const kp = await knowledgePage({ http, clock, session }, cur.config, source, remainingMs)
@@ -138,15 +140,15 @@ export const register: Register = (on, opts) => {
   queue = Promise.resolve()
 
   on('session.start', async ($, e, next) => {
-    await serial(() => ensure($, true))
+    await serial(() => ensure($))
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
-    await serial(() => ensure($, false))
+    await serial(() => ensure($))
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
-    await serial(() => ensure($, false))
+    await serial(() => ensure($))
     return next(e)
   })
   // next(e) parte subito: gli hook sotto (ensure-up, che sul PC apre il tunnel) girano mentre la mod aspetta il server.

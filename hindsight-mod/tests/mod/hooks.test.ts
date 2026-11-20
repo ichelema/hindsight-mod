@@ -519,3 +519,19 @@ test('next(e) parte per primo e la mod interroga il server senza aspettarne la f
   expect(order).toEqual(['next:0', 'fine di next'])
   expect(r.additionalContext?.length).toBe(2)
 })
+
+// Dal vivo (2.1.328) classic.SessionStart arriva prima di session.start: la sessione si apre una volta sola.
+test('classic.SessionStart e poi session.start con lo stesso id aprono la sessione una volta sola', { options: { knowledge_page_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakePages(on, fetched)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.classic.SessionStart({ source: 'startup' } as never)
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: false } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
+  expect(events).toEqual(['session_start', 'config', 'bank', 'knowledge_page', 'session_end'])
+})
