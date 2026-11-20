@@ -91,6 +91,24 @@
       "title": "Bank delle knowledge page",
       "description": "Bank separati da virgola: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank. Le knowledge page entrano solo se uno di questi è il bank del core.",
       "default": "auto,core"
+    },
+    "failcheck_window_hours": {
+      "type": "number",
+      "title": "Finestra del failcheck",
+      "description": "Ore all'indietro in cui il failcheck cerca le operazioni fallite sul server. Un numero maggiore di 0.",
+      "default": 24
+    },
+    "failcheck_timeout": {
+      "type": "number",
+      "title": "Timeout del failcheck",
+      "description": "Secondi di attesa per ogni pagina delle operazioni fallite. Un numero maggiore di 0.",
+      "default": 3
+    },
+    "failcheck_page_limit": {
+      "type": "number",
+      "title": "Pagina del failcheck",
+      "description": "Operazioni fallite chieste al server in ogni pagina, al massimo 100. La mod usa la parte intera, almeno 1.",
+      "default": 100
     }
   }
 }

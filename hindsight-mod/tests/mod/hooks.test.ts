@@ -709,3 +709,208 @@ test('con live e nessuna pagina valida il risultato sotto resta intero e il log 
   const kp = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l))).find(e => e.event === 'knowledge_page')
   expect(kp.outcome).toBe('empty')
 })
+
+// Failcheck (spec/knowledge-page-failcheck/spec.md §6 e «Decisioni sui test», punto di bordo).
+const OPS = JSON.stringify({ operations: [{ created_at: '2026-11-20T07:00:00Z', task_type: 'consolidation', error_message: 'boom' }], total: 1 })
+const composer = { text: 'ciao', wait: false, origin: { kind: 'composer' } }
+// Server finto delle operazioni fallite; gate trattiene la risposta, sleepMs è la scadenza finta di fetchWithin.
+function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[] | (() => string[] | Promise<string[]>); gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[] } = {}) {
+  on('http.fetch', async (_, e) => {
+    fetched.push(e.url)
+    await opts.gate?.()
+    return { value: { status: 200, ok: true, text: OPS } } as never
+  })
+  on('session.surfaces', async () => ({ value: typeof opts.surfaces === 'function' ? await opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  // Fuori da git: auto vale il core, un solo bank.
+  on('session.repo', () => ({ value: null }) as never)
+  on('session.root', () => ({ value: '/w' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
+  on('clock.sleep', async () => (await wait(opts.sleepMs ?? 50), { value: undefined }) as never)
+  on('prompt.submit', (_, e) => (opts.seen?.push(e), { text: 'dal-core' }) as never)
+  on('session.end', (_, e) => e as never)
+}
+const until = async (cond: () => boolean) => {
+  for (let i = 0; i < 200 && !cond(); i++) await wait(10)
+}
+
+test('prompt.submit composer con il terminale lancia il failcheck e il prompt non ne aspetta la fine', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const order: string[] = []
+  const seen: unknown[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  // La risposta del server arriva solo dopo la fine di prompt.submit: un gestore che aspettasse il controllo
+  // vedrebbe la scadenza finta (50 ms) e l'evento direbbe timeout.
+  let submitted = false
+  fakeOps(on, fetched, { seen, gate: async () => {
+    while (!submitted) await wait(2)
+    order.push('risposta del server')
+  } })
+
+  expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
+  order.push('fine di prompt.submit')
+  submitted = true
+  await until(() => events(files).some(e => e.event === 'failcheck') || order.length > 1)
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+
+  expect(seen).toEqual([composer])
+  expect(order).toEqual(['fine di prompt.submit', 'risposta del server'])
+  expect(fetched).toEqual(['http://127.0.0.1:8888/v1/default/banks/trinity-project/operations?status=failed&limit=100&offset=0'])
+  const fc = events(files).filter(e => e.event === 'failcheck')
+  expect(fc.length).toBe(1)
+  expect(fc[0]).toMatchObject({ mode: 'shadow', banks: [{ bank: 'trinity-project', pages: 1, ops: 1 }], fresh: 1, maint: 1, outcome: 'would_show' })
+  expect(fc[0].text).toMatch(/^## ⚠️ Hindsight — anomalie rilevate\n/)
+})
+
+for (const [name, submit] of [
+  ['origin plugin', { ...composer, origin: { kind: 'plugin', name: 'altra' } }],
+  ['origin scheduled-trigger', { ...composer, origin: { kind: 'scheduled-trigger' } }],
+  ['isMeta', { ...composer, isMeta: true }],
+] as const)
+test(`con ${name} nessun controllo, anche con il terminale collegato`, { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeOps(on, fetched)
+
+  await $.prompt.submit(submit as never)
+  await wait(100)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(fetched).toEqual([])
+  expect(events(files).filter(e => e.event === 'failcheck')).toEqual([])
+})
+
+for (const surfaces of [[], ['mobile']])
+test(`in una sessione con le superfici [${surfaces}] il failcheck non gira`, { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeOps(on, fetched, { surfaces })
+
+  await $.prompt.submit(composer as never)
+  await wait(100)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(fetched).toEqual([])
+  expect(events(files).filter(e => e.event === 'failcheck')).toEqual([])
+})
+
+test('il desktop collegato basta per il failcheck', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map())
+  fakeOps(on, fetched, { surfaces: ['desktop'] })
+
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 0)
+  expect(fetched.length).toBe(1)
+})
+
+test('failcheck off: nessuna chiamata http.fetch, nessuna scrittura nello store, nessuna riga di log del failcheck', async ($, on) => {
+  const fetched: string[] = []
+  const stored: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeOps(on, fetched)
+  for (const ev of ['store.set', 'store.delete'] as const) on(ev, () => (stored.push(ev), { value: undefined }) as never)
+
+  await $.prompt.submit(composer as never)
+  await wait(100)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(fetched).toEqual([])
+  expect(stored).toEqual([])
+  expect(events(files).filter(e => e.event === 'failcheck')).toEqual([])
+})
+
+test('shadow: nessuna scrittura nello store', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const stored: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeOps(on, fetched)
+  for (const ev of ['store.set', 'store.delete'] as const) on(ev, () => (stored.push(ev), { value: undefined }) as never)
+
+  await $.prompt.submit(composer as never)
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(fetched.length).toBe(1)
+  expect(stored).toEqual([])
+})
+
+test('un prompt che arriva prima della fine del controllo non ne avvia un altro; quello dopo sì', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let release = false
+  fakeOps(on, fetched, { sleepMs: 2000, gate: async () => {
+    while (!release) await wait(2)
+  } })
+
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 0)
+  await $.prompt.submit(composer as never)
+  await wait(50)
+  expect(fetched.length).toBe(1)
+  release = true
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 1)
+  expect(fetched.length).toBe(2)
+})
+
+test('session.end durante il controllo: nessuna riga failcheck dopo session_end', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let release = false
+  fakeOps(on, fetched, { sleepMs: 2000, gate: async () => {
+    while (!release) await wait(2)
+  } })
+
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 0)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  release = true
+  await wait(100)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+test('se surfaces() rifiuta il prompt passa e il prompt dopo fa il controllo', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map())
+  let fail = true
+  fakeOps(on, fetched, { surfaces: () => {
+    if (fail) throw new Error('no')
+    return ['terminal']
+  } })
+
+  expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
+  await wait(50)
+  expect(fetched).toEqual([])
+  fail = false
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 0)
+  expect(fetched.length).toBe(1)
+})
+
+test('un cambio di config durante il controllo non cambia la finestra del controllo già partito', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let release = false
+  // OPS ha un'operazione delle 07:00, adesso sono le 08:00: con la finestra di mezz'ora del file nuovo resterebbe fuori.
+  fakeOps(on, fetched, { surfaces: async () => {
+    while (!release) await wait(2)
+    return ['terminal']
+  } })
+  on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
+
+  await $.prompt.submit(composer as never)
+  files.set('/w/hindsight-mod.json', '{"failcheck_window_hours":0.5}')
+  await $.turn.complete({ answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' } as never)
+  release = true
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(events(files).filter(e => e.event === 'config').length).toBe(2)
+  expect(events(files).find(e => e.event === 'failcheck')).toMatchObject({ raw: 1, outcome: 'would_show' })
+})

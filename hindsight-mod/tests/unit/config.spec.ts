@@ -107,6 +107,17 @@ describe('validità del §5', () => {
     expect(invalid({ failcheck_timeout: 0, retain_gate_timeout: -1 })).toEqual(['failcheck_timeout', 'retain_gate_timeout'])
   })
 
+  test('failcheck (spec knowledge page e failcheck §2): finestra e timeout maggiori di 0, pagina con ogni numero finito', () => {
+    expect(invalid({ failcheck_window_hours: 0, failcheck_timeout: true })).toEqual(['failcheck_window_hours', 'failcheck_timeout'])
+    expect(invalid({ failcheck_window_hours: -2, failcheck_page_limit: '10' })).toEqual(['failcheck_window_hours', 'failcheck_page_limit'])
+    expect(project({ failcheck_window_hours: 0.5, failcheck_page_limit: 0 }).config).toMatchObject({ failcheck_window_hours: 0.5, failcheck_page_limit: 0 })
+    expect(project({ failcheck_window_hours: 0 }).config.failcheck_window_hours).toBe(24)
+    // ADR 0030: la parte intera al massimo 100.
+    expect(invalid({ failcheck_page_limit: 101 })).toEqual(['failcheck_page_limit'])
+    expect(project({ failcheck_page_limit: 150 }).config.failcheck_page_limit).toBe(100)
+    expect(project({ failcheck_page_limit: 100.9 }).config.failcheck_page_limit).toBe(100.9)
+  })
+
   test('retain_window_max_chars: intero maggiore di 0', () => {
     expect(invalid({ retain_window_max_chars: 10.5 })).toEqual(['retain_window_max_chars'])
     expect(invalid({ retain_window_max_chars: 0 })).toEqual(['retain_window_max_chars'])
