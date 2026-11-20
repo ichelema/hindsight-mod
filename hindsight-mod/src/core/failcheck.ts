@@ -52,7 +52,7 @@ export type BankLog = {
   bank: string
   pages: number
   ops: number
-  error?: 'timeout' | 'network' | 'status' | 'json' | 'not_object'
+  error?: 'timeout' | 'network' | 'status' | 'json' | 'not_object' | 'format'
   status?: number
 }
 
@@ -93,7 +93,13 @@ async function readBank(ports: FailcheckPorts, cfg: Config, url: string, log: Ba
       break
     }
     const { operations, total } = d as { operations?: unknown; total?: unknown }
-    if (!Array.isArray(operations) || operations.length === 0) break
+    // Lista assente o vuota: fine normale (§7.3). Presente ma non lista: risposta fuori contratto, errore del bank (ADR 0018).
+    if (operations !== undefined && !Array.isArray(operations)) {
+      log.error = 'format'
+      log.status = r.status
+      break
+    }
+    if (!operations?.length) break
     // La lista arriva in ordine di created_at decrescente: il primo record valido più vecchio del limite chiude il bank,
     // e quel record e i seguenti restano fuori.
     const old = operations.findIndex(o => (isoDate((o as { created_at?: unknown } | null)?.created_at) ?? Infinity) < limitMs)
@@ -187,7 +193,8 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     crit: crit.length,
     maint: maint.length,
     outcome: text === null ? 'none' : 'would_show',
-    ms: (await ports.clock.now()) - t0,
+    // Un orologio che rifiuta alla fine dà ms 0, come in fetchWithin: il controllo fatto non si perde.
+    ms: (await ports.clock.now().catch(() => t0)) - t0,
     ...(text === null ? {} : { text }),
   }
   return { event }

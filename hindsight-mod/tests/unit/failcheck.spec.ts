@@ -21,8 +21,13 @@ type Server = (bank: string, offset: number, limit: number) => Reply
 function world(server: Server, repo: SessionRepo | null = null) {
   const env = { urls: [] as string[], sleeps: [] as number[] }
   let expectTimeout = false
+  let nowCalls = 0
+  let failFrom = Infinity
   const clock: ClockPort = {
-    now: async () => NOW,
+    now: async () => {
+      if (++nowCalls >= failFrom) throw new Error('orologio')
+      return NOW
+    },
     sleep: ms => {
       env.sleeps.push(ms)
       if (!expectTimeout) return new Promise(() => {})
@@ -50,7 +55,9 @@ function world(server: Server, repo: SessionRepo | null = null) {
   const session = { root: async () => '/w', repo: async () => repo }
   const run = (extra: Record<string, unknown> = {}) =>
     failcheck({ http, clock, session }, resolveConfig({ failcheck_mode: 'shadow', ...extra }, undefined).config)
-  return { env, run }
+  // Dalla chiamata n di now() in poi l'orologio rifiuta (fetchWithin ripiega da solo).
+  const clockFails = (n: number) => void (failFrom = n)
+  return { env, run, clockFails }
 }
 
 // Solo il core (fuori da git auto vale il core): una pagina con questi record e nient'altro.
@@ -126,7 +133,7 @@ describe('pagine (§7, punti 2–3)', () => {
   })
 
   test('pagina vuota o lista operations assente: il bank si ferma senza errore', async () => {
-    for (const reply of [{ operations: [] }, { total: 3 }, { operations: 'x' }]) {
+    for (const reply of [{ operations: [] }, { total: 3 }]) {
       const { env, run } = world(() => reply)
       const r = await run()
       expect(env.urls.length).toBe(1)
@@ -341,6 +348,22 @@ describe('testo (§8) ed evento (§11)', () => {
 })
 
 describe('dati fuori contratto (review)', () => {
+  test('operations presente ma non lista: errore format del bank, i record già raccolti restano e gli altri bank continuano', async () => {
+    for (const bad of ['x', { unexpected: [] }, null]) {
+      const { run } = world((b, offset) => (b === 'a' && offset > 0 ? { operations: bad } : offset > 0 ? { operations: [] } : { operations: [op('2026-11-20T08:00:00Z', 'retain', b)] }))
+      const r = await run({ retain_bank: 'a', recall_banks: 'b', failcheck_page_limit: 1 })
+      expect(r?.event.banks).toEqual([{ bank: 'a', pages: 2, ops: 1, error: 'format', status: 200 }, { bank: 'b', pages: 2, ops: 1 }])
+      expect(r?.event).toMatchObject({ raw: 2, crit: 2 })
+    }
+  })
+
+  test('un orologio che rifiuta solo alla fine non fa perdere il controllo', async () => {
+    const { run, clockFails } = world(onePage([op('2026-11-20T08:00:00Z', 'retain')]))
+    clockFails(2)
+    const r = await run()
+    expect(r?.event).toMatchObject({ raw: 1, crit: 1, outcome: 'would_show', ms: 0 })
+  })
+
   test('una pagina da un milione di record non fa lanciare il controllo', async () => {
     const big = Array.from({ length: 1_000_000 }, () => op('2026-11-20T08:00:00Z'))
     const { run } = world((_b, offset) => (offset === 0 ? { operations: big } : { operations: [] }))
