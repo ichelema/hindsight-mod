@@ -4,15 +4,16 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich238 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich242 · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`, merge `041e3d4`).
-- **Ticket liberi:** ICH-242 e ICH-243 (ora sbloccate), ICH-240, ICH-504, ICH-526; ICH-543 (bug, `session.end` in coda dietro un gestore lento); ICH-544 (bug, nomi di bank `.` e `..`: serve una tua decisione, ADR 0001); ICH-545 (bug basso, falsi positivi della redazione dell'evento `bank`). ICH-246 aspetta ICH-526; ICH-253 aspetta ICH-252; ICH-265 e ICH-266 aspettano ICH-240.
+- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`), ICH-242 (PR #20, knowledge page in `src/core/knowledge-page.ts`, merge `1d31a5b`).
+- **Ticket liberi:** ICH-243 (failcheck), ICH-499 (shadow della knowledge page sulla VPS, «Interattivo»), ICH-240, ICH-504, ICH-526; bug: ICH-543 (`session.end` in coda dietro un gestore lento), ICH-544 (nomi di bank e id di pagina `.` e `..`: serve una tua decisione, ADR 0001), ICH-545 (falsi positivi della redazione dell'evento `bank`), ICH-546 (il log perde un evento che porta il file oltre 4 MiB), ICH-547 (basso, salto indietro dell'orologio nell'attesa della knowledge page). ICH-246 aspetta ICH-526; ICH-253 aspetta ICH-252; ICH-265 e ICH-266 aspettano ICH-240.
 - **Gestori della mod in serie** (`hooks/register.ts`, `serial`): una chiamata `$` lenta ritarda anche gli eventi dopo; ICH-543 ne tratta il caso di `session.end`.
-- **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-242, 243, 246, 253) passa la stessa porta. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`.
+- **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-243, 246, 253) passa la stessa porta, come fa la knowledge page. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`.
+- **Knowledge page (ICH-242):** gestore `classic.SessionStart`; `next(e)` parte subito, in coda `serial` vanno solo `ensure` e la scrittura dell'evento, l'attesa del server sta fuori. `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id nuovo, anche a `session.start`. `serial` restituisce l'esito del lavoro in coda. `callHindsight` ha `params` e `query` tipizzati dal contratto (liste come chiave ripetuta).
 - **Evento `config`:** chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`. Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.
 - **Loop in pausa** (`loop/STOP` dal 2026-11-17 08:00): l'utente lavora in modo interattivo.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
@@ -22,7 +23,7 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich238 · Mil
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **Prossima issue:** scegli tra ICH-243 (failcheck) e ICH-242 (knowledge page), sbloccate da ICH-238; in modo interattivo `/trinity:issue-cycle loop master ICH-NNN`. Prima, una decisione su ICH-544 se vuoi chiuderla presto.
+2. **Prossima issue:** ICH-243 (failcheck) usa `bankUrl` con gli slug dei remote: prima serve la tua decisione su ICH-544 (`.` e `..`: rifiuto o codifica diversa). In alternativa ICH-499 (shadow sulla VPS, da fare in modo interattivo). Comando: `/trinity:issue-cycle loop master ICH-NNN`.
 3. **Quando l'utente finisce:** `loop-start`.
 4. **Fine della sessione:** riscrivi questo file, commit e push.
 
@@ -41,7 +42,7 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich238 · Mil
 - **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
 - **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; dentro una freccia passata a `serial` va bene; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
 - **`pluginConfigs`:** un valore fuori dalle `options` del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
-- **Test della mod:** un hook del `$` finto che lancia viene saltato e la mod riceve un errore senza il messaggio originale: un codice come `ENOENT` si prova nel core con `bun test`.
+- **Test della mod e orologio:** nessuno risponde a `clock.sleep` in `claude plugin test`: fingilo, o la gara di `fetchWithin` finisce subito in timeout; per `setTimeout` serve `declare const setTimeout`. Un hook del `$` finto che lancia viene saltato e la mod riceve un errore senza il messaggio originale: un codice come `ENOENT` si prova nel core con `bun test`.
 - **Client Hindsight:** niente parametri di percorso né query, i percorsi con `{…}` non compilano; la prima area che li usa li aggiunge in `callHindsight`, non chiama `fetchWithin` a mano. I test di tipo stanno in `tests/typecheck/` (li legge `tsc`, non `bun`).
 - **Tipi della mod:** `hindsight-mod/.claude-plugin/types/` è ignorato da git. Un worktree nuovo non lo ha: copialo dal checkout di `master`.
 - **Liste in `/config`:** stringhe con valori separati da virgola, mai `multiple: true` (`/config` non mostra quei campi).
@@ -60,11 +61,11 @@ Ultimo aggiornamento: 2026-11-19 · Sessione: interattiva-20261119-ich238 · Mil
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-19, interattiva-20261119-ich238)
+## Ultima sessione (2026-11-20, interattiva-20261120-ich242)
 
-- ICH-238 con `issue-cycle loop`: PR #19 (merge `041e3d4`), semplificazione 0 fix, verifica dal vivo PASS, 3 round Fable + GPT con 8 commit di fix (credenziali nel log, un `repo()` per evento, evento `bank` sul cambio, radici di volume Windows e UNC).
-- Residui in ICH-544 (`MEDIUM`) e ICH-545 (`LOW`); worktree e branch di ICH-238 rimossi.
-- Memoria aggiornata: `$.session.repo()` in un worktree senza `origin` dà la radice del working tree principale.
+- ICH-242 con `issue-cycle loop`: PR #20 (merge `1d31a5b`), semplificazione 1 fix, verifica dal vivo PASS (server finti), 3 round Fable + GPT con 6 commit di fix più `6e096f3` dalla verifica.
+- Residui in ICH-546 (`MEDIUM`) e ICH-547 (`LOW`); da provare dal vivo: reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?) e campo `type: number` di `/config`.
+- Memoria aggiornata (`reference_api-mod-verificate.md`): ordine `classic.SessionStart` → `session.start`, tempo proprio fermo con `next(e)` in volo.
 
 ---
 

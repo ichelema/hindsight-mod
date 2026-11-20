@@ -78,3 +78,14 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   quindi lo slug di ripiego del §7 è il nome del working tree principale. Fuori da git `repo()` restituisce `null`; in
   un repo con `origin` HTTPS con credenziali `remote` le contiene: non va mai scritto nel log. Con `claude plugin
   test`, un hook `session.repo` del `$` finto che lancia fa rifiutare `$.session.repo()` nella mod.
+- Provato dal vivo il 2026-11-20 con Claude Code 2.1.328 (ICH-242, PR #20, `claude -p` e REPL in tmux con
+  `.claude/skills/verify/` e server Hindsight finti in Bun): `classic.SessionStart` arriva alla mod **prima** di
+  `session.start`, quindi un gestore che apre la sessione al primo evento la apre lì (da `6e096f3` `session.start`
+  apre la sessione solo con un id nuovo). Arriva con `source` `clear` (con l'id nuovo, dopo il `session.end` con
+  `clear` della sessione vecchia) e `compact` (stesso id); con `--resume` arriva `resume`. Il tempo proprio dell'hook
+  resta fermo durante `$.clock.sleep` mentre `next(e)` è in volo: con un hook `SessionStart` di progetto da 25 s sotto
+  la mod, 16 pause da 1 s senza toccare il budget; senza hook lento la guardia `next.budget.remainingMs < 2000` scatta
+  dopo circa 8 s di pause. Claude Code aspetta la fine di `SessionStart` prima del primo prompt, anche in `claude -p`.
+  Con `claude plugin test` nessuno risponde a `clock.sleep`: senza un fake rifiuta subito, e la gara di `fetchWithin`
+  finisce in timeout; il runtime dei test ha `setTimeout`, i tipi della mod no (`declare const setTimeout`).
+  `$.fs.write` rifiuta oltre 4 MiB (tipi 2.1.328): il logger lo tratta in ICH-546.
