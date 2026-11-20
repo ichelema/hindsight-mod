@@ -128,7 +128,9 @@ function warning(crit: Op[], maint: Op[], name: (bank: string) => string): strin
 export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ event: FailcheckEvent } | null> {
   if (cfg.failcheck_mode === 'off') return null
   const t0 = await ports.clock.now()
-  const limitMs = t0 - cfg.failcheck_window_hours * 3_600_000
+  // Limite in millisecondi interi, come le date di isoDate: con ore decimali un limite frazionario fermerebbe il bank su
+  // un record appena più recente.
+  const limitMs = Math.floor(t0 - cfg.failcheck_window_hours * 3_600_000)
 
   // Bank (§7, punto 1): scrittura, poi lettura, senza doppioni di URL; il nome è l'ultimo pezzo dell'URL, cioè il nome
   // codificato. names: nome codificato → nome, nell'ordine.
