@@ -63,11 +63,11 @@ const MAINT = '**Task di mantenimento falliti** (di norma si auto-recuperano, ne
 
 describe('date (§7, punto 5)', () => {
   test('microsecondi, Z, offset e data senza offset letta come UTC', () => {
-    expect(isoDate('2026-10-20T04:22:17.674782+00:00')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 674))
+    expect(isoDate('2026-10-20T04:22:17.674782+00:00')).toBeCloseTo(Date.UTC(2026, 9, 20, 4, 22, 17, 674) + 0.782, 6)
     expect(isoDate('2026-10-20T04:22:17Z')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17))
     expect(isoDate('2026-10-20T04:22:17.5')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 500))
     expect(isoDate('2026-10-20T06:22:17+02:00')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17))
-    expect(isoDate('2026-10-20T01:22:17.123456789-03:00')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 123))
+    expect(isoDate('2026-10-20T01:22:17.123456789-03:00')).toBeCloseTo(Date.UTC(2026, 9, 20, 4, 22, 17, 123) + 0.456, 6)
   })
 
   test('anno a quattro cifre sotto 100 e frazione corta', () => {
@@ -111,9 +111,9 @@ describe('pagine (§7, punti 2–3)', () => {
     expect((await run())?.event).toMatchObject({ raw: 1, fresh: 1 })
   })
 
-  // Con 0.333333 ore il limite cade a 09:40:00.0012: vale 09:40:00.001, come le date lette al millisecondo.
+  // Con 0.333333 ore il limite cade a 09:40:00.0012: il confronto vale al microsecondo, anche nello stesso millisecondo.
   test('con una finestra in ore decimali un record appena dopo il limite resta e uno prima ferma il bank', async () => {
-    const { run } = world(onePage([op('2026-11-20T09:40:00.0013Z'), op('2026-11-20T09:40:00.0009Z'), op('2026-11-20T09:30:00Z')]))
+    const { run } = world(onePage([op('2026-11-20T09:40:00.001300Z'), op('2026-11-20T09:40:00.001100Z'), op('2026-11-20T09:30:00Z')]))
     expect((await run({ failcheck_window_hours: 0.333333 }))?.event).toMatchObject({ raw: 1, fresh: 1 })
   })
 

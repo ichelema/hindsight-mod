@@ -23,8 +23,9 @@ export function isoDate(v: unknown): number | undefined {
   const m = typeof v === 'string' ? ISO.exec(v) : null
   if (!m) return undefined
   const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number) as [number, number, number, number, number, number]
-  // setUTCFullYear non sposta gli anni 0–99 nel Novecento, come fa Date.UTC. Millisecondi interi (le prime tre cifre
-  // della frazione): una somma in virgola mobile porterebbe 09:59:59.9999999 a 10:00, oltre il limite.
+  // setUTCFullYear non sposta gli anni 0–99 nel Novecento, come fa Date.UTC. La frazione vale fino al microsecondo: le
+  // prime tre cifre come millisecondi interi, le tre dopo come frazione di millisecondo. Le cifre oltre la sesta non
+  // contano: sommate in virgola mobile porterebbero 09:59:59.9999999 a 10:00, oltre il limite.
   const back = new Date(0)
   back.setUTCFullYear(y, mo - 1, d)
   back.setUTCHours(h, mi, s, m[7] ? Number(m[7].slice(0, 3).padEnd(3, '0')) : 0)
@@ -39,7 +40,8 @@ export function isoDate(v: unknown): number | undefined {
     if (oh > 23 || om > 59) return undefined
     offset = (z[0] === '-' ? -1 : 1) * (oh * 60 + om) * 60_000
   }
-  return back.getTime() - offset
+  const micro = m[7] ? Number(m[7].slice(3, 6).padEnd(3, '0')) / 1000 : 0
+  return back.getTime() + micro - offset
 }
 
 // Un record tenuto (§7, punto 4): bank col nome codificato, created alla lettera, task_type o "?", errore dopo il trim.
@@ -128,9 +130,7 @@ function warning(crit: Op[], maint: Op[], name: (bank: string) => string): strin
 export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ event: FailcheckEvent } | null> {
   if (cfg.failcheck_mode === 'off') return null
   const t0 = await ports.clock.now()
-  // Limite in millisecondi interi, come le date di isoDate: con ore decimali un limite frazionario fermerebbe il bank su
-  // un record appena più recente.
-  const limitMs = Math.floor(t0 - cfg.failcheck_window_hours * 3_600_000)
+  const limitMs = t0 - cfg.failcheck_window_hours * 3_600_000
 
   // Bank (§7, punto 1): scrittura, poi lettura, senza doppioni di URL; il nome è l'ultimo pezzo dell'URL, cioè il nome
   // codificato. names: nome codificato → nome, nell'ordine.
