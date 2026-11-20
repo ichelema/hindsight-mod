@@ -318,7 +318,8 @@ C:488-577); meccanismo nuovo per leggere il repo.
   `mental_model_inject_banks` e `mental_models_inject_ids` un nome così non è un valore valido (§3);
   una lista che lo contiene si ignora intera. Conta il nome come va nell'URL: dopo il trim per
   `retain_bank` e per le due liste di bank, alla lettera per `core_bank` e per gli id. Uno slug `.`
-  o `..` vale come uno slug vuoto (regola di `auto`, punto 3).
+  o `..` vale come uno slug vuoto (regola di `auto`, punto 3). Un nome di cartella `.` o `..`
+  (radice non canonica) non è un nome: `auto` vale `core_bank`, come per la radice di un volume.
 - **Cartella:** `$.session.repo()` segue la cartella della sessione, anche dopo `/cd` (ADR 0005).
 - **Differenze di meccanismo, senza ADR:**
   - niente `git` lanciato dalla mod e niente cache dello slug: lo dà `$.session.repo()`;

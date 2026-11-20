@@ -55,6 +55,10 @@ describe('slug', () => {
     [{ root: '/w/cartella', remote: 'https://host/o/..git/' }, 'cartella'],
     [{ root: '/w/cartella', remote: 'git@host:o/...git' }, 'cartella'],
     [{ root: '/w/cartella', remote: 'https://host/o/...' }, '...'],
+    // Lo stesso per il nome della cartella: una radice non canonica non dà un nome.
+    [{ root: '/w/..', remote: null }, ''],
+    [{ root: '/w/cartella/.', remote: 'https://host/o/..' }, ''],
+    [{ root: 'C:\\w\\..', remote: null }, ''],
   ])('%p → %p', (repo, slug) => {
     expect(slugOf(repo)).toBe(slug)
   })
@@ -139,6 +143,11 @@ describe('risoluzione dei bank', () => {
     for (const remote of ['https://host/o/.', 'https://host/o/..', 'git@host:o/...git']) {
       const { retain_bank } = await resolve({ root: '/w/cartella', remote })
       expect(new URL(`${bankUrl('http://h/v1/default', retain_bank)}/memories/recall`).pathname).toBe('/v1/default/banks/cartella/memories/recall')
+    }
+    // Senza un nome valido nemmeno dalla cartella (radice non canonica o di un volume) auto vale il core.
+    for (const repo of [{ root: '/w/..', remote: null }, { root: '/w/cartella/.', remote: 'https://host/o/..' }, { root: '/', remote: 'https://host/o/.' }]) {
+      const b = await resolve(repo)
+      expect([b.retain_bank, ...b.recall_banks]).toEqual(['trinity-project', 'trinity-project'])
     }
   })
 

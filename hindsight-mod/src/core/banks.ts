@@ -12,21 +12,24 @@ export function remoteIdentity(remote: string): string {
   return `${(m[1] ?? '').replace(/:\d+$/, '').toLowerCase()}/${(m[2] ?? '').toLowerCase()}`
 }
 
-// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto, . o .. (ADR 0029) → nome della cartella root.
+// ADR 0029: un pezzo . o .. vale come un pezzo vuoto, nel remote e nel nome della cartella (radice non canonica).
+const named = (piece = '') => (dotSegment(piece) ? '' : piece)
+
+// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto → nome della cartella root.
 // Su Windows la radice usa anche \; su POSIX \ è un carattere del nome (come il lettore del file del progetto).
 export function slugOf(repo: SessionRepo): string {
-  const slug = (repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, '') ?? ''
-  if (slug !== '' && !dotSegment(slug)) return slug
+  const slug = named((repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, ''))
+  if (slug !== '') return slug
   // Una radice UNC comincia con due separatori, anche nella forma //server/share che git usa su Windows.
   const unc = /^[\\/]{2}[^\\/]/.test(repo.root)
-  if (repo.root.startsWith('/') && !unc) return repo.root.split('/').filter(Boolean).pop() ?? ''
+  if (repo.root.startsWith('/') && !unc) return named(repo.root.split('/').filter(Boolean).pop())
   // La radice di un volume (C:\, \\server\share, \\?\C:\, \\?\UNC\server\share) non ha un nome di cartella:
   // slug vuoto, come per / su POSIX.
   const parts = repo.root.split(/[\\/]+/).filter(Boolean)
   const volume = !unc ? (/^[A-Za-z]:$/.test(parts[0] ?? '') ? 1 : 0)
     : /^[?.]$/.test(parts[0] ?? '') && parts[1]?.toUpperCase() === 'UNC' ? 4
     : 2
-  return parts.length > volume ? (parts.pop() ?? '') : ''
+  return parts.length > volume ? named(parts.pop()) : ''
 }
 
 // Come urllib.parse.quote(nome, safe=""): restano solo A-Z a-z 0-9 - . _ ~, ogni altro byte UTF-8 diventa %XX.

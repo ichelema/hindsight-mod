@@ -29,7 +29,9 @@ un bank né come id di una knowledge page.
   `mental_models_inject_ids`) il valore non è valido: la chiave va nell'evento `config` con il motivo `invalid` e resta
   il valore sotto (§3). Una lista che contiene un nome così si ignora intera. Conta il nome come la mod lo scrive
   nell'URL: dopo il trim del §7 per `retain_bank` e per le due liste di bank, alla lettera per `core_bank` e per gli id.
-- **Dal remote:** uno slug `.` o `..` vale come uno slug vuoto, cioè il nome della cartella `root` (§7).
+- **Dal remote:** uno slug `.` o `..` vale come uno slug vuoto, cioè il nome della cartella `root` (§7). Se anche quel
+  nome è `.` o `..` (radice non canonica), la cartella non dà un nome e `auto` vale il core, come per la radice di un
+  volume.
 
 Scartati: lasciare il limite e documentarlo; scrivere il punto come `%2E`, che il parser tratta come il punto.
 
