@@ -344,6 +344,15 @@ describe('dati fuori contratto (review)', () => {
 })
 
 describe('redazione nel log (review)', () => {
+  test('un token a cavallo dei 160 code point non lascia il suo inizio nel testo', async () => {
+    const token = 'ghp_' + 'A'.repeat(36)
+    const { run } = world(onePage([op('2026-11-20T08:00:00Z', 'consolidation', 'x'.repeat(149) + ' ' + token)]))
+    const r = await run()
+    const err = (lines(r?.event.text).at(-1) ?? '').split(' — ')[1] ?? ''
+    expect(err).toBe('x'.repeat(149) + ' [REDACTED]')
+    expect(r?.event.text).not.toContain('ghp_')
+  })
+
   test('un nome di bank con un segreto che redact riconosce va nel log come segnaposto, anche codificato', async () => {
     const leaky = { root: '/w/proj', remote: 'https://host/ichelema/password=supersegreto123' }
     const { env, run } = world(onePage([op('2026-11-20T08:00:00Z')]), leaky)

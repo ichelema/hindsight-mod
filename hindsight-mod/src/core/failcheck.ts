@@ -108,8 +108,10 @@ const rank = (t: string) => (Object.hasOwn(RANK, t) ? (RANK[t] as number) : 9)
 const CRIT = new Set(['retain', 'batch_retain'])
 
 // Riga del §7, punto 9; name traduce il nome del bank (nel log: il segnaposto delle credenziali).
+// Il testo va solo nel log: redact sull'errore intero, perché dopo il taglio un token a cavallo dei 160 code point non
+// avrebbe più la lunghezza che redact riconosce. ICH-244 decide il testo della fascia.
 const line = (o: Op, name: (bank: string) => string) =>
-  `- ${o.task_type} [bank: ${name(o.bank)}, ${o.created.slice(11, 16)}] — ${cp(o.error).slice(0, LINE_ERROR_CP).join('')}`
+  `- ${o.task_type} [bank: ${name(o.bank)}, ${o.created.slice(11, 16)}] — ${cp(redact(o.error)).slice(0, LINE_ERROR_CP).join('')}`
 
 // Avviso del §8 senza P3 e senza righe locali (ICH-245), dai gruppi gravi e di manutenzione; null senza gruppi.
 function warning(crit: Op[], maint: Op[], name: (bank: string) => string): string | null {
