@@ -714,13 +714,13 @@ test('con live e nessuna pagina valida il risultato sotto resta intero e il log 
 const OPS = JSON.stringify({ operations: [{ created_at: '2026-11-20T07:00:00Z', task_type: 'consolidation', error_message: 'boom' }], total: 1 })
 const composer = { text: 'ciao', wait: false, origin: { kind: 'composer' } }
 // Server finto delle operazioni fallite; gate trattiene la risposta, sleepMs è la scadenza finta di fetchWithin.
-function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[]; gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[] } = {}) {
+function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[] | (() => string[]); gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[] } = {}) {
   on('http.fetch', async (_, e) => {
     fetched.push(e.url)
     await opts.gate?.()
     return { value: { status: 200, ok: true, text: OPS } } as never
   })
-  on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal'] }) as never)
+  on('session.surfaces', () => ({ value: typeof opts.surfaces === 'function' ? opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
   on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
   // Fuori da git: auto vale il core, un solo bank.
   on('session.repo', () => ({ value: null }) as never)
@@ -856,4 +856,39 @@ test('un prompt che arriva prima della fine del controllo non ne avvia un altro;
   await $.prompt.submit(composer as never)
   await until(() => fetched.length > 1)
   expect(fetched.length).toBe(2)
+})
+
+test('session.end durante il controllo: nessuna riga failcheck dopo session_end', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let release = false
+  fakeOps(on, fetched, { sleepMs: 2000, gate: async () => {
+    while (!release) await wait(2)
+  } })
+
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 0)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  release = true
+  await wait(100)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+test('se surfaces() rifiuta il prompt passa e il prompt dopo fa il controllo', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map())
+  let fail = true
+  fakeOps(on, fetched, { surfaces: () => {
+    if (fail) throw new Error('no')
+    return ['terminal']
+  } })
+
+  expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
+  await wait(50)
+  expect(fetched).toEqual([])
+  fail = false
+  await $.prompt.submit(composer as never)
+  await until(() => fetched.length > 0)
+  expect(fetched.length).toBe(1)
 })
