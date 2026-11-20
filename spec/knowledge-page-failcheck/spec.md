@@ -128,7 +128,7 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
 |---|---|---|---|
 | `knowledge_page_mode` | `off` | — | solo verso il basso |
 | `failcheck_mode` | `off` | — | solo verso il basso |
-| `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe; gli id vuoti si ignorano | sì |
+| `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe; gli id vuoti si ignorano; `.` e `..` non sono validi (ADR 0029) | sì |
 | `mental_models_inject_max_chars` | `9500` | intero maggiore di 0 | sì |
 | `mental_model_inject_banks` | `auto`, `core` | come `recall_banks` | bloccata |
 | `failcheck_window_hours` | `24` | numero finito maggiore di 0 | sì |

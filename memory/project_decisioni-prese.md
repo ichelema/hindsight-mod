@@ -221,3 +221,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `claude-code` e `repo:hindsight-mod`. Regole in `CLAUDE.md` («Memoria Hindsight»), passo 7 di «Come riscrivere» in
   `RIPRESA.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1): l'utente lo ha confermato lo
   stesso giorno, il retain nel loop non serve.
+- **2026-11-20 (ICH-544, ADR 0029):** la mod rifiuta `.` e `..` come nome di un bank e come id di una knowledge page.
+  Un parser URL toglie quei segmenti, anche scritti `%2E` (prova con `new URL` di Bun), quindi nessuna codifica
+  raggiunge il bank. Nella config (`core_bank`, `retain_bank`, `recall_banks`, `mental_model_inject_banks`,
+  `mental_models_inject_ids`) il valore va tra le chiavi ignorate con motivo `invalid` e resta il valore sotto; uno
+  slug `.` o `..` vale come uno slug vuoto, e con un nome di cartella `.` o `..` (radice non canonica) `auto` vale il
+  core. Scartati: limite documentato, codifica `%2E`. Non provato: il parser di `$.http.fetch` e il comportamento del
+  legacy con questi nomi.

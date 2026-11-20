@@ -29,6 +29,11 @@ const positive = (v: number) => v > 0
 const unit = (v: number) => v >= 0 && v <= 1
 const blocked = { project: 'blocked' } as const
 const secret = () => str('', { project: 'blocked', sensitive: true })
+// ADR 0029: un parser URL toglie i segmenti . e .., anche scritti %2E: quel nome non indirizza né un bank né una pagina.
+// Vale il nome come va nell'URL: dopo il trim del §7 per i bank da risolvere, alla lettera per core_bank e per gli id.
+export const dotSegment = (name: string) => name === '.' || name === '..'
+const bankName = (v: string) => !dotSegment(v.trim())
+const bankNames = (v: readonly string[]) => v.every(bankName)
 
 // Catalogo del §5: default = valore effettivo di oggi, salvo ADR 0014 (modello del filtro) e ADR 0015 (soglia di Jev).
 // I campi nel manifest li aggiunge la issue di ogni area; null = «vuoto», cioè disattivo.
@@ -38,9 +43,9 @@ export const CATALOG = {
   recall_mode: flag(),
   retain_mode: flag(),
   api_base: str('http://127.0.0.1:8888/v1/default', { valid: filled, ...blocked }),
-  core_bank: str('trinity-project', { valid: filled, ...blocked }),
-  retain_bank: str('auto', blocked),
-  recall_banks: list(['auto', 'core'], blocked),
+  core_bank: str('trinity-project', { valid: (v: string) => filled(v) && !dotSegment(v), ...blocked }),
+  retain_bank: str('auto', { valid: bankName, ...blocked }),
+  recall_banks: list(['auto', 'core'], { valid: bankNames, ...blocked }),
   core_repo: str('github.com/ichelema/trinity', blocked),
   debug_log_enabled: bool(true),
   debug_log_dir: str('', blocked),
@@ -48,10 +53,10 @@ export const CATALOG = {
   typesafe_api_key: secret(),
   anthropic_api_key: secret(),
   voyage_api_key: secret(),
-  mental_models_inject_ids: list(['user-profile', 'project-conventions']),
+  mental_models_inject_ids: list(['user-profile', 'project-conventions'], { valid: (v: readonly string[]) => !v.some(dotSegment) }),
   // ADR 0018: un tetto che non è un intero maggiore di 0 lascia il valore sotto.
   mental_models_inject_max_chars: entry<number>('number', 9500, { valid: (v: number) => Number.isInteger(v) && v > 0 }),
-  mental_model_inject_banks: list(['auto', 'core'], blocked),
+  mental_model_inject_banks: list(['auto', 'core'], { valid: bankNames, ...blocked }),
   failcheck_window_hours: num(24),
   failcheck_timeout: num(3, positive),
   failcheck_page_limit: num(100),
