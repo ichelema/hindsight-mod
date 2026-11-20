@@ -12,11 +12,14 @@ export function remoteIdentity(remote: string): string {
   return `${(m[1] ?? '').replace(/:\d+$/, '').toLowerCase()}/${(m[2] ?? '').toLowerCase()}`
 }
 
-// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto → nome della cartella root.
+// ADR 0029: un parser URL toglie i segmenti . e .., anche scritti %2E: quel nome non indirizza né un bank né una pagina.
+export const dotSegment = (name: string) => name === '.' || name === '..'
+
+// Slug: l'ultimo pezzo di remote, diviso su / e :, senza .git; vuoto, . o .. → nome della cartella root.
 // Su Windows la radice usa anche \; su POSIX \ è un carattere del nome (come il lettore del file del progetto).
 export function slugOf(repo: SessionRepo): string {
   const slug = (repo.remote ?? '').replace(/\/+$/, '').split(/[/:]/).pop()?.replace(/\.git$/, '') ?? ''
-  if (slug !== '') return slug
+  if (slug !== '' && !dotSegment(slug)) return slug
   // Una radice UNC comincia con due separatori, anche nella forma //server/share che git usa su Windows.
   const unc = /^[\\/]{2}[^\\/]/.test(repo.root)
   if (repo.root.startsWith('/') && !unc) return repo.root.split('/').filter(Boolean).pop() ?? ''

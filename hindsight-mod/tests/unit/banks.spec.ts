@@ -49,6 +49,12 @@ describe('slug', () => {
     [{ root: '///w/repo', remote: null }, 'repo'],
     [{ root: '\\\\?\\C:\\', remote: null }, ''],
     [{ root: '\\\\?\\C:\\repo', remote: null }, 'repo'],
+    // ADR 0029: . e .. valgono come uno slug vuoto; ... resta un nome.
+    [{ root: '/w/cartella', remote: 'https://host/o/.' }, 'cartella'],
+    [{ root: '/w/cartella', remote: 'https://host/o/..' }, 'cartella'],
+    [{ root: '/w/cartella', remote: 'https://host/o/..git/' }, 'cartella'],
+    [{ root: '/w/cartella', remote: 'git@host:o/...git' }, 'cartella'],
+    [{ root: '/w/cartella', remote: 'https://host/o/...' }, '...'],
   ])('%p → %p', (repo, slug) => {
     expect(slugOf(repo)).toBe(slug)
   })
@@ -127,6 +133,13 @@ describe('risoluzione dei bank', () => {
   test('remote vuoto: lo slug è il nome della cartella root', async () => {
     expect((await resolve({ root: '/w/cartella', remote: null })).retain_bank).toBe('cartella')
     expect((await resolve({ root: 'C:\\', remote: null })).retain_bank).toBe('trinity-project')
+  })
+
+  test('ADR 0029: con un remote che finisce in . o .. l URL interpretato indirizza ancora un bank', async () => {
+    for (const remote of ['https://host/o/.', 'https://host/o/..', 'git@host:o/...git']) {
+      const { retain_bank } = await resolve({ root: '/w/cartella', remote })
+      expect(new URL(`${bankUrl('http://h/v1/default', retain_bank)}/memories/recall`).pathname).toBe('/v1/default/banks/cartella/memories/recall')
+    }
   })
 
   test('guardia: Trinity in SSH o HTTPS va nel core, Trinity di un altro owner nel suo bank', async () => {

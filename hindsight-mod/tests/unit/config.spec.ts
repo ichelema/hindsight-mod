@@ -129,6 +129,19 @@ describe('validità del §5', () => {
     expect(project({ recall_types: ['world'] }).config.recall_types).toEqual(['world'])
   })
 
+  test('ADR 0029: . e .. non sono nomi di bank né id di pagina', () => {
+    const keys = ['core_bank', 'retain_bank', 'recall_banks', 'mental_model_inject_banks', 'mental_models_inject_ids']
+    const { config, ignored } = resolveConfig(
+      { core_bank: '..', retain_bank: ' . ', recall_banks: 'auto, ..', mental_model_inject_banks: '.', mental_models_inject_ids: 'user-profile,..' },
+      undefined,
+    )
+    expect(ignored).toEqual(keys.map(key => ({ source: 'config', key, reason: 'invalid' })))
+    expect(config).toMatchObject(Object.fromEntries(keys.map(k => [k, CATALOG[k as keyof typeof CATALOG].def])))
+    expect(invalid({ mental_models_inject_ids: ['.'] })).toEqual(['mental_models_inject_ids'])
+    // Vale il nome come va nell'URL: core_bank e gli id alla lettera, gli altri dopo il trim.
+    expect(resolveConfig({ core_bank: ' .. ', retain_bank: '.a', recall_banks: '..., a..', mental_models_inject_ids: '.x' }, { mental_models_inject_ids: [' . '] }).ignored).toEqual([])
+  })
+
   test('ogni valore del file ha il tipo del default', () => {
     expect(invalid({ debug_log_enabled: 'false', recall_tags: 'claude-code', mental_models_inject_ids: ['a', 1], recall_max_results: '3' }))
       .toEqual(['debug_log_enabled', 'recall_tags', 'mental_models_inject_ids', 'recall_max_results'])
