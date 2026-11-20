@@ -52,7 +52,7 @@ function world(server: Server, repo: SessionRepo | null = null) {
       return Promise.resolve({ status: 200, ok: true, text: JSON.stringify(r) })
     },
   }
-  const session = { root: async () => '/w', repo: async () => repo }
+  const session = { root: async () => '/w', repo: async () => repo, surfaces: async () => [] }
   const run = (extra: Record<string, unknown> = {}) =>
     failcheck({ http, clock, session }, resolveConfig({ failcheck_mode: 'shadow', ...extra }, undefined).config)
   // Dalla chiamata n di now() in poi l'orologio rifiuta (fetchWithin ripiega da solo).

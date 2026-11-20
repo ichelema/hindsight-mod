@@ -62,7 +62,7 @@ function world(replies: Record<string, Reply | Reply[]>, repo: SessionRepo | nul
       return Promise.resolve({ status: r.status, ok: r.status >= 200 && r.status < 300, text: r.text })
     },
   }
-  const session = { root: async () => '/w', repo: async () => (repo === 'rifiuta' ? Promise.reject(new Error('no')) : repo) }
+  const session = { root: async () => '/w', repo: async () => (repo === 'rifiuta' ? Promise.reject(new Error('no')) : repo), surfaces: async () => [] }
   const run = (cfg: ReturnType<typeof cfgOf>, source = 'startup') => knowledgePage({ http, clock, session }, cfg, source, () => env.remaining)
   return { env, run }
 }

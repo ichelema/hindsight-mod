@@ -1,5 +1,5 @@
-// Porte del core (spec/fondamenta/spec.md §1). Hanno la forma di $.fs, $.clock e $.http: l'adapter è $.fs, $.clock o $.http stesso.
-// StorePort arriva con ICH-240; SessionPort ha solo i metodi che il core usa, gli altri arrivano con i loro ticket.
+// Porte del core (spec/fondamenta/spec.md §1). Hanno la forma di $.fs, $.clock, $.http e $.store: l'adapter è $.fs, $.clock,
+// $.http o $.store stesso. SessionPort ha solo i metodi che il core usa, gli altri arrivano con i loro ticket.
 
 export type HttpInit = { method?: string; headers?: Record<string, string>; body?: string }
 
@@ -15,6 +15,14 @@ export type FsPort = {
   exists: (path: string) => Promise<boolean>
 }
 
+// Un solo file JSON per plugin, 4 MiB per tutte le sessioni, senza compare-and-set (ADR 0011).
+export type StorePort = {
+  get: (key: string) => Promise<unknown>
+  set: (key: string, value: unknown) => Promise<void>
+  delete: (key: string) => Promise<void>
+  keys: () => Promise<string[]>
+}
+
 export type Timer = { cancel: () => void }
 
 export type ClockPort = {
@@ -27,7 +35,9 @@ export type ClockPort = {
 // Forma di $.session.repo(): root è la radice del working tree principale anche in un worktree; null fuori da git.
 export type SessionRepo = { root: string; remote: string | null }
 
+// surfaces: dove la sessione disegna (terminal, desktop, mobile…); vuoto in claude -p e nell'SDK.
 export type SessionPort = {
   root: () => Promise<string>
   repo: () => Promise<SessionRepo | null>
+  surfaces: () => Promise<readonly string[]>
 }
