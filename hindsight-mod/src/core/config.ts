@@ -49,7 +49,8 @@ export const CATALOG = {
   anthropic_api_key: secret(),
   voyage_api_key: secret(),
   mental_models_inject_ids: list(['user-profile', 'project-conventions']),
-  mental_models_inject_max_chars: num(9500),
+  // ADR 0018: un tetto che non è un intero maggiore di 0 lascia il valore sotto.
+  mental_models_inject_max_chars: entry<number>('number', 9500, { valid: (v: number) => Number.isInteger(v) && v > 0 }),
   mental_model_inject_banks: list(['auto', 'core'], blocked),
   failcheck_window_hours: num(24),
   failcheck_timeout: num(3, positive),

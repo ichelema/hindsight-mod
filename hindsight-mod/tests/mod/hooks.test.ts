@@ -422,3 +422,100 @@ test('il file che riaccende il log a metà sessione lascia nel log config, bank 
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
   expect(events(files).map(e => [e.event, e.applied?.project])).toEqual([['config', ['debug_log_enabled']], ['bank', undefined], ['session_end', undefined]])
 })
+
+// Knowledge page (spec/knowledge-page-failcheck/spec.md, «Decisioni sui test», punto di bordo).
+// Il runtime dei test ha setTimeout, i tipi della mod no: serve solo per ordinare le risposte finte.
+declare const setTimeout: (fn: () => void, ms: number) => unknown
+const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+// Server finto: ogni pagina esiste, con name e content; fetched raccoglie gli URL chiamati.
+function fakePages(on: On, fetched: string[], below = async () => ({ additionalContext: ['sotto'] })) {
+  on('http.fetch', (_, e) => {
+    fetched.push(e.url)
+    const id = /mental-models\/([^?]+)/.exec(e.url)?.[1] ?? ''
+    return { value: { status: 200, ok: true, text: JSON.stringify({ name: `Pagina ${id}`, content: `contenuto di ${id}` }) } } as never
+  })
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
+  // Lo sleep della scadenza di fetchWithin risponde dopo la GET finta, così la gara la vince la risposta.
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  // Sotto la mod: l'hook di un altro plugin che lascia la sua voce.
+  on('classic.SessionStart', below as never)
+}
+const PAGES = [
+  'http://127.0.0.1:8888/v1/default/banks/trinity-project/mental-models/user-profile?detail=content',
+  'http://127.0.0.1:8888/v1/default/banks/trinity-project/mental-models/project-conventions?detail=content',
+]
+
+for (const source of ['startup', 'clear', 'compact'] as const)
+test(`con live e ${source} il blocco va in fondo ad additionalContext e la voce sotto resta`, { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map())
+  fakePages(on, fetched)
+
+  const r = await $.classic.SessionStart({ source } as never)
+  expect(r.additionalContext).toEqual([
+    'sotto',
+    '## Hindsight knowledge pages (advisory, auto-maintained)\n\n### Pagina user-profile\n\ncontenuto di user-profile\n\n'
+      + '### Pagina project-conventions\n\ncontenuto di project-conventions\n\nUse as consultative context. Verify mutable facts against the repo.',
+  ])
+  expect(fetched).toEqual(PAGES)
+})
+
+for (const source of ['resume', 'fork'] as const)
+test(`con ${source} il risultato di next(e) resta com è, senza richieste al server`, { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map())
+  fakePages(on, fetched)
+
+  expect(await $.classic.SessionStart({ source } as never)).toEqual({ additionalContext: ['sotto'] })
+  expect(fetched).toEqual([])
+})
+
+test('con shadow additionalContext resta com è e il log ha l evento knowledge_page', { options: { knowledge_page_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakePages(on, fetched)
+  on('session.end', (_, e) => e as never)
+
+  expect(await $.classic.SessionStart({ source: 'startup' } as never)).toEqual({ additionalContext: ['sotto'] })
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(fetched).toEqual(PAGES)
+  const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l)))
+  const kp = events.filter(e => e.event === 'knowledge_page')
+  expect(kp.length).toBe(1)
+  expect(kp[0]).toMatchObject({ mode: 'shadow', source: 'startup', bank: 'trinity-project', outcome: 'would_inject', attempts: 1 })
+  expect(kp[0].text).toMatch(/^## Hindsight knowledge pages/)
+})
+
+test('con il flag off nessuna chiamata http.fetch, nessuna scrittura nello store, nessuna riga di log', async ($, on) => {
+  const fetched: string[] = []
+  const stored: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakePages(on, fetched)
+  for (const ev of ['store.set', 'store.delete'] as const) on(ev, () => (stored.push(ev), { value: undefined }) as never)
+
+  expect(await $.classic.SessionStart({ source: 'startup' } as never)).toEqual({ additionalContext: ['sotto'] })
+  expect(fetched).toEqual([])
+  expect(stored).toEqual([])
+  expect([...files.keys()]).toEqual([])
+})
+
+test('next(e) parte per primo e la mod interroga il server senza aspettarne la fine', { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  const order: string[] = []
+  fakeFs(on, new Map())
+  // L'hook sotto finisce solo dopo la prima GET: un gestore che aspettasse next(e) non interrogherebbe mai il server.
+  fakePages(on, fetched, async () => {
+    order.push(`next:${fetched.length}`)
+    while (fetched.length === 0) await wait(5)
+    order.push('fine di next')
+    return { additionalContext: ['sotto'] }
+  })
+
+  const r = await $.classic.SessionStart({ source: 'startup' } as never)
+  expect(order).toEqual(['next:0', 'fine di next'])
+  expect(r.additionalContext?.length).toBe(2)
+})

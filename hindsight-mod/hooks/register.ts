@@ -2,6 +2,7 @@ import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
+import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono
@@ -77,10 +78,11 @@ async function start($: EngineInterface, id: string, session: SessionPort) {
 
 // Dopo /clear non arriva session.start: un id nuovo al primo prompt.submit o turn.complete fa lo stesso lavoro.
 // Con lo stesso id la mod rilegge il file del progetto solo se il file o la radice sono cambiati (anche dopo /cd).
-async function ensure($: EngineInterface, always: boolean) {
+// eventSession: la porta dell'evento, quando anche il gestore la usa (un solo repo() per evento).
+async function ensure($: EngineInterface, always: boolean, eventSession?: SessionPort) {
   const id = await $.session.id()
   const { fs, session: port } = ports($)
-  const session = oneRepo(port)
+  const session = eventSession ?? oneRepo(port)
   if (always || id !== current?.id) return start($, id, session)
   const cur = current
   const file = await readProjectFile(fs, session, false)
@@ -102,6 +104,24 @@ async function end() {
   if (!cur) return
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
+}
+
+// Knowledge page (spec/knowledge-page-failcheck/spec.md §3): in coda va solo la config, così l'attesa del server,
+// fino a 20 s, non ferma gli eventi dopo. Restituisce il blocco da aggiungere, o null; non lancia mai.
+async function knowledge($: EngineInterface, source: string, remainingMs: () => number): Promise<string | null> {
+  try {
+    const { http, clock, session: port } = ports($)
+    const session = oneRepo(port)
+    await serial(() => ensure($, false, session))
+    const cur = current
+    if (!cur) return null
+    const kp = await knowledgePage({ http, clock, session }, cur.config, source, remainingMs)
+    if (!kp) return null
+    await cur.log.event('knowledge_page', kp.event)
+    return kp.text
+  } catch {
+    return null
+  }
 }
 
 // I gestori lavorano uno alla volta, e un errore non ferma i successivi: due eventi insieme non avviano due volte
@@ -128,6 +148,16 @@ export const register: Register = (on, opts) => {
   on('turn.complete', async ($, e, next) => {
     await serial(() => ensure($, false))
     return next(e)
+  })
+  // next(e) parte subito: gli hook sotto (ensure-up, che sul PC apre il tunnel) girano mentre la mod aspetta il server.
+  // Con off in /config niente lavoro: il file del progetto può solo abbassare il flag.
+  on('classic.SessionStart', async ($, e, next) => {
+    if (resolveConfig(options, undefined).config.knowledge_page_mode === 'off' || !injectsOn(e.source)) return next(e)
+    const below = next(e)
+    below.catch(() => undefined)
+    const text = await knowledge($, e.source, () => next.budget.remainingMs)
+    const result = await below
+    return text === null ? result : { ...result, additionalContext: [...(result.additionalContext ?? []), text] }
   })
   on('session.end', async (_$, e, next) => {
     await serial(end)

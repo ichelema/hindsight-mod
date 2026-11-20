@@ -73,6 +73,24 @@
       "title": "Cartella del log di debug",
       "description": "Percorso della cartella dei file di log. Vuota: la cartella logs nella radice della mod.",
       "default": ""
+    },
+    "mental_models_inject_ids": {
+      "type": "string",
+      "title": "Knowledge page da iniettare",
+      "description": "Id delle knowledge page del bank del core, separati da virgola, nell'ordine in cui entrano nel contesto.",
+      "default": "user-profile,project-conventions"
+    },
+    "mental_models_inject_max_chars": {
+      "type": "number",
+      "title": "Tetto delle knowledge page",
+      "description": "Caratteri del blocco delle knowledge page: oltre questo numero ogni pagina si accorcia in proporzione. Un intero maggiore di 0.",
+      "default": 9500
+    },
+    "mental_model_inject_banks": {
+      "type": "string",
+      "title": "Bank delle knowledge page",
+      "description": "Bank separati da virgola: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank. Le knowledge page entrano solo se uno di questi è il bank del core.",
+      "default": "auto,core"
     }
   }
 }
