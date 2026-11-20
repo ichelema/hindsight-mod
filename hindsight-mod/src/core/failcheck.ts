@@ -3,6 +3,7 @@ import { bankEvent, bankUrl, encodeBank, resolveBanks } from './banks'
 import type { Config } from './config'
 import { callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
+import { redact } from './redact'
 
 // Failcheck (spec/knowledge-page-failcheck/spec.md §7, §8 e §11): operazioni fallite dei bank nella finestra.
 // In questo ticket solo shadow: niente stato dei «già mostrati» (§7, punto 7), niente avviso, niente store.
@@ -124,15 +125,21 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   const t0 = await ports.clock.now()
   const limitMs = t0 - cfg.failcheck_window_hours * 3_600_000
 
-  // Bank (§7, punto 1): scrittura, poi lettura, senza doppioni di URL; il nome è l'ultimo pezzo dell'URL.
+  // Bank (§7, punto 1): scrittura, poi lettura, senza doppioni di URL; il nome è l'ultimo pezzo dell'URL, cioè il nome
+  // codificato. names: nome codificato → nome, nell'ordine.
   const banks = await resolveBanks(cfg, ports.session)
-  const urls = [...new Set([banks.retain_bank, ...banks.recall_banks].map(b => bankUrl(cfg.api_base, b)))]
-  // Lo slug può portare credenziali del remote: nel log vale la regola dell'evento bank (ICH-238).
-  const hidden = banks.slug && bankEvent(banks).slug !== banks.slug ? encodeBank(banks.slug) : undefined
-  const logName = (bank: string) => (bank === hidden ? '[REDACTED]' : bank)
+  const names = new Map<string, string>()
+  for (const b of [banks.retain_bank, ...banks.recall_banks]) if (!names.has(encodeBank(b))) names.set(encodeBank(b), b)
+  // Lo slug può portare credenziali del remote: nel log vale la regola dell'evento bank (ICH-238). In più la codifica
+  // nasconde a redact un segreto del nome (password= diventa password%3D): decide redact sul nome non codificato.
+  const slugHidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug
+  const logName = (bank: string) => {
+    const name = names.get(bank) ?? bank
+    return (slugHidden && name === banks.slug) || redact(name) !== name ? '[REDACTED]' : bank
+  }
 
-  const logs: BankLog[] = urls.map(u => ({ bank: u.slice(u.lastIndexOf('/') + 1), pages: 0, ops: 0 }))
-  const perBank = await Promise.all(urls.map((u, i) => readBank(ports, cfg, u, logs[i] as BankLog, limitMs)))
+  const logs: BankLog[] = [...names.keys()].map(bank => ({ bank, pages: 0, ops: 0 }))
+  const perBank = await Promise.all([...names.values()].map((n, i) => readBank(ports, cfg, bankUrl(cfg.api_base, n), logs[i] as BankLog, limitMs)))
 
   // Record (§7, punto 4) e gruppi (§7, punto 6), nell'ordine dei bank e della prima comparsa.
   let malformed = 0

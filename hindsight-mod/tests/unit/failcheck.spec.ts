@@ -342,3 +342,15 @@ describe('dati fuori contratto (review)', () => {
     }
   })
 })
+
+describe('redazione nel log (review)', () => {
+  test('un nome di bank con un segreto che redact riconosce va nel log come segnaposto, anche codificato', async () => {
+    const leaky = { root: '/w/proj', remote: 'https://host/ichelema/password=supersegreto123' }
+    const { env, run } = world(onePage([op('2026-11-20T08:00:00Z')]), leaky)
+    const r = await run({ retain_bank: 'auto', recall_banks: 'auto' })
+    expect(env.urls[0]).toContain('/banks/password%3Dsupersegreto123/operations')
+    expect(JSON.stringify(r?.event)).not.toContain('supersegreto123')
+    expect(r?.event.banks[0]?.bank).toBe('[REDACTED]')
+    expect(lines(r?.event.text).at(-1)).toBe('- consolidation [bank: [REDACTED], 08:00] — boom')
+  })
+})
