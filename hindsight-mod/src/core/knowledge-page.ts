@@ -127,15 +127,14 @@ export async function knowledgePage(
 
   // Attesa del server (§4, punto 3, e guardia del budget del §3): la prima pagina fa da sonda.
   const first = ids[0] as string
-  let probe: HindsightEsito | undefined
+  // La sonda si ripete finché il server non è pronto: l'esito pronto vale come prima pagina, l'ultimo non pronto
+  // dice nel log perché la mod si è fermata (stato 5xx, rete o scadenza).
+  let probe: HindsightEsito
   const w0 = await clock.now()
   for (;;) {
     ev.attempts++
-    const r = await get(first, FIRST_TIMEOUT_MS)
-    if (ready(r)) {
-      probe = r
-      break
-    }
+    probe = await get(first, FIRST_TIMEOUT_MS)
+    if (ready(probe)) break
     if ((await clock.now()) - w0 >= WAIT_MS) {
       ev.reason = 'timeout'
       break
@@ -148,7 +147,8 @@ export async function knowledgePage(
     await clock.sleep(PAUSE_MS)
   }
   ev.wait_ms = (await clock.now()) - w0
-  if (!probe) {
+  if (ev.reason) {
+    ev.pages = [page(first, probe).log]
     ev.outcome = 'not_ready'
     return done(null)
   }

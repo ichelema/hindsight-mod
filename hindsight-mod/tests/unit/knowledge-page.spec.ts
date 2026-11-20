@@ -498,3 +498,46 @@ describe('evento knowledge_page', () => {
     expect(r?.event).toMatchObject({ mode: 'live', source: 'startup', bank: null, outcome: 'no_target', attempts: 0, wait_ms: 0, pages: [], chars: 0, truncated: false, text: '' })
   })
 })
+
+describe('casi aggiunti dalla review', () => {
+  test('not_ready: l evento porta l esito dell ultimo tentativo della sonda', async () => {
+    for (const [reply, log] of [
+      [raw(503, '{}'), { id: 'user-profile', status: 503, chars: 0, used: false, skipped: 'status' }],
+      ['network', { id: 'user-profile', error: 'network', chars: 0, used: false }],
+      ['timeout', { id: 'user-profile', error: 'timeout', chars: 0, used: false }],
+    ] as const) {
+      const { run } = world({ 'user-profile': reply })
+      const r = await run(cfgOf())
+      expect(r?.event.outcome).toBe('not_ready')
+      expect(r?.event.pages).toEqual([log])
+    }
+  })
+
+  test('le pagine dopo la prima hanno una scadenza di 2 s', async () => {
+    const { env, run } = world({ 'user-profile': page('profilo', 'Profilo'), 'project-conventions': 'timeout' })
+    const r = await run(cfgOf())
+    expect(env.sleeps).toEqual([3000, 2000])
+    expect(r?.event.pages[1]).toEqual({ id: 'project-conventions', error: 'timeout', chars: 0, used: false })
+  })
+
+  test('trim con gli spazi di Python: U+001C e U+0085 si tolgono, U+FEFF resta', async () => {
+    const { run } = world({ a: page('\u001cuno\u0085', 'A'), b: page('due﻿', 'B') })
+    const r = await run(cfgOf({ mental_models_inject_ids: ['a', 'b'] }))
+    expect(r?.text).toBe(`${HEADER}### A\n\nuno\n\n### B\n\ndue﻿${TRAILER}`)
+    expect(r?.event.pages.map(p => p.chars)).toEqual([3, 4])
+  })
+
+  test('la testa tagliata perde gli spazi finali prima del marcatore', async () => {
+    const { run } = world({ a: page(`aaa   \n${'b'.repeat(200)}`, 'T') })
+    const r = await run(cfgOf({ mental_models_inject_ids: ['a'], mental_models_inject_max_chars: 200 }))
+    expect(r?.text).toBe(`${HEADER}### T\n\naaa\n[...troncato: budget contesto]${TRAILER}`)
+  })
+
+  test('target uguale a 0: il pezzo resta intero', async () => {
+    // budget = 158 − 58 − 69 = 31 = len(MARKER): ratio e target valgono 0.
+    const { run } = world({ a: page('x'.repeat(100), 'X') })
+    const r = await run(cfgOf({ mental_models_inject_ids: ['a'], mental_models_inject_max_chars: 158 }))
+    expect(r?.text).toBe(`${HEADER}### X\n\n${'x'.repeat(100)}${TRAILER}`)
+    expect(r?.event.truncated).toBe(false)
+  })
+})
