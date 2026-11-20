@@ -89,3 +89,18 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   Con `claude plugin test` nessuno risponde a `clock.sleep`: senza un fake rifiuta subito, e la gara di `fetchWithin`
   finisce in timeout; il runtime dei test ha `setTimeout`, i tipi della mod no (`declare const setTimeout`).
   `$.fs.write` rifiuta oltre 4 MiB (tipi 2.1.328): il logger lo tratta in ICH-546.
+- Provato dal vivo il 2026-11-20 con Claude Code 2.1.329 (ICH-240, PR #23, prima dei fix della review; `claude -p` e
+  REPL in tmux con `.claude/skills/verify/`): in REPL `$.session.surfaces()` non è vuoto già a `classic.SessionStart`,
+  quindi la scheda `s:<id>:meta` nasce all'avvio; in `claude -p` le superfici sono vuote e la mod non crea il file
+  dello store. `/reload-plugins` rilancia `register`: il primo evento dopo trova la scheda nello store. Lo store di una
+  mod caricata con `--plugin-dir` è `~/.claude/plugins/store/hindsight-mod_inline-<hash>.json`; dopo `/exit` vale `{}`.
+  Dai tipi 2.1.328: tra gli eventi della sessione solo `turn.complete` porta `agentId` (`prompt.submit` e
+  `session.start` vengono solo dal loop principale); `session.end` porta `e.sessionId`; `$.store.set` rifiuta uno
+  store oltre 4 MiB di JSON.
+- Visto il 2026-11-20 con `claude plugin test` (2.1.329, ICH-240): due `on()` sullo stesso evento fanno fallire il
+  caricamento («hooks module did not load: on("…") registered twice»); una chiamata `$.store.*` senza hook finto
+  rifiuta. Senza hook finto per `clock.after` il timer del log non parte e il buffer va nel file solo con un flush
+  esplicito; con `fakeFs` (che finge `clock.after`) il timer scatta subito, quindi un test sull'ordine dei flush deve
+  usare un `fs` finto senza `clock.after`. Una sessione isolata in un worktree con `EnterWorktree` non può creare né
+  rimuovere altri worktree: per i worktree di review esce con `ExitWorktree` `keep`, li gestisce dal checkout
+  principale e rientra.
