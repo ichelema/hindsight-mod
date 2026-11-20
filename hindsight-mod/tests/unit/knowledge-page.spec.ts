@@ -309,6 +309,8 @@ describe('bersaglio e id', () => {
     expect(r?.text).toBeNull()
     expect(r?.event.outcome).toBe('no_target')
     expect(r?.event.bank).toBeNull()
+    // Gli id configurati restano nel log: la causa si distingue dalla lista vuota.
+    expect(r?.event.ids).toEqual(['user-profile', 'project-conventions'])
   })
 
   test('auto in un repo di un altro progetto: no_target', async () => {

@@ -117,10 +117,11 @@ export async function knowledgePage(
   // Bersaglio (§4, punti 1–2): solo il core definisce knowledge page; id nell'ordine, senza vuoti né doppioni.
   const ids = [...new Set(cfg.mental_models_inject_ids.filter(id => strip(id) !== ''))]
   if (ids.length === 0) return done(null)
+  // Gli id nel log anche senza bersaglio: no_target per il bank si distingue da no_target per la lista vuota.
+  ev.ids = ids
   const banks = await resolveBanks({ ...cfg, recall_banks: cfg.mental_model_inject_banks }, session)
   if (!banks.recall_banks.includes(cfg.core_bank)) return done(null)
   ev.bank = cfg.core_bank
-  ev.ids = ids
   const base = bankUrl(cfg.api_base, cfg.core_bank)
   const get = (id: string, timeoutMs: number) =>
     callHindsight(http, clock, { bankUrl: base, method: 'get', path: '/mental-models/{mental_model_id}', params: { mental_model_id: id }, query: { detail: 'content' }, timeoutMs })
