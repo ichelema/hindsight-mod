@@ -228,3 +228,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   slug `.` o `..` vale come uno slug vuoto, e con un nome di cartella `.` o `..` (radice non canonica) `auto` vale il
   core. Scartati: limite documentato, codifica `%2E`. Non provato: il parser di `$.http.fetch` e il comportamento del
   legacy con questi nomi.
+- **2026-11-20 (ICH-564, spec knowledge page e failcheck §7):** un'operazione fallita nata prima della finestra del
+  failcheck e ritentata dentro la finestra non si segnala. Vale il §7.3: il bank si ferma al primo record con
+  `created_at` valido più vecchio del limite, prima del filtro su `updated_at` del §7.4. La spec si contraddiceva (frase
+  «un retry recente tiene dentro un'operazione nata prima» e test «tenuto per `updated_at` recente con `created_at`
+  vecchio», tolti). Scartato: leggere pagine oltre la finestra, fino a 1000 record per bank a ogni prompt. Non
+  provato: quale lettura fa il legacy (clean room).

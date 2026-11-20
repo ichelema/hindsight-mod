@@ -274,8 +274,9 @@ Logica di oggi (FC:69-141, 238-274):
    - un record senza `created_at` leggibile come data (punto 5) si salta e si conta in `malformed` nel log. Lo schema del
      server vuole sempre `created_at`, e senza data la chiave del §10 non si toglierebbe mai. Il legacy teneva il record
      con `created` vuoto, e da quel momento ogni altro record senza data dello stesso bank risultava già mostrato;
-   - se `updated_at` (o, se manca, `created_at`) è valido e più vecchio del limite, il record si salta. Così un retry
-     recente tiene dentro un'operazione nata prima;
+   - se `updated_at` (o, se manca, `created_at`) è valido e più vecchio del limite, il record si salta. La fermata del
+     punto 3 viene prima: un'operazione nata prima del limite resta fuori anche con un retry recente (decisione
+     dell'utente del 2026-11-20, ICH-564);
    - altrimenti la mod tiene `{bank, created: created_at, task_type o "?", error: error_message dopo il trim o ""}`.
 5. **Date:** forma ISO 8601 con frazione di secondo di qualsiasi lunghezza e offset `Z` o `±HH:MM`. Il server manda per
    esempio `2026-10-20T04:22:17.674782+00:00`. Senza offset la data vale come UTC. Una stringa che non si legge vale come
@@ -452,7 +453,7 @@ comuni a tutte le sessioni. La mod non legge quei file.
     - paginazione: fermata sul primo record vecchio, `total` raggiunto, `total` assente, tetto di 1000, pagina vuota,
       `failcheck_page_limit` 0 che vale 1;
     - bank irraggiungibile, stato 500, JSON non oggetto: gli altri bank continuano;
-    - record saltato per `updated_at` vecchio, tenuto per `updated_at` recente con `created_at` vecchio;
+    - record saltato per `updated_at` vecchio; `created_at` vecchio che ferma il bank anche con `updated_at` recente;
     - due record senza `created_at` o con una data illeggibile: saltati, contati in `malformed`, nessuna chiave
       `fc:seen:`;
     - date con microsecondi, con `Z`, senza offset (UTC);
@@ -500,6 +501,10 @@ comuni a tutte le sessioni. La mod non legge quei file.
 - **Decisioni dell'utente del 2026-10-24:** D1 (§6 e §8, ADR 0016): l'avviso del failcheck va nella fascia sopra il
   prompt, il prompt non aspetta il controllo e in `claude -p` il failcheck non gira.
   D2 (§3, ADR 0017): le knowledge page entrano nel contesto all'avvio, dopo `/clear` e dopo la compattazione.
+- **Decisione dell'utente del 2026-11-20 (ICH-564):** la spec diceva due cose diverse su un'operazione nata prima
+  della finestra e ritentata dentro la finestra. Vale il §7.3: il bank si ferma al primo `created_at` vecchio, e
+  l'operazione non si segnala. Scartato: leggere le pagine oltre la finestra (fino a 1000 record per bank a ogni
+  prompt) per trovare i retry recenti. Non provato: quale delle due letture fa il legacy (clean room).
 - **Differenze dal legacy coperte da ADR:** avviso fuori dal contesto, controllo senza attesa, niente failcheck in
   `claude -p`, solo i prompt scritti dalla persona (ADR 0016); knowledge page anche dopo `/clear` e dopo la compattazione (ADR 0017);
   dati fuori contratto (ADR 0018, decisa il 2026-10-25 con la spec del recall): regole di validità più strette su
