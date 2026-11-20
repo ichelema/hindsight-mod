@@ -91,7 +91,8 @@ async function readBank(ports: FailcheckPorts, cfg: Config, url: string, log: Ba
     // La lista arriva in ordine di created_at decrescente: il primo record valido più vecchio del limite chiude il bank,
     // e quel record e i seguenti restano fuori.
     const old = operations.findIndex(o => (isoDate((o as { created_at?: unknown } | null)?.created_at) ?? Infinity) < limitMs)
-    records.push(...(old === -1 ? operations : operations.slice(0, old)))
+    // Niente spread: con una pagina di centinaia di migliaia di record push(...) supera lo stack.
+    for (const o of old === -1 ? operations : operations.slice(0, old)) records.push(o)
     if (old !== -1) break
     offset += operations.length
     if (Number.isInteger(total) && offset >= (total as number)) break

@@ -325,6 +325,13 @@ describe('testo (§8) ed evento (§11)', () => {
 })
 
 describe('dati fuori contratto (review)', () => {
+  test('una pagina da un milione di record non fa lanciare il controllo', async () => {
+    const big = Array.from({ length: 1_000_000 }, () => op('2026-11-20T08:00:00Z'))
+    const { run } = world((_b, offset) => (offset === 0 ? { operations: big } : { operations: [] }))
+    const r = await run({ failcheck_page_limit: 1_000_000 })
+    expect(r?.event).toMatchObject({ raw: 1_000_000, fresh: 1 })
+  })
+
   test('un task_type uguale a un nome di Object.prototype ha rango 9', async () => {
     const created = '2026-11-20T08:00:00Z'
     for (const t of ['constructor', '__proto__', 'toString']) {
