@@ -25,7 +25,7 @@ Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich243 · Mil
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **Prossima issue:** ICH-240 (stato di sessione in `$.store`), senza blocchi: sblocca ICH-244 e quindi il failcheck `live`. Scrivi all'utente il comando e fermati: `/trinity:issue-cycle loop master ICH-240`. In alternativa ICH-499 (shadow sulla VPS, da fare in modo interattivo).
+2. **Prossima issue:** ICH-240 (stato di sessione in `$.store`), senza blocchi: sblocca ICH-244 e quindi il failcheck `live`. Dopo il merge di una issue la sessione si chiude: la issue dopo parte in una sessione nuova, dalla creazione del worktree (`/trinity:workflow:1_create-worktree master ICH-240 opus`, lo lancia l'utente). Non proporre `/trinity:issue-cycle` come passo successivo.
 3. **Quando l'utente finisce:** `loop-start`.
 4. **Fine della sessione:** riscrivi questo file, commit e push.
 
