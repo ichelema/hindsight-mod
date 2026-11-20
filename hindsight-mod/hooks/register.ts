@@ -4,10 +4,11 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import type { ClockPort, FsPort, HttpPort, SessionPort } from '../src/ports/ports'
+import { clearSession, openSession, type SessionState, type StoreFailure } from '../src/core/session-state'
+import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort } from '../src/ports/ports'
 
-// Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono
-// solo il log di debug e chiamano sempre next(e) senza cambiare l'evento, anche quando il log fallisce.
+// Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
+// di debug e lo stato di sessione, e chiamano sempre next(e) senza cambiare l'evento, anche quando log o store falliscono.
 // Il caricatore accetta $ solo come argomento di funzioni dichiarate qui al livello alto.
 
 let options: PluginOptions = {}
@@ -15,12 +16,19 @@ let readProjectFile = projectFileReader()
 // logCfg.enabled cambia con il file del progetto: createDebugLog lo legge a ogni evento.
 // config: l'ultima config effettiva, per risolvere i bank senza rileggere il file; banks: l'ultima risoluzione scritta
 // nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string }
+// state: lo stato in $.store; null senza interfaccia (niente store), undefined se le superfici non si sono ancora lette.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state: SessionState | null | undefined }
 let current: Current | undefined
 
 // Adapter delle porte su $.
-function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort } {
+function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {
   return {
+    store: {
+      get: key => $.store.get(key),
+      set: (key, value) => $.store.set(key, value),
+      delete: key => $.store.delete(key),
+      keys: () => $.store.keys(),
+    },
     fs: {
       read: path => $.fs.read(path),
       write: (path, text) => $.fs.write(path, text),
@@ -60,8 +68,29 @@ async function logBanks(cur: Current, session: SessionPort, always: boolean) {
   await cur.log.event('bank', bankEvent(banks))
 }
 
-// ponytail: dopo un reload la data del file è quella del reload, non dell'inizio; lo stato in $.store arriva con ICH-240.
-async function start($: EngineInterface, id: string, session: SessionPort) {
+async function logStore(cur: Current, errors: StoreFailure[] = []) {
+  for (const error of errors) await cur.log.event('store_error', error)
+}
+
+// Stato di sessione (spec/fondamenta/spec.md §9): solo con un'interfaccia; in claude -p le superfici sono vuote (ADR 0006).
+// Chi chiama esclude i turni dei subagenti. null: nessuna interfaccia; undefined: superfici non lette, si riprova all'evento dopo.
+async function openState($: EngineInterface, id: string, now: number) {
+  try {
+    if ((await $.session.surfaces()).length === 0) return null
+  } catch {
+    return undefined
+  }
+  let root: string | null = null
+  try {
+    root = await $.session.root()
+  } catch {
+    // la scheda si scrive lo stesso, senza radice
+  }
+  return openSession(ports($).store, id, { startedAt: now, seenAt: now, root })
+}
+
+// main: l'evento viene dal loop principale, non da un subagente.
+async function start($: EngineInterface, id: string, session: SessionPort, main: boolean) {
   await current?.log.flush()
   const { fs, clock } = ports($)
   // Con force il lettore restituisce sempre un file.
@@ -69,10 +98,14 @@ async function start($: EngineInterface, id: string, session: SessionPort) {
   const r = resolveConfig(options, file.values)
   // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
   const logCfg = { enabled: r.config.debug_log_enabled, dir: r.config.debug_log_dir.trim() || `${$.plugin.root}/logs` }
-  const log = createDebugLog(fs, clock, logCfg, id, await $.clock.now())
-  const cur: Current = { id, log, logCfg, config: r.config, banks: '' }
+  const now = await $.clock.now()
+  const opened = main ? await openState($, id, now) : undefined
+  // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
+  const log = createDebugLog(fs, clock, logCfg, id, opened?.known ? opened.startedAt : now)
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: opened === null ? null : opened?.state }
   current = cur
-  await log.event('session_start', { session_id: id })
+  if (!opened?.known) await log.event('session_start', { session_id: id })
+  await logStore(cur, opened?.errors)
   await log.event('config', configEvent(r, file))
   await logBanks(cur, session, true)
 }
@@ -82,12 +115,18 @@ async function start($: EngineInterface, id: string, session: SessionPort) {
 // Vale anche per session.start: classic.SessionStart arriva prima (provato dal vivo con 2.1.328, ICH-242) e ha
 // già aperto la sessione; una seconda apertura darebbe due log sullo stesso file.
 // eventSession: la porta dell'evento, quando anche il gestore la usa (un solo repo() per evento).
-async function ensure($: EngineInterface, eventSession?: SessionPort) {
+// main a false (turno di un subagente) non crea lo stato: lo crea il primo evento del loop principale.
+async function ensure($: EngineInterface, eventSession?: SessionPort, main = true) {
   const id = await $.session.id()
   const { fs, session: port } = ports($)
   const session = eventSession ?? oneRepo(port)
-  if (id !== current?.id) return start($, id, session)
+  if (id !== current?.id) return start($, id, session, main)
   const cur = current
+  if (main && cur.state === undefined) {
+    const opened = await openState($, id, await $.clock.now())
+    cur.state = opened === null ? null : opened?.state
+    await logStore(cur, opened?.errors)
+  }
   const file = await readProjectFile(fs, session, false)
   if (file) {
     const r = resolveConfig(options, file.values)
@@ -101,10 +140,14 @@ async function ensure($: EngineInterface, eventSession?: SessionPort) {
 }
 
 // Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.
-async function end() {
+// Le chiavi della sessione si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
+// Senza sessione corrente (reload e subito /exit) la mod cancella lo stesso le chiavi dell'id dell'evento.
+async function end($: EngineInterface, sessionId: string) {
   const cur = current
   current = undefined
+  const errors = !cur ? await clearSession(ports($).store, sessionId) : cur.id === sessionId && cur.state ? await cur.state.close() : []
   if (!cur) return
+  await logStore(cur, errors)
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
 }
@@ -187,7 +230,7 @@ export const register: Register = (on, opts) => {
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
-    await serial(() => ensure($))
+    await serial(() => ensure($, undefined, e.agentId === undefined))
     return next(e)
   })
   // next(e) parte subito: gli hook sotto (ensure-up, che sul PC apre il tunnel) girano mentre la mod aspetta il server.
@@ -200,8 +243,8 @@ export const register: Register = (on, opts) => {
     const result = await below
     return text === null ? result : { ...result, additionalContext: [...(result.additionalContext ?? []), text] }
   })
-  on('session.end', async (_$, e, next) => {
-    await serial(end)
+  on('session.end', async ($, e, next) => {
+    await serial(() => end($, e.sessionId))
     return next(e)
   })
 }

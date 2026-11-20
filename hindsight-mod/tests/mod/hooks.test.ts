@@ -18,6 +18,14 @@ function fakeFs(on: On, files: Map<string, string>, failWrite = false) {
   })
 }
 
+// Store finto in memoria; ops riceve "<op> <chiave>" per ogni chiamata, nell'ordine.
+function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = []) {
+  on('store.get', (_, e) => (ops.push(`get ${e.key}`), { value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => (ops.push(`set ${e.key}`), store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => (ops.push(`delete ${e.key}`), store.delete(e.key), { value: undefined }) as never)
+  on('store.keys', () => (ops.push('keys'), { value: [...store.keys()] }) as never)
+}
+
 test('il log della sessione va nel suo file, con session_start e session_end', async ($, on) => {
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -714,7 +722,9 @@ test('con live e nessuna pagina valida il risultato sotto resta intero e il log 
 const OPS = JSON.stringify({ operations: [{ created_at: '2026-11-20T07:00:00Z', task_type: 'consolidation', error_message: 'boom' }], total: 1 })
 const composer = { text: 'ciao', wait: false, origin: { kind: 'composer' } }
 // Server finto delle operazioni fallite; gate trattiene la risposta, sleepMs è la scadenza finta di fetchWithin.
-function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[] | (() => string[] | Promise<string[]>); gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[] } = {}) {
+// Con il terminale la sessione ha lo stato in $.store: store e storeOps sono lo store finto e le sue chiamate.
+function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[] | (() => string[] | Promise<string[]>); gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[]; store?: Map<string, unknown>; storeOps?: string[] } = {}) {
+  fakeStore(on, opts.store ?? new Map(), opts.storeOps)
   on('http.fetch', async (_, e) => {
     fetched.push(e.url)
     await opts.gate?.()
@@ -806,35 +816,40 @@ test('il desktop collegato basta per il failcheck', { options: { failcheck_mode:
   expect(fetched.length).toBe(1)
 })
 
-test('failcheck off: nessuna chiamata http.fetch, nessuna scrittura nello store, nessuna riga di log del failcheck', async ($, on) => {
+// Nello store va solo la scheda della sessione (ICH-240), che session.end cancella: il failcheck non scrive niente.
+const onlyMeta = ['set s:abcdef1234567890:meta', 'delete s:abcdef1234567890:meta']
+
+test('failcheck off: nessuna chiamata http.fetch, nessuna scrittura del failcheck nello store, nessuna riga di log del failcheck', async ($, on) => {
   const fetched: string[] = []
-  const stored: string[] = []
+  const store = new Map<string, unknown>()
+  const storeOps: string[] = []
   const files = new Map<string, string>()
   fakeFs(on, files)
-  fakeOps(on, fetched)
-  for (const ev of ['store.set', 'store.delete'] as const) on(ev, () => (stored.push(ev), { value: undefined }) as never)
+  fakeOps(on, fetched, { store, storeOps })
 
   await $.prompt.submit(composer as never)
   await wait(100)
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
   expect(fetched).toEqual([])
-  expect(stored).toEqual([])
+  expect(storeOps.filter(op => op.startsWith('set') || op.startsWith('delete'))).toEqual(onlyMeta)
+  expect(store.size).toBe(0)
   expect(events(files).filter(e => e.event === 'failcheck')).toEqual([])
 })
 
-test('shadow: nessuna scrittura nello store', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+test('shadow: nessuna scrittura del failcheck nello store', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
   const fetched: string[] = []
-  const stored: string[] = []
+  const store = new Map<string, unknown>()
+  const storeOps: string[] = []
   const files = new Map<string, string>()
   fakeFs(on, files)
-  fakeOps(on, fetched)
-  for (const ev of ['store.set', 'store.delete'] as const) on(ev, () => (stored.push(ev), { value: undefined }) as never)
+  fakeOps(on, fetched, { store, storeOps })
 
   await $.prompt.submit(composer as never)
   await until(() => events(files).some(e => e.event === 'failcheck'))
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
   expect(fetched.length).toBe(1)
-  expect(stored).toEqual([])
+  expect(storeOps.filter(op => op.startsWith('set') || op.startsWith('delete'))).toEqual(onlyMeta)
+  expect(store.size).toBe(0)
 })
 
 test('un prompt che arriva prima della fine del controllo non ne avvia un altro; quello dopo sì', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
@@ -899,8 +914,10 @@ test('un cambio di config durante il controllo non cambia la finestra del contro
   fakeFs(on, files)
   let release = false
   // OPS ha un'operazione delle 07:00, adesso sono le 08:00: con la finestra di mezz'ora del file nuovo resterebbe fuori.
+  // La prima lettura delle superfici è quella della nascita della sessione: il cancello ferma solo il failcheck.
+  let reads = 0
   fakeOps(on, fetched, { surfaces: async () => {
-    while (!release) await wait(2)
+    if (reads++ > 0) while (!release) await wait(2)
     return ['terminal']
   } })
   on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
@@ -913,4 +930,131 @@ test('un cambio di config durante il controllo non cambia la finestra del contro
   await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
   expect(events(files).filter(e => e.event === 'config').length).toBe(2)
   expect(events(files).find(e => e.event === 'failcheck')).toMatchObject({ raw: 1, outcome: 'would_show' })
+})
+
+// Stato di sessione in $.store (spec/fondamenta/spec.md §9, ICH-240).
+const ID = 'abcdef1234567890'
+function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] } = {}) {
+  on('session.id', () => ({ value: opts.id?.() ?? ID }) as never)
+  on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal'] }) as never)
+  on('session.root', () => ({ value: '/w' }) as never)
+  on('session.repo', () => ({ value: null }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
+  on('session.start', () => ({ cwd: '/w' }) as never)
+  on('prompt.submit', () => ({ text: 'dal-core' }) as never)
+  on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
+  on('session.end', (_, e) => e as never)
+}
+const startTerminal = { cwd: '/w', surface: 'terminal', isInteractive: true }
+const turnDone = { answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' }
+
+test('le chiavi dello store hanno il prefisso della sessione e session.end le cancella', async ($, on) => {
+  const store = new Map<string, unknown>([['s:altra-sessione:meta', { startedAt: 1, seenAt: 1, root: '/x' }]])
+  const ops: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store, ops)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  const now = Date.UTC(2026, 10, 20, 8)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: now, seenAt: now, root: '/w' })
+  expect(ops.filter(op => op.startsWith('set'))).toEqual([`set s:${ID}:meta`])
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect([...store.keys()]).toEqual(['s:altra-sessione:meta'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+for (const surfaces of [[], ['mobile']])
+test(`con le superfici [${surfaces}] lo stato ${surfaces.length ? 'nasce' : 'non nasce: nessuna chiamata allo store'}`, async ($, on) => {
+  const ops: string[] = []
+  fakeFs(on, new Map())
+  fakeStore(on, new Map(), ops)
+  fakeSessionState(on, { surfaces })
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: false } as never)
+  await $.prompt.submit(composer as never)
+  await $.session.end({ sessionId: ID, reason: 'other' } as never)
+  if (surfaces.length === 0) expect(ops).toEqual([])
+  else expect(ops.filter(op => op.startsWith('set'))).toEqual([`set s:${ID}:meta`])
+})
+
+test('il turno di un subagente con un id nuovo non crea lo stato; il prompt dopo sì', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const ops: string[] = []
+  fakeFs(on, new Map())
+  fakeStore(on, store, ops)
+  fakeSessionState(on)
+
+  await $.turn.complete({ ...turnDone, agentId: 'agente-1' } as never)
+  expect(ops).toEqual([])
+  await $.prompt.submit(composer as never)
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+})
+
+test('dopo /clear session.end cancella le chiavi della sessione vecchia e il primo prompt crea quelle della nuova', async ($, on) => {
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  fakeStore(on, store)
+  let id = 'aaaaaaaa11111111'
+  fakeSessionState(on, { id: () => id })
+
+  await $.session.start(startTerminal as never)
+  expect([...store.keys()]).toEqual(['s:aaaaaaaa11111111:meta'])
+  await $.session.end({ sessionId: 'aaaaaaaa11111111', reason: 'clear' } as never)
+  id = 'bbbbbbbb22222222'
+  await $.prompt.submit(composer as never)
+  expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
+})
+
+// Dopo un reload register riparte da zero: il primo evento trova la scheda già nello store.
+test('una sessione già nello store resta com è: stesso file del log, nessun secondo session_start', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: Date.UTC(2026, 10, 19, 23), root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta]])
+  const ops: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store, ops)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect(store.get(`s:${ID}:meta`)).toEqual(meta)
+  expect(ops.filter(op => op.startsWith('set'))).toEqual([])
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect([...files.keys()].length).toBe(1)
+  expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
+  expect(events(files).map(e => e.event)).toEqual(['config', 'bank', 'session_end'])
+})
+
+test('session.end senza sessione corrente (reload e subito /exit) cancella le chiavi dell id dell evento', async ($, on) => {
+  const store = new Map<string, unknown>([
+    [`s:${ID}:meta`, { startedAt: 0, seenAt: 0, root: '/w' }],
+    [`s:${ID}:q:1`, { text: 'domanda' }],
+    ['s:altra-sessione:meta', { startedAt: 0, seenAt: 0, root: '/x' }],
+  ])
+  const ops: string[] = []
+  fakeStore(on, store, ops)
+  on('session.end', (_, e) => e as never)
+
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect([...store.keys()]).toEqual(['s:altra-sessione:meta'])
+  // La scheda per ultima: una cancellazione fallita non lascia una chiave senza scheda.
+  expect(ops).toEqual(['keys', `delete s:${ID}:q:1`, `delete s:${ID}:meta`])
+})
+
+test('uno store che rifiuta non rompe gli hook: next(e) arriva e il log ha store_error', async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('store.get', () => ({ value: undefined }) as never)
+  on('store.set', () => {
+    throw new Error('store over 4 MiB')
+  })
+  on('store.keys', () => ({ value: [] }) as never)
+  fakeSessionState(on)
+
+  expect(await $.session.start(startTerminal as never)).toMatchObject({ cwd: '/w' })
+  expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'session_end'])
+  expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'set', key: `s:${ID}:meta` })
 })
