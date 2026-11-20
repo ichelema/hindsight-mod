@@ -4,17 +4,18 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich242 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich544 · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`), ICH-242 (PR #20, knowledge page in `src/core/knowledge-page.ts`, merge `1d31a5b`).
-- **Ticket liberi:** ICH-243 (failcheck), ICH-499 (shadow della knowledge page sulla VPS, «Interattivo»), ICH-240, ICH-504, ICH-526; bug: ICH-543 (`session.end` in coda dietro un gestore lento), ICH-544 (nomi di bank e id di pagina `.` e `..`: serve una tua decisione, ADR 0001), ICH-545 (falsi positivi della redazione dell'evento `bank`), ICH-546 (il log perde un evento che porta il file oltre 4 MiB), ICH-547 (basso, salto indietro dell'orologio nell'attesa della knowledge page). ICH-246 aspetta ICH-526; ICH-253 aspetta ICH-252; ICH-265 e ICH-266 aspettano ICH-240.
+- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`), ICH-242 (PR #20, knowledge page in `src/core/knowledge-page.ts`, merge `1d31a5b`), ICH-544 (PR #21, ADR 0029: nomi `.` e `..` rifiutati, merge `e26afbd`).
+- **Ticket liberi:** ICH-243 (failcheck), ICH-499 (shadow della knowledge page sulla VPS, «Interattivo»), ICH-240, ICH-504, ICH-526; bug: ICH-543 (`session.end` in coda dietro un gestore lento), ICH-545 (falsi positivi della redazione dell'evento `bank`), ICH-546 (il log perde un evento che porta il file oltre 4 MiB), ICH-547 (basso, salto indietro dell'orologio nell'attesa della knowledge page), ICH-555 (basso, `.` e `..` nel punto che costruisce l'URL: serve una tua decisione prima di export, import e promote, ADR 0001). ICH-246 aspetta ICH-526; ICH-253 aspetta ICH-252; ICH-265 e ICH-266 aspettano ICH-240.
 - **Gestori della mod in serie** (`hooks/register.ts`, `serial`): una chiamata `$` lenta ritarda anche gli eventi dopo; ICH-543 ne tratta il caso di `session.end`.
-- **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-243, 246, 253) passa la stessa porta, come fa la knowledge page. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`.
+- **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-243, 246, 253) passa la stessa porta, come fa la knowledge page. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`. I nomi `.` e `..` non arrivano all'URL (ADR 0029): nella config sono `invalid` (`dotSegment` in `config.ts`), uno slug così ripiega sulla cartella, una cartella così porta `auto` al core. `bankUrl` e `callHindsight` non controllano da soli (ICH-555).
 - **Knowledge page (ICH-242):** gestore `classic.SessionStart`; `next(e)` parte subito, in coda `serial` vanno solo `ensure` e la scrittura dell'evento, l'attesa del server sta fuori. `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id nuovo, anche a `session.start`. `serial` restituisce l'esito del lavoro in coda. `callHindsight` ha `params` e `query` tipizzati dal contratto (liste come chiave ripetuta).
 - **Evento `config`:** chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`. Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.
+- **Da provare dal vivo:** reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?); campo `type: number` di `/config`; parser URL di `$.http.fetch` con `.` e `..` (ADR 0029, non provato).
 - **Loop in pausa** (`loop/STOP` dal 2026-11-17 08:00): l'utente lavora in modo interattivo.
 - **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
 - **Solo VPS:** spike, misure e benchmark si fanno qui (`PLAYBOOK.md` §1). Prove dal vivo della mod sulla VPS o sulla macchina Linux locale, mai sul PC Windows.
@@ -23,7 +24,7 @@ Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich242 · Mil
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **Prossima issue:** ICH-243 (failcheck) usa `bankUrl` con gli slug dei remote: prima serve la tua decisione su ICH-544 (`.` e `..`: rifiuto o codifica diversa). In alternativa ICH-499 (shadow sulla VPS, da fare in modo interattivo). Comando: `/trinity:issue-cycle loop master ICH-NNN`.
+2. **Prossima issue:** ICH-243 (failcheck), ora senza blocchi. Scrivi all'utente il comando e fermati: `/trinity:issue-cycle loop master ICH-243`. In alternativa ICH-499 (shadow sulla VPS, da fare in modo interattivo).
 3. **Quando l'utente finisce:** `loop-start`.
 4. **Fine della sessione:** riscrivi questo file, commit e push.
 
@@ -36,14 +37,14 @@ Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich242 · Mil
 ## Attenzione
 
 - **Decisioni dell'utente:** comportamenti e scelte, una domanda alla volta, in testo, con la raccomandazione; mai liste di funzioni né blocchi di `AskUserQuestion` (`memory/feedback_decisioni-utente.md`).
-- **`issue-cycle` in questo repo:** il branch è il `branchName` di Linear, non `improvments/ICH-NNN-<modello>`; ai reviewer va detto in modo esplicito branch, PR e SHA, perché la regola `/<issue-id>-<model>` non lo trova. Nei worktree di review copia anche i tipi della mod.
+- **`issue-cycle` in questo repo:** il branch è il `branchName` di Linear, non `improvments/ICH-NNN-<modello>`; ai reviewer va detto in modo esplicito branch, PR e SHA, perché la regola `/<issue-id>-<model>` non lo trova. Nei worktree di review copia anche i tipi della mod. Il comando e i suoi step (`/trinity:workflow:*`) hanno `disable-model-invocation`: li avvia solo l'utente. L'agente scrive il comando e si ferma, non rifà il ciclo a mano.
 - **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
 - **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
 - **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; dentro una freccia passata a `serial` va bene; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
 - **`pluginConfigs`:** un valore fuori dalle `options` del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
 - **Test della mod e orologio:** nessuno risponde a `clock.sleep` in `claude plugin test`: fingilo, o la gara di `fetchWithin` finisce subito in timeout; per `setTimeout` serve `declare const setTimeout`. Un hook del `$` finto che lancia viene saltato e la mod riceve un errore senza il messaggio originale: un codice come `ENOENT` si prova nel core con `bun test`.
-- **Client Hindsight:** niente parametri di percorso né query, i percorsi con `{…}` non compilano; la prima area che li usa li aggiunge in `callHindsight`, non chiama `fetchWithin` a mano. I test di tipo stanno in `tests/typecheck/` (li legge `tsc`, non `bun`).
+- **Client Hindsight:** `callHindsight` porta `params` e `query` tipizzati dal contratto (ICH-242): un'area nuova usa quelli, non chiama `fetchWithin` a mano. I test di tipo stanno in `tests/typecheck/` (li legge `tsc`, non `bun`).
 - **Tipi della mod:** `hindsight-mod/.claude-plugin/types/` è ignorato da git. Un worktree nuovo non lo ha: copialo dal checkout di `master`.
 - **Liste in `/config`:** stringhe con valori separati da virgola, mai `multiple: true` (`/config` non mostra quei campi).
 - **Sessioni annidate:** Claude Code con la mod si avvia solo con `.claude/skills/verify/avvia.sh` (niente Trinity, niente MCP, legacy spento). Mai `claude --plugin-dir` a mano, mai `--safe-mode` (spegne anche la mod). Nella REPL: un comando `tmux -L hsverify …` per chiamata, senza niente davanti (regola `allow` in `.claude/settings.json`).
@@ -61,11 +62,11 @@ Ultimo aggiornamento: 2026-11-20 · Sessione: interattiva-20261120-ich242 · Mil
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-20, interattiva-20261120-ich242)
+## Ultima sessione (2026-11-20, interattiva-20261120-ich544)
 
-- ICH-242 con `issue-cycle loop`: PR #20 (merge `1d31a5b`), semplificazione 1 fix, verifica dal vivo PASS (server finti), 3 round Fable + GPT con 6 commit di fix più `6e096f3` dalla verifica.
-- Residui in ICH-546 (`MEDIUM`) e ICH-547 (`LOW`); da provare dal vivo: reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?) e campo `type: number` di `/config`.
-- Memoria aggiornata (`reference_api-mod-verificate.md`): ordine `classic.SessionStart` → `session.start`, tempo proprio fermo con `next(e)` in volo.
+- ICH-544: decisione dell'utente (rifiuto di `.` e `..`, compresa la cartella verso il core), ADR 0029, PR #21 (merge `e26afbd`). La codifica `%2E` non serve: `new URL` accorcia anche quella.
+- Semplificazione 2 fix (`0380139`, `357cdbf`); review Fable + GPT in 2 round con 1 fix (`5e646f6`, ripiego sulla cartella `root`); residuo in ICH-555 (`LOW`). Verifica dal vivo non fatta: core puro, coperto dai test.
+- Errore di processo: l'agente ha portato ICH-544 fino alla PR a mano invece di proporre `/trinity:issue-cycle`; l'utente ha poi avviato `2_work-simplify` e `4_review-fix-loop`.
 
 ---
 
