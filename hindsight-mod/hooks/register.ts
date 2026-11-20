@@ -119,8 +119,11 @@ async function knowledge($: EngineInterface, source: string, remainingMs: () => 
     if (!cur) return null
     const kp = await knowledgePage({ http, clock, session }, cur.config, source, remainingMs)
     if (!kp) return null
-    // Una sessione chiusa durante l'attesa non riceve righe dopo session_end.
-    if (current === cur) await cur.log.event('knowledge_page', kp.event)
+    // Una sessione chiusa durante l'attesa non riceve righe dopo session_end: controllo e scrittura stanno in coda,
+    // dove gira anche end(), perché log.event legge l'orologio prima di mettere la riga nel buffer.
+    await serial(async () => {
+      if (current === cur) await cur.log.event('knowledge_page', kp.event)
+    })
     return kp.text
   } catch {
     return null

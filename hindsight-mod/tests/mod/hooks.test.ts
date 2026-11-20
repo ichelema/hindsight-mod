@@ -611,3 +611,101 @@ test('off nel file del progetto con shadow in /config: nessuna GET e nessun even
   const events = (files.get([...files.keys()].find(p => p.endsWith('.jsonl')) ?? '') ?? '').split('\n').filter(Boolean).map(l => JSON.parse(l).event)
   expect(events).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
+
+// Corsa del round 2: log.event legge l'orologio prima di mettere la riga nel buffer. L'orologio si blocca proprio
+// in quella lettura (la terza dopo la GET dell'unica pagina: fine della gara di fetchWithin, wait_ms, ms dell'evento,
+// poi log.event) e session.end arriva lì: knowledge_page deve restare prima di session_end.
+test('session.end che arriva mentre la mod scrive knowledge_page non la lascia dopo session_end', { options: { knowledge_page_mode: 'shadow', mental_models_inject_ids: 'user-profile' } }, async ($, on) => {
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  let armed = -1
+  let calls = 0
+  let blocked = false
+  let release = () => {}
+  const gate = new Promise<void>(r => (release = r))
+  on('http.fetch', () => ((armed = calls), { value: { status: 200, ok: true, text: '{"content":"c"}' } }) as never)
+  on('clock.now', async () => {
+    calls++
+    if (armed >= 0 && calls === armed + 4) {
+      blocked = true
+      await gate
+    }
+    return { value: 0 } as never
+  })
+  on('classic.SessionStart', () => ({}) as never)
+  on('session.end', (_, e) => e as never)
+
+  const kp = $.classic.SessionStart({ source: 'startup' } as never)
+  while (!blocked) await wait(5)
+  const end = $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  await wait(30)
+  release()
+  await Promise.all([kp, end])
+  await wait(50)
+  const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l).event))
+  expect(events).toEqual(['session_start', 'config', 'bank', 'knowledge_page', 'session_end'])
+})
+
+test('dopo /clear la sessione nuova si apre una volta, con il suo knowledge_page', { options: { knowledge_page_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let id = 'aaaaaaaa11111111'
+  on('session.id', () => ({ value: id }) as never)
+  on('http.fetch', (_, e) => (fetched.push(e.url), { value: { status: 200, ok: true, text: '{"content":"c"}' } }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  on('classic.SessionStart', () => ({}) as never)
+  on('session.start', () => ({ cwd: '/repo' }) as never)
+  on('prompt.submit', (_, e) => ({ text: e.text }) as never)
+  on('session.end', (_, e) => e as never)
+
+  await $.classic.SessionStart({ source: 'startup' } as never)
+  await $.session.start({ cwd: '/repo', surface: null, isInteractive: true } as never)
+  await $.session.end({ sessionId: id, reason: 'clear' } as never)
+  id = 'bbbbbbbb22222222'
+  await $.classic.SessionStart({ source: 'clear' } as never)
+  await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
+  const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
+  expect(byFile).toEqual({
+    'aaaaaaaa.jsonl': ['session_start', 'config', 'bank', 'knowledge_page', 'session_end'],
+    'bbbbbbbb.jsonl': ['session_start', 'config', 'bank', 'knowledge_page'],
+  })
+})
+
+test('compact dopo startup nella stessa sessione: un secondo knowledge_page nello stesso file', { options: { knowledge_page_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakePages(on, fetched)
+  on('session.end', (_, e) => e as never)
+
+  await $.classic.SessionStart({ source: 'startup' } as never)
+  await $.classic.SessionStart({ source: 'compact' } as never)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  const all = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l)))
+  expect(all.map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'knowledge_page', 'knowledge_page', 'session_end'])
+  expect(all.filter(e => e.event === 'knowledge_page').map(e => e.source)).toEqual(['startup', 'compact'])
+})
+
+test('con live e nessuna pagina valida il risultato sotto resta intero e il log dice empty', { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const files = new Map<string, string>()
+  const below = { additionalContext: ['sotto'], sessionTitle: 'titolo', initialUserMessage: 'messaggio' }
+  fakeFs(on, files)
+  on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  on('http.fetch', () => ({ value: { status: 404, ok: false, text: '{"detail":"Not found"}' } }) as never)
+  on('classic.SessionStart', () => below as never)
+  on('session.end', (_, e) => e as never)
+
+  expect(await $.classic.SessionStart({ source: 'startup' } as never)).toEqual(below)
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'other' } as never)
+  const kp = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l))).find(e => e.event === 'knowledge_page')
+  expect(kp.outcome).toBe('empty')
+})
