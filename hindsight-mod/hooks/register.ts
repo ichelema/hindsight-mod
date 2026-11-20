@@ -145,9 +145,8 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, main = tru
 async function end($: EngineInterface, sessionId: string) {
   const cur = current
   current = undefined
-  const errors = !cur ? await clearSession(ports($).store, sessionId) : cur.id === sessionId && cur.state ? await cur.state.close() : []
-  if (!cur) return
-  await logStore(cur, errors)
+  if (!cur) return void (await clearSession(ports($).store, sessionId))
+  await logStore(cur, cur.id === sessionId && cur.state ? await cur.state.close() : [])
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
 }
