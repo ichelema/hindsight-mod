@@ -10,6 +10,7 @@ export type StoreResult = { ok: true } | ({ ok: false } & StoreFailure)
 export type SessionState = Awaited<ReturnType<typeof openSession>>['state']
 
 const prefix = (id: string) => `s:${id}:`
+const metaKeyOf = (id: string) => `${prefix(id)}meta`
 const failure = (op: StoreFailure['op'], key: string, e: unknown): StoreFailure => ({
   op,
   key,
@@ -19,13 +20,13 @@ const isMeta = (v: unknown): v is SessionMeta => typeof v === 'object' && v !== 
 
 // Apre lo stato della sessione. Una scheda già nello store (reload della mod) resta com'è: known e il suo startedAt.
 export async function openSession(store: StorePort, id: string, fresh: SessionMeta) {
-  const metaKey = `${prefix(id)}meta`
+  const metaKey = metaKeyOf(id)
   // Coda per chiave: un'operazione parte quando quella prima sulla stessa chiave è finita. Un reload la riparte vuota.
   const tails = new Map<string, Promise<StoreResult>>()
   let closed = false
 
   const run = (op: 'set' | 'delete', key: string, work: () => Promise<void>): Promise<StoreResult> => {
-    const done = (tails.get(key) ?? Promise.resolve({ ok: true })).then(work).then(
+    const done = (tails.get(key) ?? Promise.resolve()).then(work).then(
       (): StoreResult => ({ ok: true }),
       (e): StoreResult => ({ ok: false, ...failure(op, key, e) }),
     )
@@ -93,7 +94,8 @@ export async function clearSession(store: StorePort, id: string): Promise<StoreF
   } catch (e) {
     return [failure('keys', `${prefix(id)}*`, e)]
   }
-  const metaKey = `${prefix(id)}meta`
+  const own = prefix(id)
+  const metaKey = metaKeyOf(id)
   const errors: StoreFailure[] = []
   const remove = async (key: string) => {
     try {
@@ -102,7 +104,7 @@ export async function clearSession(store: StorePort, id: string): Promise<StoreF
       errors.push(failure('delete', key, e))
     }
   }
-  for (const key of keys) if (key.startsWith(prefix(id)) && key !== metaKey) await remove(key)
+  for (const key of keys) if (key.startsWith(own) && key !== metaKey) await remove(key)
   if (errors.length === 0 && keys.includes(metaKey)) await remove(metaKey)
   return errors
 }
