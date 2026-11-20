@@ -101,7 +101,8 @@ async function readBank(ports: FailcheckPorts, cfg: Config, url: string, log: Ba
 }
 
 const RANK: Record<string, number> = { batch_retain: 0, retain: 1 }
-const rank = (t: string) => RANK[t] ?? 9
+// Solo le chiavi proprie: un task_type come constructor non legge Object.prototype.
+const rank = (t: string) => (Object.hasOwn(RANK, t) ? (RANK[t] as number) : 9)
 const CRIT = new Set(['retain', 'batch_retain'])
 
 // Riga del §7, punto 9; name traduce il nome del bank (nel log: il segnaposto delle credenziali).

@@ -323,3 +323,15 @@ describe('testo (§8) ed evento (§11)', () => {
     expect(r?.event).toMatchObject({ raw: 1, fresh: 1 })
   })
 })
+
+describe('dati fuori contratto (review)', () => {
+  test('un task_type uguale a un nome di Object.prototype ha rango 9', async () => {
+    const created = '2026-11-20T08:00:00Z'
+    for (const t of ['constructor', '__proto__', 'toString']) {
+      const { run } = world(onePage([op(created, t, 'x'), op(created, 'batch_retain', 'padre')]))
+      const r = await run()
+      expect(r?.event).toMatchObject({ fresh: 1, crit: 1, maint: 0 })
+      expect(lines(r?.event.text).at(-1)).toBe('- batch_retain [bank: trinity-project, 08:00] — padre')
+    }
+  })
+})
