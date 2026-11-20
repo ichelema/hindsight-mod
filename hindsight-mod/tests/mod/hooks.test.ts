@@ -714,13 +714,13 @@ test('con live e nessuna pagina valida il risultato sotto resta intero e il log 
 const OPS = JSON.stringify({ operations: [{ created_at: '2026-11-20T07:00:00Z', task_type: 'consolidation', error_message: 'boom' }], total: 1 })
 const composer = { text: 'ciao', wait: false, origin: { kind: 'composer' } }
 // Server finto delle operazioni fallite; gate trattiene la risposta, sleepMs è la scadenza finta di fetchWithin.
-function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[] | (() => string[]); gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[] } = {}) {
+function fakeOps(on: On, fetched: string[], opts: { surfaces?: string[] | (() => string[] | Promise<string[]>); gate?: () => Promise<void>; sleepMs?: number; seen?: unknown[] } = {}) {
   on('http.fetch', async (_, e) => {
     fetched.push(e.url)
     await opts.gate?.()
     return { value: { status: 200, ok: true, text: OPS } } as never
   })
-  on('session.surfaces', () => ({ value: typeof opts.surfaces === 'function' ? opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
+  on('session.surfaces', async () => ({ value: typeof opts.surfaces === 'function' ? await opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
   on('session.id', () => ({ value: 'abcdef1234567890' }) as never)
   // Fuori da git: auto vale il core, un solo bank.
   on('session.repo', () => ({ value: null }) as never)
@@ -891,4 +891,26 @@ test('se surfaces() rifiuta il prompt passa e il prompt dopo fa il controllo', {
   await $.prompt.submit(composer as never)
   await until(() => fetched.length > 0)
   expect(fetched.length).toBe(1)
+})
+
+test('un cambio di config durante il controllo non cambia la finestra del controllo già partito', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
+  const fetched: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let release = false
+  // OPS ha un'operazione delle 07:00, adesso sono le 08:00: con la finestra di mezz'ora del file nuovo resterebbe fuori.
+  fakeOps(on, fetched, { surfaces: async () => {
+    while (!release) await wait(2)
+    return ['terminal']
+  } })
+  on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
+
+  await $.prompt.submit(composer as never)
+  files.set('/w/hindsight-mod.json', '{"failcheck_window_hours":0.5}')
+  await $.turn.complete({ answer: 'ok', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' } as never)
+  release = true
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  expect(events(files).filter(e => e.event === 'config').length).toBe(2)
+  expect(events(files).find(e => e.event === 'failcheck')).toMatchObject({ raw: 1, outcome: 'would_show' })
 })

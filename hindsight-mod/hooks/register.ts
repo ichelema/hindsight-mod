@@ -136,13 +136,16 @@ async function knowledge($: EngineInterface, source: string, remainingMs: () => 
 // Il gestore non lo aspetta. Al massimo un controllo in volo per sessione. Non lancia mai.
 const checking = new Set<string>()
 async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort) {
-  if (cur.config.failcheck_mode === 'off' || e.origin?.kind !== 'composer' || e.isMeta || checking.has(cur.id)) return
+  // La config di questo prompt, letta prima delle attese: un evento dopo può sostituire cur.config (altro progetto,
+  // file cambiato) mentre il controllo usa ancora i bank di questo prompt.
+  const config = cur.config
+  if (config.failcheck_mode === 'off' || e.origin?.kind !== 'composer' || e.isMeta || checking.has(cur.id)) return
   checking.add(cur.id)
   try {
     const surfaces = await $.session.surfaces()
     if (!surfaces.some(s => s === 'terminal' || s === 'desktop')) return
     const { http, clock } = ports($)
-    const r = await failcheck({ http, clock, session }, cur.config)
+    const r = await failcheck({ http, clock, session }, config)
     if (!r) return
     // Come la knowledge page: niente righe dopo session_end, controllo e scrittura in coda.
     await serial(async () => {
