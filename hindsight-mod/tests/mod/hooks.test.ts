@@ -57,7 +57,7 @@ test('un id nuovo dopo /clear apre il file della sessione nuova al primo prompt.
   await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
   id = 'bbbbbbbb22222222'
   await $.prompt.submit({ text: 'ciao', wait: false, origin: { kind: 'composer' } } as never)
-  await $.session.end({ sessionId: 'abcdef1234567890', reason: 'exit' } as never)
+  await $.session.end({ sessionId: 'bbbbbbbb22222222', reason: 'exit' } as never)
 
   const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-14), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
   expect(byFile).toEqual({ 'aaaaaaaa.jsonl': ['session_start', 'config', 'bank'], 'bbbbbbbb.jsonl': ['session_start', 'config', 'bank', 'session_end'] })
@@ -934,9 +934,9 @@ test('un cambio di config durante il controllo non cambia la finestra del contro
 
 // Stato di sessione in $.store (spec/fondamenta/spec.md §9, ICH-240).
 const ID = 'abcdef1234567890'
-function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] } = {}) {
+function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] | (() => string[]) } = {}) {
   on('session.id', () => ({ value: opts.id?.() ?? ID }) as never)
-  on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal'] }) as never)
+  on('session.surfaces', () => ({ value: typeof opts.surfaces === 'function' ? opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
   on('session.repo', () => ({ value: null }) as never)
   on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
@@ -987,7 +987,8 @@ test('il turno di un subagente con un id nuovo non crea lo stato; il prompt dopo
   fakeSessionState(on)
 
   await $.turn.complete({ ...turnDone, agentId: 'agente-1' } as never)
-  expect(ops).toEqual([])
+  // Solo la lettura della scheda, per riconoscere una sessione già nota dopo un reload.
+  expect(ops).toEqual([`get s:${ID}:meta`])
   await $.prompt.submit(composer as never)
   expect([...store.keys()]).toEqual([`s:${ID}:meta`])
 })
@@ -1057,4 +1058,89 @@ test('uno store che rifiuta non rompe gli hook: next(e) arriva e il log ha store
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'session_end'])
   expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'set', key: `s:${ID}:meta` })
+})
+
+test('un interfaccia che si collega dopo l avvio (desktop) fa nascere lo stato al prompt dopo', async ($, on) => {
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  fakeStore(on, store)
+  let surfaces: string[] = []
+  fakeSessionState(on, { surfaces: () => surfaces })
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  expect(store.size).toBe(0)
+  surfaces = ['desktop']
+  await $.prompt.submit(composer as never)
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+})
+
+test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel log', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  await $.turn.complete({ ...turnDone, isAborted: true, reason: 'aborted' } as never)
+  expect(store.size).toBe(0)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+test('session.end con un id diverso dalla sessione corrente cancella le chiavi di quell id e non chiude il log corrente', async ($, on) => {
+  const store = new Map<string, unknown>([['s:vecchia:meta', { startedAt: 0, seenAt: 0, root: '/w' }]])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  await $.session.end({ sessionId: 'vecchia', reason: 'other' } as never)
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect(store.size).toBe(0)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+test('dopo un reload il primo evento di un subagente riconosce la sessione nota: stesso file, nessun session_start', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: Date.UTC(2026, 10, 19, 23), root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta], [`s:${ID}:q:1`, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.turn.complete({ ...turnDone, agentId: 'agente-1' } as never)
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect([...files.keys()].length).toBe(1)
+  expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
+  expect(events(files).map(e => e.event)).toEqual(['config', 'bank', 'session_end'])
+  expect(store.size).toBe(0)
+})
+
+test('a session.end il log va nel file prima delle chiamate allo store', async ($, on) => {
+  const files = new Map<string, string>()
+  // fs finto senza clock.after: il timer del log non parte, il buffer va nel file solo con un flush esplicito.
+  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
+  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
+  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
+  on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  let release = false
+  on('store.get', () => ({ value: undefined }) as never)
+  on('store.set', () => ({ value: undefined }) as never)
+  on('store.keys', async () => {
+    while (!release) await wait(2)
+    return { value: [] }
+  })
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect(files.size).toBe(0)
+  const ending = $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  await wait(50)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
+  release = true
+  await ending
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })

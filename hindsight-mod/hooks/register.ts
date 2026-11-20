@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { clearSession, openSession, type SessionState, type StoreFailure } from '../src/core/session-state'
+import { bornState, clearSession, type SessionState, type StoreFailure } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -16,9 +16,12 @@ let readProjectFile = projectFileReader()
 // logCfg.enabled cambia con il file del progetto: createDebugLog lo legge a ogni evento.
 // config: l'ultima config effettiva, per risolvere i bank senza rileggere il file; banks: l'ultima risoluzione scritta
 // nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
-// state: lo stato in $.store; null senza interfaccia (niente store), undefined se le superfici non si sono ancora lette.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state: SessionState | null | undefined }
+// state: lo stato in $.store, assente finché un evento del loop principale non trova un'interfaccia e una scheda leggibile.
+// stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean }
 let current: Current | undefined
+// L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
+let ended: string | undefined
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {
@@ -47,6 +50,7 @@ function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPo
     session: {
       root: () => $.session.root(),
       repo: () => $.session.repo(),
+      surfaces: () => $.session.surfaces(),
     },
   }
 }
@@ -72,23 +76,6 @@ async function logStore(cur: Current, errors: StoreFailure[] = []) {
   for (const error of errors) await cur.log.event('store_error', error)
 }
 
-// Stato di sessione (spec/fondamenta/spec.md §9): solo con un'interfaccia; in claude -p le superfici sono vuote (ADR 0006).
-// Chi chiama esclude i turni dei subagenti. null: nessuna interfaccia; undefined: superfici non lette, si riprova all'evento dopo.
-async function openState($: EngineInterface, id: string, now: number) {
-  try {
-    if ((await $.session.surfaces()).length === 0) return null
-  } catch {
-    return undefined
-  }
-  let root: string | null = null
-  try {
-    root = await $.session.root()
-  } catch {
-    // la scheda si scrive lo stesso, senza radice
-  }
-  return openSession(ports($).store, id, { startedAt: now, seenAt: now, root })
-}
-
 // main: l'evento viene dal loop principale, non da un subagente.
 async function start($: EngineInterface, id: string, session: SessionPort, main: boolean) {
   await current?.log.flush()
@@ -98,14 +85,14 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const r = resolveConfig(options, file.values)
   // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
   const logCfg = { enabled: r.config.debug_log_enabled, dir: r.config.debug_log_dir.trim() || `${$.plugin.root}/logs` }
-  const now = await $.clock.now()
-  const opened = main ? await openState($, id, now) : undefined
+  const { store, session: port } = ports($)
+  const born = await bornState(store, port, id, await $.clock.now(), main)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
-  const log = createDebugLog(fs, clock, logCfg, id, opened?.known ? opened.startedAt : now)
-  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: opened === null ? null : opened?.state }
+  const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored }
   current = cur
-  if (!opened?.known) await log.event('session_start', { session_id: id })
-  await logStore(cur, opened?.errors)
+  if (!born.known) await log.event('session_start', { session_id: id })
+  await logStore(cur, born.errors)
   await log.event('config', configEvent(r, file))
   await logBanks(cur, session, true)
 }
@@ -115,17 +102,23 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
 // Vale anche per session.start: classic.SessionStart arriva prima (provato dal vivo con 2.1.328, ICH-242) e ha
 // già aperto la sessione; una seconda apertura darebbe due log sullo stesso file.
 // eventSession: la porta dell'evento, quando anche il gestore la usa (un solo repo() per evento).
-// main a false (turno di un subagente) non crea lo stato: lo crea il primo evento del loop principale.
-async function ensure($: EngineInterface, eventSession?: SessionPort, main = true) {
+// turn: l'evento è un turn.complete. Il turno di un subagente (agentId) non crea lo stato: lo crea il primo evento del
+// loop principale con un'interfaccia, anche se l'interfaccia arriva dopo l'inizio (il desktop che si collega).
+async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { agentId?: string }) {
   const id = await $.session.id()
-  const { fs, session: port } = ports($)
+  const { fs, store, session: port } = ports($)
   const session = eventSession ?? oneRepo(port)
-  if (id !== current?.id) return start($, id, session, main)
+  const main = turn?.agentId === undefined
+  if (id !== current?.id) {
+    if (turn && id === ended) return
+    return start($, id, session, main)
+  }
   const cur = current
-  if (main && cur.state === undefined) {
-    const opened = await openState($, id, await $.clock.now())
-    cur.state = opened === null ? null : opened?.state
-    await logStore(cur, opened?.errors)
+  if (main && !cur.state) {
+    const born = await bornState(store, port, id, await $.clock.now(), true)
+    cur.state = born.state
+    cur.stored ||= born.stored
+    await logStore(cur, born.errors)
   }
   const file = await readProjectFile(fs, session, false)
   if (file) {
@@ -139,14 +132,20 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, main = tru
   await logBanks(cur, session, file !== undefined)
 }
 
-// Dopo session.end la sessione non è più la corrente: un secondo session.end (/clear e poi /exit) non scrive nel suo file.
-// Le chiavi della sessione si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
-// Senza sessione corrente (reload e subito /exit) la mod cancella lo stesso le chiavi dell'id dell'evento.
+// session.end chiude solo la sessione con l'id dell'evento: un secondo session.end (/clear e poi /exit) non scrive nel
+// file della sessione chiusa, e un id diverso dalla sessione corrente non ne chiude il log.
+// Senza quella sessione corrente (reload e subito /exit) la mod cancella lo stesso le chiavi dell'id dell'evento.
+// ponytail: in quel caso gli errori della pulizia non vanno in nessun log (manca il log della sessione).
 async function end($: EngineInterface, sessionId: string) {
-  const cur = current
+  ended = sessionId
+  const { store } = ports($)
+  const cur = current?.id === sessionId ? current : undefined
+  if (!cur) return void (await clearSession(store, sessionId))
   current = undefined
-  if (!cur) return void (await clearSession(ports($).store, sessionId))
-  await logStore(cur, cur.id === sessionId && cur.state ? await cur.state.close() : [])
+  // Il log fin qui va nel file prima delle chiamate allo store: uno store lento non lo perde allo scadere del budget.
+  await cur.log.flush()
+  // Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
+  await logStore(cur, cur.state ? await cur.state.close() : cur.stored ? await clearSession(store, sessionId) : [])
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
 }
@@ -229,7 +228,7 @@ export const register: Register = (on, opts) => {
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
-    await serial(() => ensure($, undefined, e.agentId === undefined))
+    await serial(() => ensure($, undefined, e))
     return next(e)
   })
   // next(e) parte subito: gli hook sotto (ensure-up, che sul PC apre il tunnel) girano mentre la mod aspetta il server.
