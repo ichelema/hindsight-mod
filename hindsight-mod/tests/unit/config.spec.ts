@@ -207,6 +207,7 @@ describe('file del progetto', () => {
     }
     const session: SessionPort = {
       root: async () => root,
+      surfaces: async () => [],
       repo: async () => {
         if (repo instanceof Error) throw repo
         return repo

@@ -35,7 +35,9 @@ export type ClockPort = {
 // Forma di $.session.repo(): root è la radice del working tree principale anche in un worktree; null fuori da git.
 export type SessionRepo = { root: string; remote: string | null }
 
+// surfaces: dove la sessione disegna (terminal, desktop, mobile…); vuoto in claude -p e nell'SDK.
 export type SessionPort = {
   root: () => Promise<string>
   repo: () => Promise<SessionRepo | null>
+  surfaces: () => Promise<readonly string[]>
 }

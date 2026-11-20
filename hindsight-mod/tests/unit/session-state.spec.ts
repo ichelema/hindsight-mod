@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { clearSession, openSession } from '../../src/core/session-state'
+import { bornState, clearSession, openSession } from '../../src/core/session-state'
 import type { StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -34,11 +34,17 @@ function fakeStore(data = new Map<string, unknown>()) {
   return { store, data, ops, fail, hold, release }
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0))
+// Apertura con la scheda leggibile: lo stato c'è sempre.
+async function open(store: StorePort) {
+  const s = await openSession(store, ID, FRESH)
+  if (!s.state) throw new Error('stato assente')
+  return { ...s, state: s.state }
+}
 
 describe('apertura', () => {
   test('la scheda va nello store prima di ogni altra chiave, tutte con il prefisso della sessione', async () => {
     const f = fakeStore()
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     expect(s).toMatchObject({ known: false, startedAt: 1000, errors: [] })
     expect(await s.state.set('retain:count', 3)).toEqual({ ok: true })
     expect(f.ops).toEqual([`get ${META}`, `set ${META}`, `set s:${ID}:retain:count`])
@@ -48,7 +54,7 @@ describe('apertura', () => {
   test('una scheda già nello store (reload) resta com è', async () => {
     const old = { startedAt: 5, seenAt: 7, root: '/r' }
     const f = fakeStore(new Map([[META, old]]))
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     expect(s).toMatchObject({ known: true, startedAt: 5, errors: [] })
     await s.state.set('x', 1)
     expect(f.ops).toEqual([`get ${META}`, `set s:${ID}:x`])
@@ -57,23 +63,34 @@ describe('apertura', () => {
 
   test('una scheda senza startedAt numerico vale come assente e si riscrive', async () => {
     const f = fakeStore(new Map<string, unknown>([[META, { startedAt: 'ieri' }]]))
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     expect(s.known).toBe(false)
     expect(f.data.get(META)).toEqual(FRESH)
   })
 
-  test('get che rifiuta: errore restituito, la scheda si scrive lo stesso', async () => {
-    const f = fakeStore()
+  test('get che rifiuta: errore restituito, nessuno stato e la scheda già nello store non si riscrive', async () => {
+    const old = { startedAt: 5, seenAt: 7, root: '/r' }
+    const f = fakeStore(new Map([[META, old]]))
     f.fail.set(`get ${META}`, 1)
     const s = await openSession(f.store, ID, FRESH)
-    expect(s.errors).toEqual([{ op: 'get', key: META, error: 'no get' }])
+    expect(s).toEqual({ state: undefined, known: false, startedAt: 1000, errors: [{ op: 'get', key: META, error: 'no get' }] })
+    expect(f.ops).toEqual([`get ${META}`])
+    // All'evento dopo la lettura riesce e la sessione è quella nota.
+    expect(await open(f.store)).toMatchObject({ known: true, startedAt: 5 })
+    expect(f.data.get(META)).toEqual(old)
+  })
+
+  test('una scheda con startedAt fuori dall intervallo di Date vale come assente', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, { startedAt: 9e15, seenAt: 1, root: '/r' }]]))
+    expect(await open(f.store)).toMatchObject({ known: false, startedAt: 1000 })
     expect(f.data.get(META)).toEqual(FRESH)
+    expect(await open(fakeStore(new Map<string, unknown>([[META, { startedAt: 0, seenAt: 0, root: null }]])).store)).toMatchObject({ known: true, startedAt: 0 })
   })
 
   test('scheda che non si scrive: errore restituito; la scrittura dopo riprova la scheda prima della chiave', async () => {
     const f = fakeStore()
     f.fail.set(`set ${META}`, 1)
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     expect(s.errors).toEqual([{ ok: false, op: 'set', key: META, error: 'no set' }])
     expect(await s.state.set('x', 1)).toEqual({ ok: true })
     expect(f.ops).toEqual([`get ${META}`, `set ${META}`, `set ${META}`, `set s:${ID}:x`])
@@ -82,7 +99,7 @@ describe('apertura', () => {
   test('scheda che non si scrive mai: la chiave non va nello store, nessuna chiave senza scheda', async () => {
     const f = fakeStore()
     f.fail.set(`set ${META}`, 9)
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     expect(await s.state.set('x', 1)).toEqual({ ok: false, op: 'set', key: META, error: 'no set' })
     expect(f.data.size).toBe(0)
     expect(f.ops).not.toContain(`set s:${ID}:x`)
@@ -92,7 +109,7 @@ describe('apertura', () => {
 describe('scritture', () => {
   test('due scritture sulla stessa chiave vanno in serie: la seconda parte quando la prima è finita', async () => {
     const f = fakeStore()
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     f.hold.add(`set s:${ID}:x`)
     const first = s.state.set('x', 1)
     const second = s.state.set('x', 2)
@@ -103,9 +120,37 @@ describe('scritture', () => {
     expect(f.data.get(`s:${ID}:x`)).toBe(2)
   })
 
+  // ADR 0011 punto 3: una domanda cancellata non torna nello store perché la set chiamata prima arriva dopo.
+  for (const metaReady of [true, false])
+  test(`set e poi delete sulla stessa chiave restano in quest ordine (${metaReady ? 'scheda pronta' : 'scheda da riprovare'})`, async () => {
+    const f = fakeStore()
+    if (!metaReady) f.fail.set(`set ${META}`, 1)
+    const s = await open(f.store)
+    const done = await Promise.all([s.state.set('q:1', 'domanda'), s.state.delete('q:1')])
+    expect(done).toEqual([{ ok: true }, { ok: true }])
+    expect(f.ops.filter(op => op.endsWith(':q:1'))).toEqual([`set s:${ID}:q:1`, `delete s:${ID}:q:1`])
+    expect(f.data.has(`s:${ID}:q:1`)).toBe(false)
+  })
+
+  test('delete e poi set sulla stessa chiave restano in quest ordine', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    await Promise.all([s.state.delete('q:1'), s.state.set('q:1', 'domanda')])
+    expect(f.ops.filter(op => op.endsWith(':q:1'))).toEqual([`delete s:${ID}:q:1`, `set s:${ID}:q:1`])
+    expect(f.data.get(`s:${ID}:q:1`)).toBe('domanda')
+  })
+
+  test('meta è riservata: set e delete generiche non toccano la scheda', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    expect(await s.state.set('meta', { startedAt: 'x' })).toEqual({ ok: false, op: 'set', key: META, error: 'reserved key' })
+    expect(await s.state.delete('meta')).toEqual({ ok: false, op: 'delete', key: META, error: 'reserved key' })
+    expect(f.data.get(META)).toEqual(FRESH)
+  })
+
   test('chiavi diverse non si aspettano', async () => {
     const f = fakeStore()
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     f.hold.add(`set s:${ID}:x`)
     void s.state.set('x', 1)
     expect(await s.state.set('y', 2)).toEqual({ ok: true })
@@ -114,7 +159,7 @@ describe('scritture', () => {
 
   test('set e delete che rifiutano non lanciano: l esito torna a chi chiama e la coda va avanti', async () => {
     const f = fakeStore()
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     f.fail.set(`set s:${ID}:x`, 1)
     f.fail.set(`delete s:${ID}:x`, 1)
     expect(await s.state.set('x', 1)).toEqual({ ok: false, op: 'set', key: `s:${ID}:x`, error: 'no set' })
@@ -126,20 +171,67 @@ describe('scritture', () => {
 
   test('dopo un reload la coda riparte vuota: una scrittura ferma non blocca lo stato nuovo', async () => {
     const f = fakeStore()
-    const before = await openSession(f.store, ID, FRESH)
+    const before = await open(f.store)
     f.hold.add(`set s:${ID}:x`)
     void before.state.set('x', 1)
     await tick()
-    const after = await openSession(f.store, ID, FRESH)
+    const after = await open(f.store)
     expect(await after.state.set('x', 2)).toEqual({ ok: true })
     f.release(`set s:${ID}:x`)
+  })
+})
+
+describe('nascita (bornState)', () => {
+  const session = (surfaces: string[] | Error) => ({
+    surfaces: async () => {
+      if (surfaces instanceof Error) throw surfaces
+      return surfaces
+    },
+    root: async () => '/w',
+  })
+
+  test('senza interfaccia (claude -p) nessuna chiamata allo store', async () => {
+    const f = fakeStore()
+    expect(await bornState(f.store, session([]), ID, 1000, true)).toEqual({ state: undefined, known: false, startedAt: 1000, stored: false, errors: [] })
+    expect(f.ops).toEqual([])
+  })
+
+  test('superfici che rifiutano: nessuna chiamata allo store, si riprova all evento dopo', async () => {
+    const f = fakeStore()
+    expect((await bornState(f.store, session(new Error('no')), ID, 1000, true)).state).toBeUndefined()
+    expect(f.ops).toEqual([])
+  })
+
+  test('turno di un subagente: solo la lettura della scheda, nessuna scrittura', async () => {
+    const f = fakeStore()
+    expect(await bornState(f.store, session(['terminal']), ID, 1000, false)).toMatchObject({ state: undefined, known: false, stored: false })
+    const old = fakeStore(new Map([[META, { startedAt: 5, seenAt: 5, root: '/r' }]]))
+    expect(await bornState(old.store, session(['terminal']), ID, 1000, false)).toMatchObject({ state: undefined, known: true, startedAt: 5, stored: true })
+    expect([...f.ops, ...old.ops]).toEqual([`get ${META}`, `get ${META}`])
+  })
+
+  test('con un interfaccia la scheda nasce con la radice della sessione', async () => {
+    const f = fakeStore()
+    const born = await bornState(f.store, session(['desktop']), ID, 1000, true)
+    expect(born).toMatchObject({ known: false, startedAt: 1000, stored: true, errors: [] })
+    expect(born.state).toBeDefined()
+    expect(f.data.get(META)).toEqual({ startedAt: 1000, seenAt: 1000, root: '/w' })
+  })
+
+  test('dopo /clear: la pulizia della sessione vecchia e la nascita della nuova lasciano solo la scheda nuova', async () => {
+    const f = fakeStore()
+    const old = await bornState(f.store, session(['terminal']), 'vecchia', 1000, true)
+    await old.state?.set('q:1', 'domanda')
+    await old.state?.close()
+    await bornState(f.store, session(['terminal']), 'nuova', 2000, true)
+    expect([...f.data.keys()]).toEqual(['s:nuova:meta'])
   })
 })
 
 describe('fine sessione', () => {
   test('close aspetta le scritture accettate, cancella le chiavi della sessione (la scheda per ultima) e rifiuta le nuove', async () => {
     const f = fakeStore(new Map([['s:altra:meta', FRESH]]))
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     await s.state.set('q:1', 'domanda')
     f.hold.add(`set s:${ID}:x`)
     const pending = s.state.set('x', 1)
@@ -157,17 +249,17 @@ describe('fine sessione', () => {
     expect(f.data.has(`s:${ID}:y`)).toBe(false)
   })
 
-  test('una scrittura in attesa della scheda quando arriva close non entra nello store', async () => {
+  test('una scrittura chiamata prima di close e in attesa della scheda finisce, poi close la cancella', async () => {
     const f = fakeStore()
     f.fail.set(`set ${META}`, 1)
-    const s = await openSession(f.store, ID, FRESH)
+    const s = await open(f.store)
     f.hold.add(`set ${META}`)
     const late = s.state.set('x', 1)
-    await tick()
     const closing = s.state.close()
+    await tick()
     f.release(`set ${META}`)
-    expect(await late).toEqual({ ok: false, op: 'set', key: `s:${ID}:x`, error: 'session closed' })
-    await closing
+    expect(await late).toEqual({ ok: true })
+    expect(await closing).toEqual([])
     expect(f.data.size).toBe(0)
   })
 
