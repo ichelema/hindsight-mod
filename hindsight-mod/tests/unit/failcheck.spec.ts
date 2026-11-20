@@ -63,11 +63,16 @@ const MAINT = '**Task di mantenimento falliti** (di norma si auto-recuperano, ne
 
 describe('date (§7, punto 5)', () => {
   test('microsecondi, Z, offset e data senza offset letta come UTC', () => {
-    expect(isoDate('2026-10-20T04:22:17.674782+00:00')).toBeCloseTo(Date.UTC(2026, 9, 20, 4, 22, 17) + 674.782, 6)
+    expect(isoDate('2026-10-20T04:22:17.674782+00:00')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 674))
     expect(isoDate('2026-10-20T04:22:17Z')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17))
     expect(isoDate('2026-10-20T04:22:17.5')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 500))
     expect(isoDate('2026-10-20T06:22:17+02:00')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17))
-    expect(isoDate('2026-10-20T01:22:17.123456789-03:00')).toBeCloseTo(Date.UTC(2026, 9, 20, 4, 22, 17) + 123.456789, 6)
+    expect(isoDate('2026-10-20T01:22:17.123456789-03:00')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 123))
+  })
+
+  test('anno a quattro cifre sotto 100 e frazione corta', () => {
+    expect(new Date(isoDate('0099-11-20T08:00:00Z') ?? NaN).toISOString()).toBe('0099-11-20T08:00:00.000Z')
+    expect(isoDate('2026-10-20T04:22:17.5Z')).toBe(Date.UTC(2026, 9, 20, 4, 22, 17, 500))
   })
 
   test('una stringa illeggibile vale come data assente', () => {
@@ -99,6 +104,11 @@ describe('pagine (§7, punti 2–3)', () => {
     const r = await run()
     expect(env.urls.length).toBe(1)
     expect(r?.event).toMatchObject({ raw: 1, fresh: 1, crit: 0, maint: 1 })
+  })
+
+  test('una frazione appena prima del limite ferma il bank, il limite esatto no', async () => {
+    const { run } = world(onePage([op('2026-11-19T10:00:00Z'), op('2026-11-19T09:59:59.9999999Z'), op('2026-11-19T09:00:00Z')]))
+    expect((await run())?.event).toMatchObject({ raw: 1, fresh: 1 })
   })
 
   test('tetto di 1000 per bank', async () => {

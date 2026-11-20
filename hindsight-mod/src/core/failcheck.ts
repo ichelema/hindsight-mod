@@ -23,9 +23,12 @@ export function isoDate(v: unknown): number | undefined {
   const m = typeof v === 'string' ? ISO.exec(v) : null
   if (!m) return undefined
   const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number) as [number, number, number, number, number, number]
-  const t = Date.UTC(y, mo - 1, d, h, mi, s)
-  const back = new Date(t)
-  // Un giorno, un'ora o un anno fuori misura (31 febbraio, 24:00, anno sotto 100) cambiano la data ricostruita.
+  // setUTCFullYear non sposta gli anni 0–99 nel Novecento, come fa Date.UTC. Millisecondi interi (le prime tre cifre
+  // della frazione): una somma in virgola mobile porterebbe 09:59:59.9999999 a 10:00, oltre il limite.
+  const back = new Date(0)
+  back.setUTCFullYear(y, mo - 1, d)
+  back.setUTCHours(h, mi, s, m[7] ? Number(m[7].slice(0, 3).padEnd(3, '0')) : 0)
+  // Un giorno o un'ora fuori misura (31 febbraio, 24:00) cambiano la data ricostruita.
   if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d
     || back.getUTCHours() !== h || back.getUTCMinutes() !== mi || back.getUTCSeconds() !== s) return undefined
   const z = m[8]
@@ -36,7 +39,7 @@ export function isoDate(v: unknown): number | undefined {
     if (oh > 23 || om > 59) return undefined
     offset = (z[0] === '-' ? -1 : 1) * (oh * 60 + om) * 60_000
   }
-  return t + (m[7] ? Number(`0.${m[7]}`) * 1000 : 0) - offset
+  return back.getTime() - offset
 }
 
 // Un record tenuto (§7, punto 4): bank col nome codificato, created alla lettera, task_type o "?", errore dopo il trim.
