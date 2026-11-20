@@ -19,18 +19,21 @@ export type BodyOf<P extends BankPath, M extends MethodOf<P>> = Op<P, M> extends
 // Parametri di percorso oltre a bank_id, che sta già nell'URL del bank; query del contratto.
 type ParamsOf<P extends BankPath, M extends MethodOf<P>> = Op<P, M> extends { parameters: { path: infer X } } ? Omit<X, 'bank_id'> : never
 type QueryOf<P extends BankPath, M extends MethodOf<P>> = Op<P, M> extends { parameters: { query?: infer Q } } ? NonNullable<Q> : never
+type QueryRule<P extends BankPath, M extends MethodOf<P>> = Op<P, M> extends { parameters: { query: infer Q } }
+  ? { query: Q }
+  : [QueryOf<P, M>] extends [never] ? { query?: undefined } : { query?: QueryOf<P, M> }
 
 // Il body segue il contratto: obbligatorio con requestBody, facoltativo con requestBody?, vietato senza.
-// I parametri di percorso sono obbligatori se il percorso ne ha, vietati altrimenti; la query è sempre facoltativa.
-// Distributiva su M: con un metodo di tipo unione ogni metodo porta la sua regola.
-export type HindsightCall<P extends BankPath, M extends MethodOf<P>> = M extends unknown ? Call<P, M> : never
+// I parametri di percorso sono obbligatori se il percorso ne ha, vietati altrimenti; la query segue il contratto.
+// Distributiva su P e su M: con un percorso o un metodo di tipo unione ognuno porta la sua regola.
+export type HindsightCall<P extends BankPath, M extends MethodOf<P>> = P extends unknown ? (M extends MethodOf<P> ? Call<P, M> : never) : never
 type Call<P extends BankPath, M extends MethodOf<P>> = {
   bankUrl: string
   method: M
   path: P
   timeoutMs: number
 } & ([keyof ParamsOf<P, M>] extends [never] ? { params?: undefined } : { params: ParamsOf<P, M> })
-  & ([QueryOf<P, M>] extends [never] ? { query?: undefined } : { query?: QueryOf<P, M> })
+  & QueryRule<P, M>
   & ([BodyOf<P, M>] extends [never]
   ? { body?: undefined }
   : Op<P, M> extends { requestBody: unknown }
@@ -55,13 +58,13 @@ export async function callHindsight<P extends BankPath, M extends MethodOf<P>>(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(call.body),
         }
-  // Parametri e query con la codifica dei nomi dei bank (§7); un valore null o assente della query non parte.
+  // Parametri e query con la codifica dei nomi dei bank (§7); un valore null o assente della query non parte, una lista
+  // parte come chiave ripetuta (la forma che il server legge come lista).
   // Qui bastano le forme a runtime: i tipi del contratto li ha già controllati la firma.
   const { params = {}, query = {} } = call as { params?: Readonly<Record<string, unknown>>; query?: Readonly<Record<string, unknown>> }
   const path = call.path.replace(/\{(\w+)\}/g, (_m, k: string) => encodeBank(String(params[k])))
   const search = Object.entries(query)
-    .filter(([, v]) => v !== undefined && v !== null)
-    .map(([k, v]) => `${encodeBank(k)}=${encodeBank(String(v))}`)
+    .flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).filter(x => x !== undefined && x !== null).map(x => `${encodeBank(k)}=${encodeBank(String(x))}`))
     .join('&')
   const r = await fetchWithin(http, clock, `${call.bankUrl}${path}${search ? `?${search}` : ''}`, init, call.timeoutMs)
   if (!r.ok) return r

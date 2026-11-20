@@ -5,6 +5,7 @@ import type { ClockPort, HttpPort } from '../../src/ports/ports'
 declare const http: HttpPort
 declare const clock: ClockPort
 declare const either: 'get' | 'post'
+declare const twoPaths: '/operations' | '/mental-models/{mental_model_id}'
 const bankUrl = 'http://127.0.0.1:8888/v1/default/banks/b'
 
 export const checks = [
@@ -37,4 +38,10 @@ export const checks = [
   () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000, query: { status: 'failed', limit: 100, offset: 0 } }),
   // @ts-expect-error: /operations non ha parametri di percorso.
   () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/operations', timeoutMs: 3_000, params: { id: 'x' } }),
+  // @ts-expect-error: con un percorso di tipo unione i params del percorso che li vuole restano obbligatori.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: twoPaths, timeoutMs: 3_000 }),
+  // @ts-expect-error: q è obbligatoria nella query di /pages/search.
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/pages/search', timeoutMs: 3_000 }),
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/pages/search', timeoutMs: 3_000, query: { q: 'x' } }),
+  () => callHindsight(http, clock, { bankUrl, method: 'get', path: '/mental-models', timeoutMs: 3_000, query: { tags: ['a', 'b'] } }),
 ]
