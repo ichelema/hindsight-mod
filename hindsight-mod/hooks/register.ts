@@ -150,10 +150,10 @@ async function end($: EngineInterface, sessionId: string) {
   const cur = current?.id === sessionId ? current : undefined
   if (!cur) return void (await clearSession(store, sessionId))
   current = undefined
-  // Il log fin qui va nel file prima delle chiamate allo store: uno store lento non lo perde allo scadere del budget.
-  await cur.log.flush()
-  // Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
-  await logStore(cur, cur.state ? await cur.state.close() : cur.stored ? await clearSession(store, sessionId) : [])
+  // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
+  // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
+  const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close() : cur.stored ? clearSession(store, sessionId) : []])
+  await logStore(cur, errors)
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
 }

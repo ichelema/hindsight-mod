@@ -1151,7 +1151,33 @@ test('dopo un reload il primo evento di un subagente riconosce la sessione nota:
   expect(store.size).toBe(0)
 })
 
-test('a session.end il log va nel file prima delle chiamate allo store', async ($, on) => {
+test('a session.end una scrittura del log ferma non blocca la pulizia dello store', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  let release = false
+  // fs finto senza clock.after (il buffer va nel file solo con un flush) e con la scrittura trattenuta.
+  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
+  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
+  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
+  on('fs.write', async (_, e) => {
+    while (!release) await wait(2)
+    files.set(e.path, e.text)
+    return { value: undefined }
+  })
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  const ending = $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  await wait(50)
+  expect(store.size).toBe(0)
+  release = true
+  await ending
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
+test('a session.end il log va nel file anche con uno store fermo', async ($, on) => {
   const files = new Map<string, string>()
   // fs finto senza clock.after: il timer del log non parte, il buffer va nel file solo con un flush esplicito.
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
