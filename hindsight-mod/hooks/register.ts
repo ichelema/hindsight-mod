@@ -18,7 +18,8 @@ let readProjectFile = projectFileReader()
 // nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
 // state: lo stato in $.store, assente finché un evento del loop principale non trova un'interfaccia e una scheda leggibile.
 // stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean }
+// startedAt: l'inizio della sessione su cui sta il file del log.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number }
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
@@ -89,7 +90,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const born = await bornState(store, port, id, await $.clock.now(), main)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
-  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored }
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
   current = cur
   if (!born.known) await log.event('session_start', { session_id: id })
   await logStore(cur, born.errors)
@@ -106,7 +107,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
 // loop principale con un'interfaccia, anche se l'interfaccia arriva dopo l'inizio (il desktop che si collega).
 async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { agentId?: string }) {
   const id = await $.session.id()
-  const { fs, store, session: port } = ports($)
+  const { fs, clock, store, session: port } = ports($)
   const session = eventSession ?? oneRepo(port)
   const main = turn?.agentId === undefined
   if (id !== current?.id) {
@@ -115,9 +116,16 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   }
   const cur = current
   if (main && !cur.state) {
-    const born = await bornState(store, port, id, await $.clock.now(), true)
+    const born = await bornState(store, port, id, await $.clock.now(), true, cur.startedAt)
     cur.state = born.state
     cur.stored ||= born.stored
+    // Una scheda nota letta solo ora (prima lettura rifiutata, o reload senza superfici): le righe da qui vanno nel file
+    // dell'inizio della sessione. Quelle di prima restano nel file aperto all'evento che non l'ha letta.
+    if (born.known && born.startedAt !== cur.startedAt) {
+      await cur.log.flush()
+      cur.log = createDebugLog(fs, clock, cur.logCfg, id, born.startedAt)
+      cur.startedAt = born.startedAt
+    }
     await logStore(cur, born.errors)
   }
   const file = await readProjectFile(fs, session, false)

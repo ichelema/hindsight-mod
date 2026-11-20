@@ -934,12 +934,12 @@ test('un cambio di config durante il controllo non cambia la finestra del contro
 
 // Stato di sessione in $.store (spec/fondamenta/spec.md §9, ICH-240).
 const ID = 'abcdef1234567890'
-function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] | (() => string[]) } = {}) {
+function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] | (() => string[]); now?: () => number } = {}) {
   on('session.id', () => ({ value: opts.id?.() ?? ID }) as never)
   on('session.surfaces', () => ({ value: typeof opts.surfaces === 'function' ? opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
   on('session.repo', () => ({ value: null }) as never)
-  on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
+  on('clock.now', () => ({ value: opts.now?.() ?? Date.UTC(2026, 10, 20, 8) }) as never)
   on('session.start', () => ({ cwd: '/w' }) as never)
   on('prompt.submit', () => ({ text: 'dal-core' }) as never)
   on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
@@ -1065,13 +1065,45 @@ test('un interfaccia che si collega dopo l avvio (desktop) fa nascere lo stato a
   fakeFs(on, new Map())
   fakeStore(on, store)
   let surfaces: string[] = []
-  fakeSessionState(on, { surfaces: () => surfaces })
+  // Avvio alle 23:59 UTC, desktop e primo prompt il giorno dopo: la scheda ha l'inizio del log, seenAt l'ora del prompt.
+  const t1 = Date.UTC(2026, 10, 20, 23, 59)
+  const t2 = Date.UTC(2026, 10, 21, 0, 1)
+  let now = t1
+  fakeSessionState(on, { surfaces: () => surfaces, now: () => now })
 
   await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
   expect(store.size).toBe(0)
   surfaces = ['desktop']
+  now = t2
   await $.prompt.submit(composer as never)
-  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: t1, seenAt: t2, root: '/w' })
+})
+
+test('reload con la prima lettura della scheda che rifiuta: dal prompt dopo il log torna nel file dell inizio', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: Date.UTC(2026, 10, 19, 23), root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta]])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let gets = 0
+  on('store.get', (_, e) => {
+    if (gets++ === 0) throw new Error('store illeggibile')
+    return { value: store.get(e.key) }
+  })
+  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }) as never)
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect(store.get(`s:${ID}:meta`)).toEqual(meta)
+  await $.prompt.submit(composer as never)
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  const byFile = Object.fromEntries([...files].map(([p, t]) => [p.slice(-25), t.split('\n').filter(Boolean).map(l => JSON.parse(l).event)]))
+  expect(byFile).toEqual({
+    '2026-11-20-abcdef12.jsonl': ['session_start', 'store_error', 'config', 'bank'],
+    '2026-11-19-abcdef12.jsonl': ['session_end'],
+  })
+  expect(store.size).toBe(0)
 })
 
 test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel log', async ($, on) => {

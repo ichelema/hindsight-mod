@@ -80,6 +80,13 @@ describe('apertura', () => {
     expect(f.data.get(META)).toEqual(old)
   })
 
+  for (const partial of [{ startedAt: 5 }, { startedAt: 5, seenAt: 'ieri', root: '/r' }, { startedAt: 5, seenAt: 5, root: 7 }])
+  test(`una scheda parziale vale come assente e si riscrive: ${JSON.stringify(partial)}`, async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, partial]]))
+    expect(await open(f.store)).toMatchObject({ known: false, startedAt: 1000 })
+    expect(f.data.get(META)).toEqual(FRESH)
+  })
+
   test('una scheda con startedAt fuori dall intervallo di Date vale come assente', async () => {
     const f = fakeStore(new Map<string, unknown>([[META, { startedAt: 9e15, seenAt: 1, root: '/r' }]]))
     expect(await open(f.store)).toMatchObject({ known: false, startedAt: 1000 })
@@ -216,6 +223,12 @@ describe('nascita (bornState)', () => {
     expect(born).toMatchObject({ known: false, startedAt: 1000, stored: true, errors: [] })
     expect(born.state).toBeDefined()
     expect(f.data.get(META)).toEqual({ startedAt: 1000, seenAt: 1000, root: '/w' })
+  })
+
+  test('nascita più tardi: startedAt è l inizio passato da chi chiama, seenAt l ora dell evento', async () => {
+    const f = fakeStore()
+    await bornState(f.store, session(['desktop']), ID, 2000, true, 1000)
+    expect(f.data.get(META)).toEqual({ startedAt: 1000, seenAt: 2000, root: '/w' })
   })
 
   test('dopo /clear: la pulizia della sessione vecchia e la nascita della nuova lasciano solo la scheda nuova', async () => {
