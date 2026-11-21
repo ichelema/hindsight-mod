@@ -238,3 +238,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `config` con motivo `invalid` e resta il valore sotto (di solito 100). Il contratto OpenAPI 1.2.1 di `/operations`
   vuole `limit` tra 1 e 100 e un server conforme risponde `422`, che faceva fallire il controllo a ogni prompt. Sotto
   100 resta `max(1, parte intera)`. Scartati: inviare al massimo 100 senza dirlo nel log; nessun cambio.
+- **2026-11-21 (branch delle issue):** ogni issue usa la regola standard dei command `/trinity:workflow:*`, anche
+  nelle sessioni interattive: branch `<prefisso>/ICH-NNN-<modello>` (`bug` o `improvments`) e worktree
+  `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`. Prima le sessioni interattive usavano il `branchName` di Linear
+  (`miboscol/ich-NNN-…`, regola in `RIPRESA.md` dal 2026-10-21, `c3e25df`, senza motivo scritto): i command non
+  trovavano il worktree con la regola `/<issue-id>-<model>`, e ai reviewer servivano branch, PR e SHA a mano. Con la
+  regola standard il collegamento automatico branch → issue di Linear non scatta: lo stato In Progress lo mette
+  `/trinity:workflow:2_work-issue`, il resto `Fixes ICH-NNN` nella PR. Eccezione: ICH-241 (PR #24) resta sul branch
+  `miboscol/ich-241-…`, perché rinominare il branch di una PR aperta la chiude.
