@@ -27,6 +27,9 @@ let ended: string | undefined
 // session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi. La voce resta solo finché
 // quelle scritture sono in volo, o fino al session.end dell'id.
 const sealed = new Map<string, Promise<void>>()
+// L'attesa di session.end, dentro il suo budget di 1,5 s: una scrittura che non risponde non ferma la coda degli eventi
+// della sessione nuova. Una scheda scritta dopo la toglie la ricerca delle sessioni morte.
+const SEALED_WAIT_MS = 1000
 function retire(cur: Current | undefined) {
   if (!cur?.state) return
   const done = cur.state.seal()
@@ -222,11 +225,13 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
 // ponytail: in quel caso gli errori della pulizia non vanno in nessun log (manca il log della sessione).
 async function end($: EngineInterface, sessionId: string) {
   ended = sessionId
-  const { store } = ports($)
+  const { store, clock } = ports($)
   const cur = current?.id === sessionId ? current : undefined
   if (!cur) {
-    await sealed.get(sessionId)
+    const inFlight = sealed.get(sessionId)
     sealed.delete(sessionId)
+    // Al massimo SEALED_WAIT_MS; uno sleep rifiutato vale come scadenza, come in fetchWithin.
+    if (inFlight) await Promise.race([inFlight, clock.sleep(SEALED_WAIT_MS).catch(() => undefined)])
     return void (await clearSession(store, sessionId))
   }
   current = undefined

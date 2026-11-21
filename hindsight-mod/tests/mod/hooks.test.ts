@@ -1332,19 +1332,14 @@ test('dopo /clear il battito della sessione vecchia si ferma anche se session.en
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
 })
 
-test('dopo /clear un battito in volo della sessione vecchia non riscrive la sua scheda dopo session.end (ICH-579)', async ($, on) => {
-  const A = 'aaaaaaaa11111111'
-  const store = new Map<string, unknown>()
-  fakeFs(on, new Map())
-  // Store finto: con hold la scrittura della scheda di A resta in volo finché il test la libera.
-  let hold = false
-  let held = false
-  let release = () => {}
-  const gate = new Promise<void>(r => (release = r))
+// Store finto per ICH-579: dopo armed la scrittura di key resta in volo finché il test chiama release.
+function holdingStore(on: On, store: Map<string, unknown>, key: string) {
+  const h = { armed: false, held: false, release: () => {} }
+  const gate = new Promise<void>(r => (h.release = r))
   on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
   on('store.set', async (_, e) => {
-    if (hold && e.key === `s:${A}:meta`) {
-      held = true
+    if (h.armed && e.key === key) {
+      h.held = true
       await gate
     }
     store.set(e.key, e.value)
@@ -1352,26 +1347,63 @@ test('dopo /clear un battito in volo della sessione vecchia non riscrive la sua 
   })
   on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }) as never)
   on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  return h
+}
+
+test('dopo /clear un battito in volo della sessione vecchia non riscrive la sua scheda dopo session.end (ICH-579)', async ($, on) => {
+  const A = 'aaaaaaaa11111111'
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  const h = holdingStore(on, store, `s:${A}:meta`)
+  // L'attesa di session.end finisce prima della sua scadenza.
+  on('clock.sleep', async () => (await wait(500), { value: undefined }) as never)
   let id = A
   let now = NOW
   fakeSessionState(on, { id: () => id, now: () => now })
 
   await $.session.start(startTerminal as never)
   // Un evento dopo più di 60 s vale come battito (ICH-578), senza await: la sua scrittura resta in volo.
-  hold = true
+  h.armed = true
   now = NOW + 61_000
   await $.prompt.submit(composer as never)
-  await until(() => held)
-  expect(held).toBe(true)
+  await until(() => h.held)
+  expect(h.held).toBe(true)
   // L'evento della sessione nuova arriva prima di session.end della vecchia.
   id = 'bbbbbbbb22222222'
   await $.prompt.submit(composer as never)
   const ending = $.session.end({ sessionId: A, reason: 'clear' } as never)
   await wait(30)
-  release()
+  h.release()
   await ending
   await wait(30)
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
+})
+
+test('dopo /clear una scrittura della sessione vecchia che non risponde ferma session.end solo fino alla scadenza (ICH-579)', async ($, on) => {
+  const A = 'aaaaaaaa11111111'
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  const h = holdingStore(on, store, `s:${A}:meta`)
+  const sleeps: number[] = []
+  on('clock.sleep', async (_, e) => (sleeps.push(e.ms), await wait(20), { value: undefined }) as never)
+  let id = A
+  let now = NOW
+  fakeSessionState(on, { id: () => id, now: () => now })
+
+  await $.session.start(startTerminal as never)
+  h.armed = true
+  now = NOW + 61_000
+  await $.prompt.submit(composer as never)
+  await until(() => h.held)
+  id = 'bbbbbbbb22222222'
+  await $.prompt.submit(composer as never)
+  await $.session.end({ sessionId: A, reason: 'clear' } as never)
+  expect(sleeps).toEqual([1000])
+  expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
+  // La coda va avanti: l'evento dopo della sessione nuova arriva.
+  await $.prompt.submit(composer as never)
+  h.release()
+  await wait(30)
 })
 
 test('nascita tardiva con la scheda di un processo morto: store_sweep e scheda nuova', async ($, on) => {

@@ -380,8 +380,9 @@ Regole dell'ADR 0011, rese concrete:
 - **Fine sessione:** a `session.end` la mod cancella tutte le chiavi `s:<sessionId>:`. Il tempo a
   disposizione è 1,5 s in tutto (spike ICH-191: 60 KB in 2–6 ms). Dopo `/clear` l'evento della
   sessione nuova può arrivare prima di `session.end` della vecchia: da quell'evento lo stato della
-  vecchia non scrive più, e `session.end` aspetta le scritture già in volo (un battito) prima di
-  cancellare le chiavi (ICH-579). Lo stesso vale per lo stato che la mod lascia a un reload.
+  vecchia non scrive più, e `session.end` aspetta le scritture già in volo (un battito), al massimo
+  1 s, prima di cancellare le chiavi (ICH-579). Lo stesso vale per lo stato che la mod lascia a un
+  reload. Una scheda scritta dopo la scadenza la toglie la ricerca delle sessioni morte.
 - **Sessioni morte (crash, terminale chiuso): decisione dell'utente del 2026-10-24 (D3).** Scartata
   la soglia di 24 ore dall'ultimo evento senza battito: avviso solo il giorno dopo, e domande perse
   per una sessione viva ma ferma.
