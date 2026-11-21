@@ -1209,6 +1209,52 @@ test('a session.end il log va nel file anche con uno store fermo', async ($, on)
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
+test('session.end dietro un turno fermo su una chiamata $: il log va nel file subito e lo sblocco non riapre la sessione (ICH-543)', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  let hold = false
+  let held = false
+  let release = () => {}
+  const gate = new Promise<void>(r => (release = r))
+  // fs finto senza clock.after (il buffer va nel file solo con un flush); il lavoro di config del turno si ferma su
+  // stat del file del progetto.
+  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
+  on('fs.stat', async (_, e) => {
+    if (hold && e.path === '/w/hindsight-mod.json') {
+      held = true
+      await gate
+    }
+    if (!files.has(e.path)) throw new Error('ENOENT')
+    return { value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } } as never
+  })
+  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
+  on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  const sleeps: number[] = []
+  on('clock.sleep', async (_, e) => (sleeps.push(e.ms), await wait(20), { value: undefined }) as never)
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect(files.size).toBe(0)
+  hold = true
+  const turn = $.turn.complete(turnDone as never)
+  try {
+    await until(() => held)
+    await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+    // session.end è tornato con il turno ancora fermo: il log è nel file, end() aspetta in coda.
+    expect(sleeps).toEqual([500])
+    expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
+    expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  } finally {
+    release()
+  }
+  await turn
+  await until(() => store.size === 0 && events(files).length === 4)
+  await wait(30)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+  expect(store.size).toBe(0)
+})
+
 // Battito e sessioni morte (spec/fondamenta/spec.md §9, ICH-241).
 const DEAD = NOW - 10 * 60_000 - 1
 const deadMeta = { startedAt: 1, seenAt: DEAD, root: '/x' }
@@ -1432,7 +1478,8 @@ test('dopo /clear una scrittura della sessione vecchia che non risponde ferma se
   id = 'bbbbbbbb22222222'
   await $.prompt.submit(composer as never)
   await $.session.end({ sessionId: A, reason: 'clear' } as never)
-  expect(sleeps).toEqual([1000])
+  // 500: l'attesa della coda di session.end (ICH-543); 1000: l'attesa delle scritture della sessione lasciata.
+  expect(sleeps).toEqual([500, 1000])
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
   // La coda va avanti: l'evento dopo della sessione nuova arriva.
   await $.prompt.submit(composer as never)
