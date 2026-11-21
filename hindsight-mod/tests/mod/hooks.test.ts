@@ -1209,19 +1209,15 @@ test('a session.end il log va nel file anche con uno store fermo', async ($, on)
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
-test('session.end dietro un turno fermo su una chiamata $: il log va nel file subito e lo sblocco non riapre la sessione (ICH-543)', async ($, on) => {
-  const files = new Map<string, string>()
-  const store = new Map<string, unknown>()
-  let hold = false
-  let held = false
-  let release = () => {}
-  const gate = new Promise<void>(r => (release = r))
-  // fs finto senza clock.after (il buffer va nel file solo con un flush); il lavoro di config del turno si ferma su
-  // stat del file del progetto.
+// fs finto senza clock.after (il buffer va nel file solo con un flush). Dopo h.hold il lavoro di config di un turno si
+// ferma su stat del file del progetto (h.held) fino a h.release.
+function stallingFs(on: On, files: Map<string, string>) {
+  const h = { hold: false, held: false, release: () => {} }
+  const gate = new Promise<void>(r => (h.release = r))
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', async (_, e) => {
-    if (hold && e.path === '/w/hindsight-mod.json') {
-      held = true
+    if (h.hold && e.path === '/w/hindsight-mod.json') {
+      h.held = true
       await gate
     }
     if (!files.has(e.path)) throw new Error('ENOENT')
@@ -1229,6 +1225,13 @@ test('session.end dietro un turno fermo su una chiamata $: il log va nel file su
   })
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
   on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  return h
+}
+
+test('session.end dietro un turno fermo su una chiamata $: il log va nel file subito e lo sblocco non riapre la sessione (ICH-543)', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  const h = stallingFs(on, files)
   const sleeps: number[] = []
   on('clock.sleep', async (_, e) => (sleeps.push(e.ms), await wait(20), { value: undefined }) as never)
   fakeStore(on, store)
@@ -1236,17 +1239,17 @@ test('session.end dietro un turno fermo su una chiamata $: il log va nel file su
 
   await $.session.start(startTerminal as never)
   expect(files.size).toBe(0)
-  hold = true
+  h.hold = true
   const turn = $.turn.complete(turnDone as never)
   try {
-    await until(() => held)
+    await until(() => h.held)
     await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
     // session.end è tornato con il turno ancora fermo: il log è nel file, end() aspetta in coda.
     expect(sleeps).toEqual([500])
     expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
     expect([...store.keys()]).toEqual([`s:${ID}:meta`])
   } finally {
-    release()
+    h.release()
   }
   await turn
   await until(() => store.size === 0 && events(files).length === 4)
@@ -1483,6 +1486,109 @@ test('dopo /clear una scrittura della sessione vecchia che non risponde ferma se
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
   // La coda va avanti: l'evento dopo della sessione nuova arriva.
   await $.prompt.submit(composer as never)
+  h.release()
+  await wait(30)
+})
+
+// Scadenza condivisa di session.end (ICH-571): 1 s dall'inizio dell'evento per le attese e le delete.
+test('session.end con molte chiavi e uno store lento: dopo 1 s nessuna delete, la scheda resta e session_end è nel log (ICH-571)', async ($, on) => {
+  const files = new Map<string, string>()
+  const keys = Array.from({ length: 160 }, (_, i): [string, unknown] => [`s:${ID}:k${i}`, i])
+  // Le chiavi della sessione stanno già nello store; la scheda la scrive la nascita.
+  const store = new Map<string, unknown>(keys)
+  let now = NOW
+  fakeFs(on, files)
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  // Ogni delete costa 10 ms dell'orologio della mod.
+  on('store.delete', (_, e) => (store.delete(e.key), (now += 10), { value: undefined }) as never)
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  on('clock.sleep', async () => (await wait(20), { value: undefined }) as never)
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect(store.size).toBe(61)
+  expect(store.has(`s:${ID}:meta`)).toBe(true)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'store_error', 'session_end'])
+  expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 61 keys left' })
+})
+
+test('dietro un gestore fermo la chiusura partita dopo la scadenza non cancella niente: la scheda resta alla ricerca (ICH-571)', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  const h = stallingFs(on, files)
+  on('clock.sleep', async () => (await wait(20), { value: undefined }) as never)
+  fakeStore(on, store)
+  let now = NOW
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  h.hold = true
+  const turn = $.turn.complete(turnDone as never)
+  try {
+    await until(() => h.held)
+    await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+    // Il gestore fermo finisce 2 s dopo l'inizio di session.end, oltre la scadenza.
+    now = NOW + 2000
+  } finally {
+    h.release()
+  }
+  await turn
+  await until(() => events(files).some(e => e.event === 'session_end'))
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'store_error', 'session_end'])
+  expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 1 keys left' })
+})
+
+test('session.end della sessione corrente con un battito in volo che non risponde finisce alla scadenza: la scheda resta e session_end è nel log (ICH-571)', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  fakeFs(on, files)
+  const h = holdingStore(on, store, `s:${ID}:meta`)
+  let now = NOW
+  // Uno sleep sposta avanti l'orologio della mod.
+  on('clock.sleep', async (_, e) => ((now += e.ms), await wait(20), { value: undefined }) as never)
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  // Un evento dopo più di 60 s vale come battito (ICH-578), senza await: la sua scrittura resta in volo.
+  h.armed = true
+  now = NOW + 61_000
+  await $.prompt.submit(composer as never)
+  await until(() => h.held)
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  expect(events(files).map(e => e.event).slice(-2)).toEqual(['store_error', 'session_end'])
+  expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 1 keys left' })
+  h.release()
+  await wait(30)
+})
+
+test('dopo /clear l attesa delle scritture della sessione lasciata finisce alla scadenza di session.end (ICH-571)', async ($, on) => {
+  const A = 'aaaaaaaa11111111'
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  const h = holdingStore(on, store, `s:${A}:meta`)
+  const sleeps: number[] = []
+  on('clock.sleep', async (_, e) => (sleeps.push(e.ms), await wait(20), { value: undefined }) as never)
+  let id = A
+  let now = NOW
+  // Da step in poi ogni lettura dell'orologio vale 300 ms più della precedente.
+  let step = 0
+  fakeSessionState(on, { id: () => id, now: () => (now += step) - step })
+
+  await $.session.start(startTerminal as never)
+  h.armed = true
+  now = NOW + 61_000
+  await $.prompt.submit(composer as never)
+  await until(() => h.held)
+  id = 'bbbbbbbb22222222'
+  await $.prompt.submit(composer as never)
+  step = 300
+  await $.session.end({ sessionId: A, reason: 'clear' } as never)
+  // 500: l'attesa della coda; 700: quella delle scritture, fino alla scadenza (1000 meno i 300 ms già passati).
+  expect(sleeps).toEqual([500, 700])
   h.release()
   await wait(30)
 })

@@ -256,3 +256,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   fermo oltre 0,5 s manca `session_end` e la scheda la toglie la ricerca delle sessioni morte dopo circa 10 minuti,
   contata come sessione morta. Scartata la chiusura subito fuori dalla coda (consigliata dal reasoner GPT): 40–60 righe
   di protezioni in nascita dello stato, battito e log, e gare nuove a ogni attesa futura dei gestori.
+- **2026-11-21 (ICH-571, spec fondamenta §9, opzione A):** `session.end` ha una scadenza condivisa a 1 s dall'inizio
+  dell'evento per l'attesa della coda, l'attesa delle scritture in volo e le `delete`; dopo la scadenza la mod non
+  avvia altre `delete`, le chiavi rimaste tengono la scheda e le toglie la ricerca delle sessioni morte. Anche la
+  chiusura partita dopo la fine di `session.end` (dietro un gestore fermo, dopo `/clear`) non cancella niente.
+  Scartata l'opzione B, la chiusura tardiva senza scadenza: con 200 chiavi a 4 MiB ferma per circa 4 s gli eventi
+  della sessione nuova, e non è provato che Claude Code accetti i `$` dopo la fine di `session.end`.

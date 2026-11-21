@@ -308,6 +308,61 @@ describe('fine sessione', () => {
     expect(f.data.size).toBe(0)
   })
 
+  // Store lento (ICH-571): ogni delete sposta avanti di 10 ms l'orologio della scadenza.
+  function slowStore(n: number) {
+    const f = fakeStore(new Map<string, unknown>([[META, FRESH], ...Array.from({ length: n }, (_, i): [string, unknown] => [`s:${ID}:k${i}`, i])]))
+    const clock = { t: 0, now: async () => clock.t, sleep: async (ms: number) => void (clock.t += ms) }
+    const store: StorePort = { ...f.store, delete: async k => (await f.store.delete(k), void (clock.t += 10)) }
+    return { ...f, store, clock }
+  }
+
+  test('clearSession con la scadenza: dopo deadline nessuna delete nuova, le chiavi rimaste tengono la scheda (ICH-571)', async () => {
+    const f = slowStore(160)
+    expect(await clearSession(f.store, ID, { clock: f.clock, deadline: 1000 })).toEqual([{ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 61 keys left' }])
+    expect(f.ops.filter(op => op.startsWith('delete'))).toHaveLength(100)
+    expect(f.data.size).toBe(61)
+    expect(f.data.has(META)).toBe(true)
+    // La pulizia dopo, senza scadenza, toglie il resto.
+    expect(await clearSession(f.store, ID)).toEqual([])
+    expect(f.data.size).toBe(0)
+  })
+
+  test('clearSession con la scadenza già passata non cancella niente; la scadenza sulla scheda lascia solo lei', async () => {
+    const f = slowStore(2)
+    expect(await clearSession(f.store, ID, { clock: f.clock, deadline: 0 })).toEqual([{ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 3 keys left' }])
+    expect(f.ops).toEqual(['keys *'])
+    expect(await clearSession(f.store, ID, { clock: f.clock, deadline: 20 })).toEqual([{ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 1 keys left' }])
+    expect([...f.data.keys()]).toEqual([META])
+  })
+
+  test('clearSession con un orologio che rifiuta vale come scadenza passata', async () => {
+    const f = slowStore(1)
+    const clock = { now: () => Promise.reject(new Error('no clock')), sleep: async () => {} }
+    expect(await clearSession(f.store, ID, { clock, deadline: 1000 })).toEqual([{ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 2 keys left' }])
+    expect(f.data.size).toBe(2)
+  })
+
+  test('close passa la scadenza a clearSession', async () => {
+    const f = slowStore(3)
+    const s = await openSession(f.store, ID, FRESH)
+    expect(await s.state?.close({ clock: f.clock, deadline: 10 })).toEqual([{ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 3 keys left' }])
+    expect(f.data.has(META)).toBe(true)
+  })
+
+  test('close con la scadenza non aspetta oltre la scadenza una scrittura in volo che non risponde, e non cancella niente', async () => {
+    const f = slowStore(1)
+    const s = await open(f.store)
+    f.hold.add(`set s:${ID}:x`)
+    const pending = s.state.set('x', 1)
+    await tick()
+    expect(await s.state.close({ clock: f.clock, deadline: 1000 })).toEqual([{ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 2 keys left' }])
+    expect(f.clock.t).toBe(1000)
+    expect(f.ops.filter(op => op.startsWith('delete'))).toEqual([])
+    f.release(`set s:${ID}:x`)
+    expect(await pending).toEqual({ ok: true })
+    expect(f.data.has(META)).toBe(true)
+  })
+
   test('clearSession non tocca una sessione con un id che ne prolunga un altro', async () => {
     const f = fakeStore(new Map<string, unknown>([[`s:${ID}0:meta`, FRESH]]))
     expect(await clearSession(f.store, ID)).toEqual([])
