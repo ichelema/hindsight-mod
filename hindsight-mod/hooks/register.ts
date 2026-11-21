@@ -23,7 +23,7 @@ type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Conf
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
-// Sessioni sostituite da un id nuovo prima del loro session.end (/clear, ICH-579): il loro stato non scrive più, e
+// Sessioni lasciate prima del loro session.end (/clear o reload, ICH-579): il loro stato non scrive più, e
 // session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi. La voce resta solo finché
 // quelle scritture sono in volo, o fino al session.end dell'id.
 const sealed = new Map<string, Promise<void>>()
@@ -302,6 +302,8 @@ const serial = <T>(work: () => Promise<T>): Promise<T | undefined> => {
 export const register: Register = (on, opts) => {
   options = opts
   readProjectFile = projectFileReader()
+  // Come per un id nuovo: un battito in volo al reload non riscrive la scheda dopo un session.end subito dopo.
+  retire(current)
   current?.beat?.cancel()
   current = undefined
   queue = Promise.resolve()
