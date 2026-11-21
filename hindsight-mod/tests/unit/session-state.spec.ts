@@ -393,6 +393,59 @@ describe('battito', () => {
     await s.state.set('x', 1)
     expect(f.ops.filter(op => op === `set ${META}`).length).toBe(2)
   })
+
+  // Battito di un evento (ICH-578): conta solo se lo store ha un battito di più di BEAT_MS.
+  const metaSets = (f: ReturnType<typeof fakeStore>) => f.ops.filter(op => op === `set ${META}`).length
+
+  test('con il timer fermo (periodo rifiutato) un evento dopo più di 60 s aggiorna seenAt', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    expect(await s.state.beat(1000 + BEAT_MS + 1, true)).toEqual({ ok: true })
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 1000 + BEAT_MS + 1 })
+  })
+
+  test('con un battito di 60 s o meno l evento non scrive: né dopo la nascita, né dopo il timer, né con l orologio indietro', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    expect(await s.state.beat(1000 + BEAT_MS, true)).toEqual({ ok: true })
+    await s.state.beat(5000)
+    expect(await s.state.beat(5000 + BEAT_MS, true)).toEqual({ ok: true })
+    expect(await s.state.beat(10, true)).toEqual({ ok: true })
+    expect(metaSets(f)).toBe(2)
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 5000 })
+  })
+
+  test('dopo un reload conta la scheda trovata nello store', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, FRESH]]))
+    const s = await open(f.store)
+    await s.state.beat(1000 + BEAT_MS, true)
+    expect(f.ops).not.toContain(`set ${META}`)
+    await s.state.beat(1000 + BEAT_MS + 1, true)
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 1000 + BEAT_MS + 1 })
+  })
+
+  test('un battito del timer già in coda conta: l evento subito dopo non scrive', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    f.hold.add(`set ${META}`)
+    const timer = s.state.beat(1000 + 2 * BEAT_MS)
+    const event = s.state.beat(1000 + 2 * BEAT_MS + 1, true)
+    await tick()
+    f.release(`set ${META}`)
+    expect(await timer).toEqual({ ok: true })
+    expect(await event).toEqual({ ok: true })
+    expect(metaSets(f)).toBe(2)
+  })
+
+  test('un battito rifiutato non conta: l evento dopo scrive, anche con la scheda della nascita mai scritta', async () => {
+    const f = fakeStore()
+    f.fail.set(`set ${META}`, 2)
+    const s = await openSession(f.store, ID, FRESH)
+    if (!s.state) throw new Error('stato assente')
+    expect(await s.state.beat(1001, true)).toMatchObject({ ok: false })
+    expect(await s.state.beat(1002, true)).toEqual({ ok: true })
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 1002 })
+  })
 })
 
 describe('sessioni morte', () => {

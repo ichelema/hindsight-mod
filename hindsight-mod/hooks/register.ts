@@ -187,6 +187,11 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
     await logStore(cur, born.errors)
     await bornSwept(cur, born.swept)
     await beating($, cur, born.known)
+  } else if (main && cur.state) {
+    // Anche un evento del loop principale vale come battito, se quello nello store ha più di BEAT_MS (ICH-578): un
+    // periodo di $.clock.every rifiutato chiude l'intervallo senza dirlo. Senza await: uno store lento non ferma la coda.
+    // Un rifiuto non va nel log: con lo store pieno sarebbe una riga store_error a ogni evento, e il timer la scrive già.
+    void beatNow(clock, cur.state, () => undefined, true)
   }
   const file = await readProjectFile(fs, session, false)
   if (file) {

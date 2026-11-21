@@ -1059,7 +1059,9 @@ test('uno store che rifiuta non rompe gli hook: next(e) arriva e il log ha store
 
   expect(await $.session.start(startTerminal as never)).toMatchObject({ cwd: '/w' })
   expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
+  await wait(10)
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  // La scheda non è mai entrata nello store: il prompt la riprova come battito (ICH-578), ma quel rifiuto non va nel log.
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'session_end'])
   expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'set', key: `s:${ID}:meta` })
 })
@@ -1434,4 +1436,38 @@ test('una delete della pulizia che rifiuta non rompe l hook: store_error nel log
   // Niente cancellato e nessuna sessione pulita: nessuna riga store_sweep.
   expect(events(files).some(e => e.event === 'store_sweep')).toBe(false)
   expect(store.has('s:morta:meta')).toBe(true)
+})
+
+// Senza un hook clock.every il periodo viene rifiutato e l'intervallo finisce: è il timer fermo di ICH-578.
+test('con il timer fermo un prompt dopo più di 60 s vale come battito; un turno dopo 30 s no', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const ops: string[] = []
+  fakeFs(on, new Map())
+  fakeStore(on, store, ops)
+  let now = NOW
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  now = NOW + 60_001
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW + 60_001, root: '/w' })
+  now = NOW + 90_000
+  await $.turn.complete(turnDone as never)
+  await wait(10)
+  expect(ops.filter(op => op === `set s:${ID}:meta`).length).toBe(2)
+})
+
+test('il turno di un subagente non vale come battito', async ($, on) => {
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  fakeStore(on, store)
+  let now = NOW
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  now = NOW + 120_000
+  await $.turn.complete({ ...turnDone, agentId: 'agente-1' } as never)
+  await wait(10)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW, root: '/w' })
 })
