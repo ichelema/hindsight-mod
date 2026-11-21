@@ -1379,6 +1379,40 @@ test('dopo /clear un battito in volo della sessione vecchia non riscrive la sua 
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
 })
 
+test('dopo /clear un battito del timer in volo della sessione vecchia non riscrive la sua scheda dopo session.end (ICH-579)', async ($, on) => {
+  const A = 'aaaaaaaa11111111'
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  const h = holdingStore(on, store, `s:${A}:meta`)
+  on('clock.sleep', async () => (await wait(500), { value: undefined }) as never)
+  // Un periodo risponde solo quando il test lo libera (open): ogni periodo liberato è un battito.
+  let open = 0
+  on('clock.every', async () => {
+    while (open === 0) await wait(2)
+    open--
+    return { value: undefined }
+  })
+  let id = A
+  let now = NOW
+  fakeSessionState(on, { id: () => id, now: () => now })
+
+  await $.session.start(startTerminal as never)
+  // Il periodo scatta prima di /clear e la scrittura del battito resta in volo.
+  h.armed = true
+  now = NOW + 60_000
+  open = 1
+  await until(() => h.held)
+  expect(h.held).toBe(true)
+  id = 'bbbbbbbb22222222'
+  await $.prompt.submit(composer as never)
+  const ending = $.session.end({ sessionId: A, reason: 'clear' } as never)
+  await wait(30)
+  h.release()
+  await ending
+  await wait(30)
+  expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
+})
+
 test('dopo /clear una scrittura della sessione vecchia che non risponde ferma session.end solo fino alla scadenza (ICH-579)', async ($, on) => {
   const A = 'aaaaaaaa11111111'
   const store = new Map<string, unknown>()
