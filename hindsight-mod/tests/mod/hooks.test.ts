@@ -1061,8 +1061,8 @@ test('uno store che rifiuta non rompe gli hook: next(e) arriva e il log ha store
   expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
   await wait(10)
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
-  // La scheda non è mai entrata nello store: il prompt la riprova come battito (ICH-578), e rifiuta di nuovo.
-  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'store_error', 'session_end'])
+  // La scheda non è mai entrata nello store: il prompt la riprova come battito (ICH-578), ma quel rifiuto non va nel log.
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'session_end'])
   expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'set', key: `s:${ID}:meta` })
 })
 

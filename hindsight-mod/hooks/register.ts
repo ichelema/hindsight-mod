@@ -101,12 +101,11 @@ async function bornSwept(cur: Current, swept: Swept | undefined) {
 // Battito della sessione con lo stato. known: scheda trovata nello store (reload): il primo battito parte subito,
 // perché con $.clock.every fermo dal reload seenAt è vecchio. Un errore va nel log in coda, solo se la sessione è
 // ancora aperta: beating gira già in coda, quindi report non si aspetta.
-const beatReport = (cur: Current) => (f: StoreFailure) => void serial(async () => current === cur && (await logStore(cur, [f])))
 async function beating($: EngineInterface, cur: Current, known: boolean) {
   const state = cur.state
   if (!state) return
   const { clock } = ports($)
-  const report = beatReport(cur)
+  const report = (f: StoreFailure) => void serial(async () => current === cur && (await logStore(cur, [f])))
   cur.beat = heartbeat(clock, state, report)
   if (known) await beatNow(clock, state, report)
 }
@@ -191,7 +190,8 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   } else if (main && cur.state) {
     // Anche un evento del loop principale vale come battito, se quello nello store ha più di BEAT_MS (ICH-578): un
     // periodo di $.clock.every rifiutato chiude l'intervallo senza dirlo. Senza await: uno store lento non ferma la coda.
-    void beatNow(clock, cur.state, beatReport(cur), true)
+    // Un rifiuto non va nel log: con lo store pieno sarebbe una riga store_error a ogni evento, e il timer la scrive già.
+    void beatNow(clock, cur.state, () => undefined, true)
   }
   const file = await readProjectFile(fs, session, false)
   if (file) {
