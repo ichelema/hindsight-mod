@@ -180,10 +180,11 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
     },
     // Sessione sostituita da un id nuovo prima del suo session.end (ICH-579): la pulizia resta a session.end.
     seal,
-    // Fine sessione: nessuna scrittura nuova, attesa di quelle accettate, poi la cancellazione di tutte le chiavi.
-    close: async (): Promise<StoreFailure[]> => {
+    // Fine sessione: nessuna scrittura nuova, attesa di quelle accettate, poi la cancellazione di tutte le chiavi,
+    // fino alla scadenza until (session.end).
+    close: async (until?: Until): Promise<StoreFailure[]> => {
       await seal()
-      return clearSession(store, id)
+      return clearSession(store, id, until)
     },
   }
   return { state, known: known !== undefined, startedAt: known?.startedAt ?? fresh.startedAt, errors, swept }
@@ -201,9 +202,14 @@ export function heartbeat(clock: ClockPort, state: SessionState, onError: (f: St
   return clock.every(BEAT_MS, () => void beatNow(clock, state, onError))
 }
 
+// Scadenza di una pulizia (ICH-571): dall'ora deadline nessuna delete nuova. Lo store esegue le delete una alla volta
+// e ognuna riscrive il file intero (a 4 MiB 6–14 ms, a volte quasi 1 s): una delete già partita non si ferma.
+export type Until = { clock: Pick<ClockPort, 'now'>; deadline: number }
+
 // Cancella le chiavi s:<id>: che stanno in keys, la scheda per ultima e solo se le altre sono andate via: una chiave
 // rimasta tiene la sua scheda, e la pulizia delle sessioni morte la toglie più tardi invece di trovarla orfana.
-async function clearKeys(store: StorePort, id: string, keys: string[]) {
+// Con until, passata la scadenza le chiavi rimaste (scheda compresa) restano e tornano come un errore deadline.
+async function clearKeys(store: StorePort, id: string, keys: string[], until?: Until) {
   const own = prefix(id)
   const metaKey = metaKeyOf(id)
   const errors: StoreFailure[] = []
@@ -216,14 +222,23 @@ async function clearKeys(store: StorePort, id: string, keys: string[]) {
       errors.push(failure('delete', key, e))
     }
   }
-  for (const key of keys) if (key.startsWith(own) && key !== metaKey) await remove(key)
-  if (errors.length === 0 && keys.includes(metaKey)) await remove(metaKey)
+  // Un orologio che rifiuta vale come scadenza passata: meglio lasciare le chiavi alla ricerca che sforare il budget.
+  const past = async () => until !== undefined && (await until.clock.now().catch(() => Infinity)) >= until.deadline
+  const order = [...keys.filter(k => k.startsWith(own) && k !== metaKey), ...(keys.includes(metaKey) ? [metaKey] : [])]
+  for (const [i, key] of order.entries()) {
+    if (key === metaKey && errors.length > 0) break
+    if (await past()) {
+      errors.push({ op: 'delete', key: `${own}*`, error: `deadline: ${order.length - i} keys left` })
+      break
+    }
+    await remove(key)
+  }
   return { deleted, errors }
 }
 
-export async function clearSession(store: StorePort, id: string): Promise<StoreFailure[]> {
+export async function clearSession(store: StorePort, id: string, until?: Until): Promise<StoreFailure[]> {
   const { keys, error } = await readKeys(store, `${prefix(id)}*`)
-  return error ? [error] : (await clearKeys(store, id, keys)).errors
+  return error ? [error] : (await clearKeys(store, id, keys, until)).errors
 }
 
 // Pulizia delle sessioni ids: conta le domande aperte (s:<id>:q:) e cancella tutte le chiavi s:<id>:.

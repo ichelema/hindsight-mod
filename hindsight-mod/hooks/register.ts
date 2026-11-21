@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { beatNow, bornState, clearSession, heartbeat, lostReporter, type SessionState, type StoreFailure, type Swept, sweeper } from '../src/core/session-state'
+import { beatNow, bornState, clearSession, heartbeat, lostReporter, type SessionState, type StoreFailure, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -223,22 +223,29 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
 // file della sessione chiusa, e un id diverso dalla sessione corrente non ne chiude il log.
 // Senza quella sessione corrente (reload e subito /exit) la mod cancella lo stesso le chiavi dell'id dell'evento.
 // ponytail: in quel caso gli errori della pulizia non vanno in nessun log (manca il log della sessione).
-async function end($: EngineInterface, sessionId: string) {
+// deadline: la scadenza di session.end (endSoon), per l'attesa delle scritture in volo e le delete; undefined se
+// l'orologio ha rifiutato, e allora niente scadenza.
+async function end($: EngineInterface, sessionId: string, deadline: Promise<number | undefined>) {
   ended = sessionId
   const { store, clock } = ports($)
+  const at = await deadline
+  const until: Until | undefined = at === undefined ? undefined : { clock, deadline: at }
   const cur = current?.id === sessionId ? current : undefined
   if (!cur) {
     const inFlight = sealed.get(sessionId)
     sealed.delete(sessionId)
-    // Al massimo SEALED_WAIT_MS; uno sleep rifiutato vale come scadenza, come in fetchWithin.
-    if (inFlight) await Promise.race([inFlight, clock.sleep(SEALED_WAIT_MS).catch(() => undefined)])
-    return void (await clearSession(store, sessionId))
+    // Al massimo SEALED_WAIT_MS e mai oltre la scadenza; uno sleep rifiutato vale come scadenza, come in fetchWithin.
+    if (inFlight) {
+      const left = at === undefined ? SEALED_WAIT_MS : at - (await clock.now().catch(() => at))
+      if (left > 0) await Promise.race([inFlight, clock.sleep(Math.min(SEALED_WAIT_MS, left)).catch(() => undefined)])
+    }
+    return void (await clearSession(store, sessionId, until))
   }
   current = undefined
   cur.beat?.cancel()
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
-  const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close() : cur.stored ? clearSession(store, sessionId) : []])
+  const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
   await logStore(cur, errors)
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
@@ -249,10 +256,20 @@ async function end($: EngineInterface, sessionId: string) {
 // con start ed ensure: se non parte entro END_QUEUE_WAIT_MS, next(e) non lo aspetta e end() gira quando il gestore
 // lento finisce (con /exit mai: la scheda la toglie la ricerca delle sessioni morte). Partito, si aspetta tutto.
 const END_QUEUE_WAIT_MS = 500
+// Scadenza condivisa di session.end (ICH-571, decisione dell'utente del 2026-11-21): dall'inizio dell'evento, l'attesa
+// della coda, quella delle scritture in volo e le delete finiscono entro END_DEADLINE_MS. Il resto del limite di 1,5 s
+// resta a store_error, session_end e next(e). Le chiavi rimaste tengono la scheda: le toglie la ricerca delle
+// sessioni morte. Anche una chiusura partita dopo la fine di session.end (dietro un gestore fermo) non cancella niente.
+// L'ora è di $.clock.now: next.budget.remainingMs non scende durante le chiamate $ (provato dal vivo, 2.1.330).
+const END_DEADLINE_MS = 1000
 async function endSoon($: EngineInterface, sessionId: string) {
   const flushed = current?.id === sessionId ? current.log.flush() : undefined
+  const deadline = $.clock.now().then(
+    t => t + END_DEADLINE_MS,
+    () => undefined,
+  )
   let started = false
-  const done = serial(() => ((started = true), end($, sessionId)))
+  const done = serial(() => ((started = true), end($, sessionId, deadline)))
   const stop = new AbortController()
   // Uno sleep rifiutato vale come nessuna scadenza: si aspetta la coda, come prima. L'abort non lascia l'attesa in volo.
   await Promise.race([done, $.clock.sleep(END_QUEUE_WAIT_MS, { signal: stop.signal }).catch(() => done)])
