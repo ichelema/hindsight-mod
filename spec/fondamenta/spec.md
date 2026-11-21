@@ -391,6 +391,9 @@ Regole dell'ADR 0011, rese concrete:
   `/clear`). Con `/exit` non gira più: nel log manca `session_end`, e la scheda la toglie la
   ricerca delle sessioni morte, che la conta come sessione morta. Scartata la chiusura subito fuori
   dalla coda: apriva gare con la nascita dello stato, il battito e il log a ogni attesa dei gestori.
+  Non provato dal vivo: la chiusura rimandata usa il `$` di `session.end`, e dopo i 1,5 s della
+  catena Claude Code può rifiutarne le chiamate. In quel caso, dopo `/clear`, le chiavi della
+  sessione restano nello store e la scheda la toglie la ricerca delle sessioni morte.
 - **Sessioni morte (crash, terminale chiuso): decisione dell'utente del 2026-10-24 (D3).** Scartata
   la soglia di 24 ore dall'ultimo evento senza battito: avviso solo il giorno dopo, e domande perse
   per una sessione viva ma ferma.
