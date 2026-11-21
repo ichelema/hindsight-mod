@@ -104,3 +104,9 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   usare un `fs` finto senza `clock.after`. Una sessione isolata in un worktree con `EnterWorktree` non può creare né
   rimuovere altri worktree: per i worktree di review esce con `ExitWorktree` `keep`, li gestisce dal checkout
   principale e rientra.
+- **Kit di test e `$.clock.every` (2026-11-21, ICH-241, Claude Code 2.1.329):** senza un hook finto `$.clock.every`
+  viene rifiutato («no implementation for clock.every») e l'intervallo finisce. Un hook finto che risponde subito fa
+  scattare il periodo in ciclo: il finto deve trattenere il periodo finché il test non lo libera. Dopo `cancel()` il
+  timer non chiede un altro periodo. Dai tipi: un hot reload ferma `every`, e un periodo rifiutato chiude l'intervallo
+  (ICH-578). In una sessione isolata con `EnterWorktree` Claude Code rifiuta i comandi Bash composti che non sa
+  ricondurre al worktree (heredoc lunghi, `git` dopo `sed` o `cp`): file con Edit e Write, git con comandi semplici.

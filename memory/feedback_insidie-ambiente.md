@@ -127,3 +127,5 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   e `Read`.
 - Il contesto del timer si prova con `systemd-run --user --pipe --wait --collect <script>`:
   `claude -p`, `--system-prompt-file` e la CLI di Linear funzionano lì (2026-10-16).
+- **Blast Radius e variabili (2026-11-21):** in `rm -r "$R/.review-tmp"` la variabile non viene espansa
+  nell'analisi del comando, che finisce in coda anche sotto `.review-tmp/`: scrivi il percorso per esteso.
