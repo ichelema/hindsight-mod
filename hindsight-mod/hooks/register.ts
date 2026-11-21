@@ -24,8 +24,15 @@ let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
 // Sessioni sostituite da un id nuovo prima del loro session.end (/clear, ICH-579): il loro stato non scrive più, e
-// session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi.
+// session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi. La voce resta solo finché
+// quelle scritture sono in volo, o fino al session.end dell'id.
 const sealed = new Map<string, Promise<void>>()
+function retire(cur: Current | undefined) {
+  if (!cur?.state) return
+  const done = cur.state.seal()
+  sealed.set(cur.id, done)
+  void done.then(() => sealed.get(cur.id) === done && sealed.delete(cur.id))
+}
 // Ricerca delle sessioni morte, al massimo una al minuto per processo (§9).
 let sweepDead = sweeper()
 
@@ -149,7 +156,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
-  if (current?.state) sealed.set(current.id, current.state.seal())
+  retire(current)
   current?.beat?.cancel()
   current = cur
   if (!born.known) await log.event('session_start', { session_id: id })
