@@ -33,3 +33,11 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   il classificatore lo tratterebbe allo stesso modo). Un comando tmux per chiamata, senza niente
   davanti. Il dialogo di fiducia compare in ogni cartella nuova, anche dopo sessioni `-p`.
 - **`--resume <sid>` con `-p`** riprende la sessione: il log riceve un altro `session_start`.
+- **Provato il 2026-11-21 (2.1.330, ICH-571):** `avvia.sh` è in git senza il bit di esecuzione
+  (`100644`), quindi in un worktree nuovo va lanciato come `bash avvia.sh …`. Un prompt scartato da
+  un hook con `{ drop }` torna nella casella: due `send-keys` di seguito si uniscono e il testo
+  arriva al modello. Manda un prompt alla volta, con `C-u` davanti, dopo la fine del precedente.
+  `--session-id <uuid>` sceglie l'id della sessione, così le chiavi `s:<id>:` si mettono nello
+  store prima dell'avvio (file `~/.claude/plugins/store/hindsight-mod_inline-<hash>.json`, lo
+  stesso anche dal worktree). In `claude -p` lo stato non nasce: per `session.end` con lo store
+  serve la REPL.
