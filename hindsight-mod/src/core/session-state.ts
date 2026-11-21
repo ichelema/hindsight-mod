@@ -136,9 +136,14 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
   }
 
   // La scheda la scrive solo il ciclo di vita della sessione: set o delete di meta romperebbero l'ancora delle altre chiavi.
-  // Dopo close() nessuna operazione nuova; quelle già in coda le aspetta close().
+  // Dopo seal() o close() nessuna operazione nuova; quelle già in coda le aspettano seal() e close().
   const refused = (op: 'set' | 'delete', name: string): StoreResult | undefined =>
     closed || name === META ? { ok: false, op, key: prefix(id) + name, error: closed ? 'session closed' : 'reserved key' } : undefined
+  // Nessuna scrittura nuova e attesa di quelle accettate, senza cancellare niente. Le operazioni in coda non rifiutano mai.
+  const seal = async (): Promise<void> => {
+    closed = true
+    await Promise.all(tails.values())
+  }
 
   const state = {
     // Il posto nella coda si prende subito, prima dell'attesa della scheda: una delete chiamata dopo non passa davanti.
@@ -173,10 +178,11 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       if (r.ok) meta = Promise.resolve(r)
       return r
     },
+    // Sessione sostituita da un id nuovo prima del suo session.end (ICH-579): la pulizia resta a session.end.
+    seal,
     // Fine sessione: nessuna scrittura nuova, attesa di quelle accettate, poi la cancellazione di tutte le chiavi.
     close: async (): Promise<StoreFailure[]> => {
-      closed = true
-      await Promise.all(tails.values())
+      await seal()
       return clearSession(store, id)
     },
   }

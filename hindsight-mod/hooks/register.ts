@@ -23,6 +23,19 @@ type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Conf
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
+// Sessioni lasciate prima del loro session.end (/clear o reload, ICH-579): il loro stato non scrive più, e
+// session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi. La voce resta solo finché
+// quelle scritture sono in volo, o fino al session.end dell'id.
+const sealed = new Map<string, Promise<void>>()
+// L'attesa di session.end, dentro il suo budget di 1,5 s: una scrittura che non risponde non ferma la coda degli eventi
+// della sessione nuova. Una scheda scritta dopo la toglie la ricerca delle sessioni morte.
+const SEALED_WAIT_MS = 1000
+function retire(cur: Current | undefined) {
+  if (!cur?.state) return
+  const done = cur.state.seal()
+  sealed.set(cur.id, done)
+  void done.then(() => sealed.get(cur.id) === done && sealed.delete(cur.id))
+}
 // Ricerca delle sessioni morte, al massimo una al minuto per processo (§9).
 let sweepDead = sweeper()
 
@@ -146,6 +159,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
+  retire(current)
   current?.beat?.cancel()
   current = cur
   if (!born.known) await log.event('session_start', { session_id: id })
@@ -211,9 +225,15 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
 // ponytail: in quel caso gli errori della pulizia non vanno in nessun log (manca il log della sessione).
 async function end($: EngineInterface, sessionId: string) {
   ended = sessionId
-  const { store } = ports($)
+  const { store, clock } = ports($)
   const cur = current?.id === sessionId ? current : undefined
-  if (!cur) return void (await clearSession(store, sessionId))
+  if (!cur) {
+    const inFlight = sealed.get(sessionId)
+    sealed.delete(sessionId)
+    // Al massimo SEALED_WAIT_MS; uno sleep rifiutato vale come scadenza, come in fetchWithin.
+    if (inFlight) await Promise.race([inFlight, clock.sleep(SEALED_WAIT_MS).catch(() => undefined)])
+    return void (await clearSession(store, sessionId))
+  }
   current = undefined
   cur.beat?.cancel()
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
@@ -287,6 +307,8 @@ const serial = <T>(work: () => Promise<T>): Promise<T | undefined> => {
 export const register: Register = (on, opts) => {
   options = opts
   readProjectFile = projectFileReader()
+  // Come per un id nuovo: un battito in volo al reload non riscrive la scheda dopo un session.end subito dopo.
+  retire(current)
   current?.beat?.cancel()
   current = undefined
   queue = Promise.resolve()
