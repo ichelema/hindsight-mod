@@ -386,8 +386,9 @@ Regole dell'ADR 0011, rese concrete:
     riavvia il battito dopo un reload;
   - anche un evento del loop principale (`prompt.submit`, `turn.complete`) vale come battito, se
     il battito nello store ha più di 60 s: un periodo di `$.clock.every` rifiutato chiude
-    l'intervallo senza errore (ICH-578). Limite noto: con l'intervallo chiuso, una sessione ferma
-    per più di 10 minuti senza eventi vale come morta;
+    l'intervallo senza errore (ICH-578). Limite noto: con l'intervallo chiuso, una sessione senza
+    `prompt.submit` né `turn.complete` del loop principale per più di 10 minuti vale come morta,
+    anche durante un turno lungo (i turni dei subagenti non battono);
   - una sessione con `seenAt` più vecchio di 10 minuti è morta;
   - a `session.start` e a ogni `prompt.submit`, al massimo una volta al minuto, la mod cerca le
     sessioni morte, conta le loro domande aperte, cancella le loro chiavi e passa il conteggio
