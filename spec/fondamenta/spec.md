@@ -115,7 +115,7 @@ Con tutte le funzioni `off`, i gestori fanno solo il lavoro della fondamenta e c
 | Evento | Cosa fa la fondamenta |
 |---|---|
 | `session.start` | legge la config effettiva; risolve i bank; se la sessione è interattiva, crea lo stato della sessione e pulisce le sessioni morte (§9); scrive gli eventi `config` e `bank` nel log |
-| `prompt.submit`, `turn.complete` | se l'id di sessione è nuovo (dopo `/clear`), fa quello che fa `session.start`; se file di progetto o radice sono cambiati, rilegge la config e ririsolve i bank; a `prompt.submit` cerca le sessioni morte, al massimo una volta al minuto (§9) |
+| `prompt.submit`, `turn.complete` | se l'id di sessione è nuovo (dopo `/clear`), fa quello che fa `session.start`; se file di progetto o radice sono cambiati, rilegge la config e ririsolve i bank; nel loop principale vale come battito se quello nello store ha più di 60 s (§9); a `prompt.submit` cerca le sessioni morte, al massimo una volta al minuto (§9) |
 | `session.end` | svuota il buffer del log; cancella le chiavi della sessione (§9) |
 
 `session.start` si ripete a ogni reload della mod: lo stato di una sessione già nota resta com'è.
@@ -384,6 +384,10 @@ Regole dell'ADR 0011, rese concrete:
   per una sessione viva ma ferma.
   - ogni sessione interattiva aggiorna `seenAt` ogni 60 s con `$.clock.every` (il battito), e
     riavvia il battito dopo un reload;
+  - anche un evento del loop principale (`prompt.submit`, `turn.complete`) vale come battito, se
+    il battito nello store ha più di 60 s: un periodo di `$.clock.every` rifiutato chiude
+    l'intervallo senza errore (ICH-578). Limite noto: con l'intervallo chiuso, una sessione ferma
+    per più di 10 minuti senza eventi vale come morta;
   - una sessione con `seenAt` più vecchio di 10 minuti è morta;
   - a `session.start` e a ogni `prompt.submit`, al massimo una volta al minuto, la mod cerca le
     sessioni morte, conta le loro domande aperte, cancella le loro chiavi e passa il conteggio

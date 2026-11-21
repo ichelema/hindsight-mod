@@ -115,10 +115,16 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
 
   // La scheda com'è nello store, o come ci andrà: il battito ne cambia seenAt.
   let card: SessionMeta = known ?? fresh
+  // seenAt dell'ultima scheda che lo store ha accettato (o trovata all'apertura): il battito di un evento lo confronta.
+  let beaten = known?.seenAt
   // La scrittura della scheda, in corso o riuscita; dopo un rifiuto la scrittura dopo riprova, con l'ultimo seenAt.
   let meta: Promise<StoreResult> | undefined
   const ensureMeta = () =>
-    (meta ??= run('set', metaKey, () => store.set(metaKey, card)).then(r => {
+    (meta ??= run('set', metaKey, async () => {
+      const next = card
+      await store.set(metaKey, next)
+      beaten = next.seenAt
+    }).then(r => {
       if (!r.ok) meta = undefined
       return r
     }))
@@ -155,11 +161,17 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
     },
     // Il battito (§9): seenAt all'ora now, nella coda della scheda. Riscrive la scheda intera, quindi la rimette anche
     // dopo un rifiuto o dopo una pulizia sbagliata di un'altra sessione (sessione ferma, PC sospeso).
-    beat: async (now: number): Promise<StoreResult> => {
+    // ifStale (il battito di un evento, ICH-578): niente scrittura se lo store ha un battito di BEAT_MS o meno, anche
+    // con l'orologio indietro. Il confronto sta nella coda: un battito del timer già in coda conta.
+    beat: async (now: number, ifStale = false): Promise<StoreResult> => {
       if (closed) return { ok: false, op: 'set', key: metaKey, error: 'session closed' }
-      card = { ...card, seenAt: now }
-      const next = card
-      const r = await run('set', metaKey, () => store.set(metaKey, next))
+      const r = await run('set', metaKey, async () => {
+        if (ifStale && beaten !== undefined && now - beaten <= BEAT_MS) return
+        card = { ...card, seenAt: now }
+        const next = card
+        await store.set(metaKey, next)
+        beaten = now
+      })
       if (r.ok) meta = Promise.resolve(r)
       return r
     },
@@ -174,10 +186,10 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
 }
 
 // Un battito all'ora dell'orologio. Un rifiuto dello store va a onError; un orologio che rifiuta salta il battito.
-export const beatNow = (clock: ClockPort, state: SessionState, onError: (f: StoreFailure) => void): Promise<void> =>
+export const beatNow = (clock: ClockPort, state: SessionState, onError: (f: StoreFailure) => void, ifStale = false): Promise<void> =>
   clock
     .now()
-    .then(now => state.beat(now))
+    .then(now => state.beat(now, ifStale))
     .then(r => void (r.ok || onError(r)), () => undefined)
 
 // Battito ogni BEAT_MS (§9). Un reload ferma $.clock.every: chi chiama lo riavvia al primo evento dopo il reload.
