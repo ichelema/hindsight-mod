@@ -42,6 +42,15 @@ async function readMeta(store: StorePort, id: string): Promise<{ meta?: SessionM
   }
 }
 
+// Tutte le chiavi dello store; pattern è la chiave dell'errore (s:<id>:* o s:*).
+async function readKeys(store: StorePort, pattern: string): Promise<{ keys: string[]; error?: undefined } | { keys?: undefined; error: StoreFailure }> {
+  try {
+    return { keys: await store.keys() }
+  } catch (e) {
+    return { error: failure('keys', pattern, e) }
+  }
+}
+
 // Stato alla nascita della sessione (§9): solo con un'interfaccia e fuori dai turni dei subagenti (ADR 0006).
 // main a false (turno di un subagente): solo la lettura della scheda, per riconoscere una sessione già nota dopo un reload.
 // Senza state niente stato per ora: il primo evento del loop principale con un'interfaccia riprova.
@@ -82,12 +91,8 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
   let known = read.meta
   let swept: Swept | undefined
   if (known && isDead(known, fresh.seenAt)) {
-    let keys: string[]
-    try {
-      keys = await store.keys()
-    } catch (e) {
-      return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [failure('keys', `${prefix(id)}*`, e)] }
-    }
+    const { keys, error } = await readKeys(store, `${prefix(id)}*`)
+    if (error) return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [error] }
     swept = await sweepKeys(store, [id], keys)
     known = undefined
   }
@@ -198,13 +203,8 @@ async function clearKeys(store: StorePort, id: string, keys: string[]) {
 }
 
 export async function clearSession(store: StorePort, id: string): Promise<StoreFailure[]> {
-  let keys: string[]
-  try {
-    keys = await store.keys()
-  } catch (e) {
-    return [failure('keys', `${prefix(id)}*`, e)]
-  }
-  return (await clearKeys(store, id, keys)).errors
+  const { keys, error } = await readKeys(store, `${prefix(id)}*`)
+  return error ? [error] : (await clearKeys(store, id, keys)).errors
 }
 
 // Pulizia delle sessioni ids: conta le domande aperte (s:<id>:q:) e cancella tutte le chiavi s:<id>:.
@@ -229,12 +229,9 @@ export function sweeper() {
   return async (store: StorePort, ownId: string, now: number): Promise<Swept | undefined> => {
     if (last !== undefined && now - last < SWEEP_MS) return undefined
     last = now
-    let keys: string[]
-    try {
-      keys = await store.keys()
-    } catch (e) {
-      return { sessions: 0, keys: 0, lost: [], errors: [failure('keys', 's:*', e)] }
-    }
+    const { keys, error } = await readKeys(store, 's:*')
+    if (error) return { sessions: 0, keys: 0, lost: [], errors: [error] }
+    const all = new Set(keys)
     const ids = new Set<string>()
     for (const key of keys) {
       const end = key.indexOf(':', 2)
@@ -244,7 +241,7 @@ export function sweeper() {
     const dead: string[] = []
     const errors: StoreFailure[] = []
     for (const id of ids) {
-      if (!keys.includes(metaKeyOf(id))) {
+      if (!all.has(metaKeyOf(id))) {
         dead.push(id)
         continue
       }
