@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, type Swept, sweeper } from '../../src/core/session-state'
+import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, startedAtOf, type Swept, sweeper } from '../../src/core/session-state'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -367,6 +367,15 @@ describe('fine sessione', () => {
     const f = fakeStore(new Map<string, unknown>([[`s:${ID}0:meta`, FRESH]]))
     expect(await clearSession(f.store, ID)).toEqual([])
     expect(f.data.size).toBe(1)
+  })
+
+  test('startedAtOf: l inizio dalla scheda; undefined senza scheda, con una scheda non valida o con get che rifiuta (ICH-570)', async () => {
+    const f = fakeStore(new Map<string, unknown>([[META, FRESH], ['s:altra:meta', { startedAt: 'ieri' }]]))
+    expect(await startedAtOf(f.store, ID)).toBe(1000)
+    expect(await startedAtOf(f.store, 'assente')).toBeUndefined()
+    expect(await startedAtOf(f.store, 'altra')).toBeUndefined()
+    f.fail.set(`get ${META}`, 1)
+    expect(await startedAtOf(f.store, ID)).toBeUndefined()
   })
 })
 

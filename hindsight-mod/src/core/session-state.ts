@@ -42,6 +42,9 @@ async function readMeta(store: StorePort, id: string): Promise<{ meta?: SessionM
   }
 }
 
+// L'inizio della sessione id dalla sua scheda; undefined senza una scheda valida o con una lettura che rifiuta.
+export const startedAtOf = async (store: StorePort, id: string): Promise<number | undefined> => (await readMeta(store, id)).meta?.startedAt
+
 // Tutte le chiavi dello store; pattern è la chiave dell'errore (s:<id>:* o s:*).
 async function readKeys(store: StorePort, pattern: string): Promise<{ keys: string[]; error?: undefined } | { keys?: undefined; error: StoreFailure }> {
   try {
