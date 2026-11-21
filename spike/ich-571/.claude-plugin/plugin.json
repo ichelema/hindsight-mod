@@ -1,0 +1,6 @@
+{
+  "name": "ich571-spike",
+  "version": "0.0.1",
+  "description": "Spike usa-e-getta di ICH-571: costo delle delete di $.store e session.end con molte chiavi",
+  "author": { "name": "Ichelema", "url": "" }
+}
