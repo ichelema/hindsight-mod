@@ -110,7 +110,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   timer non chiede un altro periodo. Dai tipi: un hot reload ferma `every`, e un periodo rifiutato chiude l'intervallo
   (ICH-578). In una sessione isolata con `EnterWorktree` Claude Code rifiuta i comandi Bash composti che non sa
   ricondurre al worktree (heredoc lunghi, `git` dopo `sed` o `cp`): file con Edit e Write, git con comandi semplici.
-- **`$.clock.every` dal vivo (2026-11-21, ICH-578, Claude Code 2.1.330, REPL sulla macchina Linux locale):** il
+- **`$.clock.every` dal vivo (2026-11-21, ICH-578, Claude Code 2.1.330, REPL sulla VPS):** il
   battito di 60 s scatta per tutta la sessione anche senza eventi (sette periodi di fila da 60 001–60 002 ms, sessione
   ferma) e continua dopo la fine dell'hook che lo ha creato; `/exit` lo ferma e `session.end` svuota lo store. Con
   `--plugin-dir` una modifica a un file del modulo (`hooks/`, `src/`) ricarica la mod nella sessione aperta: nel log
