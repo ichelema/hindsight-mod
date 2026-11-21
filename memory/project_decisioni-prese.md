@@ -251,3 +251,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   regola standard il collegamento automatico branch → issue di Linear non scatta: lo stato In Progress lo mette
   `/trinity:workflow:2_work-issue`, il resto `Fixes ICH-NNN` nella PR. Eccezione: ICH-241 (PR #24) resta sul branch
   `miboscol/ich-241-…`, perché rinominare il branch di una PR aperta la chiude.
+- **2026-11-21 (ICH-543, spec fondamenta §2 e §9):** `session.end` scrive subito il buffer del log fuori dalla coda
+  dei gestori e aspetta la coda al massimo 0,5 s; la chiusura resta in coda. Costo accettato: a `/exit` con un gestore
+  fermo oltre 0,5 s manca `session_end` e la scheda la toglie la ricerca delle sessioni morte dopo circa 10 minuti,
+  contata come sessione morta. Scartata la chiusura subito fuori dalla coda (consigliata dal reasoner GPT): 40–60 righe
+  di protezioni in nascita dello stato, battito e log, e gare nuove a ogni attesa futura dei gestori.

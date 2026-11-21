@@ -244,6 +244,22 @@ async function end($: EngineInterface, sessionId: string) {
   await cur.log.flush()
 }
 
+// session.end dietro un gestore fermo su una chiamata $ (ICH-543). Il limite di 1,5 s di session.end scorre anche
+// durante le attese $ (tipi 2.1.330): il buffer del log va nel file subito, fuori coda. end() resta in coda, senza gare
+// con start ed ensure: se non parte entro END_QUEUE_WAIT_MS, next(e) non lo aspetta e end() gira quando il gestore
+// lento finisce (con /exit mai: la scheda la toglie la ricerca delle sessioni morte). Partito, si aspetta tutto.
+const END_QUEUE_WAIT_MS = 500
+async function endSoon($: EngineInterface, sessionId: string) {
+  const flushed = current?.id === sessionId ? current.log.flush() : undefined
+  let started = false
+  const done = serial(() => ((started = true), end($, sessionId)))
+  const stop = new AbortController()
+  // Uno sleep rifiutato vale come nessuna scadenza: si aspetta la coda, come prima. L'abort non lascia l'attesa in volo.
+  await Promise.race([done, $.clock.sleep(END_QUEUE_WAIT_MS, { signal: stop.signal }).catch(() => done)])
+  stop.abort()
+  await (started ? done : flushed)
+}
+
 // Knowledge page (spec/knowledge-page-failcheck/spec.md §3): in coda va solo la config, così l'attesa del server,
 // fino a 20 s, non ferma gli eventi dopo. Restituisce il blocco da aggiungere, o null; non lancia mai.
 async function knowledge($: EngineInterface, source: string, remainingMs: () => number): Promise<string | null> {
@@ -295,7 +311,8 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
 
 // I gestori lavorano uno alla volta, e un errore non ferma i successivi: due eventi insieme non avviano due volte
 // la sessione e una config letta prima non si applica dopo una letta più tardi.
-// ponytail: una chiamata $ che non risponde mai blocca anche gli eventi successivi.
+// ponytail: una chiamata $ che non risponde mai blocca anche gli eventi successivi; session.end la aspetta al massimo
+// END_QUEUE_WAIT_MS (endSoon).
 let queue: Promise<unknown> = Promise.resolve()
 const serial = <T>(work: () => Promise<T>): Promise<T | undefined> => {
   const done = queue.then(work).catch(() => undefined)
@@ -341,7 +358,7 @@ export const register: Register = (on, opts) => {
     return text === null ? result : { ...result, additionalContext: [...(result.additionalContext ?? []), text] }
   })
   on('session.end', async ($, e, next) => {
-    await serial(() => end($, e.sessionId))
+    await endSoon($, e.sessionId)
     return next(e)
   })
 }
