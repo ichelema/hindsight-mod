@@ -4,16 +4,15 @@
 > `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
-Ultimo aggiornamento: 2026-11-21 · Sessione: interattiva-20261121-ich241 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-21 · Sessione: interattiva-20261121-ich241-merge · Milestone corrente: **M2 — Foundation**
 
 ## Dove siamo
 
 - **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`), ICH-242 (PR #20, knowledge page in `src/core/knowledge-page.ts`, merge `1d31a5b`), ICH-544 (PR #21, ADR 0029: nomi `.` e `..` rifiutati, merge `e26afbd`), ICH-243 con ICH-564 e ICH-565 (PR #22, failcheck in shadow in `src/core/failcheck.ts`, ADR 0030, merge `3433f64`), ICH-240 (PR #23, stato di sessione in `src/core/session-state.ts`, merge `2e16fa7`).
-- **In PR, merge dell'utente:** ICH-241 (PR #24, branch `miboscol/ich-241-pulire-le-sessioni-morte-con-il-battito`, HEAD `eead8d6`, `MERGEABLE`), due review indipendenti Sonnet con i fix applicati, `mise run test-mod` verde.
+- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`), ICH-242 (PR #20, knowledge page in `src/core/knowledge-page.ts`, merge `1d31a5b`), ICH-544 (PR #21, ADR 0029: nomi `.` e `..` rifiutati, merge `e26afbd`), ICH-243 con ICH-564 e ICH-565 (PR #22, failcheck in shadow in `src/core/failcheck.ts`, ADR 0030, merge `3433f64`), ICH-240 (PR #23, stato di sessione in `src/core/session-state.ts`, merge `2e16fa7`), ICH-241 (PR #24, battito e sessioni morte, merge `ab323a4`).
 - **Ticket liberi:** ICH-578 (battito che si ferma se un periodo di `$.clock.every` è rifiutato, `ready-for-agent`, prima una prova dal vivo), ICH-244 (avviso del failcheck nella fascia), ICH-265, ICH-266, ICH-499 («Interattivo»), ICH-504, ICH-526; bug: ICH-543, ICH-545, ICH-546, ICH-547 (basso), ICH-555 (basso, serve una tua decisione, ADR 0001), e dalla review di ICH-240: ICH-570 (errori della pulizia senza sessione corrente fuori dal log), ICH-571 (budget di `session.end` con molte chiavi, da misurare), ICH-572 (reload senza superfici non legge la scheda), ICH-573 (`startedAt` senza scheda dall'ora dell'evento). ICH-245 aspetta ICH-244; ICH-246 aspetta ICH-526; ICH-252 aspetta ICH-251; ICH-253 aspetta ICH-252.
 - **Stato di sessione (ICH-240):** chiavi `s:<id>:`, scheda `meta` = `{ startedAt, seenAt, root }` riservata e scritta per prima; `bornState` (core, `SessionPort.surfaces`) crea lo stato solo con superfici e fuori dai turni dei subagenti, che leggono soltanto la scheda; `claude -p` non tocca lo store. `SessionState` ha `set`, `delete` e `close`, con una coda per chiave in cui la `set` entra prima di aspettare la scheda; niente `get` né aggiornamento atomico (lo aggiungerà chi conta, ICH-252). `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo; un `turn.complete` dopo `session.end` non riapre (`ended`). Errori dello store nel log come `store_error`.
-- **Battito e sessioni morte (ICH-241, PR #24):** `heartbeat` riscrive `seenAt` ogni 60 s nella coda di `meta`; dopo un reload riparte al primo evento, con un battito subito. La ricerca (`sweeper`, una al minuto, senza `await` e fuori da `serial`) cancella le sessioni senza battito da oltre 10 minuti e le orfane, mai la corrente né le chiavi senza `s:`. Alla nascita la scheda dello stesso id senza battito vale come morta (`claude --resume` dopo un crash); con una `delete` rifiutata niente stato e nuovo tentativo all'evento dopo. `lostReporter` passa a `recordLostQuestions` (vuota fino a ICH-264) una volta per morte di un id. `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
+- **Battito e sessioni morte (ICH-241):** `heartbeat` riscrive `seenAt` ogni 60 s nella coda di `meta`; dopo un reload riparte al primo evento, con un battito subito. La ricerca (`sweeper`, una al minuto, senza `await` e fuori da `serial`) cancella le sessioni senza battito da oltre 10 minuti e le orfane, mai la corrente né le chiavi senza `s:`. Alla nascita la scheda dello stesso id senza battito vale come morta (`claude --resume` dopo un crash); con una `delete` rifiutata niente stato e nuovo tentativo all'evento dopo. `lostReporter` passa a `recordLostQuestions` (vuota fino a ICH-264) una volta per morte di un id. `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
 - **Gestori della mod in serie** (`hooks/register.ts`, `serial`): una chiamata `$` lenta ritarda anche gli eventi dopo; ICH-543 ne tratta il caso di `session.end`.
 - **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-246, 253) passa la stessa porta, come fanno la knowledge page e il failcheck. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`. I nomi `.` e `..` non arrivano all'URL (ADR 0029): nella config sono `invalid` (`dotSegment` in `config.ts`), uno slug così ripiega sulla cartella, una cartella così porta `auto` al core. `bankUrl` e `callHindsight` non controllano da soli (ICH-555).
 - **Knowledge page (ICH-242):** gestore `classic.SessionStart`; `next(e)` parte subito, in coda `serial` vanno solo `ensure` e la scrittura dell'evento, l'attesa del server sta fuori. `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id nuovo, anche a `session.start`. `serial` restituisce l'esito del lavoro in coda. `callHindsight` ha `params` e `query` tipizzati dal contratto (liste come chiave ripetuta).
@@ -28,10 +27,9 @@ Ultimo aggiornamento: 2026-11-21 · Sessione: interattiva-20261121-ich241 · Mil
 ## Prossimo passo
 
 1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **PR #24 (ICH-241):** merge dell'utente; dopo il merge `git pull`, `git worktree remove .claude/worktrees/miboscol+ich-241-pulire-le-sessioni-morte-con-il-battito` (contiene solo i tipi ignorati della mod) e `git branch -d miboscol/ich-241-pulire-le-sessioni-morte-con-il-battito`.
-3. **Prossima issue:** ICH-578 (battito, stessa §9) oppure ICH-244, che chiede prima la prova dal vivo dell'origine dei prompt di Claude Code Desktop. Dopo il merge di una issue la sessione si chiude: la issue dopo parte in una sessione nuova, dalla creazione del worktree (`/trinity:workflow:1_create-worktree master ICH-NNN opus`, lo lancia l'utente). Non proporre `/trinity:issue-cycle` come passo successivo.
-4. **Quando l'utente finisce:** `loop-start`.
-5. **Fine della sessione:** riscrivi questo file, commit e push.
+2. **Prossima issue:** ICH-578 (battito, stessa §9) oppure ICH-244, che chiede prima la prova dal vivo dell'origine dei prompt di Claude Code Desktop. Dopo il merge di una issue la sessione si chiude: la issue dopo parte in una sessione nuova, dalla creazione del worktree (`/trinity:workflow:1_create-worktree master ICH-NNN opus`, lo lancia l'utente). Non proporre `/trinity:issue-cycle` come passo successivo.
+3. **Quando l'utente finisce:** `loop-start`.
+4. **Fine della sessione:** riscrivi questo file, commit e push.
 
 ## In attesa dell'utente, fuori dalle PR
 
@@ -42,7 +40,7 @@ Ultimo aggiornamento: 2026-11-21 · Sessione: interattiva-20261121-ich241 · Mil
 ## Attenzione
 
 - **Decisioni dell'utente:** comportamenti e scelte, una domanda alla volta, in testo, con la raccomandazione; mai liste di funzioni né blocchi di `AskUserQuestion` (`memory/feedback_decisioni-utente.md`).
-- **`issue-cycle` in questo repo:** il branch segue la regola standard dei command (decisione dell'utente del 2026-11-21): i command trovano da soli worktree e branch. Eccezione: ICH-241 (PR #24) resta su `miboscol/ich-241-pulire-le-sessioni-morte-con-il-battito`, e ai suoi reviewer va detto in modo esplicito branch, PR e SHA. Nei worktree di review copia anche i tipi della mod. Con `loop` il report dei reviewer arriva come messaggio del subagente; il reviewer GPT non lancia `mise run test-mod` (riscrive i tipi) ma ne esegue le quattro fasi a mano. Il comando e i suoi step (`/trinity:workflow:*`) hanno `disable-model-invocation`: li avvia solo l'utente. L'agente scrive il comando e si ferma, non rifà il ciclo a mano.
+- **`issue-cycle` in questo repo:** il branch segue la regola standard dei command (decisione dell'utente del 2026-11-21): i command trovano da soli worktree e branch. Nei worktree di review copia anche i tipi della mod. Con `loop` il report dei reviewer arriva come messaggio del subagente; il reviewer GPT non lancia `mise run test-mod` (riscrive i tipi) ma ne esegue le quattro fasi a mano. Il comando e i suoi step (`/trinity:workflow:*`) hanno `disable-model-invocation`: li avvia solo l'utente. L'agente scrive il comando e si ferma, non rifà il ciclo a mano.
 - **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
 - **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
@@ -69,11 +67,10 @@ Ultimo aggiornamento: 2026-11-21 · Sessione: interattiva-20261121-ich241 · Mil
 - **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
 - **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
 
-## Ultima sessione (2026-11-21, interattiva-20261121-ich241)
+## Ultima sessione (2026-11-21, interattiva-20261121-ich241-merge)
 
-- ICH-241 con gli step `/trinity:workflow:1`, `2`, `2_work-simplify` e due volte `3` `soft`: PR #24, implementazione `3115979`, spec e memorie `e4b192c`, semplificazione `7dc25cb` e `6fe3210`, merge di `master` `da3d1a3`. Nessuna verifica dal vivo.
-- Decisioni dell'utente: caso del resume dentro ICH-241 (spec §9); branch delle issue con la regola standard dei command (`16f44cb` su `master`, eccezione la PR #24).
-- Review 1 (Sonnet): F1, F2, F3 `LOW` corretti in `0a4c3a6` e `5bd555c`. Review 2 (Sonnet): F-A corretto in `eead8d6`, F-B rinviato in ICH-578.
+- Merge della PR #24 (ICH-241) dell'utente: `ab323a4` su `master`.
+- Rimossi il worktree e il branch `miboscol/ich-241-pulire-le-sessioni-morte-con-il-battito`.
 
 ---
 
