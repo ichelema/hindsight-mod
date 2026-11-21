@@ -181,9 +181,15 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
     // Sessione sostituita da un id nuovo prima del suo session.end (ICH-579): la pulizia resta a session.end.
     seal,
     // Fine sessione: nessuna scrittura nuova, attesa di quelle accettate, poi la cancellazione di tutte le chiavi,
-    // fino alla scadenza until (session.end).
+    // fino alla scadenza until (session.end). Con until anche l'attesa finisce alla scadenza: dopo, clearSession non
+    // cancella niente, e la scheda resta alla ricerca delle sessioni morte. Un orologio o uno sleep che rifiutano
+    // valgono come scadenza passata.
     close: async (until?: Until): Promise<StoreFailure[]> => {
-      await seal()
+      const sealing = seal()
+      if (until && tails.size > 0) {
+        const left = until.deadline - (await until.clock.now().catch(() => until.deadline))
+        if (left > 0) await Promise.race([sealing, until.clock.sleep(left).catch(() => undefined)])
+      } else await sealing
       return clearSession(store, id, until)
     },
   }
@@ -204,7 +210,7 @@ export function heartbeat(clock: ClockPort, state: SessionState, onError: (f: St
 
 // Scadenza di una pulizia (ICH-571): dall'ora deadline nessuna delete nuova. Lo store esegue le delete una alla volta
 // e ognuna riscrive il file intero (a 4 MiB 6–14 ms, a volte quasi 1 s): una delete già partita non si ferma.
-export type Until = { clock: Pick<ClockPort, 'now'>; deadline: number }
+export type Until = { clock: Pick<ClockPort, 'now' | 'sleep'>; deadline: number }
 
 // Cancella le chiavi s:<id>: che stanno in keys, la scheda per ultima e solo se le altre sono andate via: una chiave
 // rimasta tiene la sua scheda, e la pulizia delle sessioni morte la toglie più tardi invece di trovarla orfana.

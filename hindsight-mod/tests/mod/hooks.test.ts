@@ -1541,6 +1541,30 @@ test('dietro un gestore fermo la chiusura partita dopo la scadenza non cancella 
   expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 1 keys left' })
 })
 
+test('session.end della sessione corrente con un battito in volo che non risponde finisce alla scadenza: la scheda resta e session_end è nel log (ICH-571)', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  fakeFs(on, files)
+  const h = holdingStore(on, store, `s:${ID}:meta`)
+  let now = NOW
+  // Uno sleep sposta avanti l'orologio della mod.
+  on('clock.sleep', async (_, e) => ((now += e.ms), await wait(20), { value: undefined }) as never)
+  fakeSessionState(on, { now: () => now })
+
+  await $.session.start(startTerminal as never)
+  // Un evento dopo più di 60 s vale come battito (ICH-578), senza await: la sua scrittura resta in volo.
+  h.armed = true
+  now = NOW + 61_000
+  await $.prompt.submit(composer as never)
+  await until(() => h.held)
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
+  expect(events(files).map(e => e.event).slice(-2)).toEqual(['store_error', 'session_end'])
+  expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 1 keys left' })
+  h.release()
+  await wait(30)
+})
+
 test('dopo /clear l attesa delle scritture della sessione lasciata finisce alla scadenza di session.end (ICH-571)', async ($, on) => {
   const A = 'aaaaaaaa11111111'
   const store = new Map<string, unknown>()
