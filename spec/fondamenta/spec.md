@@ -116,7 +116,7 @@ Con tutte le funzioni `off`, i gestori fanno solo il lavoro della fondamenta e c
 |---|---|
 | `session.start` | legge la config effettiva; risolve i bank; se la sessione è interattiva, crea lo stato della sessione e pulisce le sessioni morte (§9); scrive gli eventi `config` e `bank` nel log |
 | `prompt.submit`, `turn.complete` | se l'id di sessione è nuovo (dopo `/clear`), fa quello che fa `session.start`; se file di progetto o radice sono cambiati, rilegge la config e ririsolve i bank; nel loop principale vale come battito se quello nello store ha più di 60 s (§9); a `prompt.submit` cerca le sessioni morte, al massimo una volta al minuto (§9) |
-| `session.end` | svuota il buffer del log; cancella le chiavi della sessione (§9) |
+| `session.end` | svuota il buffer del log, subito e fuori dalla coda dei gestori; cancella le chiavi della sessione (§9); aspetta un gestore precedente ancora al lavoro al massimo 0,5 s (§9) |
 
 `session.start` si ripete a ogni reload della mod: lo stato di una sessione già nota resta com'è.
 
@@ -383,6 +383,14 @@ Regole dell'ADR 0011, rese concrete:
   vecchia non scrive più, e `session.end` aspetta le scritture già in volo (un battito), al massimo
   1 s, prima di cancellare le chiavi (ICH-579). Lo stesso vale per lo stato che la mod lascia a un
   reload. Una scheda scritta dopo la scadenza la toglie la ricerca delle sessioni morte.
+- **Fine sessione dietro un gestore fermo (ICH-543, decisione dell'utente del 2026-11-21):** i
+  gestori lavorano uno alla volta, e il limite di 1,5 s di `session.end` scorre anche durante le
+  attese `$` (tipi 2.1.330). Quindi `session.end` scrive subito nel file il buffer del log, fuori
+  dalla coda, e aspetta la coda al massimo 0,5 s. Se la chiusura non è partita, `session.end`
+  finisce senza di lei: la chiusura resta in coda e gira quando il gestore fermo finisce (dopo
+  `/clear`). Con `/exit` non gira più: nel log manca `session_end`, e la scheda la toglie la
+  ricerca delle sessioni morte, che la conta come sessione morta. Scartata la chiusura subito fuori
+  dalla coda: apriva gare con la nascita dello stato, il battito e il log a ogni attesa dei gestori.
 - **Sessioni morte (crash, terminale chiuso): decisione dell'utente del 2026-10-24 (D3).** Scartata
   la soglia di 24 ore dall'ultimo evento senza battito: avviso solo il giorno dopo, e domande perse
   per una sessione viva ma ferma.
