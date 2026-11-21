@@ -23,6 +23,9 @@ type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Conf
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
+// Sessioni sostituite da un id nuovo prima del loro session.end (/clear, ICH-579): il loro stato non scrive più, e
+// session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi.
+const sealed = new Map<string, Promise<void>>()
 // Ricerca delle sessioni morte, al massimo una al minuto per processo (§9).
 let sweepDead = sweeper()
 
@@ -146,6 +149,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
+  if (current?.state) sealed.set(current.id, current.state.seal())
   current?.beat?.cancel()
   current = cur
   if (!born.known) await log.event('session_start', { session_id: id })
@@ -213,7 +217,11 @@ async function end($: EngineInterface, sessionId: string) {
   ended = sessionId
   const { store } = ports($)
   const cur = current?.id === sessionId ? current : undefined
-  if (!cur) return void (await clearSession(store, sessionId))
+  if (!cur) {
+    await sealed.get(sessionId)
+    sealed.delete(sessionId)
+    return void (await clearSession(store, sessionId))
+  }
   current = undefined
   cur.beat?.cancel()
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma

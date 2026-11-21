@@ -1332,6 +1332,48 @@ test('dopo /clear il battito della sessione vecchia si ferma anche se session.en
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
 })
 
+test('dopo /clear un battito in volo della sessione vecchia non riscrive la sua scheda dopo session.end (ICH-579)', async ($, on) => {
+  const A = 'aaaaaaaa11111111'
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  // Store finto: con hold la scrittura della scheda di A resta in volo finché il test la libera.
+  let hold = false
+  let held = false
+  let release = () => {}
+  const gate = new Promise<void>(r => (release = r))
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', async (_, e) => {
+    if (hold && e.key === `s:${A}:meta`) {
+      held = true
+      await gate
+    }
+    store.set(e.key, e.value)
+    return { value: undefined } as never
+  })
+  on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }) as never)
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  let id = A
+  let now = NOW
+  fakeSessionState(on, { id: () => id, now: () => now })
+
+  await $.session.start(startTerminal as never)
+  // Un evento dopo più di 60 s vale come battito (ICH-578), senza await: la sua scrittura resta in volo.
+  hold = true
+  now = NOW + 61_000
+  await $.prompt.submit(composer as never)
+  await until(() => held)
+  expect(held).toBe(true)
+  // L'evento della sessione nuova arriva prima di session.end della vecchia.
+  id = 'bbbbbbbb22222222'
+  await $.prompt.submit(composer as never)
+  const ending = $.session.end({ sessionId: A, reason: 'clear' } as never)
+  await wait(30)
+  release()
+  await ending
+  await wait(30)
+  expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
+})
+
 test('nascita tardiva con la scheda di un processo morto: store_sweep e scheda nuova', async ($, on) => {
   const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: 1, seenAt: DEAD, root: '/w' }], [`s:${ID}:q:1`, 'domanda']])
   const files = new Map<string, string>()

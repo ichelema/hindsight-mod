@@ -276,6 +276,27 @@ describe('fine sessione', () => {
     expect(f.data.size).toBe(0)
   })
 
+  test('seal aspetta un battito in volo, non cancella niente e rifiuta le scritture nuove (ICH-579)', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    f.hold.add(`set ${META}`)
+    const beat = s.state.beat(2000)
+    await tick()
+    let sealed = false
+    const sealing = s.state.seal().then(() => (sealed = true))
+    await tick()
+    expect(sealed).toBe(false)
+    f.release(`set ${META}`)
+    expect(await beat).toEqual({ ok: true })
+    await sealing
+    expect(f.data.get(META)).toEqual({ ...FRESH, seenAt: 2000 })
+    expect(f.ops).not.toContain('keys *')
+    expect(await s.state.beat(3000)).toEqual({ ok: false, op: 'set', key: META, error: 'session closed' })
+    expect(await s.state.set('x', 1)).toEqual({ ok: false, op: 'set', key: `s:${ID}:x`, error: 'session closed' })
+    expect(await clearSession(f.store, ID)).toEqual([])
+    expect(f.data.size).toBe(0)
+  })
+
   test('clearSession: keys e delete che rifiutano tornano come errori; una chiave rimasta tiene la sua scheda', async () => {
     const f = fakeStore(new Map<string, unknown>([[META, FRESH], [`s:${ID}:a`, 1], [`s:${ID}:b`, 2]]))
     f.fail.set('keys *', 1)
