@@ -381,7 +381,7 @@ Regole dell'ADR 0011, rese concrete:
   disposizione è 1,5 s in tutto (spike ICH-191: 60 KB in 2–6 ms). Dopo `/clear` l'evento della
   sessione nuova può arrivare prima di `session.end` della vecchia: da quell'evento lo stato della
   vecchia non scrive più, e `session.end` aspetta le scritture già in volo (un battito), al massimo
-  1 s, prima di cancellare le chiavi (ICH-579). Lo stesso vale per lo stato che la mod lascia a un
+  1 s e mai oltre la scadenza qui sotto, prima di cancellare le chiavi (ICH-579). Lo stesso vale per lo stato che la mod lascia a un
   reload. Una scheda scritta dopo la scadenza la toglie la ricerca delle sessioni morte.
 - **Fine sessione dietro un gestore fermo (ICH-543, decisione dell'utente del 2026-11-21):** i
   gestori lavorano uno alla volta, e il limite di 1,5 s di `session.end` scorre anche durante le
@@ -394,6 +394,26 @@ Regole dell'ADR 0011, rese concrete:
   Non provato dal vivo: la chiusura rimandata usa il `$` di `session.end`, e dopo i 1,5 s della
   catena Claude Code può rifiutarne le chiamate. In quel caso, dopo `/clear`, le chiavi della
   sessione restano nello store e la scheda la toglie la ricerca delle sessioni morte.
+- **Scadenza condivisa di `session.end` (ICH-571, decisione dell'utente del 2026-11-21):** lo
+  store esegue le `delete` una alla volta e ognuna riscrive il file intero. Misura dal vivo sulla
+  VPS (2.1.330, `spike/ich-571/`): con lo store piccolo circa 1 ms per `delete`; a 3,9 MiB 6–14 ms,
+  con punte di una sola `delete` vicine a 1 s, e 200 `delete` in 4,1 s. In parallelo non costano
+  meno. Con 200 chiavi a 3,9 MiB Claude Code taglia la catena dopo circa 90 `delete`: le altre
+  chiavi restano con la scheda, e nel log mancano `store_error` e `session_end`. Quindi:
+  - all'inizio di `session.end` la mod legge l'ora con `$.clock.now()` e fissa la scadenza 1 s
+    dopo. `next.budget.remainingMs` non serve: resta fermo durante le chiamate `$` (provato dal
+    vivo);
+  - l'attesa della coda, l'attesa delle scritture in volo e le `delete` finiscono entro la
+    scadenza. Il resto dei 1,5 s resta a `store_error`, `session_end` e `next(e)`;
+  - prima di ogni `delete`, scheda compresa, la mod legge l'ora: dopo la scadenza non ne avvia
+    altre. Le chiavi rimaste tengono la scheda, e le toglie la ricerca delle sessioni morte. Nel
+    log va una riga `store_error` con `op` `delete`, chiave `s:<sessionId>:*` ed errore
+    `deadline: <n> keys left`. Un orologio che rifiuta vale come scadenza passata;
+  - anche una chiusura partita dopo la fine di `session.end` (dietro un gestore fermo, dopo
+    `/clear`) trova la scadenza passata e non cancella niente. Scartata la chiusura tardiva senza
+    scadenza: con 200 chiavi a 4 MiB fermerebbe per circa 4 s gli eventi della sessione nuova;
+  - limite noto: una `delete` già partita non si ferma, quindi una `delete` lenta subito prima
+    della scadenza può sforare lo stesso i 1,5 s.
 - **Sessioni morte (crash, terminale chiuso): decisione dell'utente del 2026-10-24 (D3).** Scartata
   la soglia di 24 ore dall'ultimo evento senza battito: avviso solo il giorno dopo, e domande perse
   per una sessione viva ma ferma.
