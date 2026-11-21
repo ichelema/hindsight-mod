@@ -1209,19 +1209,15 @@ test('a session.end il log va nel file anche con uno store fermo', async ($, on)
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
-test('session.end dietro un turno fermo su una chiamata $: il log va nel file subito e lo sblocco non riapre la sessione (ICH-543)', async ($, on) => {
-  const files = new Map<string, string>()
-  const store = new Map<string, unknown>()
-  let hold = false
-  let held = false
-  let release = () => {}
-  const gate = new Promise<void>(r => (release = r))
-  // fs finto senza clock.after (il buffer va nel file solo con un flush); il lavoro di config del turno si ferma su
-  // stat del file del progetto.
+// fs finto senza clock.after (il buffer va nel file solo con un flush). Dopo h.hold il lavoro di config di un turno si
+// ferma su stat del file del progetto (h.held) fino a h.release.
+function stallingFs(on: On, files: Map<string, string>) {
+  const h = { hold: false, held: false, release: () => {} }
+  const gate = new Promise<void>(r => (h.release = r))
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', async (_, e) => {
-    if (hold && e.path === '/w/hindsight-mod.json') {
-      held = true
+    if (h.hold && e.path === '/w/hindsight-mod.json') {
+      h.held = true
       await gate
     }
     if (!files.has(e.path)) throw new Error('ENOENT')
@@ -1229,6 +1225,13 @@ test('session.end dietro un turno fermo su una chiamata $: il log va nel file su
   })
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
   on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  return h
+}
+
+test('session.end dietro un turno fermo su una chiamata $: il log va nel file subito e lo sblocco non riapre la sessione (ICH-543)', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  const h = stallingFs(on, files)
   const sleeps: number[] = []
   on('clock.sleep', async (_, e) => (sleeps.push(e.ms), await wait(20), { value: undefined }) as never)
   fakeStore(on, store)
@@ -1236,17 +1239,17 @@ test('session.end dietro un turno fermo su una chiamata $: il log va nel file su
 
   await $.session.start(startTerminal as never)
   expect(files.size).toBe(0)
-  hold = true
+  h.hold = true
   const turn = $.turn.complete(turnDone as never)
   try {
-    await until(() => held)
+    await until(() => h.held)
     await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
     // session.end è tornato con il turno ancora fermo: il log è nel file, end() aspetta in coda.
     expect(sleeps).toEqual([500])
     expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
     expect([...store.keys()]).toEqual([`s:${ID}:meta`])
   } finally {
-    release()
+    h.release()
   }
   await turn
   await until(() => store.size === 0 && events(files).length === 4)
@@ -1514,36 +1517,22 @@ test('session.end con molte chiavi e uno store lento: dopo 1 s nessuna delete, l
 test('dietro un gestore fermo la chiusura partita dopo la scadenza non cancella niente: la scheda resta alla ricerca (ICH-571)', async ($, on) => {
   const files = new Map<string, string>()
   const store = new Map<string, unknown>()
-  let hold = false
-  let held = false
-  let release = () => {}
-  const gate = new Promise<void>(r => (release = r))
-  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
-  on('fs.stat', async (_, e) => {
-    if (hold && e.path === '/w/hindsight-mod.json') {
-      held = true
-      await gate
-    }
-    if (!files.has(e.path)) throw new Error('ENOENT')
-    return { value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } } as never
-  })
-  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
-  on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  const h = stallingFs(on, files)
   on('clock.sleep', async () => (await wait(20), { value: undefined }) as never)
   fakeStore(on, store)
   let now = NOW
   fakeSessionState(on, { now: () => now })
 
   await $.session.start(startTerminal as never)
-  hold = true
+  h.hold = true
   const turn = $.turn.complete(turnDone as never)
   try {
-    await until(() => held)
+    await until(() => h.held)
     await $.session.end({ sessionId: ID, reason: 'clear' } as never)
     // Il gestore fermo finisce 2 s dopo l'inizio di session.end, oltre la scadenza.
     now = NOW + 2000
   } finally {
-    release()
+    h.release()
   }
   await turn
   await until(() => events(files).some(e => e.event === 'session_end'))
