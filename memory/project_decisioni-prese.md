@@ -238,6 +238,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `config` con motivo `invalid` e resta il valore sotto (di solito 100). Il contratto OpenAPI 1.2.1 di `/operations`
   vuole `limit` tra 1 e 100 e un server conforme risponde `422`, che faceva fallire il controllo a ogni prompt. Sotto
   100 resta `max(1, parte intera)`. Scartati: inviare al massimo 100 senza dirlo nel log; nessun cambio.
+- **2026-11-21 (ICH-241, spec fondamenta §9):** alla nascita una scheda dello stesso id con `seenAt` più vecchio di
+  10 minuti vale come sessione morta (`claude --resume` dopo un crash riusa l'id): chiavi contate e cancellate,
+  scheda nuova, `session_start`. Prima la mod la trattava come un reload e le domande del processo morto tornavano
+  vive senza l'avviso di ADR 0007 (commento della review di ICH-240 su ICH-241). Costo accettato: dopo un reload con
+  il primo evento oltre 10 minuti dopo, la sessione scarta le proprie domande. Scartata: una issue a parte.
 - **2026-11-21 (branch delle issue):** ogni issue usa la regola standard dei command `/trinity:workflow:*`, anche
   nelle sessioni interattive: branch `<prefisso>/ICH-NNN-<modello>` (`bug` o `improvments`) e worktree
   `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`. Prima le sessioni interattive usavano il `branchName` di Linear

@@ -391,6 +391,10 @@ Regole dell'ADR 0011, rese concrete:
   - limite noto, solo sul PC: dopo la sospensione, una sessione nuova aperta nel primo minuto può
     scambiare per morte le sessioni vive, prima del loro primo battito;
   - una chiave `s:<id>:` senza scheda vale come orfana e si cancella;
+  - alla nascita, una scheda dello stesso id con `seenAt` più vecchio di 10 minuti è di un processo
+    morto (`claude --resume` dopo un crash): la mod conta e cancella le sue chiavi come per una
+    sessione morta, scrive una scheda nuova e `session_start` (decisione dell'utente del 2026-11-21,
+    ICH-241);
   - evento `store_sweep` nel log, con il numero di sessioni e di chiavi cancellate.
 - **Errori dello store:** una `set` o `delete` che rifiuta (per esempio lo store pieno, 4 MiB per
   tutte le sessioni) non rompe l'hook: l'esito torna a chi ha chiamato e va nel log.
