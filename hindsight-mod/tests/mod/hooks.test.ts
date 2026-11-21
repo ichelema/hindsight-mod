@@ -1113,15 +1113,7 @@ test('senza sessione corrente e senza scheda gli errori della pulizia vanno nel 
 test('senza sessione corrente una scrittura del log ferma non trattiene session.end oltre 1,3 s dall inizio', async ($, on) => {
   const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: NOW, seenAt: ALIVE, root: '/w' }], [REFUSED, 'domanda']])
   const files = new Map<string, string>()
-  let release = false
-  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
-  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
-  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
-  on('fs.write', async (_, e) => {
-    while (!release) await wait(2)
-    files.set(e.path, e.text)
-    return { value: undefined }
-  })
+  const write = heldWriteFs(on, files)
   refusingStore(on, store)
   const sleeps: number[] = []
   leftSession(on, sleeps)
@@ -1132,7 +1124,7 @@ test('senza sessione corrente una scrittura del log ferma non trattiene session.
     expect(sleeps).toEqual([500, 1300])
     expect(files.size).toBe(0)
   } finally {
-    release = true
+    write.release()
   }
   await until(() => files.size === 1)
   expect(events(files).map(e => e.event)).toEqual(['store_error'])
@@ -1248,19 +1240,24 @@ test('dopo un reload il primo evento di un subagente riconosce la sessione nota:
   expect(store.size).toBe(0)
 })
 
-test('a session.end una scrittura del log ferma non blocca la pulizia dello store', async ($, on) => {
-  const files = new Map<string, string>()
-  const store = new Map<string, unknown>()
-  let release = false
-  // fs finto senza clock.after (il buffer va nel file solo con un flush) e con la scrittura trattenuta.
+// fs finto senza clock.after (il buffer va nel file solo con un flush) e con ogni scrittura trattenuta fino a release.
+function heldWriteFs(on: On, files: Map<string, string>) {
+  let released = false
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
   on('fs.write', async (_, e) => {
-    while (!release) await wait(2)
+    while (!released) await wait(2)
     files.set(e.path, e.text)
     return { value: undefined }
   })
+  return { release: () => void (released = true) }
+}
+
+test('a session.end una scrittura del log ferma non blocca la pulizia dello store', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  const write = heldWriteFs(on, files)
   fakeStore(on, store)
   fakeSessionState(on)
 
@@ -1269,7 +1266,7 @@ test('a session.end una scrittura del log ferma non blocca la pulizia dello stor
   const ending = $.session.end({ sessionId: ID, reason: 'exit' } as never)
   await wait(50)
   expect(store.size).toBe(0)
-  release = true
+  write.release()
   await ending
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
