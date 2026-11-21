@@ -29,6 +29,17 @@ let sweepDead = sweeper()
 // Aggancio della UI per l'avviso delle domande perse (spec/ui/spec.md §11): lo collega ICH-264, fino ad allora il
 // conteggio si ferma qui.
 function recordLostQuestions(_sessionId: string, _n: number) {}
+// Una sola volta per id, con il conteggio della prima lettura: una delete rifiutata lascia la sessione alla ricerca
+// dopo, che la ritrova con meno domande. Un reload dimentica gli id: una ripetizione costa meno di un avviso perso
+// (spec/ui/spec.md §11).
+const reported = new Set<string>()
+function reportLost(swept: Swept) {
+  for (const { sessionId, n } of swept.lost) {
+    if (reported.has(sessionId)) continue
+    reported.add(sessionId)
+    recordLostQuestions(sessionId, n)
+  }
+}
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {
@@ -87,13 +98,13 @@ async function logStore(cur: Current, errors: StoreFailure[] = []) {
 // orfana (una ricerca al minuto senza niente non scrive righe).
 async function logSwept(cur: Current, swept: Swept) {
   await logStore(cur, swept.errors)
-  if (swept.sessions > 0) await cur.log.event('store_sweep', { sessions: swept.sessions, keys: swept.keys })
+  if (swept.sessions > 0 || swept.keys > 0) await cur.log.event('store_sweep', { sessions: swept.sessions, keys: swept.keys })
 }
 
 // Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita.
 async function bornSwept(cur: Current, swept: Swept | undefined) {
   if (!swept) return
-  for (const { sessionId, n } of swept.lost) recordLostQuestions(sessionId, n)
+  reportLost(swept)
   await logSwept(cur, swept)
 }
 
@@ -120,7 +131,7 @@ async function sweep($: EngineInterface, cur: Current | undefined) {
     const { store } = ports($)
     const swept = await sweepDead(store, cur.id, await $.clock.now())
     if (!swept) return
-    for (const { sessionId, n } of swept.lost) recordLostQuestions(sessionId, n)
+    reportLost(swept)
     await serial(async () => {
       if (current === cur) await logSwept(cur, swept)
     })

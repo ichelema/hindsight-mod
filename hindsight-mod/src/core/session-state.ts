@@ -94,6 +94,9 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
     const { keys, error } = await readKeys(store, `${prefix(id)}*`)
     if (error) return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [error] }
     swept = await sweepKeys(store, [id], keys)
+    // Una delete rifiutata lascia la scheda vecchia (clearKeys): niente stato, e l'evento dopo rifà la pulizia invece
+    // di mettere le chiavi rimaste del processo morto sotto una scheda viva.
+    if (swept.errors.length > 0) return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [], swept }
     known = undefined
   }
   // Coda per chiave: un'operazione parte quando quella prima sulla stessa chiave è finita. Un reload la riparte vuota.
@@ -208,11 +211,13 @@ export async function clearSession(store: StorePort, id: string): Promise<StoreF
 }
 
 // Pulizia delle sessioni ids: conta le domande aperte (s:<id>:q:) e cancella tutte le chiavi s:<id>:.
+// sessions conta solo le sessioni pulite fino alla scheda; lost ha ogni sessione trovata, anche quella che una delete
+// rifiutata lascia per la ricerca dopo: chi chiama passa all'interfaccia solo la prima volta di ogni id.
 async function sweepKeys(store: StorePort, ids: string[], keys: string[]): Promise<Swept> {
   const out: Swept = { sessions: 0, keys: 0, lost: [], errors: [] }
   for (const id of ids) {
     const r = await clearKeys(store, id, keys)
-    out.sessions++
+    if (r.errors.length === 0) out.sessions++
     out.keys += r.deleted
     out.errors.push(...r.errors)
     out.lost.push({ sessionId: id, n: keys.filter(k => k.startsWith(`${prefix(id)}q:`)).length })

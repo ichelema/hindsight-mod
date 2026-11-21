@@ -448,7 +448,8 @@ describe('sessioni morte', () => {
     const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:altra:meta', meta(0)]]))
     f.fail.set('delete s:morta:q:1', 1)
     const r = await sweeper()(f.store, ID, NOW)
-    expect(r).toEqual({ sessions: 2, keys: 1, lost: [{ sessionId: 'morta', n: 1 }, { sessionId: 'altra', n: 0 }], errors: [{ op: 'delete', key: 's:morta:q:1', error: 'no delete' }] })
+    // sessions conta solo la sessione pulita fino alla scheda; lost ha anche quella rimasta, per il primo conteggio.
+    expect(r).toEqual({ sessions: 1, keys: 1, lost: [{ sessionId: 'morta', n: 1 }, { sessionId: 'altra', n: 0 }], errors: [{ op: 'delete', key: 's:morta:q:1', error: 'no delete' }] })
     expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:1'])
     expect(await sweeper()(f.store, ID, NOW)).toMatchObject({ sessions: 1, keys: 2, errors: [] })
     expect(f.data.size).toBe(0)
@@ -477,6 +478,26 @@ describe('sessioni morte', () => {
     const s = await openSession(f.store, ID, { startedAt: NOW, seenAt: NOW, root: '/w' })
     expect(s).toMatchObject({ known: false, startedAt: NOW, errors: [], swept: { sessions: 1, keys: 2, lost: [{ sessionId: ID, n: 1 }], errors: [] } })
     expect([...f.data.entries()]).toEqual([[META, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  })
+
+  test('alla nascita una delete rifiutata nella pulizia del processo morto: nessuno stato, scheda vecchia; l evento dopo finisce', async () => {
+    const old = meta(NOW - DEAD_MS - 1)
+    const f = fakeStore(new Map<string, unknown>([[META, old], [`s:${ID}:q:1`, 'domanda']]))
+    f.fail.set(`delete s:${ID}:q:1`, 1)
+    const fresh = { startedAt: NOW, seenAt: NOW, root: '/w' }
+    const s = await openSession(f.store, ID, fresh)
+    expect(s).toEqual({
+      state: undefined,
+      known: false,
+      startedAt: NOW,
+      errors: [],
+      swept: { sessions: 0, keys: 0, lost: [{ sessionId: ID, n: 1 }], errors: [{ op: 'delete', key: `s:${ID}:q:1`, error: 'no delete' }] },
+    })
+    expect([...f.data.entries()]).toEqual([[META, old], [`s:${ID}:q:1`, 'domanda']])
+    const again = await openSession(f.store, ID, fresh)
+    expect(again).toMatchObject({ known: false, errors: [], swept: { sessions: 1, keys: 2, errors: [] } })
+    expect(again.state).toBeDefined()
+    expect([...f.data.entries()]).toEqual([[META, fresh]])
   })
 
   test('alla nascita una scheda dello stesso id con un battito recente resta (reload)', async () => {

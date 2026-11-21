@@ -1299,6 +1299,102 @@ test('il battito riscrive seenAt ogni 60 s; session.end lo ferma', async ($, on)
   open = 1
   await wait(30)
   expect(store.size).toBe(0)
+  // Il timer fermato non chiede un altro periodo.
+  expect(periods).toEqual([60_000, 60_000])
+})
+
+test('dopo /clear il battito della sessione vecchia si ferma anche se session.end arriva dopo la nuova', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const periods: number[] = []
+  fakeFs(on, new Map())
+  fakeStore(on, store)
+  let id = 'aaaaaaaa11111111'
+  let now = NOW
+  fakeSessionState(on, { id: () => id, now: () => now })
+  let open = 0
+  on('clock.every', async (_, e) => {
+    periods.push(e.ms)
+    while (open === 0) await wait(2)
+    open--
+    return { value: undefined }
+  })
+
+  await $.session.start(startTerminal as never)
+  id = 'bbbbbbbb22222222'
+  await $.prompt.submit(composer as never)
+  await $.session.end({ sessionId: 'aaaaaaaa11111111', reason: 'clear' } as never)
+  now = NOW + 60_000
+  open = 2
+  await until(() => (store.get('s:bbbbbbbb22222222:meta') as { seenAt: number } | undefined)?.seenAt === NOW + 60_000)
+  await wait(30)
+  expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
+})
+
+test('nascita tardiva con la scheda di un processo morto: store_sweep e scheda nuova', async ($, on) => {
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: 1, seenAt: DEAD, root: '/w' }], [`s:${ID}:q:1`, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  let surfaces: string[] = []
+  fakeSessionState(on, { surfaces: () => surfaces })
+
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: true } as never)
+  expect(store.size).toBe(2)
+  surfaces = ['desktop']
+  await $.prompt.submit(composer as never)
+  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'store_sweep', 'session_end'])
+})
+
+test('resume con una delete che rifiuta: niente stato e scheda vecchia; il prompt dopo finisce la pulizia', async ($, on) => {
+  const old = { startedAt: 1, seenAt: DEAD, root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, old], [`s:${ID}:q:1`, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let refuse = true
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => {
+    if (refuse && e.key === `s:${ID}:q:1`) throw new Error('store bloccato')
+    store.delete(e.key)
+    return { value: undefined }
+  })
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  expect(store.get(`s:${ID}:meta`)).toEqual(old)
+  expect(store.has(`s:${ID}:q:1`)).toBe(true)
+  refuse = false
+  await $.prompt.submit(composer as never)
+  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'store_sweep', 'session_end'])
+})
+
+test('una ricerca in volo quando arriva session.end non scrive righe dopo session_end', async ($, on) => {
+  const store = new Map<string, unknown>([['s:morta:meta', deadMeta]])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let held = true
+  let calls = 0
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }) as never)
+  // La prima lettura delle chiavi è quella della ricerca: resta ferma fino a dopo session.end.
+  on('store.keys', async () => {
+    if (calls++ === 0) while (held) await wait(2)
+    return { value: [...store.keys()] }
+  })
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  held = false
+  await until(() => !store.has('s:morta:meta'))
+  await wait(30)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
 
 test('senza interfaccia nessun battito e nessuna ricerca', async ($, on) => {
@@ -1318,7 +1414,7 @@ test('senza interfaccia nessun battito e nessuna ricerca', async ($, on) => {
   expect(store.has('s:morta:meta')).toBe(true)
 })
 
-test('una delete della pulizia che rifiuta non rompe l hook: store_error e store_sweep nel log', async ($, on) => {
+test('una delete della pulizia che rifiuta non rompe l hook: store_error nel log, la scheda resta', async ($, on) => {
   const store = new Map<string, unknown>([['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']])
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1333,8 +1429,9 @@ test('una delete della pulizia che rifiuta non rompe l hook: store_error e store
   fakeSessionState(on)
 
   expect(await $.session.start(startTerminal as never)).toMatchObject({ cwd: '/w' })
-  await until(() => events(files).some(e => e.event === 'store_sweep'))
+  await until(() => events(files).some(e => e.event === 'store_error'))
   expect(events(files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: 's:morta:q:1' })
-  expect(events(files).find(e => e.event === 'store_sweep')).toMatchObject({ sessions: 1, keys: 0 })
+  // Niente cancellato e nessuna sessione pulita: nessuna riga store_sweep.
+  expect(events(files).some(e => e.event === 'store_sweep')).toBe(false)
   expect(store.has('s:morta:meta')).toBe(true)
 })
