@@ -236,7 +236,7 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
   const { fs, clock, store, session } = ports($)
   const pluginRoot = $.plugin.root
   const work = (async () => {
-    const [file, startedAt] = await Promise.all([projectFileReader()(fs, oneRepo(session), true), startedAtOf(store, id)])
+    const [file, startedAt] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id)])
     const r = resolveConfig(options, (file as ProjectFile).values)
     const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? (await clock.now()))
     for (const error of errors) await log.event('store_error', error)
