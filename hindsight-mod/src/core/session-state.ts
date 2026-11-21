@@ -165,15 +165,16 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
   return { state, known: known !== undefined, startedAt: known?.startedAt ?? fresh.startedAt, errors, swept }
 }
 
+// Un battito all'ora dell'orologio. Un rifiuto dello store va a onError; un orologio che rifiuta salta il battito.
+export const beatNow = (clock: ClockPort, state: SessionState, onError: (f: StoreFailure) => void): Promise<void> =>
+  clock
+    .now()
+    .then(now => state.beat(now))
+    .then(r => void (r.ok || onError(r)), () => undefined)
+
 // Battito ogni BEAT_MS (§9). Un reload ferma $.clock.every: chi chiama lo riavvia al primo evento dopo il reload.
-// Un rifiuto dello store va a onError; un orologio che rifiuta salta quel battito.
 export function heartbeat(clock: ClockPort, state: SessionState, onError: (f: StoreFailure) => void): Timer {
-  return clock.every(BEAT_MS, () => {
-    void clock
-      .now()
-      .then(now => state.beat(now))
-      .then(r => r.ok || onError(r), () => undefined)
-  })
+  return clock.every(BEAT_MS, () => void beatNow(clock, state, onError))
 }
 
 // Cancella le chiavi s:<id>: che stanno in keys, la scheda per ultima e solo se le altre sono andate via: una chiave

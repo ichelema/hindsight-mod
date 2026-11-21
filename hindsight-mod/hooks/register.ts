@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { bornState, clearSession, heartbeat, type SessionState, type StoreFailure, type Swept, sweeper } from '../src/core/session-state'
+import { beatNow, bornState, clearSession, heartbeat, type SessionState, type StoreFailure, type Swept, sweeper } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -98,22 +98,15 @@ async function bornSwept(cur: Current, swept: Swept | undefined) {
 }
 
 // Battito della sessione con lo stato. known: scheda trovata nello store (reload): il primo battito parte subito,
-// perché con $.clock.every fermo dal reload seenAt è vecchio. Un errore va nel log solo se la sessione è ancora aperta.
+// perché con $.clock.every fermo dal reload seenAt è vecchio. Un errore va nel log in coda, solo se la sessione è
+// ancora aperta: beating gira già in coda, quindi report non si aspetta.
 async function beating($: EngineInterface, cur: Current, known: boolean) {
   const state = cur.state
   if (!state) return
   const { clock } = ports($)
   const report = (f: StoreFailure) => void serial(async () => current === cur && (await logStore(cur, [f])))
   cur.beat = heartbeat(clock, state, report)
-  if (!known) return
-  let now: number
-  try {
-    now = await $.clock.now()
-  } catch {
-    return // il battito dopo riprova
-  }
-  const r = await state.beat(now)
-  if (!r.ok) await logStore(cur, [r])
+  if (known) await beatNow(clock, state, report)
 }
 
 // Ricerca delle sessioni morte a session.start e a prompt.submit, solo con lo stato della sessione (sessione interattiva).
