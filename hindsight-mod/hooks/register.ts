@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { beatNow, bornState, clearSession, heartbeat, type SessionState, type StoreFailure, type Swept, sweeper } from '../src/core/session-state'
+import { beatNow, bornState, clearSession, heartbeat, lostReporter, type SessionState, type StoreFailure, type Swept, sweeper } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -29,17 +29,7 @@ let sweepDead = sweeper()
 // Aggancio della UI per l'avviso delle domande perse (spec/ui/spec.md §11): lo collega ICH-264, fino ad allora il
 // conteggio si ferma qui.
 function recordLostQuestions(_sessionId: string, _n: number) {}
-// Una sola volta per id, con il conteggio della prima lettura: una delete rifiutata lascia la sessione alla ricerca
-// dopo, che la ritrova con meno domande. Un reload dimentica gli id: una ripetizione costa meno di un avviso perso
-// (spec/ui/spec.md §11).
-const reported = new Set<string>()
-function reportLost(swept: Swept) {
-  for (const { sessionId, n } of swept.lost) {
-    if (reported.has(sessionId)) continue
-    reported.add(sessionId)
-    recordLostQuestions(sessionId, n)
-  }
-}
+const reportLost = lostReporter(recordLostQuestions)
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {

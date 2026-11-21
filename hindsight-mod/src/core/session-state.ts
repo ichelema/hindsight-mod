@@ -225,6 +225,22 @@ async function sweepKeys(store: StorePort, ids: string[], keys: string[]): Promi
   return out
 }
 
+// Passa le domande perse di una pulizia all'interfaccia (spec/ui/spec.md §11), una volta per morte di una sessione e
+// con il conteggio della prima lettura: una delete rifiutata lascia la sessione alla pulizia dopo, che la ritrova con
+// meno domande. L'id resta in memoria solo finché swept.errors ha una sua chiave; dopo la pulizia completa una nuova
+// morte dello stesso id (claude --resume, poi un altro crash) si passa di nuovo. Un reload dimentica gli id: una
+// ripetizione costa meno di un avviso perso.
+export function lostReporter(record: (sessionId: string, n: number) => void) {
+  const pending = new Set<string>()
+  return (swept: Swept) => {
+    for (const { sessionId, n } of swept.lost) {
+      if (!pending.has(sessionId)) record(sessionId, n)
+      if (swept.errors.some(e => e.key.startsWith(prefix(sessionId)))) pending.add(sessionId)
+      else pending.delete(sessionId)
+    }
+  }
+}
+
 // Ricerca delle sessioni morte (§9): al massimo una ogni SWEEP_MS per processo; un reload ne crea una nuova.
 // Morta: scheda con seenAt più vecchio di DEAD_MS. Orfana (chiavi s:<id>: senza una scheda valida): vale come morta.
 // La sessione ownId non si tocca: la sua scheda vecchia la tratta openSession. Le chiavi senza s: (fc:, ui:lost:) restano.

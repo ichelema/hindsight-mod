@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, openSession, sweeper } from '../../src/core/session-state'
+import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, type Swept, sweeper } from '../../src/core/session-state'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -453,6 +453,25 @@ describe('sessioni morte', () => {
     expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:1'])
     expect(await sweeper()(f.store, ID, NOW)).toMatchObject({ sessions: 1, keys: 2, errors: [] })
     expect(f.data.size).toBe(0)
+  })
+
+  test('le domande perse passano una volta per morte: la pulizia a metà non le ripete, una seconda morte sì', async () => {
+    const calls: [string, number][] = []
+    const report = lostReporter((id, n) => calls.push([id, n]))
+    const sweep = sweeper()
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b'], ['s:morta:q:3', 'c']]))
+    f.fail.set('delete s:morta:q:3', 2)
+    // Prima ricerca: q:3 resta con la scheda; la seconda la ritrova con una domanda sola e non la ripassa.
+    report((await sweep(f.store, ID, NOW)) as Swept)
+    report((await sweep(f.store, ID, NOW + 60_000)) as Swept)
+    report((await sweep(f.store, ID, NOW + 120_000)) as Swept)
+    expect(f.data.size).toBe(0)
+    expect(calls).toEqual([['morta', 3]])
+    // Lo stesso id muore di nuovo dopo la pulizia completa (claude --resume, poi un altro crash).
+    f.data.set('s:morta:meta', meta(0))
+    f.data.set('s:morta:q:9', 'd')
+    report((await sweep(f.store, ID, NOW + 180_000)) as Swept)
+    expect(calls).toEqual([['morta', 3], ['morta', 1]])
   })
 
   test('un orologio tornato indietro non ferma la ricerca', async () => {
