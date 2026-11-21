@@ -121,9 +121,8 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
   let meta: Promise<StoreResult> | undefined
   const ensureMeta = () =>
     (meta ??= run('set', metaKey, async () => {
-      const next = card
-      await store.set(metaKey, next)
-      beaten = next.seenAt
+      await store.set(metaKey, card)
+      beaten = card.seenAt
     }).then(r => {
       if (!r.ok) meta = undefined
       return r
@@ -168,8 +167,7 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       const r = await run('set', metaKey, async () => {
         if (ifStale && beaten !== undefined && now - beaten <= BEAT_MS) return
         card = { ...card, seenAt: now }
-        const next = card
-        await store.set(metaKey, next)
+        await store.set(metaKey, card)
         beaten = now
       })
       if (r.ok) meta = Promise.resolve(r)
