@@ -116,3 +116,9 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `--plugin-dir` una modifica a un file del modulo (`hooks/`, `src/`) ricarica la mod nella sessione aperta: nel log
   una coppia `config` + `bank` senza `session_start`, e il battito riparte subito. `mise run test-mod` (che copia i
   tipi) non ha causato un reload. Un periodo rifiutato non si è visto dal vivo: lo copre il battito degli eventi.
+- **Kit di test, reload e `clock.sleep` (2026-11-21, ICH-579, Claude Code 2.1.330):** ogni test della mod parte da
+  un `register` nuovo e il kit non ricarica la mod dentro un test, quindi un reload a metà sessione (per esempio
+  uno stato lasciato con un battito in volo) non si prova nella mod: lo copre il test del core. Una scrittura in volo
+  si trattiene con uno store finto scritto nel test (`holdingStore` in `tests/mod/hooks.test.ts`), perché
+  `fakeStore` non ha `hold` e un secondo `on('store.set')` fa fallire il caricamento. Un test che passa da
+  `session.end` con una sessione lasciata deve fingere `clock.sleep`: senza hook finto l'attesa di 1 s finisce subito.
