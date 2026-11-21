@@ -223,11 +223,12 @@ async function sweepKeys(store: StorePort, ids: string[], keys: string[]): Promi
 // Ricerca delle sessioni morte (§9): al massimo una ogni SWEEP_MS per processo; un reload ne crea una nuova.
 // Morta: scheda con seenAt più vecchio di DEAD_MS. Orfana (chiavi s:<id>: senza una scheda valida): vale come morta.
 // La sessione ownId non si tocca: la sua scheda vecchia la tratta openSession. Le chiavi senza s: (fc:, ui:lost:) restano.
-// undefined: nessuna ricerca, perché l'ultima è di meno di SWEEP_MS fa.
+// undefined: nessuna ricerca, perché l'ultima è di meno di SWEEP_MS fa. Un orologio tornato indietro (now < last) non
+// ferma la ricerca fino al ritorno dell'ora di prima.
 export function sweeper() {
   let last: number | undefined
   return async (store: StorePort, ownId: string, now: number): Promise<Swept | undefined> => {
-    if (last !== undefined && now - last < SWEEP_MS) return undefined
+    if (last !== undefined && now >= last && now - last < SWEEP_MS) return undefined
     last = now
     const { keys, error } = await readKeys(store, 's:*')
     if (error) return { sessions: 0, keys: 0, lost: [], errors: [error] }

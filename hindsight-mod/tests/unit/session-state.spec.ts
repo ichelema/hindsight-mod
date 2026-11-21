@@ -454,6 +454,14 @@ describe('sessioni morte', () => {
     expect(f.data.size).toBe(0)
   })
 
+  test('un orologio tornato indietro non ferma la ricerca', async () => {
+    const f = fakeStore()
+    const sweep = sweeper()
+    expect(await sweep(f.store, ID, NOW)).toMatchObject({ sessions: 0 })
+    f.data.set('s:morta:meta', meta(0))
+    expect(await sweep(f.store, ID, NOW - 3_600_000)).toMatchObject({ sessions: 1 })
+  })
+
   test('keys o get che rifiutano: errore restituito, niente cancellato', async () => {
     const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)]]))
     f.fail.set('keys *', 1)
