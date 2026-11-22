@@ -25,10 +25,6 @@ Ultimo aggiornamento: 2026-11-22 · Sessione: interattiva-20261122-handoff · Mi
 - **Prova dal vivo per ICH-244:** un prompt nel composer di Claude Code Desktop con la mod caricata.
   Un evento `failcheck` nel log vuol dire origine `composer`.
 - **ICH-555** (bug basso): serve una decisione dell'utente (ADR 0001).
-- **Legacy congelato:** dal tag `legacy-baseline` il diff di `hooks/hindsight/` mostra 11 file, con i
-  commit Trinity `49a718e`, `802b792`, `1dd02b8` e `52b1326` oltre a `75c67ef` e `aaf567f`. Serve
-  sapere se sono cambi attesi; poi va allineato `loop/prompt.md` §4
-  (`memory/feedback_insidie-ambiente.md`, «Legacy congelato»).
 - **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare
   `CLAUDE_FABLE.md` fuori dal repo e rimetterlo dopo (il pull lo cancella, `ca5ff15`).
 - **Catalogo delle chiavi:** con la mod in uso l'utente valuterà quali delle 60 chiavi togliere

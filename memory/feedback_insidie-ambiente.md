@@ -46,10 +46,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `test_hindsight_check_migrated.py`, `test_hindsight_ensure_up.py`, `test_hindsight_mm_inject.py`. Vengono
   dai commit Trinity `aaf567f` (2026-11-08, tunnel via unit systemd utente), `49a718e` (2026-11-15, tunnel
   anche su macOS), `802b792` e `1dd02b8` (2026-11-21, cache dello slug e mental model dal bank del
-  progetto) e `52b1326` (2026-11-22, set-mission sul bank del progetto). Fino al 2026-11-22 `handoff.md`
-  contava come attesi anche `hindsight-ensure-up.sh` e il suo test (`aaf567f`); `loop/prompt.md` §4 si
-  aspetta ancora solo `75c67ef`, quindi il loop scriverà il diff in `handoff.md` finché l'utente non decide
-  quali cambi sono attesi.
+  progetto) e `52b1326` (2026-11-22, set-mission sul bank del progetto). Il 2026-11-22 l'utente ha deciso
+  che tutti questi commit sono cambi attesi: `loop/prompt.md` §4 li elenca, e il loop scrive il diff in
+  `handoff.md` solo se `git log legacy-baseline..master -- hooks/hindsight/` mostra un altro commit.
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
   Il tool Write scrive i file con fine riga LF. `PLAYBOOK.md` è CRLF in ogni riga; ADR, spec e memorie
   sono LF.

@@ -66,10 +66,12 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
   `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. If the
   output is not empty, record it under «In attesa dell'utente» in `handoff.md`, keep working on
   the tagged version and never move the tag.
-  Expected, do not record: Trinity commit `75c67ef` (path change `E:` → `D:`) changes exactly two
-  files, `hooks/hindsight/benchmark/hindsight_retain_gate_bench.py` and
-  `hooks/hindsight/benchmark/retain_gate_jev_dataset.py`, one line each (the default sessions
-  path). Record the diff only if it lists any other file or more lines.
+  Expected, do not record (accepted by the user on 2026-11-22): the Trinity commits `75c67ef`
+  (path change `E:` → `D:`, one line each in the two files of `hooks/hindsight/benchmark/`),
+  `aaf567f`, `49a718e`, `802b792`, `1dd02b8` and `52b1326`. Together they change 11 files (290
+  insertions, 55 deletions). Record the diff only if
+  `git -C "$TRINITY_PLUGIN_DIR" log --oneline legacy-baseline..master -- hooks/hindsight/` lists
+  any other commit.
 
 ## 5. Time
 

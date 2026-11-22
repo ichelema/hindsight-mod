@@ -286,3 +286,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   consultazione di `memory/` e uso di Hindsight. Le regole per riscrivere `handoff.md` passano dal fondo di `handoff.md`
   a `CLAUDE.md` («Fine della sessione»), e `loop/prompt.md` §7 rimanda lì. Motivo: per l'utente l'handoff era «molto
   incasinato»; conteneva stato tecnico della mod, storia delle sessioni e insidie (93 righe).
+- **2026-11-22 (legacy congelato):** i commit Trinity `aaf567f`, `49a718e`, `802b792`, `1dd02b8` e `52b1326`, venuti
+  dopo il tag `legacy-baseline` su `hooks/hindsight/` (tunnel, cache dello slug, mental model e mission sul bank del
+  progetto), sono cambi attesi, come `75c67ef`. Il tag non si sposta; `loop/prompt.md` §4 elenca i commit attesi e il
+  loop segnala solo un commit nuovo. Motivo: sono correzioni dell'utente, e da M2 la clean room vieta comunque di
+  leggere il legacy.
