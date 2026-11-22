@@ -18,25 +18,59 @@ const redactJson = (_key: string, v: unknown): unknown => {
 }
 export type DebugLog = ReturnType<typeof createDebugLog>
 
+// Una riga del log come evento: un oggetto JSON con event stringa; altrimenti undefined.
+const parseEvent = (line: string): Record<string, unknown> | undefined => {
+  try {
+    const v: unknown = JSON.parse(line)
+    return typeof v === 'object' && v !== null && typeof (v as { event?: unknown }).event === 'string' ? (v as Record<string, unknown>) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Log di debug JSONL di una sessione: un file per sessione, buffer scritto al più tardi dopo 1 s.
 // Non lancia mai: ogni errore del log si ignora.
 export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig, sessionId: string, startedAtMs: number) {
   const base = `${cfg.dir}/hindsight-mod-${new Date(startedAtMs).toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`
+  const pathOf = (n: number) => (n === 1 ? `${base}.jsonl` : `${base}-${n}.jsonl`)
   let part = 1
   let lines: string[] = []
   let timer: Timer | undefined
   let chain: Promise<void> = Promise.resolve()
 
-  // $.fs non ha append: legge il file, aggiunge le righe e lo riscrive.
-  const append = async (text: string) => {
+  // Il file della prossima scrittura, e se c'è già: oltre 3 MiB il log continua nel successivo.
+  const target = async () => {
     for (;;) {
-      const path = part === 1 ? `${base}.jsonl` : `${base}-${part}.jsonl`
+      const path = pathOf(part)
       const exists = await fs.exists(path)
       if (exists && (await fs.stat(path)).size > MAX_BYTES) {
         part++
         continue
       }
-      return fs.write(path, (exists ? await fs.read(path) : '') + text)
+      return { path, exists }
+    }
+  }
+
+  // $.fs non ha append: legge il file, aggiunge le righe e lo riscrive.
+  const append = async (text: string) => {
+    const { path, exists } = await target()
+    return fs.write(path, (exists ? await fs.read(path) : '') + text)
+  }
+
+  // Gli eventi dell'ultimo file della sessione, dal più recente (ICH-587). undefined con il log spento, che non legge
+  // niente, senza file, con un errore di fs o con un'ultima riga che non è un evento; le altre righe che non sono
+  // eventi si saltano. Non lancia mai.
+  const lastEvents = async (): Promise<Record<string, unknown>[] | undefined> => {
+    if (!cfg.enabled) return undefined
+    try {
+      const { path, exists } = await target()
+      if (!exists && part === 1) return undefined
+      // Un file pieno senza il successivo è l'ultimo.
+      const events = (await fs.read(exists ? path : pathOf(part - 1))).trimEnd().split('\n').reverse().map(parseEvent)
+      if (!events[0]) return undefined
+      return events.filter((e): e is Record<string, unknown> => e !== undefined)
+    } catch {
+      return undefined
     }
   }
 
@@ -63,5 +97,5 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     }
   }
 
-  return { event, flush }
+  return { event, flush, lastEvents }
 }

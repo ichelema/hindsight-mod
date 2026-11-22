@@ -267,3 +267,15 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   dice Claude Code: le righe nuove vanno nel file vecchio della stessa sessione, un file per sessione. Scartata la data
   di oggi solo per `--resume`, che chiede un caso speciale nel codice. Costo accettato: chi cerca i log di un giorno
   per data non trova le righe di una sessione ripresa, le trova per id.
+- **2026-11-22 (ICH-587, spec fondamenta §9):** alla nascita, con lo store letto e senza una scheda della sessione, la
+  mod legge l'ultimo file del log e non scrive `session_start` solo se, dal fondo, trova un rifiuto della scrittura
+  della scheda (`store_error` `set` su `s:<id>:meta`) prima di un `session_start` o di un `session_end`: è il reload di
+  una sessione con la scheda mai scritta. Senza una lettura riuscita dello store (sessione senza interfaccia, lettura
+  rifiutata) `session_start` come prima: in `claude -p` nessuna lettura in più, e una scheda morta che la mod non legge
+  non passa per una sessione aperta. Scartata la lettura del log ogni volta che la mod non conosce la scheda: toglie
+  `session_start` a un `claude -p --resume` dopo un crash. Costo accettato: il reload senza interfaccia (ICH-572) e il
+  reload con lo store illeggibile tengono un secondo `session_start`. Dopo la review della PR #31 (stesso giorno)
+  l'utente ha ristretto la regola: la prima versione saltava `session_start` con qualunque ultimo evento diverso da
+  `session_end`, e lo toglieva a `claude --resume` dopo un reload seguito da `/exit` senza eventi e dopo un crash con
+  la scheda tolta dalla ricerca di un'altra sessione. Scartati la riga di chiusura scritta dalla ricerca nel log della
+  sessione morta (rompe «due sessioni non scrivono mai lo stesso file», decisione D2) e i due casi accettati come limiti.

@@ -59,16 +59,27 @@ async function readKeys(store: StorePort, pattern: string): Promise<{ keys: stri
 // main a false (turno di un subagente): solo la lettura della scheda, per riconoscere una sessione già nota dopo un reload.
 // Senza state niente stato per ora: il primo evento del loop principale con un'interfaccia riprova.
 // stored: lo store può avere chiavi della sessione, quindi session.end le cancella.
+// absent: lo store letto non ha una scheda valida della sessione, né viva né morta (ICH-587); false senza interfaccia,
+// anche nel turno di un subagente, o con la lettura che rifiuta.
 // startedAt: l'inizio della sessione senza una scheda valida, per una scheda nuova e per il file del log (anche senza
 // stato); alla nascita è quello dato da Claude Code (ICH-573), nella nascita più tardi (interfaccia arrivata dopo
 // l'avvio) è quello del log già aperto. seenAt è sempre l'ora dell'evento.
 export async function bornState(store: StorePort, session: Pick<SessionPort, 'surfaces' | 'root'>, id: string, now: number, main: boolean, startedAt = now) {
-  const none = { state: undefined, known: false, startedAt, stored: false, errors: [] as StoreFailure[], swept: undefined as Swept | undefined }
+  const none = { state: undefined, known: false, absent: false, startedAt, stored: false, errors: [] as StoreFailure[], swept: undefined as Swept | undefined }
   if (!main) {
     const { meta, error } = await readMeta(store, id)
     // La scheda di un processo morto (stesso id con --resume) non fa della sessione una sessione nota.
     const known = meta !== undefined && !isDead(meta, now)
-    return { ...none, known, startedAt: known ? meta.startedAt : startedAt, stored: meta !== undefined || error !== undefined, errors: error ? [error] : [] }
+    // absent solo con un'interfaccia, come nel ramo principale: senza (claude -p) la mod non legge il log.
+    const absent = meta === undefined && error === undefined && (await session.surfaces().then(s => s.length > 0, () => false))
+    return {
+      ...none,
+      known,
+      absent,
+      startedAt: known ? meta.startedAt : startedAt,
+      stored: meta !== undefined || error !== undefined,
+      errors: error ? [error] : [],
+    }
   }
   try {
     if ((await session.surfaces()).length === 0) return none
@@ -84,24 +95,36 @@ export async function bornState(store: StorePort, session: Pick<SessionPort, 'su
   return { ...(await openSession(store, id, { startedAt, seenAt: now, root })), stored: true }
 }
 
+// La sessione id è ancora aperta senza scheda (ICH-587): negli eventi del suo log, dal più recente, un rifiuto della
+// scrittura della scheda (store_error set, alla nascita o a un battito) viene prima di session_start e di session_end.
+// È il reload di una sessione con lo store pieno. Una sessione finita senza session_end e poi ripresa (crash, reload e
+// /exit senza eventi) non ha quel rifiuto dopo il suo session_start.
+export function openWithoutCard(events: readonly Record<string, unknown>[], id: string): boolean {
+  for (const e of events) {
+    if (e.event === 'session_start' || e.event === 'session_end') return false
+    if (e.event === 'store_error' && e.op === 'set' && e.key === metaKeyOf(id)) return true
+  }
+  return false
+}
+
 // Apre lo stato della sessione. Una scheda già nello store (reload della mod) resta com'è: known e il suo startedAt.
 // Una scheda che non si legge non si riscrive: niente state, e chi chiama riprova all'evento dopo.
 // Una scheda dello stesso id senza battito da più di DEAD_MS è di un processo morto (claude --resume dopo un crash):
 // le sue chiavi si cancellano e si contano come quelle di una sessione morta (swept), poi nasce una scheda nuova.
-// fresh.seenAt è l'ora dell'evento.
+// absent: nello store non c'era una scheda valida, né viva né morta. fresh.seenAt è l'ora dell'evento.
 export async function openSession(store: StorePort, id: string, fresh: SessionMeta) {
   const metaKey = metaKeyOf(id)
   const read = await readMeta(store, id)
-  if (read.error) return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [read.error] }
+  if (read.error) return { state: undefined, known: false, absent: false, startedAt: fresh.startedAt, errors: [read.error] }
   let known = read.meta
   let swept: Swept | undefined
   if (known && isDead(known, fresh.seenAt)) {
     const { keys, error } = await readKeys(store, `${prefix(id)}*`)
-    if (error) return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [error] }
+    if (error) return { state: undefined, known: false, absent: false, startedAt: fresh.startedAt, errors: [error] }
     swept = await sweepKeys(store, [id], keys)
     // Una delete rifiutata lascia la scheda vecchia (clearKeys): niente stato, e l'evento dopo rifà la pulizia invece
     // di mettere le chiavi rimaste del processo morto sotto una scheda viva.
-    if (swept.errors.length > 0) return { state: undefined, known: false, startedAt: fresh.startedAt, errors: [], swept }
+    if (swept.errors.length > 0) return { state: undefined, known: false, absent: false, startedAt: fresh.startedAt, errors: [], swept }
     known = undefined
   }
   // Coda per chiave: un'operazione parte quando quella prima sulla stessa chiave è finita. Un reload la riparte vuota.
@@ -198,7 +221,7 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       return clearSession(store, id, until)
     },
   }
-  return { state, known: known !== undefined, startedAt: known?.startedAt ?? fresh.startedAt, errors, swept }
+  return { state, known: known !== undefined, absent: read.meta === undefined, startedAt: known?.startedAt ?? fresh.startedAt, errors, swept }
 }
 
 // Un battito all'ora dell'orologio. Un rifiuto dello store va a onError; un orologio che rifiuta salta il battito.

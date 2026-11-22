@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
+import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -177,7 +177,10 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   retire(current)
   current?.beat?.cancel()
   current = cur
-  if (!born.known) await log.event('session_start', { session_id: id })
+  // Senza scheda nello store la sessione ancora aperta la riconosce il log: dopo il suo session_start lo store ha
+  // rifiutato la scheda (store pieno, poi un reload; ICH-587). Una sessione chiusa senza session_end non ha quel rifiuto.
+  const open = born.absent && openWithoutCard((await log.lastEvents()) ?? [], id)
+  if (!born.known && !open) await log.event('session_start', { session_id: id })
   await logStore(cur, born.errors)
   await bornSwept(cur, born.swept)
   await beating($, cur, born.known)
