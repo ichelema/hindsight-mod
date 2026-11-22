@@ -404,7 +404,9 @@ Regole dell'ADR 0011, rese concrete:
     Quindi il reload senza interfaccia (ICH-572) e il reload con lo store illeggibile tengono un
     secondo `session_start`;
   - limiti noti: una sessione con la scheda rifiutata, finita senza `session_end` (crash, reload e
-    `/exit` senza eventi) e poi ripresa con `--resume`, non riceve un nuovo `session_start`. Un
+    `/exit` senza eventi) e poi ripresa con `--resume`, non riceve un nuovo `session_start`. Vale
+    anche se un battito dopo ha riscritto la scheda: il log segna i rifiuti, non le scritture
+    riuscite, e dopo un crash la scheda la toglie la ricerca di un'altra sessione. Un
     reload appena dopo il passaggio a un file di continuazione, prima del battito dopo, può non
     trovare il rifiuto nell'ultimo file: allora il secondo `session_start` resta.
 - **Scritture in serie:** dentro la sessione le scritture sulla stessa chiave passano da una coda
