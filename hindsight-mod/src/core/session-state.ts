@@ -25,12 +25,13 @@ const failure = (op: StoreFailure['op'], key: string, e: unknown): StoreFailure 
   key,
   error: e instanceof Error ? e.message : String(e),
 })
-// La forma intera della scheda, con una data che il log sa scrivere: un startedAt fuori dall'intervallo di Date farebbe
-// lanciare toISOString a ogni evento. Una scheda diversa vale come assente e si riscrive.
+// Una data che il log sa scrivere: un valore fuori dall'intervallo di Date farebbe lanciare toISOString a ogni evento.
+export const isDate = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(new Date(v).getTime())
+// La forma intera della scheda. Una scheda diversa vale come assente e si riscrive.
 const isMeta = (v: unknown): v is SessionMeta => {
   if (typeof v !== 'object' || v === null) return false
   const { startedAt, seenAt, root } = v as SessionMeta
-  return typeof startedAt === 'number' && Number.isFinite(new Date(startedAt).getTime()) && typeof seenAt === 'number' && (root === null || typeof root === 'string')
+  return isDate(startedAt) && typeof seenAt === 'number' && (root === null || typeof root === 'string')
 }
 
 async function readMeta(store: StorePort, id: string): Promise<{ meta?: SessionMeta; error?: StoreFailure }> {
@@ -58,15 +59,16 @@ async function readKeys(store: StorePort, pattern: string): Promise<{ keys: stri
 // main a false (turno di un subagente): solo la lettura della scheda, per riconoscere una sessione già nota dopo un reload.
 // Senza state niente stato per ora: il primo evento del loop principale con un'interfaccia riprova.
 // stored: lo store può avere chiavi della sessione, quindi session.end le cancella.
-// startedAt: l'inizio della sessione per una scheda nuova; nella nascita più tardi (interfaccia arrivata dopo l'avvio) è
-// quello del log già aperto, mentre seenAt è l'ora dell'evento.
+// startedAt: l'inizio della sessione senza una scheda valida, per una scheda nuova e per il file del log (anche senza
+// stato); alla nascita è quello dato da Claude Code (ICH-573), nella nascita più tardi (interfaccia arrivata dopo
+// l'avvio) è quello del log già aperto. seenAt è sempre l'ora dell'evento.
 export async function bornState(store: StorePort, session: Pick<SessionPort, 'surfaces' | 'root'>, id: string, now: number, main: boolean, startedAt = now) {
-  const none = { state: undefined, known: false, startedAt: now, stored: false, errors: [] as StoreFailure[], swept: undefined as Swept | undefined }
+  const none = { state: undefined, known: false, startedAt, stored: false, errors: [] as StoreFailure[], swept: undefined as Swept | undefined }
   if (!main) {
     const { meta, error } = await readMeta(store, id)
     // La scheda di un processo morto (stesso id con --resume) non fa della sessione una sessione nota.
     const known = meta !== undefined && !isDead(meta, now)
-    return { ...none, known, startedAt: known ? meta.startedAt : now, stored: meta !== undefined || error !== undefined, errors: error ? [error] : [] }
+    return { ...none, known, startedAt: known ? meta.startedAt : startedAt, stored: meta !== undefined || error !== undefined, errors: error ? [error] : [] }
   }
   try {
     if ((await session.surfaces()).length === 0) return none

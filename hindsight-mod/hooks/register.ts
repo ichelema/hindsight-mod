@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { beatNow, bornState, clearSession, heartbeat, lostReporter, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
+import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -150,8 +150,20 @@ function logConfig(config: Config, pluginRoot: string): DebugLogConfig {
   return { enabled: config.debug_log_enabled, dir: config.debug_log_dir.trim() || `${pluginRoot}/logs` }
 }
 
+// L'inizio della sessione corrente del processo secondo Claude Code (ICH-573, provato dal vivo con 2.1.330): il lancio,
+// il /clear che l'ha aperta, con --resume il primo inizio; un reload non lo cambia. A session.end dopo /clear vale
+// ancora per l'id che si chiude. undefined se la chiamata rifiuta o il valore non è una data: vale l'ora dell'evento.
+function engineStart($: EngineInterface): Promise<number | undefined> {
+  return $.session.usage().then(
+    u => (isDate(u.startedAt) ? u.startedAt : undefined),
+    () => undefined,
+  )
+}
+
 // main: l'evento viene dal loop principale, non da un subagente.
 async function start($: EngineInterface, id: string, session: SessionPort, main: boolean) {
+  // La chiamata parte subito e la risposta serve solo alla nascita: dopo /clear può metterci mezzo secondo.
+  const engine = engineStart($)
   await current?.log.flush()
   const { fs, clock } = ports($)
   // Con force il lettore restituisce sempre un file.
@@ -159,7 +171,8 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const r = resolveConfig(options, file.values)
   const logCfg = logConfig(r.config, $.plugin.root)
   const { store, session: port } = ports($)
-  const born = await bornState(store, port, id, await $.clock.now(), main)
+  const now = await $.clock.now()
+  const born = await bornState(store, port, id, now, main, (await engine) ?? now)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
@@ -223,12 +236,23 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   await logBanks(cur, session, file !== undefined)
 }
 
+// L'inizio dato da Claude Code vale solo per la sessione del processo: per un altro id, o con session.id() che rifiuta,
+// undefined.
+async function ownStart($: EngineInterface, id: string): Promise<number | undefined> {
+  const own = await $.session.id().then(
+    s => s === id,
+    () => false,
+  )
+  return own ? engineStart($) : undefined
+}
+
 // Errori della pulizia a session.end senza la sessione corrente dell'id (reload e subito /exit, sessione lasciata da
 // /clear, ICH-570): vanno nel file della sessione dell'id. La data viene dalla scheda, che una pulizia con errori lascia
-// nello store (clearKeys la cancella per ultima); senza scheda vale l'ora dell'evento, come alla nascita. Il file del
-// progetto si legge con un lettore a parte: quello delle sessioni ricorda l'ultima lettura, e la sessione corrente
-// perderebbe un cambio. Il lavoro finisce al massimo END_LOG_MS dopo la scadenza at: il resto del limite di 1,5 s resta
-// a next(e). Senza at (orologio che rifiuta) niente limite, come per le delete; un orologio che rifiuta qui non aspetta.
+// nello store (clearKeys la cancella per ultima); senza scheda da Claude Code (ownStart), poi dall'ora dell'evento. Il
+// file del progetto si legge con un lettore a parte: quello delle sessioni ricorda l'ultima lettura, e la sessione
+// corrente perderebbe un cambio. Il lavoro finisce al massimo END_LOG_MS dopo la scadenza at: il resto del limite di
+// 1,5 s resta a next(e). Senza at (orologio che rifiuta) niente limite, come per le delete; un orologio che rifiuta qui
+// non aspetta.
 const END_LOG_MS = 300
 async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], at: number | undefined) {
   // Il file del progetto può solo spegnere il log: spento in /config, niente da leggere.
@@ -236,9 +260,9 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
   const { fs, clock, store, session } = ports($)
   const pluginRoot = $.plugin.root
   const work = (async () => {
-    const [file, startedAt] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id)])
+    const [file, startedAt, engine] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id), ownStart($, id)])
     const r = resolveConfig(options, (file as ProjectFile).values)
-    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? (await clock.now()))
+    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? engine ?? (await clock.now()))
     for (const error of errors) await log.event('store_error', error)
     await log.flush()
   })().catch(() => undefined)

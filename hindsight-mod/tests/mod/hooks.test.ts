@@ -1110,6 +1110,24 @@ test('senza sessione corrente e senza scheda gli errori della pulizia vanno nel 
   expect(events(files).map(e => e.event)).toEqual(['store_error'])
 })
 
+// usage() dà l'inizio della sessione del processo: a session.end dopo /clear session.id() è ancora l'id che si chiude
+// (provato dal vivo con 2.1.330), mentre un id diverso è un'altra sessione.
+for (const own of [true, false])
+test(`senza scheda e con ${own ? 'l id' : 'un id diverso da quello'} del processo gli errori della pulizia vanno nel file della data ${own ? 'di usage()' : 'dell evento'} (ICH-573)`, async ($, on) => {
+  const store = new Map<string, unknown>([[REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  refusingStore(on, store)
+  leftSession(on)
+  on('session.id', () => ({ value: own ? ID : 'bbbbbbbb22222222' }) as never)
+  on('session.usage', () => ({ value: { startedAt: Date.UTC(2026, 10, 19, 23) } }) as never)
+
+  await $.session.end(exitEvent as never)
+  expect([...files.keys()].length).toBe(1)
+  expect([...files.keys()][0]).toMatch(own ? /hindsight-mod-2026-11-19-abcdef12\.jsonl$/ : /hindsight-mod-2026-11-20-abcdef12\.jsonl$/)
+  expect(events(files).map(e => e.event)).toEqual(['store_error'])
+})
+
 test('senza sessione corrente una scrittura del log ferma non trattiene session.end oltre 1,3 s dall inizio', async ($, on) => {
   const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: NOW, seenAt: ALIVE, root: '/w' }], [REFUSED, 'domanda']])
   const files = new Map<string, string>()
@@ -1193,6 +1211,67 @@ test('reload con la prima lettura della scheda che rifiuta: dal prompt dopo il l
     '2026-11-19-abcdef12.jsonl': ['session_end'],
   })
   expect(store.size).toBe(0)
+})
+
+// Inizio della sessione da $.session.usage() (ICH-573): senza hook finto la chiamata rifiuta e vale l'ora dell'evento.
+const byDate = (files: Map<string, string>) => [...files.keys()].map(p => p.slice(-25)).sort()
+
+test('/clear alle 23:59 UTC e primo prompt alle 00:01: la sessione nuova ha la data del /clear (ICH-573)', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  const cleared = Date.UTC(2026, 10, 20, 23, 59)
+  const prompted = Date.UTC(2026, 10, 21, 0, 1)
+  let id = ID
+  let now = NOW
+  let startedAt = NOW
+  fakeSessionState(on, { id: () => id, now: () => now })
+  on('session.usage', () => ({ value: { startedAt } }) as never)
+
+  await $.session.start(startTerminal as never)
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  // Dopo /clear non arriva session.start: con la knowledge page spenta il primo evento della sessione nuova è il prompt.
+  id = 'bbbbbbbb22222222'
+  startedAt = cleared
+  now = prompted
+  await $.prompt.submit(composer as never)
+  expect(store.get(`s:${id}:meta`)).toEqual({ startedAt: cleared, seenAt: prompted, root: '/w' })
+  await $.session.end({ sessionId: id, reason: 'exit' } as never)
+  expect(byDate(files)).toEqual(['2026-11-20-abcdef12.jsonl', '2026-11-20-bbbbbbbb.jsonl'])
+})
+
+// Il kit non ricarica la mod dentro un test: il register nuovo di un test è la mod dopo il reload, con lo store senza la
+// scheda che la nascita di ieri non è riuscita a scrivere.
+test('reload il giorno dopo una scrittura della scheda rifiutata: il log resta nel file dell inizio (ICH-573)', async ($, on) => {
+  const started = Date.UTC(2026, 10, 19, 23)
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: started } }) as never)
+
+  await $.prompt.submit(composer as never)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: started, seenAt: NOW, root: '/w' })
+  expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
+})
+
+for (const usage of ['rifiuta', 'fuori da Date'] as const)
+test(`un inizio di usage() che ${usage === 'rifiuta' ? 'rifiuta' : 'non è una data'} lascia l ora dell evento (ICH-573)`, async ($, on) => {
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => {
+    if (usage === 'rifiuta') throw new Error('no usage')
+    return { value: { startedAt: 8.64e15 + 1 } } as never
+  })
+
+  await $.session.start(startTerminal as never)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW, root: '/w' })
+  expect(byDate(files)).toEqual(['2026-11-20-abcdef12.jsonl'])
 })
 
 test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel log', async ($, on) => {
