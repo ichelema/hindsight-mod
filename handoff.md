@@ -42,7 +42,7 @@ Ultimo aggiornamento: 2026-11-22 · Sessione: interattiva-20261122-ich573 · Mil
 
 ## Attenzione
 
-- **Decisioni dell'utente:** comportamenti e scelte, una domanda alla volta, in testo, con la raccomandazione; mai liste di funzioni né blocchi di `AskUserQuestion` (`memory/feedback_decisioni-utente.md`).
+- **Decisioni dell'utente:** comportamenti e scelte con il dialogo `AskUserQuestion`, una domanda per dialogo, la scelta consigliata per prima quando ce n'è una; mai liste di funzioni (`memory/feedback_decisioni-utente.md`, regola cambiata dall'utente il 2026-11-22).
 - **`issue-cycle` in questo repo:** il branch segue la regola standard dei command (decisione dell'utente del 2026-11-21): i command trovano da soli worktree e branch. Nei worktree di review copia anche i tipi della mod. Con `loop` il report dei reviewer arriva come messaggio del subagente; il reviewer GPT non lancia `mise run test-mod` (riscrive i tipi) ma ne esegue le quattro fasi a mano. Il comando e i suoi step (`/trinity:workflow:*`) hanno `disable-model-invocation`: li avvia solo l'utente. L'agente scrive il comando e si ferma, non rifà il ciclo a mano.
 - **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
 - **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
