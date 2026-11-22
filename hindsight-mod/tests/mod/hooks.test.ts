@@ -1,14 +1,20 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
-// $ finto: file in memoria, nessun fs, rete o store veri.
-function fakeFs(on: On, files: Map<string, string>, failWrite = false) {
+// $ finto: file in memoria, nessun fs, rete o store veri. refuseRead: la prima lettura di quel file rifiuta.
+function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRead?: string) {
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', (_, e) => {
     if (!files.has(e.path)) throw new Error('ENOENT')
     return { value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } } as never
   })
-  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
+  on('fs.read', (_, e) => {
+    if (e.path === refuseRead) {
+      refuseRead = undefined
+      throw new Error('EACCES')
+    }
+    return { value: files.get(e.path) ?? '' } as never
+  })
   // Il timer di 1 s scatta subito: il buffer va nel file a ogni evento.
   on('clock.after', () => ({ value: undefined }) as never)
   on('fs.write', (_, e) => {
@@ -1390,16 +1396,8 @@ for (const kind of ['assente', 'illeggibile', 'con l ultima riga non JSON'] as c
 test(`reload senza scheda con il file del log ${kind}: session_start come prima (ICH-587)`, { options: { debug_log_dir: '/l' } }, async ($, on) => {
   const before = { assente: '', illeggibile: logLines('session_start', 'config', 'bank'), 'con l ultima riga non JSON': `${logLines('session_start', 'config')}{"ts":"t","event":"ba\n` }[kind]
   const files = new Map<string, string>(kind === 'assente' ? [] : [[OPEN_LOG, before]])
-  // Come fakeFs, con la prima lettura del file del log che rifiuta per il file illeggibile.
-  let reads = 0
-  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
-  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
-  on('fs.read', (_, e) => {
-    if (kind === 'illeggibile' && e.path === OPEN_LOG && reads++ === 0) throw new Error('EACCES')
-    return { value: files.get(e.path) ?? '' } as never
-  })
-  on('clock.after', () => ({ value: undefined }) as never)
-  on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  // Illeggibile alla nascita: la prima lettura del file è quella della nascita.
+  fakeFs(on, files, false, kind === 'illeggibile' ? OPEN_LOG : undefined)
   fakeStore(on, new Map())
   fakeSessionState(on)
   on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
