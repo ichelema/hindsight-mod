@@ -382,20 +382,30 @@ Regole dell'ADR 0011, rese concrete:
   - una scheda valida e viva vuol dire un reload della mod: niente `session_start`;
   - senza scheda nello store letto (per esempio la sua scrittura alla nascita è stata rifiutata con
     lo store pieno, poi la mod si è ricaricata) la mod legge l'ultimo file del log della sessione,
-    con le continuazioni (§10). Se l'ultima riga è un evento diverso da `session_end`, la sessione è
-    ancora aperta: niente `session_start` (ICH-587). Con il file assente o illeggibile, con
-    un'ultima riga che non è un evento, o con il log spento (nessuna lettura), `session_start`. La
-    mod legge il file solo qui, mai a ogni evento. `usage().startedAt` da solo non basta: un inizio
-    vecchio vale sia per un reload sia per un `/clear` seguito da un prompt tardivo;
+    con le continuazioni (§10). Se, dal fondo, trova un rifiuto della scrittura della scheda
+    (`store_error` con `op` `set` sulla chiave `s:<sessionId>:meta`, che la mod scrive alla nascita
+    e a ogni battito rifiutato) prima di un `session_start` o di un `session_end`, la sessione è
+    ancora aperta: niente `session_start` (ICH-587). Altrimenti `session_start`. Così una sessione
+    finita senza `session_end` e senza scheda, poi ripresa con `--resume`, riceve `session_start`:
+    un reload seguito da `/exit` senza eventi, la sessione vecchia di un `/clear` chiusa dopo il
+    primo evento della nuova, un crash con la scheda tolta dalla ricerca di un'altra sessione
+    (decisione dell'utente del 2026-11-22, dopo la review: scartate la riga di chiusura scritta da
+    un'altra sessione, che rompe «due sessioni non scrivono mai lo stesso file» del §10, e
+    l'ultima riga diversa da `session_end` come segno di sessione aperta). Con il file assente o
+    illeggibile, con un'ultima riga che non è un evento, o con il log spento (nessuna lettura),
+    `session_start`. La mod legge il file solo qui, mai a ogni evento. `usage().startedAt` da solo
+    non basta: un inizio vecchio vale sia per un reload sia per un `/clear` seguito da un prompt
+    tardivo;
   - la scheda di un processo morto vale come sessione chiusa (sotto, «Sessioni morte»);
   - senza una lettura riuscita dello store (sessione senza interfaccia, lettura rifiutata)
     `session_start` come prima (decisione dell'utente del 2026-11-22): in `claude -p` nessuna
     lettura in più, e una scheda morta che la mod non legge non passa per una sessione aperta.
     Quindi il reload senza interfaccia (ICH-572) e il reload con lo store illeggibile tengono un
     secondo `session_start`;
-  - limite noto: senza scheda, una sessione finita senza `session_end` (crash con la scheda mai
-    scritta, log spento prima della fine) e poi ripresa con `--resume` non riceve un nuovo
-    `session_start`.
+  - limiti noti: una sessione con la scheda rifiutata, finita senza `session_end` (crash, reload e
+    `/exit` senza eventi) e poi ripresa con `--resume`, non riceve un nuovo `session_start`. Un
+    reload appena dopo il passaggio a un file di continuazione, prima del battito dopo, può non
+    trovare il rifiuto nell'ultimo file: allora il secondo `session_start` resta.
 - **Scritture in serie:** dentro la sessione le scritture sulla stessa chiave passano da una coda
   per chiave. Dopo un reload la coda riparte vuota.
 - **Fine sessione:** a `session.end` la mod cancella tutte le chiavi `s:<sessionId>:`. Il tempo a

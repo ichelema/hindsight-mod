@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, startedAtOf, type Swept, sweeper } from '../../src/core/session-state'
+import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, openWithoutCard, startedAtOf, type Swept, sweeper } from '../../src/core/session-state'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -270,6 +270,30 @@ describe('nascita (bornState)', () => {
     await old.state?.close()
     await bornState(f.store, session(['terminal']), 'nuova', 2000, true)
     expect([...f.data.keys()]).toEqual(['s:nuova:meta'])
+  })
+})
+
+describe('sessione aperta senza scheda (openWithoutCard, ICH-587)', () => {
+  // Gli eventi del log dal più recente; refused è la riga che la mod scrive quando lo store rifiuta la scheda.
+  const ev = (event: string) => ({ ts: 't', event })
+  const refused = { ts: 't', event: 'store_error', ok: false, op: 'set', key: META, error: 'store over 4 MiB' }
+
+  test('un rifiuto della scheda dopo l ultimo session_start e senza session_end: aperta, anche senza session_start nel file', () => {
+    expect(openWithoutCard([ev('bank'), refused, ev('config'), ev('session_start')], ID)).toBe(true)
+    expect(openWithoutCard([ev('config'), refused], ID)).toBe(true)
+  })
+
+  test('session_end dopo il rifiuto, o il rifiuto di un giro prima del session_start: chiusa', () => {
+    expect(openWithoutCard([ev('session_end'), refused, ev('session_start')], ID)).toBe(false)
+    expect(openWithoutCard([ev('bank'), ev('session_start'), refused], ID)).toBe(false)
+  })
+
+  test('senza rifiuto della scheda: chiusa, anche con il rifiuto di un altra chiave, di un altra sessione o di una delete', () => {
+    expect(openWithoutCard([ev('bank'), ev('config'), ev('session_start')], ID)).toBe(false)
+    expect(openWithoutCard([{ ...refused, key: `s:${ID}:q:1` }], ID)).toBe(false)
+    expect(openWithoutCard([{ ...refused, key: 's:altra:meta' }], ID)).toBe(false)
+    expect(openWithoutCard([{ ...refused, op: 'delete' }], ID)).toBe(false)
+    expect(openWithoutCard([], ID)).toBe(false)
   })
 })
 

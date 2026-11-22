@@ -1248,7 +1248,10 @@ const byDate = (files: Map<string, string>) => [...files.keys()].map(p => p.slic
 // Nascita senza scheda (ICH-587): il file del log della sessione nata il 19 alle 23 UTC, con debug_log_dir /l.
 const STARTED = Date.UTC(2026, 10, 19, 23)
 const OPEN_LOG = '/l/hindsight-mod-2026-11-19-abcdef12.jsonl'
-const logLines = (...names: string[]) => names.map(event => `${JSON.stringify({ ts: 't', event })}\n`).join('')
+// La riga che la mod scrive quando lo store rifiuta la scheda, alla nascita e a ogni battito.
+const CARD_REFUSED = { event: 'store_error', ok: false, op: 'set', key: `s:${ID}:meta`, error: 'store over 4 MiB' }
+const logLines = (...lines: (string | Record<string, unknown>)[]) =>
+  lines.map(l => `${JSON.stringify({ ts: 't', ...(typeof l === 'string' ? { event: l } : l) })}\n`).join('')
 // Gli eventi che la mod ha aggiunto al file dopo il testo before.
 const added = (files: Map<string, string>, before: string) =>
   (files.get(OPEN_LOG) ?? '').slice(before.length).split('\n').filter(Boolean).map(l => JSON.parse(l).event)
@@ -1314,8 +1317,8 @@ test('scheda rifiutata alla nascita: il file e la scheda riscritta dal battito h
 
 test('il giorno dopo, nel register nuovo del reload senza la scheda: il log resta nel file dell inizio, senza un secondo session_start (ICH-573, ICH-587)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
   const store = new Map<string, unknown>()
-  // Il file come lo lascia la prima metà: la sessione è ancora aperta.
-  const files = new Map([[OPEN_LOG, logLines('session_start', 'store_error', 'config', 'bank')]])
+  // Il file come lo lascia la prima metà: la sessione è ancora aperta, con la scheda rifiutata alla nascita.
+  const files = new Map([[OPEN_LOG, logLines('session_start', CARD_REFUSED, 'config', 'bank')]])
   fakeFs(on, files)
   fakeStore(on, store)
   fakeSessionState(on)
@@ -1325,7 +1328,7 @@ test('il giorno dopo, nel register nuovo del reload senza la scheda: il log rest
   await wait(10)
   expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: STARTED, seenAt: NOW, root: '/w' })
   expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
-  // Senza scheda la sessione aperta la riconosce il log, che non finisce con session_end: config e bank, niente session_start.
+  // Senza scheda la sessione aperta la riconosce il log, con la scheda rifiutata dopo il session_start: config e bank, niente session_start.
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'config', 'bank'])
 })
 
@@ -1392,9 +1395,78 @@ test('crash e claude --resume: con la scheda morta session_start anche se il fil
   expect(added(files, before)).toEqual(['session_start', 'store_sweep', 'config', 'bank'])
 })
 
+// Review di ICH-587, #1 e #2: una sessione finita senza session_end e senza scheda, poi ripresa. Il kit non ricarica la
+// mod: il register del test è quello dopo il reload, e il --resume è l'evento dopo.
+test('reload e poi /exit senza eventi, poi claude --resume: session_start come prima (ICH-587, review #1)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const before = logLines('session_start', 'config', 'bank')
+  const files = new Map([[OPEN_LOG, before]])
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: STARTED, seenAt: ALIVE, root: '/w' }]])
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  // /exit senza eventi dopo il reload: la scheda va via e nel file non arriva session_end.
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(store.size).toBe(0)
+  expect(added(files, before)).toEqual([])
+  await $.session.start(startTerminal as never)
+  await wait(10)
+  expect(added(files, before)).toEqual(['session_start', 'config', 'bank'])
+})
+
+test('crash, la ricerca di un altra sessione toglie la scheda morta, poi claude --resume: session_start (ICH-587, review #2)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const other = 'bbbbbbbb22222222'
+  let id = other
+  const before = logLines('session_start', 'config', 'bank')
+  const files = new Map([[OPEN_LOG, before]])
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: STARTED, seenAt: DEAD, root: '/w' }]])
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on, { id: () => id })
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.session.start(startTerminal as never)
+  await until(() => !store.has(`s:${ID}:meta`))
+  expect(store.has(`s:${ID}:meta`)).toBe(false)
+  await $.session.end({ sessionId: other, reason: 'exit' } as never)
+  expect(added(files, before)).toEqual([])
+  id = ID
+  await $.session.start(startTerminal as never)
+  await wait(10)
+  expect(added(files, before)).toEqual(['session_start', 'config', 'bank'])
+})
+
+test('/clear con il prompt della sessione nuova prima di session.end della vecchia, poi claude --resume della vecchia: session_start (ICH-587, review #1)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const fresh = 'bbbbbbbb22222222'
+  let id = ID
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on, { id: () => id })
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.session.start(startTerminal as never)
+  id = fresh
+  await $.prompt.submit(composer as never)
+  // session.end della vecchia senza la sua sessione corrente: la scheda va via e nel suo file non arriva session_end.
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  await wait(10)
+  const before = files.get(OPEN_LOG) ?? ''
+  expect(added(files, '')).toEqual(['session_start', 'config', 'bank'])
+  await $.session.end({ sessionId: fresh, reason: 'exit' } as never)
+  id = ID
+  await $.session.start(startTerminal as never)
+  await wait(10)
+  expect(added(files, before)).toEqual(['session_start', 'config', 'bank'])
+})
+
 for (const kind of ['assente', 'illeggibile', 'con l ultima riga non JSON'] as const)
 test(`reload senza scheda con il file del log ${kind}: session_start come prima (ICH-587)`, { options: { debug_log_dir: '/l' } }, async ($, on) => {
-  const before = { assente: '', illeggibile: logLines('session_start', 'config', 'bank'), 'con l ultima riga non JSON': `${logLines('session_start', 'config')}{"ts":"t","event":"ba\n` }[kind]
+  // Il file di una sessione aperta con la scheda rifiutata: session_start solo perché manca, non si legge o finisce rotto.
+  const open = logLines('session_start', CARD_REFUSED, 'config', 'bank')
+  const before = { assente: '', illeggibile: open, 'con l ultima riga non JSON': `${open}{"ts":"t","event":"ba\n` }[kind]
   const files = new Map<string, string>(kind === 'assente' ? [] : [[OPEN_LOG, before]])
   // Illeggibile alla nascita: la prima lettura del file è quella della nascita.
   fakeFs(on, files, false, kind === 'illeggibile' ? OPEN_LOG : undefined)

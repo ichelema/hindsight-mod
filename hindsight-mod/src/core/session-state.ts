@@ -93,6 +93,18 @@ export async function bornState(store: StorePort, session: Pick<SessionPort, 'su
   return { ...(await openSession(store, id, { startedAt, seenAt: now, root })), stored: true }
 }
 
+// La sessione id è ancora aperta senza scheda (ICH-587): negli eventi del suo log, dal più recente, un rifiuto della
+// scrittura della scheda (store_error set, alla nascita o a un battito) viene prima di session_start e di session_end.
+// È il reload di una sessione con lo store pieno. Una sessione finita senza session_end e poi ripresa (crash, reload e
+// /exit senza eventi) non ha quel rifiuto dopo il suo session_start.
+export function openWithoutCard(events: readonly Record<string, unknown>[], id: string): boolean {
+  for (const e of events) {
+    if (e.event === 'session_start' || e.event === 'session_end') return false
+    if (e.event === 'store_error' && e.op === 'set' && e.key === metaKeyOf(id)) return true
+  }
+  return false
+}
+
 // Apre lo stato della sessione. Una scheda già nello store (reload della mod) resta com'è: known e il suo startedAt.
 // Una scheda che non si legge non si riscrive: niente state, e chi chiama riprova all'evento dopo.
 // Una scheda dello stesso id senza battito da più di DEAD_MS è di un processo morto (claude --resume dopo un crash):

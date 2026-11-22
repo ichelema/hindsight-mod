@@ -18,6 +18,16 @@ const redactJson = (_key: string, v: unknown): unknown => {
 }
 export type DebugLog = ReturnType<typeof createDebugLog>
 
+// Una riga del log come evento: un oggetto JSON con event stringa; altrimenti undefined.
+const parseEvent = (line: string): Record<string, unknown> | undefined => {
+  try {
+    const v: unknown = JSON.parse(line)
+    return typeof v === 'object' && v !== null && typeof (v as { event?: unknown }).event === 'string' ? (v as Record<string, unknown>) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Log di debug JSONL di una sessione: un file per sessione, buffer scritto al più tardi dopo 1 s.
 // Non lancia mai: ogni errore del log si ignora.
 export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig, sessionId: string, startedAtMs: number) {
@@ -47,17 +57,18 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     return fs.write(path, (exists ? await fs.read(path) : '') + text)
   }
 
-  // L'evento dell'ultima riga dell'ultimo file della sessione (ICH-587). undefined con il log spento, che non legge
-  // niente, senza file, con un errore di fs o con un'ultima riga che non è un evento. Non lancia mai.
-  const lastEvent = async (): Promise<string | undefined> => {
+  // Gli eventi dell'ultimo file della sessione, dal più recente (ICH-587). undefined con il log spento, che non legge
+  // niente, senza file, con un errore di fs o con un'ultima riga che non è un evento; le altre righe che non sono
+  // eventi si saltano. Non lancia mai.
+  const lastEvents = async (): Promise<Record<string, unknown>[] | undefined> => {
     if (!cfg.enabled) return undefined
     try {
       const { path, exists } = await target()
       if (!exists && part === 1) return undefined
       // Un file pieno senza il successivo è l'ultimo.
-      const text = (await fs.read(exists ? path : pathOf(part - 1))).trimEnd()
-      const event: unknown = JSON.parse(text.slice(text.lastIndexOf('\n') + 1))?.event
-      return typeof event === 'string' ? event : undefined
+      const events = (await fs.read(exists ? path : pathOf(part - 1))).trimEnd().split('\n').reverse().map(parseEvent)
+      if (!events[0]) return undefined
+      return events.filter((e): e is Record<string, unknown> => e !== undefined)
     } catch {
       return undefined
     }
@@ -86,5 +97,5 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     }
   }
 
-  return { event, flush, lastEvent }
+  return { event, flush, lastEvents }
 }
