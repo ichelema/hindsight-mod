@@ -397,8 +397,9 @@ Regole dell'ADR 0011, rese concrete:
     non basta: un inizio vecchio vale sia per un reload sia per un `/clear` seguito da un prompt
     tardivo;
   - la scheda di un processo morto vale come sessione chiusa (sotto, «Sessioni morte»);
-  - senza una lettura riuscita dello store (sessione senza interfaccia, lettura rifiutata)
-    `session_start` come prima (decisione dell'utente del 2026-11-22): in `claude -p` nessuna
+  - senza una lettura riuscita dello store (sessione senza interfaccia, anche quando il primo
+    evento è il turno di un subagente, e lettura rifiutata) `session_start` come prima e nessuna
+    lettura del log (decisione dell'utente del 2026-11-22): in `claude -p` nessuna
     lettura in più, e una scheda morta che la mod non legge non passa per una sessione aperta.
     Quindi il reload senza interfaccia (ICH-572) e il reload con lo store illeggibile tengono un
     secondo `session_start`;

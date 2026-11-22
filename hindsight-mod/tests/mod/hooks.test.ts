@@ -1525,6 +1525,21 @@ test(`${card ? 'con la scheda la mod non legge il file del log' : 'senza scheda 
   expect(reads).toEqual(card ? [] : [OPEN_LOG])
 })
 
+// Il file di una sessione aperta con la scheda rifiutata: con la lettura del log non arriverebbe session_start.
+test('senza interfaccia il primo evento di un subagente non legge il log: session_start come prima (ICH-587, review #3)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const before = logLines('session_start', CARD_REFUSED, 'config', 'bank')
+  const files = new Map([[OPEN_LOG, before]])
+  const reads = readsFs(on, files)
+  fakeStore(on, new Map())
+  fakeSessionState(on, { surfaces: [] })
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.turn.complete({ ...turnDone, agentId: 'agente-1' } as never)
+  expect(reads).toEqual([])
+  await $.session.end({ sessionId: ID, reason: 'other' } as never)
+  expect(added(files, before)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})
+
 test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel log', async ($, on) => {
   const store = new Map<string, unknown>()
   const files = new Map<string, string>()

@@ -59,8 +59,8 @@ async function readKeys(store: StorePort, pattern: string): Promise<{ keys: stri
 // main a false (turno di un subagente): solo la lettura della scheda, per riconoscere una sessione già nota dopo un reload.
 // Senza state niente stato per ora: il primo evento del loop principale con un'interfaccia riprova.
 // stored: lo store può avere chiavi della sessione, quindi session.end le cancella.
-// absent: lo store letto non ha una scheda valida della sessione, né viva né morta (ICH-587); false se la mod non lo
-// legge (senza interfaccia) o la lettura rifiuta.
+// absent: lo store letto non ha una scheda valida della sessione, né viva né morta (ICH-587); false senza interfaccia,
+// anche nel turno di un subagente, o con la lettura che rifiuta.
 // startedAt: l'inizio della sessione senza una scheda valida, per una scheda nuova e per il file del log (anche senza
 // stato); alla nascita è quello dato da Claude Code (ICH-573), nella nascita più tardi (interfaccia arrivata dopo
 // l'avvio) è quello del log già aperto. seenAt è sempre l'ora dell'evento.
@@ -70,10 +70,12 @@ export async function bornState(store: StorePort, session: Pick<SessionPort, 'su
     const { meta, error } = await readMeta(store, id)
     // La scheda di un processo morto (stesso id con --resume) non fa della sessione una sessione nota.
     const known = meta !== undefined && !isDead(meta, now)
+    // absent solo con un'interfaccia, come nel ramo principale: senza (claude -p) la mod non legge il log.
+    const absent = meta === undefined && error === undefined && (await session.surfaces().then(s => s.length > 0, () => false))
     return {
       ...none,
       known,
-      absent: meta === undefined && error === undefined,
+      absent,
       startedAt: known ? meta.startedAt : startedAt,
       stored: meta !== undefined || error !== undefined,
       errors: error ? [error] : [],

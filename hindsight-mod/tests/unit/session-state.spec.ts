@@ -258,9 +258,11 @@ describe('nascita (bornState)', () => {
     // Una scheda morta anche quando la sua pulizia non riesce.
     expect(await absent(failing(card(dead), 'keys *'))).toBe(false)
     expect(await absent(failing(card(dead), `delete s:${ID}:q:1`))).toBe(false)
-    // Senza interfaccia la mod non legge lo store.
-    expect(await absent(fakeStore(), true, [])).toBe(false)
-    expect(await absent(fakeStore(), true, new Error('no'))).toBe(false)
+    // Senza interfaccia: nel ramo principale la mod non legge lo store, nel turno di un subagente legge solo la scheda.
+    for (const main of [true, false]) {
+      expect(await absent(fakeStore(), main, [])).toBe(false)
+      expect(await absent(fakeStore(), main, new Error('no'))).toBe(false)
+    }
   })
 
   test('dopo /clear: la pulizia della sessione vecchia e la nascita della nuova lasciano solo la scheda nuova', async () => {
