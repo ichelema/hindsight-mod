@@ -1128,6 +1128,29 @@ test(`senza scheda e con ${own ? 'l id' : 'un id diverso da quello'} del process
   expect(events(files).map(e => e.event)).toEqual(['store_error'])
 })
 
+test('con la scheda nello store un usage() fermo non trattiene gli errori della pulizia (ICH-573)', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 18, 23), seenAt: ALIVE, root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta], [REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  refusingStore(on, store)
+  leftSession(on)
+  on('session.id', () => ({ value: ID }) as never)
+  let released = false
+  on('session.usage', async () => {
+    while (!released) await wait(2)
+    return { value: { startedAt: Date.UTC(2026, 10, 19, 23) } } as never
+  })
+
+  try {
+    await $.session.end(exitEvent as never)
+    expect(byDate(files)).toEqual(['2026-11-18-abcdef12.jsonl'])
+    expect(events(files).map(e => e.event)).toEqual(['store_error'])
+  } finally {
+    released = true
+  }
+})
+
 test('senza sessione corrente una scrittura del log ferma non trattiene session.end oltre 1,3 s dall inizio', async ($, on) => {
   const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: NOW, seenAt: ALIVE, root: '/w' }], [REFUSED, 'domanda']])
   const files = new Map<string, string>()

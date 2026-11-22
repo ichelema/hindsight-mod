@@ -248,13 +248,14 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
   const { fs, clock, store, session } = ports($)
   const pluginRoot = $.plugin.root
   const work = (async () => {
+    // Parte subito, ma si aspetta solo senza scheda: dopo un reload usage() può metterci più dei 300 ms di END_LOG_MS.
     const engine = $.session.id().then(
       s => (s === id ? engineStart($) : undefined),
       () => undefined,
     )
-    const [file, startedAt, ownStart] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id), engine])
+    const [file, startedAt] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id)])
     const r = resolveConfig(options, (file as ProjectFile).values)
-    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? ownStart ?? (await clock.now()))
+    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? (await engine) ?? (await clock.now()))
     for (const error of errors) await log.event('store_error', error)
     await log.flush()
   })().catch(() => undefined)
