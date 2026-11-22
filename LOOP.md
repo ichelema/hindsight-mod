@@ -20,7 +20,7 @@ Tutte decise dall'utente il 2026-10-16 e il 2026-10-17.
 | Modello | Opus 5.5 con `--effort xhigh`; Fable 5.1 per `deep-reasoner` e `reviewer`; Sonnet e Haiku per `fast-worker` e `bulk-worker` | il limite settimanale non è un problema. Fable rivede il lavoro di un modello diverso: sulla VPS il revisore GPT manca |
 | Permessi | modalità `auto` più le regole `deny` del §5, con in più: niente Edit e Write su Trinity, niente retain in Hindsight | le conoscenze del loop vanno in `memory/`, dove l'utente le controlla con le PR |
 | Dataset | `jev`, `jev2` e `ich149` sulla VPS con chiavi finte al posto di quelle vere (§7) | ICH-185 diventa un lavoro del loop senza chiavi vere sulla VPS |
-| Tag `legacy-baseline` | sull'ultimo commit di `master` di Trinity all'avvio di ICH-184. Dopo il tag il codice Python non cambia, salvo bug che bloccano la baseline. Se cambia, il loop lo scrive in `handoff.md` e non sposta il tag | il tag coincide con il codice che gira davvero |
+| Tag `legacy-baseline` | sull'ultimo commit di `master` di Trinity all'avvio di ICH-184. Dopo il tag il codice Python non cambia, salvo bug che bloccano la baseline e i commit che l'utente ha accettato come attesi (elenco in `loop/prompt.md` §4). Se cambia con un altro commit, il loop lo scrive in `handoff.md` e non sposta il tag | il tag coincide con il codice che gira davvero |
 | Merge | mai dal loop | |
 | Avvisi | ntfy su `ntfy.sh`, canale casuale, consegna subito (§6) | |
 

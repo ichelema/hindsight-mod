@@ -17,7 +17,7 @@ scrivi l'esito nel file giusto (`reference_api-mod-verificate.md` per Claude Cod
 |---|---|
 | `/config` | il reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?); il campo `type: number` |
 | Bank (ADR 0029) | il parser URL di `$.http.fetch` con `.` e `..` (non provato) |
-| Failcheck, prima di ICH-244 | l'origine dei prompt scritti in Claude Code Desktop (`composer`?). La fa l'utente: un prompt nel composer di Desktop con la mod caricata; un evento `failcheck` nel log vuol dire `composer` |
+| Failcheck, prima di ICH-244 | l'origine dei prompt scritti in Claude Code Desktop (`composer`?). La fa l'utente: un prompt nel composer di Desktop con la mod caricata, `failcheck_mode` a `shadow` (il default è `off`) e il log di debug acceso (il default); un evento `failcheck` nel log vuol dire `composer` |
 | ICH-240 | i percorsi cambiati dalla review, dopo il merge: `session.end` per id, nascita tardiva, riallineamento del log |
 | ICH-241 | il reload e `claude --resume` con lo stesso id |
 | ICH-543 | un `/clear` con un gestore fermo oltre 1,5 s: la chiusura rimandata usa il `$` di `session.end` già tornato (spec §9); se Claude Code lo rifiuta, valutare il `$` di un evento dopo |

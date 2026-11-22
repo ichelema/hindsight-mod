@@ -22,8 +22,9 @@ Ultimo aggiornamento: 2026-11-22 · Sessione: interattiva-20261122-handoff · Mi
 
 ## In attesa dell'utente
 
-- **Prova dal vivo per ICH-244:** un prompt nel composer di Claude Code Desktop con la mod caricata.
-  Un evento `failcheck` nel log vuol dire origine `composer`.
+- **Prova dal vivo per ICH-244:** un prompt nel composer di Claude Code Desktop con la mod caricata,
+  `failcheck_mode` a `shadow` (il default è `off`) e il log di debug acceso (il default). Un evento
+  `failcheck` nel log vuol dire origine `composer`.
 - **ICH-555** (bug basso): serve una decisione dell'utente (ADR 0001).
 - **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare
   `CLAUDE_FABLE.md` fuori dal repo e rimetterlo dopo (il pull lo cancella, `ca5ff15`).

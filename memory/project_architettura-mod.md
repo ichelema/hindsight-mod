@@ -42,12 +42,19 @@ file.
 ## Scadenza di `session.end` (ICH-571, ICH-570)
 
 - Opzione A dell'utente: `endSoon` legge `$.clock.now()` all'inizio e fissa la scadenza a
-  `END_DEADLINE_MS` (1 s). Entro la scadenza finiscono l'attesa della coda, l'attesa delle scritture
-  in volo (`sealed` e `seal()` in `close(until)`) e le `delete`.
-- `clearKeys` legge l'ora prima di ogni `delete`, scheda compresa. Dopo la scadenza lascia le chiavi
-  con la scheda e torna `store_error` `deadline: <n> keys left`.
-- Anche la chiusura tardiva dietro un gestore fermo non cancella niente: le chiavi le toglie la
-  ricerca delle sessioni morte.
+  `END_DEADLINE_MS` (1 s). Entro la scadenza finiscono l'attesa della coda e l'attesa delle
+  scritture in volo (`sealed` e `seal()` in `close(until)`); dopo la scadenza non parte nessuna
+  `delete`.
+- Eccezioni: se la prima lettura dell'orologio rifiuta, la scadenza non c'è (`until` vuoto): le
+  `delete` partono tutte, anche nella chiusura tardiva, e l'attesa di `sealed` resta al massimo 1 s
+  (`SEALED_WAIT_MS`). Se rifiuta lo sleep di 0,5 s (`END_QUEUE_WAIT_MS`), l'attesa della coda non ha
+  limite.
+- `clearKeys` legge l'ora prima di ogni `delete`, scheda compresa; un orologio che rifiuta in quel
+  momento vale come scadenza passata. Dopo la scadenza lascia le chiavi con la scheda e torna
+  `store_error` `deadline: <n> keys left`. Una `delete` già partita non si ferma: una `delete` lenta
+  subito prima della scadenza può sforare lo stesso i 1,5 s (limite noto, spec §9).
+- Con la scadenza, anche la chiusura tardiva dietro un gestore fermo non cancella niente: le chiavi
+  le toglie la ricerca delle sessioni morte.
 - Misura dal vivo (2.1.330, `spike/ich-571/`): `delete` a 3,9 MiB 6–14 ms con punte vicine a 1 s, in
   parallelo non più veloci; `next.budget.remainingMs` resta fermo durante i `$`.
 - Da ICH-570 `session.end` senza la sessione corrente dell'id scrive gli errori della pulizia (solo
@@ -55,8 +62,9 @@ file.
   scheda da `usage()` se l'id è ancora quello di `$.session.id()` (aspettato solo in quel caso,
   ICH-573), altrimenti dall'ora dell'evento.
 - La config del log di `logLeft` viene da `/config` e dal file del progetto, letto con un
-  `projectFileReader()` nuovo (quello delle sessioni ricorda l'ultima lettura). Il lavoro di
-  `logLeft` finisce al massimo 300 ms dopo la scadenza (`END_LOG_MS`).
+  `projectFileReader()` nuovo (quello delle sessioni ricorda l'ultima lettura). `session.end`
+  aspetta `logLeft` al massimo fino a 300 ms dopo la scadenza (`END_LOG_MS`, con `Promise.race`):
+  il lavoro non si ferma e può finire dopo. Senza scadenza lo aspetta tutto.
 
 ## Stato di sessione (ICH-240, ICH-573, ICH-587)
 
@@ -76,8 +84,9 @@ file.
   sempre.
 - Da ICH-587, alla nascita con lo store letto senza scheda (`absent`, solo con un'interfaccia),
   `start()` legge l'ultimo file del log (`lastEvents`). Non scrive `session_start` se
-  `openWithoutCard` trova un `store_error` `set` sulla scheda prima di `session_start` o
-  `session_end` (decisioni dell'utente, spec §9).
+  `openWithoutCard`, negli eventi dal più recente, trova un `store_error` `set` sulla scheda prima
+  di incontrare `session_start` o `session_end`, anche senza `session_start` nel file (decisioni
+  dell'utente, spec §9).
 - Limite noto (ICH-572): un reload senza superfici non legge la scheda e oggi scrive anche un secondo
   `session_start`.
 
@@ -127,8 +136,8 @@ file.
   con `terminal` o `desktop` in `$.session.surfaces()`, un controllo in volo per sessione, config del
   prompt presa prima delle attese.
 - Vale il §7.3 di `spec/knowledge-page-failcheck/spec.md` (ICH-564): un'operazione nata prima della
-  finestra non si segnala anche con un retry recente. `failcheck_page_limit` oltre 100 è `invalid`
-  (ADR 0030).
+  finestra non si segnala anche con un retry recente. `failcheck_page_limit` con la parte intera
+  oltre 100 è `invalid` (ADR 0030).
 - Nel testo dell'evento il bank con un segreto è `[REDACTED]` e l'errore passa da `redact` prima del
   taglio: ICH-244 deve costruire a parte il testo della fascia.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck.

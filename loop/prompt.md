@@ -63,15 +63,14 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
 - The tag `legacy-baseline` (first step of ICH-184) goes on the current `master` HEAD of Trinity.
   Push only the tag: `git -C "$TRINITY_PLUGIN_DIR" push origin legacy-baseline`.
 - Legacy freeze: once the tag exists, every step that reads the legacy first runs
-  `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. If the
-  output is not empty, record it under «In attesa dell'utente» in `handoff.md`, keep working on
-  the tagged version and never move the tag.
-  Expected, do not record (accepted by the user on 2026-11-22): the Trinity commits `75c67ef`
-  (path change `E:` → `D:`, one line each in the two files of `hooks/hindsight/benchmark/`),
-  `aaf567f`, `49a718e`, `802b792`, `1dd02b8` and `52b1326`. Together they change 11 files (290
-  insertions, 55 deletions). Record the diff only if
-  `git -C "$TRINITY_PLUGIN_DIR" log --oneline legacy-baseline..master -- hooks/hindsight/` lists
-  any other commit.
+  `git -C "$TRINITY_PLUGIN_DIR" log --format=%h legacy-baseline..master -- hooks/hindsight/`.
+  The user accepted these Trinity commits as expected (2026-11-22): `75c67ef` (path change
+  `E:` → `D:`, one line each in the two files of `hooks/hindsight/benchmark/`), `aaf567f`,
+  `49a718e`, `802b792`, `1dd02b8` and `52b1326`; together they change 11 files (290 insertions,
+  55 deletions). If the command lists any other commit, record that commit and the output of
+  `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` under
+  «In attesa dell'utente» in `handoff.md`. If the command fails, record the failure there
+  instead. Whatever the result, keep working on the tagged version and never move the tag.
 
 ## 5. Time
 
@@ -107,7 +106,8 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
 
 1. Go back to the root of this repo with `cd` as a command of its own, on `master`.
 2. Rewrite `handoff.md` following the section «Fine della sessione» of `CLAUDE.md`, with the
-   iteration name as the session name.
+   iteration name as the session name. Skip its step 1 here: durable knowledge goes in `memory/`
+   only on the issue branch, through its PR (§6), before you go back to `master`.
 3. Commit only `handoff.md` with the message `docs: ripresa dopo la sessione <iteration name>`.
    Run `git pull --rebase` if needed, then push. If the push fails because of a conflict, do
    not force it: report it in `MOTIVO`.
