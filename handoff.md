@@ -1,7 +1,9 @@
 # Ripresa del lavoro — Memory Mod `hindsight-mod`
 
-> Si **riscrive alla fine di ogni sessione** e si legge all'inizio della successiva: lo importa
-> `CLAUDE.md`. Dice solo dove siamo e cosa fare adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
+> Si **riscrive alla fine di ogni sessione** e si legge all'inizio della successiva: l'hook
+> `SessionStart` di `.claude/settings.json`, a ogni avvio e dopo `/clear`, lo indica e lo fa leggere
+> se chiedi di riprendere («riprendi»); il loop lo legge per primo. Dice solo dove siamo e cosa fare
+> adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
 > Linear, la conoscenza in `memory/`.
 
 Ultimo aggiornamento: 2026-11-22 · Sessione: interattiva-20261122-ich570 · Milestone corrente: **M2 — Foundation**

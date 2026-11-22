@@ -10,7 +10,7 @@ metadata:
 | Percorso | Contenuto |
 |---|---|
 | `PLAYBOOK.md` | **piano unico** del progetto: decisioni, fasi M0–M6, ciclo per issue, test, rilascio, allegati con i fatti verificati |
-| `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `handoff.md` e `memory/MEMORY.md` |
+| `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `memory/MEMORY.md`; `handoff.md` lo indica l'hook `SessionStart` |
 | `handoff.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
 | `loop/` | script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3); `loop/STOP` mette in pausa il loop ed è fuori da git |
