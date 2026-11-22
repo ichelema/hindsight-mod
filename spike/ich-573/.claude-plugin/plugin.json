@@ -1,0 +1,6 @@
+{
+  "name": "ich573-spike",
+  "version": "0.0.1",
+  "description": "Spike usa-e-getta di ICH-573: valore di $.session.usage().startedAt all'avvio, dopo /clear, dopo un reload e con --resume",
+  "author": { "name": "Ichelema", "url": "" }
+}

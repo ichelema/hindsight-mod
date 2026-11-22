@@ -262,3 +262,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   chiusura partita dopo la fine di `session.end` (dietro un gestore fermo, dopo `/clear`) non cancella niente.
   Scartata l'opzione B, la chiusura tardiva senza scadenza: con 200 chiavi a 4 MiB ferma per circa 4 s gli eventi
   della sessione nuova, e non è provato che Claude Code accetti i `$` dopo la fine di `session.end`.
+- **2026-11-22 (ICH-573, spec fondamenta §9 e §10):** l'inizio di una sessione senza scheda viene da
+  `$.session.usage().startedAt`. Dopo `claude --resume` il file del log è quello del primo inizio della sessione, come
+  dice Claude Code: le righe nuove vanno nel file vecchio della stessa sessione, un file per sessione. Scartata la data
+  di oggi solo per `--resume`, che chiede un caso speciale nel codice. Costo accettato: chi cerca i log di un giorno
+  per data non trova le righe di una sessione ripresa, le trova per id.

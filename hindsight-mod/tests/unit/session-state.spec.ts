@@ -225,6 +225,13 @@ describe('nascita (bornState)', () => {
     expect(f.data.get(META)).toEqual({ startedAt: 1000, seenAt: 1000, root: '/w' })
   })
 
+  test('senza stato (claude -p, subagente senza scheda) startedAt è l inizio passato da chi chiama, per il file del log (ICH-573)', async () => {
+    expect((await bornState(fakeStore().store, session([]), ID, 2000, true, 1000)).startedAt).toBe(1000)
+    expect((await bornState(fakeStore().store, session(['terminal']), ID, 2000, false, 1000)).startedAt).toBe(1000)
+    const old = fakeStore(new Map([[META, { startedAt: 5, seenAt: 1500, root: '/r' }]]))
+    expect((await bornState(old.store, session(['terminal']), ID, 2000, false, 1000)).startedAt).toBe(5)
+  })
+
   test('nascita più tardi: startedAt è l inizio passato da chi chiama, seenAt l ora dell evento', async () => {
     const f = fakeStore()
     await bornState(f.store, session(['desktop']), ID, 2000, true, 1000)

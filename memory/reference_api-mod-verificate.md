@@ -122,3 +122,14 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   si trattiene con uno store finto scritto nel test (`holdingStore` in `tests/mod/hooks.test.ts`), perché
   `fakeStore` non ha `hold` e un secondo `on('store.set')` fa fallire il caricamento. Un test che passa da
   `session.end` con una sessione lasciata deve fingere `clock.sleep`: senza hook finto l'attesa di 1 s finisce subito.
+- **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
+  VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
+  primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,
+  prima della domanda di fiducia nella cartella). Dopo `/clear` è il momento del `/clear` (1,8 s prima del
+  `classic.SessionStart` con `source: clear`), e un prompt arrivato 20 minuti dopo riporta lo stesso valore. Dopo
+  `/reload-plugins` il valore non cambia. Con `--resume` l'id resta lo stesso e il valore è il primo inizio della
+  sessione (il lancio, o il `/clear` che l'ha aperta), anche da un processo nuovo. A `session.end` dopo `/clear`,
+  `$.session.id()` dà ancora l'id vecchio e `usage()` il suo inizio: `session.end` arriva prima del
+  `classic.SessionStart` della sessione nuova. In `claude -p` risponde come nella REPL. Durata: 0–25 ms, una volta
+  449 ms (al `classic.SessionStart` dopo `/clear`) e 151–159 ms dopo un reload o un `--resume`. Mai visto un
+  rifiuto. All'avvio della REPL non è arrivato `session.start`; è arrivato dopo `/reload-plugins` e in `claude -p`.

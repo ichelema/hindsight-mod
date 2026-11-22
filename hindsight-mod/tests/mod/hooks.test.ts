@@ -1110,6 +1110,47 @@ test('senza sessione corrente e senza scheda gli errori della pulizia vanno nel 
   expect(events(files).map(e => e.event)).toEqual(['store_error'])
 })
 
+// usage() dà l'inizio della sessione del processo: a session.end dopo /clear session.id() è ancora l'id che si chiude
+// (provato dal vivo con 2.1.330), mentre un id diverso è un'altra sessione.
+for (const own of [true, false])
+test(`senza scheda e con ${own ? 'l id' : 'un id diverso da quello'} del processo gli errori della pulizia vanno nel file della data ${own ? 'di usage()' : 'dell evento'} (ICH-573)`, async ($, on) => {
+  const store = new Map<string, unknown>([[REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  refusingStore(on, store)
+  leftSession(on)
+  on('session.id', () => ({ value: own ? ID : 'bbbbbbbb22222222' }) as never)
+  on('session.usage', () => ({ value: { startedAt: Date.UTC(2026, 10, 19, 23) } }) as never)
+
+  await $.session.end(exitEvent as never)
+  expect([...files.keys()].length).toBe(1)
+  expect([...files.keys()][0]).toMatch(own ? /hindsight-mod-2026-11-19-abcdef12\.jsonl$/ : /hindsight-mod-2026-11-20-abcdef12\.jsonl$/)
+  expect(events(files).map(e => e.event)).toEqual(['store_error'])
+})
+
+test('con la scheda nello store un usage() fermo non trattiene gli errori della pulizia (ICH-573)', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 18, 23), seenAt: ALIVE, root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta], [REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  refusingStore(on, store)
+  leftSession(on)
+  on('session.id', () => ({ value: ID }) as never)
+  let released = false
+  on('session.usage', async () => {
+    while (!released) await wait(2)
+    return { value: { startedAt: Date.UTC(2026, 10, 19, 23) } } as never
+  })
+
+  try {
+    await $.session.end(exitEvent as never)
+    expect(byDate(files)).toEqual(['2026-11-18-abcdef12.jsonl'])
+    expect(events(files).map(e => e.event)).toEqual(['store_error'])
+  } finally {
+    released = true
+  }
+})
+
 test('senza sessione corrente una scrittura del log ferma non trattiene session.end oltre 1,3 s dall inizio', async ($, on) => {
   const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: NOW, seenAt: ALIVE, root: '/w' }], [REFUSED, 'domanda']])
   const files = new Map<string, string>()
@@ -1193,6 +1234,121 @@ test('reload con la prima lettura della scheda che rifiuta: dal prompt dopo il l
     '2026-11-19-abcdef12.jsonl': ['session_end'],
   })
   expect(store.size).toBe(0)
+})
+
+// Inizio della sessione da $.session.usage() (ICH-573): senza hook finto la chiamata rifiuta e vale l'ora dell'evento.
+const byDate = (files: Map<string, string>) => [...files.keys()].map(p => p.slice(-25)).sort()
+
+test('/clear alle 23:59 UTC e primo prompt alle 00:01: la sessione nuova ha la data del /clear (ICH-573)', async ($, on) => {
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  const cleared = Date.UTC(2026, 10, 20, 23, 59)
+  const prompted = Date.UTC(2026, 10, 21, 0, 1)
+  let id = ID
+  let now = NOW
+  let startedAt = NOW
+  fakeSessionState(on, { id: () => id, now: () => now })
+  on('session.usage', () => ({ value: { startedAt } }) as never)
+
+  await $.session.start(startTerminal as never)
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  // Dopo /clear non arriva session.start: con la knowledge page spenta il primo evento della sessione nuova è il prompt.
+  id = 'bbbbbbbb22222222'
+  startedAt = cleared
+  now = prompted
+  await $.prompt.submit(composer as never)
+  expect(store.get(`s:${id}:meta`)).toEqual({ startedAt: cleared, seenAt: prompted, root: '/w' })
+  await $.session.end({ sessionId: id, reason: 'exit' } as never)
+  expect(byDate(files)).toEqual(['2026-11-20-abcdef12.jsonl', '2026-11-20-bbbbbbbb.jsonl'])
+})
+
+// Scheda rifiutata alla nascita e reload il giorno dopo (scenario 2 della issue), in due metà: il kit non ricarica la
+// mod dentro un test, quindi il giorno dopo è il register nuovo di un altro test.
+test('scheda rifiutata alla nascita: il file e la scheda riscritta dal battito hanno l inizio di usage() (ICH-573)', async ($, on) => {
+  const started = Date.UTC(2026, 10, 19, 23)
+  const prompted = Date.UTC(2026, 10, 20, 0, 10)
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let refused = false
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => {
+    if (e.key === `s:${ID}:meta` && !refused) {
+      refused = true
+      throw new Error('store over 4 MiB')
+    }
+    store.set(e.key, e.value)
+    return { value: undefined } as never
+  })
+  on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }) as never)
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  let now = Date.UTC(2026, 10, 19, 23, 30)
+  fakeSessionState(on, { now: () => now })
+  on('session.usage', () => ({ value: { startedAt: started } }) as never)
+
+  await $.session.start(startTerminal as never)
+  expect(store.size).toBe(0)
+  now = prompted
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: started, seenAt: prompted, root: '/w' })
+  expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank'])
+})
+
+test('il giorno dopo, nel register nuovo del reload senza la scheda: il log resta nel file dell inizio (ICH-573)', async ($, on) => {
+  const started = Date.UTC(2026, 10, 19, 23)
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: started } }) as never)
+
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: started, seenAt: NOW, root: '/w' })
+  expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
+  // Senza scheda la mod non sa che la sessione era aperta: un secondo session_start, ma nello stesso file.
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
+})
+
+test('reload con una scheda valida: vince la scheda anche se usage() dà un altro inizio (ICH-573)', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 18, 23), seenAt: ALIVE, root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta]])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: Date.UTC(2026, 10, 19, 23) } }) as never)
+
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  // Il prompt vale come battito (ICH-578): cambia solo seenAt.
+  expect(store.get(`s:${ID}:meta`)).toEqual({ ...meta, seenAt: NOW })
+  expect(byDate(files)).toEqual(['2026-11-18-abcdef12.jsonl'])
+  expect(events(files).map(e => e.event)).toEqual(['config', 'bank'])
+})
+
+// Valori fuori contratto: un rifiuto, una data fuori da Date, nessun oggetto (anche da un'altra mod che aggancia l'op).
+const badUsage = { rifiuta: undefined, 'fuori da Date': { startedAt: 8.64e15 + 1 }, undefined: undefined, null: null }
+for (const usage of Object.keys(badUsage) as (keyof typeof badUsage)[])
+test(`un usage() che dà ${usage} lascia l ora dell evento (ICH-573)`, async ($, on) => {
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => {
+    if (usage === 'rifiuta') throw new Error('no usage')
+    return { value: badUsage[usage] } as never
+  })
+
+  await $.session.start(startTerminal as never)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW, root: '/w' })
+  expect(byDate(files)).toEqual(['2026-11-20-abcdef12.jsonl'])
 })
 
 test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel log', async ($, on) => {
