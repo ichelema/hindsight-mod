@@ -152,12 +152,10 @@ function logConfig(config: Config, pluginRoot: string): DebugLogConfig {
 
 // L'inizio della sessione corrente del processo secondo Claude Code (ICH-573, provato dal vivo con 2.1.330): il lancio,
 // il /clear che l'ha aperta, con --resume il primo inizio; un reload non lo cambia. A session.end dopo /clear vale
-// ancora per l'id che si chiude. undefined se la chiamata rifiuta o il valore non è una data: vale l'ora dell'evento.
+// ancora per l'id che si chiude. undefined se la chiamata rifiuta o il valore non è una data (anche senza oggetto): vale
+// l'ora dell'evento. Non rifiuta mai.
 function engineStart($: EngineInterface): Promise<number | undefined> {
-  return $.session.usage().then(
-    u => (isDate(u.startedAt) ? u.startedAt : undefined),
-    () => undefined,
-  )
+  return $.session.usage().then(u => (isDate(u.startedAt) ? u.startedAt : undefined)).catch(() => undefined)
 }
 
 // main: l'evento viene dal loop principale, non da un subagente.

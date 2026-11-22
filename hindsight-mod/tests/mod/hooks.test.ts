@@ -1257,8 +1257,10 @@ test('reload il giorno dopo una scrittura della scheda rifiutata: il log resta n
   expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
 })
 
-for (const usage of ['rifiuta', 'fuori da Date'] as const)
-test(`un inizio di usage() che ${usage === 'rifiuta' ? 'rifiuta' : 'non è una data'} lascia l ora dell evento (ICH-573)`, async ($, on) => {
+// Valori fuori contratto: un rifiuto, una data fuori da Date, nessun oggetto (anche da un'altra mod che aggancia l'op).
+const badUsage = { rifiuta: undefined, 'fuori da Date': { startedAt: 8.64e15 + 1 }, undefined: undefined, null: null }
+for (const usage of Object.keys(badUsage) as (keyof typeof badUsage)[])
+test(`un usage() che dà ${usage} lascia l ora dell evento (ICH-573)`, async ($, on) => {
   const store = new Map<string, unknown>()
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1266,7 +1268,7 @@ test(`un inizio di usage() che ${usage === 'rifiuta' ? 'rifiuta' : 'non è una d
   fakeSessionState(on)
   on('session.usage', () => {
     if (usage === 'rifiuta') throw new Error('no usage')
-    return { value: { startedAt: 8.64e15 + 1 } } as never
+    return { value: badUsage[usage] } as never
   })
 
   await $.session.start(startTerminal as never)
