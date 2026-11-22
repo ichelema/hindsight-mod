@@ -219,7 +219,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   all'inizio della sessione, di ogni issue e prima delle decisioni architetturali; `retain` subito dopo decisioni,
   scelte architetturali, cause radice, comportamenti provati dal vivo, vincoli e lavoro aperto, con tag
   `claude-code` e `repo:hindsight-mod`. Regole in `CLAUDE.md` («Memoria Hindsight»), passo 7 di «Come riscrivere» in
-  `RIPRESA.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1): l'utente lo ha confermato lo
+  `handoff.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1): l'utente lo ha confermato lo
   stesso giorno, il retain nel loop non serve.
 - **2026-11-20 (ICH-544, ADR 0029):** la mod rifiuta `.` e `..` come nome di un bank e come id di una knowledge page.
   Un parser URL toglie quei segmenti, anche scritti `%2E` (prova con `new URL` di Bun), quindi nessuna codifica
@@ -246,7 +246,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **2026-11-21 (branch delle issue):** ogni issue usa la regola standard dei command `/trinity:workflow:*`, anche
   nelle sessioni interattive: branch `<prefisso>/ICH-NNN-<modello>` (`bug` o `improvments`) e worktree
   `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`. Prima le sessioni interattive usavano il `branchName` di Linear
-  (`miboscol/ich-NNN-…`, regola in `RIPRESA.md` dal 2026-10-21, `c3e25df`, senza motivo scritto): i command non
+  (`miboscol/ich-NNN-…`, regola in `handoff.md` dal 2026-10-21, `c3e25df`, senza motivo scritto): i command non
   trovavano il worktree con la regola `/<issue-id>-<model>`, e ai reviewer servivano branch, PR e SHA a mano. Con la
   regola standard il collegamento automatico branch → issue di Linear non scatta: lo stato In Progress lo mette
   `/trinity:workflow:2_work-issue`, il resto `Fixes ICH-NNN` nella PR. Eccezione: ICH-241 (PR #24) resta sul branch

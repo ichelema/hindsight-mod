@@ -1,6 +1,6 @@
 ---
 name: struttura-cartella
-description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, RIPRESA.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, doc/baseline-legacy.md, fixtures, hindsight-mod, CLAUDE_*.md)
+description: cosa contiene ogni file e cartella di questo repo (PLAYBOOK.md, handoff.md, LOOP.md, spec, doc, doc/api, doc/inventario-legacy.md, doc/baseline-legacy.md, fixtures, hindsight-mod, CLAUDE_*.md)
 metadata:
   type: reference
 ---
@@ -10,8 +10,8 @@ metadata:
 | Percorso | Contenuto |
 |---|---|
 | `PLAYBOOK.md` | **piano unico** del progetto: decisioni, fasi M0–M6, ciclo per issue, test, rilascio, allegati con i fatti verificati |
-| `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `RIPRESA.md` e `memory/MEMORY.md` |
-| `RIPRESA.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
+| `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `handoff.md` e `memory/MEMORY.md` |
+| `handoff.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
 | `loop/` | script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3); `loop/STOP` mette in pausa il loop ed è fuori da git |
 | `CLAUDE_*.md` | comportamento di ciascun modello (`CLAUDE_FABLE.md`, `CLAUDE_OPUS.md`, `CLAUDE_SONNET.md`, `CLAUDE_GPT.md`, copie di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity; fuori da git dal 2026-11-14 (`.gitignore`), locale a ogni macchina |

@@ -8,7 +8,7 @@ export TZ=Europe/Rome
 
 REPO=/Dati/AI/Claude/hindsight-mod
 TRINITY=/Dati/AI/Claude/Trinity
-RIPRESA_URL=https://github.com/ichelema/hindsight-mod/blob/master/RIPRESA.md
+HANDOFF_URL=https://github.com/ichelema/hindsight-mod/blob/master/handoff.md
 CHIUSURA_MIN=${LOOP_CHIUSURA_MIN:-40}
 TIMEOUT_MIN=${LOOP_TIMEOUT_MIN:-50}
 PROMPT_FILE=${LOOP_PROMPT_FILE:-$REPO/loop/prompt.md}
@@ -26,7 +26,7 @@ registra() { printf '%s %s | %s | %s\n' "$(date '+%F %H:%M')" "$1" "${2:-}" "${3
 errore() {
   log "ERRORE: $1"
   registra errore "$1"
-  avviso loop errore "$1" "$RIPRESA_URL"
+  avviso loop errore "$1" "$HANDOFF_URL"
   exit 1
 }
 PAUSA_GIORNI=3   # da quanti giorni di pausa parte il promemoria
@@ -36,7 +36,7 @@ pausa() {
   log "pausa: c'è loop/STOP da $giorni giorni"
   # un promemoria al giorno, con l'iterazione delle 14
   if [ "$giorni" -ge "$PAUSA_GIORNI" ] && [ "$ora_inizio" = "$ULTIMA_ORA" ]; then
-    avviso loop pausa "in pausa da $giorni giorni: loop-start per riattivarlo" "$RIPRESA_URL"
+    avviso loop pausa "in pausa da $giorni giorni: loop-start per riattivarlo" "$HANDOFF_URL"
   fi
   exit 0
 }
@@ -53,7 +53,9 @@ if [ -e loop/STOP ]; then pausa; fi   # STOP può arrivare con il pull
 
 # clean room da M2 (LOOP.md §5): niente lettura del codice Python di Trinity
 impostazioni="$STATO/settings.json"
-milestone=$(grep -oP 'Milestone corrente: \*\*M\K[0-9]+' RIPRESA.md | head -n 1 || echo 0)
+# senza il file la milestone varrebbe 0 e la clean room salterebbe in silenzio
+[ -f handoff.md ] || errore "handoff.md mancante: milestone ignota"
+milestone=$(grep -oP 'Milestone corrente: \*\*M\K[0-9]+' handoff.md | head -n 1 || echo 0)
 if [ "${milestone:-0}" -ge 2 ]; then
   jq '.permissions.deny += ["Read(//Dati/AI/Claude/Trinity/hooks/hindsight/**)", "Read(//mnt/data/AI/Claude/Trinity/hooks/hindsight/**)"]' \
     loop/settings.json > "$impostazioni"
@@ -104,16 +106,16 @@ motivo=$(campo MOTIVO)
 
 if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
   esito=timeout
-  avviso loop errore "iterazione chiusa dal timeout dopo $durata minuti" "$RIPRESA_URL"
+  avviso loop errore "iterazione chiusa dal timeout dopo $durata minuti" "$HANDOFF_URL"
 elif [ "$rc" -ne 0 ] || [ "${is_error:-true}" != false ]; then
   esito=errore
   dettaglio=$(tr '\n' ' ' <<< "${risultato:-$(tail -c 300 "$STATO/$nome.err")}" | cut -c1-120)
-  avviso loop errore "claude uscito con codice $rc: $dettaglio" "$RIPRESA_URL"
+  avviso loop errore "claude uscito con codice $rc: $dettaglio" "$HANDOFF_URL"
 fi
 case "$esito" in
-  fermo) avviso loop fermo "${passo:+$passo: }${motivo:-motivo in RIPRESA.md}" "$RIPRESA_URL" ;;
+  fermo) avviso loop fermo "${passo:+$passo: }${motivo:-motivo in handoff.md}" "$HANDOFF_URL" ;;
   fatto | in-corso | niente | timeout | errore) ;;
-  *) esito=sconosciuto; avviso loop errore "messaggio finale senza la riga ESITO" "$RIPRESA_URL" ;;
+  *) esito=sconosciuto; avviso loop errore "messaggio finale senza la riga ESITO" "$HANDOFF_URL" ;;
 esac
 if [ -n "$pr" ]; then avviso loop pr "${passo:-PR aperta}" "$pr"; fi
 
@@ -125,9 +127,9 @@ log "esito=$esito rc=$rc durata=${durata}min turni=$turni ramo=$ramo sporco=$spo
 registra "$esito ${durata}min ${turni}turni" "$passo" "$pr"
 # stesso testo dei controlli iniziali: l'iterazione dopo non manda un doppione
 if [ "$ramo" != master ]; then
-  avviso loop errore "repo non su master" "$RIPRESA_URL"
+  avviso loop errore "repo non su master" "$HANDOFF_URL"
 elif [ "$sporco" -gt 0 ]; then
-  avviso loop errore "repo con modifiche non committate" "$RIPRESA_URL"
+  avviso loop errore "repo con modifiche non committate" "$HANDOFF_URL"
 fi
 
 # --- riepilogo del giorno ---
@@ -136,7 +138,7 @@ if [ "$ora_inizio" = "$ULTIMA_ORA" ]; then
   conta() { grep -c "^[^ ]* [^ ]* $1 " <<< "$oggi" || true; }
   n=$(grep -c . <<< "$oggi" || true)
   prs=$(grep -oE '/pull/[0-9]+' <<< "$oggi" | sed 's#/pull/#\##' | sort -u | paste -sd' ' || true)
-  avviso loop riepilogo "$n iterazioni: $(conta fatto) fatte, $(conta in-corso) in corso, $(conta fermo) ferme, $(( $(conta errore) + $(conta timeout) + $(conta sconosciuto) )) errori${prs:+; PR $prs}" "$RIPRESA_URL"
+  avviso loop riepilogo "$n iterazioni: $(conta fatto) fatte, $(conta in-corso) in corso, $(conta fermo) ferme, $(( $(conta errore) + $(conta timeout) + $(conta sconosciuto) )) errori${prs:+; PR $prs}" "$HANDOFF_URL"
 fi
 
 case "$esito" in errore | timeout | sconosciuto) exit 1 ;; esac
