@@ -70,6 +70,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **Macchina Linux locale** (dal 2026-11-17): l'utente lancia `claude` anche sulla sua macchina Linux, con
   repo e Trinity in `/Dati/AI/Claude/` come sulla VPS. Un testo incollato può venire da lì: una sessione
   che dice «sono sulla VPS» non lo prova. I percorsi `D:` esistono solo sul PC Windows.
+- **Test con la memoria esaurita** (2026-11-22, host `ov-beb073`, 11 GiB e 4 CPU, `/Dati` → `/mnt/data`): con
+  la RAM finita e lo swap pieno (`zellij` a 3 GiB, più sessioni `claude`) `mise run test-mod` è durato fino a
+  54 minuti e ha fallito più volte su due test di `tests/unit/failcheck.spec.ts` («una pagina da un milione
+  di record», «un task_type uguale a un nome di Object.prototype ha rango 9») per il timeout di 5 s. Lanciato
+  subito dopo, `bun test tests/unit` passava 379/0 in 1,5 s. Prima di leggerlo come un difetto guarda `free -h`
+  e riesegui il file da solo; lancia `test-mod` con `run_in_background`.
 
 ## Solo PC (Windows, MSYS2)
 
