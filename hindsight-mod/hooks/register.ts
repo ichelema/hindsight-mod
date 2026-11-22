@@ -236,23 +236,13 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   await logBanks(cur, session, file !== undefined)
 }
 
-// L'inizio dato da Claude Code vale solo per la sessione del processo: per un altro id, o con session.id() che rifiuta,
-// undefined.
-async function ownStart($: EngineInterface, id: string): Promise<number | undefined> {
-  const own = await $.session.id().then(
-    s => s === id,
-    () => false,
-  )
-  return own ? engineStart($) : undefined
-}
-
 // Errori della pulizia a session.end senza la sessione corrente dell'id (reload e subito /exit, sessione lasciata da
 // /clear, ICH-570): vanno nel file della sessione dell'id. La data viene dalla scheda, che una pulizia con errori lascia
-// nello store (clearKeys la cancella per ultima); senza scheda da Claude Code (ownStart), poi dall'ora dell'evento. Il
-// file del progetto si legge con un lettore a parte: quello delle sessioni ricorda l'ultima lettura, e la sessione
-// corrente perderebbe un cambio. Il lavoro finisce al massimo END_LOG_MS dopo la scadenza at: il resto del limite di
-// 1,5 s resta a next(e). Senza at (orologio che rifiuta) niente limite, come per le delete; un orologio che rifiuta qui
-// non aspetta.
+// nello store (clearKeys la cancella per ultima); senza scheda da Claude Code, se l'id è ancora quello del processo,
+// poi dall'ora dell'evento. Il file del progetto si legge con un lettore a parte: quello delle sessioni ricorda l'ultima
+// lettura, e la sessione corrente perderebbe un cambio. Il lavoro finisce al massimo END_LOG_MS dopo la scadenza at: il
+// resto del limite di 1,5 s resta a next(e). Senza at (orologio che rifiuta) niente limite, come per le delete; un
+// orologio che rifiuta qui non aspetta.
 const END_LOG_MS = 300
 async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], at: number | undefined) {
   // Il file del progetto può solo spegnere il log: spento in /config, niente da leggere.
@@ -260,9 +250,13 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
   const { fs, clock, store, session } = ports($)
   const pluginRoot = $.plugin.root
   const work = (async () => {
-    const [file, startedAt, engine] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id), ownStart($, id)])
+    const engine = $.session.id().then(
+      s => (s === id ? engineStart($) : undefined),
+      () => undefined,
+    )
+    const [file, startedAt, ownStart] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id), engine])
     const r = resolveConfig(options, (file as ProjectFile).values)
-    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? engine ?? (await clock.now()))
+    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? ownStart ?? (await clock.now()))
     for (const error of errors) await log.event('store_error', error)
     await log.flush()
   })().catch(() => undefined)
