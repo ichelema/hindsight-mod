@@ -1239,6 +1239,14 @@ test('reload con la prima lettura della scheda che rifiuta: dal prompt dopo il l
 // Inizio della sessione da $.session.usage() (ICH-573): senza hook finto la chiamata rifiuta e vale l'ora dell'evento.
 const byDate = (files: Map<string, string>) => [...files.keys()].map(p => p.slice(-25)).sort()
 
+// Nascita senza scheda (ICH-587): il file del log della sessione nata il 19 alle 23 UTC, con debug_log_dir /l.
+const STARTED = Date.UTC(2026, 10, 19, 23)
+const OPEN_LOG = '/l/hindsight-mod-2026-11-19-abcdef12.jsonl'
+const logLines = (...names: string[]) => names.map(event => `${JSON.stringify({ ts: 't', event })}\n`).join('')
+// Gli eventi che la mod ha aggiunto al file dopo il testo before.
+const added = (files: Map<string, string>, before: string) =>
+  (files.get(OPEN_LOG) ?? '').slice(before.length).split('\n').filter(Boolean).map(l => JSON.parse(l).event)
+
 test('/clear alle 23:59 UTC e primo prompt alle 00:01: la sessione nuova ha la data del /clear (ICH-573)', async ($, on) => {
   const store = new Map<string, unknown>()
   const files = new Map<string, string>()
@@ -1298,21 +1306,21 @@ test('scheda rifiutata alla nascita: il file e la scheda riscritta dal battito h
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank'])
 })
 
-test('il giorno dopo, nel register nuovo del reload senza la scheda: il log resta nel file dell inizio (ICH-573)', async ($, on) => {
-  const started = Date.UTC(2026, 10, 19, 23)
+test('il giorno dopo, nel register nuovo del reload senza la scheda: il log resta nel file dell inizio, senza un secondo session_start (ICH-573, ICH-587)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
   const store = new Map<string, unknown>()
-  const files = new Map<string, string>()
+  // Il file come lo lascia la prima metà: la sessione è ancora aperta.
+  const files = new Map([[OPEN_LOG, logLines('session_start', 'store_error', 'config', 'bank')]])
   fakeFs(on, files)
   fakeStore(on, store)
   fakeSessionState(on)
-  on('session.usage', () => ({ value: { startedAt: started } }) as never)
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
 
   await $.prompt.submit(composer as never)
   await wait(10)
-  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: started, seenAt: NOW, root: '/w' })
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: STARTED, seenAt: NOW, root: '/w' })
   expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
-  // Senza scheda la mod non sa che la sessione era aperta: un secondo session_start, ma nello stesso file.
-  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
+  // Senza scheda la sessione aperta la riconosce il log, che non finisce con session_end: config e bank, niente session_start.
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'config', 'bank'])
 })
 
 test('reload con una scheda valida: vince la scheda anche se usage() dà un altro inizio (ICH-573)', async ($, on) => {
@@ -1349,6 +1357,102 @@ test(`un usage() che dà ${usage} lascia l ora dell evento (ICH-573)`, async ($,
   await $.session.start(startTerminal as never)
   expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW, root: '/w' })
   expect(byDate(files)).toEqual(['2026-11-20-abcdef12.jsonl'])
+})
+
+test('claude --resume dopo /exit senza scheda: il file finisce con session_end, session_start nello stesso file (ICH-587)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const before = logLines('session_start', 'config', 'bank', 'session_end')
+  const files = new Map([[OPEN_LOG, before]])
+  fakeFs(on, files)
+  fakeStore(on, new Map())
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.session.start(startTerminal as never)
+  await wait(10)
+  expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
+  expect(added(files, before)).toEqual(['session_start', 'config', 'bank'])
+})
+
+test('crash e claude --resume: con la scheda morta session_start anche se il file non finisce con session_end (ICH-587)', { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const before = logLines('session_start', 'config', 'bank')
+  const files = new Map([[OPEN_LOG, before]])
+  fakeFs(on, files)
+  fakeStore(on, new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: STARTED, seenAt: DEAD, root: '/w' }]]))
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.session.start(startTerminal as never)
+  await wait(10)
+  expect(added(files, before)).toEqual(['session_start', 'store_sweep', 'config', 'bank'])
+})
+
+for (const kind of ['assente', 'illeggibile', 'con l ultima riga non JSON'] as const)
+test(`reload senza scheda con il file del log ${kind}: session_start come prima (ICH-587)`, { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const before = { assente: '', illeggibile: logLines('session_start', 'config', 'bank'), 'con l ultima riga non JSON': `${logLines('session_start', 'config')}{"ts":"t","event":"ba\n` }[kind]
+  const files = new Map<string, string>(kind === 'assente' ? [] : [[OPEN_LOG, before]])
+  // Come fakeFs, con la prima lettura del file del log che rifiuta per il file illeggibile.
+  let reads = 0
+  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
+  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
+  on('fs.read', (_, e) => {
+    if (kind === 'illeggibile' && e.path === OPEN_LOG && reads++ === 0) throw new Error('EACCES')
+    return { value: files.get(e.path) ?? '' } as never
+  })
+  on('clock.after', () => ({ value: undefined }) as never)
+  on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  fakeStore(on, new Map())
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  expect(added(files, before)).toEqual(['session_start', 'config', 'bank'])
+})
+
+test('log spento: alla nascita senza scheda la mod non legge il file del log (ICH-587)', { options: { debug_log_enabled: false, debug_log_dir: '/l' } }, async ($, on) => {
+  const calls: string[] = []
+  for (const ev of ['fs.exists', 'fs.stat', 'fs.read', 'fs.write'] as const)
+    on(ev, ((_: unknown, e: { path: string }) => {
+      if (e.path.startsWith('/l/')) calls.push(`${ev} ${e.path}`)
+      throw new Error('ENOENT')
+    }) as never)
+  const store = new Map<string, unknown>()
+  fakeStore(on, store)
+  fakeSessionState(on)
+
+  await $.session.start(startTerminal as never)
+  // Lo store letto non aveva la scheda: la nascita è quella senza scheda.
+  expect(store.has(`s:${ID}:meta`)).toBe(true)
+  expect(calls).toEqual([])
+})
+
+// fs finto senza clock.after (il buffer va nel file solo con un flush): reads registra le letture dei file del log.
+function readsFs(on: On, files: Map<string, string>) {
+  const reads: string[] = []
+  on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
+  on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
+  on('fs.read', (_, e) => {
+    if (e.path.endsWith('.jsonl')) reads.push(e.path)
+    return { value: files.get(e.path) ?? '' } as never
+  })
+  on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
+  return reads
+}
+
+for (const card of [false, true])
+test(`${card ? 'con la scheda la mod non legge il file del log' : 'senza scheda la mod legge il file del log solo alla nascita'}, mai agli eventi dopo (ICH-587)`, { options: { debug_log_dir: '/l' } }, async ($, on) => {
+  const files = new Map([[OPEN_LOG, logLines('session_start', 'config', 'bank')]])
+  const reads = readsFs(on, files)
+  fakeStore(on, new Map<string, unknown>(card ? [[`s:${ID}:meta`, { startedAt: STARTED, seenAt: ALIVE, root: '/w' }]] : []))
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: STARTED } }) as never)
+
+  await $.prompt.submit(composer as never)
+  expect(reads).toEqual(card ? [] : [OPEN_LOG])
+  await $.prompt.submit(composer as never)
+  await $.turn.complete(turnDone as never)
+  await wait(10)
+  expect(reads).toEqual(card ? [] : [OPEN_LOG])
 })
 
 test('un turno che finisce dopo session.end non ricrea la scheda né scrive nel log', async ($, on) => {

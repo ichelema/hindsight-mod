@@ -165,3 +165,56 @@ describe('log di debug', () => {
     expect(f.timers.length).toBe(0)
   })
 })
+
+describe('ultimo evento (lastEvent, ICH-587)', () => {
+  const line = (event: string) => `{"ts":"t","event":"${event}"}\n`
+  const SECOND = FILE.replace('.jsonl', '-2.jsonl')
+
+  test('senza file: undefined, con una sola exists', async () => {
+    const f = fakes()
+    expect(await make(f).lastEvent()).toBeUndefined()
+    expect(f.calls).toEqual([`exists ${FILE}`])
+  })
+
+  test('l evento dell ultima riga del file', async () => {
+    const f = fakes(new Map([[FILE, line('session_start') + line('bank')]]))
+    expect(await make(f).lastEvent()).toBe('bank')
+    f.files.set(FILE, line('bank') + line('session_end'))
+    expect(await make(f).lastEvent()).toBe('session_end')
+  })
+
+  test('con le continuazioni: l ultimo file, e la riga dopo va dove andava', async () => {
+    const full = `${'x'.repeat(3 * 1024 * 1024)}\n${line('config')}`
+    expect(await make(fakes(new Map([[FILE, full], [SECOND, line('bank')]]))).lastEvent()).toBe('bank')
+    // Un file pieno senza il successivo è l'ultimo.
+    const f = fakes(new Map([[FILE, full]]))
+    const log = make(f)
+    expect(await log.lastEvent()).toBe('config')
+    await log.event('a')
+    await log.flush()
+    expect(f.files.get(FILE)).toBe(full)
+    expect(f.files.get(SECOND)).toContain('"event":"a"')
+  })
+
+  for (const [name, text] of [
+    ['non JSON', `${line('bank')}{"ts":"t","event":"ba`],
+    ['JSON senza event', `${line('bank')}{"ts":"t"}\n`],
+    ['JSON che non è un oggetto', `${line('bank')}null\n`],
+    ['assente (file vuoto)', ''],
+  ] as const)
+  test(`un ultima riga ${name}: undefined`, async () => {
+    expect(await make(fakes(new Map([[FILE, text]]))).lastEvent()).toBeUndefined()
+  })
+
+  test('una lettura che rifiuta: undefined, senza lanciare', async () => {
+    const f = fakes(new Map([[FILE, line('bank')]]))
+    f.fs.read = async () => Promise.reject(new Error('EACCES'))
+    expect(await make(f).lastEvent()).toBeUndefined()
+  })
+
+  test('log spento: undefined e nessuna chiamata a fs', async () => {
+    const f = fakes(new Map([[FILE, line('bank')]]))
+    expect(await make(f, false).lastEvent()).toBeUndefined()
+    expect(f.calls).toEqual([])
+  })
+})

@@ -177,7 +177,10 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   retire(current)
   current?.beat?.cancel()
   current = cur
-  if (!born.known) await log.event('session_start', { session_id: id })
+  // Senza scheda nello store (la sua scrittura alla nascita rifiutata con lo store pieno, poi un reload) la sessione
+  // ancora aperta la riconosce il log, che finisce con session_end solo se la sessione si è chiusa (ICH-587).
+  const last = born.absent ? await log.lastEvent() : undefined
+  if (!born.known && (last === undefined || last === 'session_end')) await log.event('session_start', { session_id: id })
   await logStore(cur, born.errors)
   await bornSwept(cur, born.swept)
   await beating($, cur, born.known)

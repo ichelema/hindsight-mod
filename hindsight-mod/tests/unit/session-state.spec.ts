@@ -73,7 +73,7 @@ describe('apertura', () => {
     const f = fakeStore(new Map([[META, old]]))
     f.fail.set(`get ${META}`, 1)
     const s = await openSession(f.store, ID, FRESH)
-    expect(s).toEqual({ state: undefined, known: false, startedAt: 1000, errors: [{ op: 'get', key: META, error: 'no get' }] })
+    expect(s).toEqual({ state: undefined, known: false, absent: false, startedAt: 1000, errors: [{ op: 'get', key: META, error: 'no get' }] })
     expect(f.ops).toEqual([`get ${META}`])
     // All'evento dopo la lettura riesce e la sessione è quella nota.
     expect(await open(f.store)).toMatchObject({ known: true, startedAt: 5 })
@@ -199,7 +199,7 @@ describe('nascita (bornState)', () => {
 
   test('senza interfaccia (claude -p) nessuna chiamata allo store', async () => {
     const f = fakeStore()
-    expect(await bornState(f.store, session([]), ID, 1000, true)).toEqual({ state: undefined, known: false, startedAt: 1000, stored: false, errors: [] })
+    expect(await bornState(f.store, session([]), ID, 1000, true)).toEqual({ state: undefined, known: false, absent: false, startedAt: 1000, stored: false, errors: [] })
     expect(f.ops).toEqual([])
   })
 
@@ -236,6 +236,31 @@ describe('nascita (bornState)', () => {
     const f = fakeStore()
     await bornState(f.store, session(['desktop']), ID, 2000, true, 1000)
     expect(f.data.get(META)).toEqual({ startedAt: 1000, seenAt: 2000, root: '/w' })
+  })
+
+  test('absent solo con lo store letto e nessuna scheda valida, né viva né morta (ICH-587)', async () => {
+    const dead = 1000 - DEAD_MS - 1
+    const card = (seenAt: number) => new Map<string, unknown>([[META, { startedAt: 5, seenAt, root: '/r' }], [`s:${ID}:q:1`, 'domanda']])
+    const failing = (data: Map<string, unknown>, call: string) => {
+      const f = fakeStore(data)
+      f.fail.set(call, 1)
+      return f
+    }
+    const absent = async (f: ReturnType<typeof fakeStore>, main = true, surfaces: string[] | Error = ['terminal']) =>
+      (await bornState(f.store, session(surfaces), ID, 1000, main)).absent
+    for (const main of [true, false]) {
+      expect(await absent(fakeStore(), main)).toBe(true)
+      expect(await absent(fakeStore(new Map<string, unknown>([[META, 'non una scheda']])), main)).toBe(true)
+      expect(await absent(fakeStore(card(1000)), main)).toBe(false)
+      expect(await absent(fakeStore(card(dead)), main)).toBe(false)
+      expect(await absent(failing(new Map(), `get ${META}`), main)).toBe(false)
+    }
+    // Una scheda morta anche quando la sua pulizia non riesce.
+    expect(await absent(failing(card(dead), 'keys *'))).toBe(false)
+    expect(await absent(failing(card(dead), `delete s:${ID}:q:1`))).toBe(false)
+    // Senza interfaccia la mod non legge lo store.
+    expect(await absent(fakeStore(), true, [])).toBe(false)
+    expect(await absent(fakeStore(), true, new Error('no'))).toBe(false)
   })
 
   test('dopo /clear: la pulizia della sessione vecchia e la nascita della nuova lasciano solo la scheda nuova', async () => {
@@ -653,6 +678,7 @@ describe('sessioni morte', () => {
     expect(s).toEqual({
       state: undefined,
       known: false,
+      absent: false,
       startedAt: NOW,
       errors: [],
       swept: { sessions: 0, keys: 0, lost: [{ sessionId: ID, n: 1 }], errors: [{ op: 'delete', key: `s:${ID}:q:1`, error: 'no delete' }] },
