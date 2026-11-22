@@ -369,7 +369,11 @@ Regole dell'ADR 0011, rese concrete:
   sono chiavi della sessione (`s:<sessionId>:q:<id>`), così la pulizia è una sola. Niente liste
   condivise tra sessioni.
 - **Scheda della sessione:** `s:<sessionId>:meta` = `{ startedAt, seenAt, root }`, scritta per
-  prima, prima di ogni altra chiave della sessione.
+  prima, prima di ogni altra chiave della sessione. Una scheda nuova prende `startedAt` da
+  `$.session.usage().startedAt` (ICH-573): il lancio, il momento del `/clear` che ha aperto la
+  sessione, con `--resume` il primo inizio della sessione (decisione dell'utente del 2026-11-22); un
+  reload non lo cambia. Se la chiamata rifiuta o il valore non è una data, vale l'ora dell'evento.
+  `seenAt` è l'ora dell'evento. Una scheda valida già nello store resta com'è.
 - **Solo sessioni interattive:** la mod crea lo stato solo se `$.session.surfaces()` non è vuoto e il
   turno non ha `agentId`. In `claude -p` e nei subagenti la mod non scrive niente nello store
   (ADR 0006).
@@ -441,7 +445,9 @@ Regole dell'ADR 0011, rese concrete:
   A `session.end` senza la sessione corrente dell'id (reload e subito `/exit`, sessione lasciata da
   `/clear`) gli errori della pulizia vanno nel file della sessione di quell'id, solo se ci sono
   (ICH-570). La data del file viene dalla scheda, che una pulizia con errori lascia nello store;
-  senza scheda vale l'ora dell'evento, come alla nascita. Il log rispetta `debug_log_enabled` di
+  senza scheda vale `$.session.usage().startedAt` se l'id è ancora quello di `$.session.id()`
+  (dopo `/clear` lo è fino a `session.end`, provato dal vivo con 2.1.330), altrimenti l'ora
+  dell'evento. Il log rispetta `debug_log_enabled` di
   `/config` e del file del progetto, e finisce al massimo 300 ms dopo la scadenza di 1 s: il resto
   dei 1,5 s resta a `next(e)`.
 
@@ -470,7 +476,8 @@ Stessi contenuti di oggi, nel log della mod e mai nel contesto (ADR 0009), già 
   intero, non ha append né delete, e `$.fs.read` si ferma a 4 MiB. Scartato il file unico di oggi,
   dove due sessioni insieme possono perdere righe. Quindi:
   - un file per sessione: `<debug_log_dir>/hindsight-mod-<AAAA-MM-GG>-<primi 8 caratteri
-    dell'id>.jsonl`, con la data UTC di inizio della sessione;
+    dell'id>.jsonl`, con la data UTC di inizio della sessione (`startedAt` della scheda, §9): dopo
+    un `--resume` le righe nuove vanno nel file del primo inizio;
   - la mod tiene gli eventi in un buffer e scrive al più tardi dopo 1 s (`$.clock.after`) e a
     `session.end`; una scrittura legge il file, aggiunge le righe e lo riscrive;
   - oltre 3 MiB il file continua in `…-2.jsonl`, `…-3.jsonl`, sotto il limite di lettura;
