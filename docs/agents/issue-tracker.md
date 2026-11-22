@@ -19,6 +19,7 @@ python "$TRINITY_PLUGIN_DIR/skills/linear/scripts/linear.py" mutation '<graphql>
 
 Passa i body con `--variables @file.json` (`{"input": {...}}`, file in `$HOME/.claude/tmp/`), mai
 dentro la stringa GraphQL: il JSON inline si rompe sui `\n` dei body markdown.
+Il CLI scrive una riga `[linear]` su stderr: per fare `JSON.parse` dell'output usa `2>/dev/null`.
 In zsh lancia il comando intero o una funzione di shell: una variabile che contiene il comando non
 si divide in parole.
 

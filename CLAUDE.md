@@ -1,10 +1,22 @@
 # hindsight-mod — progettazione e sviluppo della mod unica per la memoria Hindsight (`hindsight-mod`)
 
-Qui stanno spec, decisioni, contratti API, memorie e, da M2, il **codice** della mod in `hindsight-mod/`. Il Python da sostituire resta in Trinity (`$TRINITY_PLUGIN_DIR`).
-Il piano unico è `PLAYBOOK.md` (decisioni, fasi, ciclo per issue); il lavoro da fare sta su Linear, progetto «Hindsight-mod».
-La conoscenza sta in `memory/`: leggi il file indicato dall'indice prima di decidere. Un fatto nuovo o cambiato → un file in `memory/` più una riga nell'indice.
-Dove siamo e cosa fare adesso: `handoff.md`. Non è importato: l'hook `SessionStart` lo indica e lo fa leggere quando chiedi di riprendere. Alla fine di ogni sessione rileggilo e riscrivilo seguendo le istruzioni in fondo al file.
-Sulla VPS è previsto un loop autonomo che lavora le issue e riscrive `handoff.md` (`LOOP.md`): prima di lavorare su `master` fai `git pull`.
+Qui stanno spec, decisioni, memorie e il **codice** della mod in `hindsight-mod/`, che sostituisce gli hook Bash e Python di Hindsight in Trinity (`$TRINITY_PLUGIN_DIR`). Il piano unico è `PLAYBOOK.md`; il lavoro da fare sta su Linear, team ICH, progetto «Hindsight-mod».
+
+## Struttura delle cartelle
+
+| Percorso | Cosa contiene |
+|---|---|
+| `handoff.md` | passaggio di consegne: cosa fare nella prossima sessione |
+| `PLAYBOOK.md` | piano unico: decisioni, fasi M0–M6, ciclo per issue |
+| `memory/` | conoscenza durevole del progetto, con l'indice `memory/MEMORY.md` |
+| `hindsight-mod/` | codice della mod |
+| `spec/`, `docs/adr/` | spec per area e ADR |
+| `doc/` | contratto API di Hindsight (`doc/api/`), inventario, baseline e benchmark del legacy |
+| `fixtures/`, `spike/` | dataset redatti del benchmark, spike usa-e-getta |
+| `LOOP.md`, `loop/` | loop autonomo sulla VPS |
+| `.claude/` | hook `SessionStart`, permessi, ricetta `skills/verify/` per le prove dal vivo, worktree delle issue |
+
+Ogni file e cartella in dettaglio: `memory/reference_struttura-cartella.md`.
 
 ## PC e VPS
 
@@ -16,7 +28,44 @@ Il repo si usa da tre macchine. Nei comandi usa `$TRINITY_PLUGIN_DIR` per Trinit
 | Trinity (`$TRINITY_PLUGIN_DIR`) | `D:/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` | `/Dati/AI/Claude/Trinity` |
 | Hindsight su `127.0.0.1:8888` | tramite il tunnel SSH | in locale, senza tunnel né SSH | non verificato |
 
-Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
+Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove dal vivo della mod si fanno sulla VPS o sulla macchina Linux locale, mai sul PC Windows. Insidie di ciascuna macchina: `memory/feedback_insidie-ambiente.md`.
+
+## Riprendere il lavoro
+
+1. Fai `git pull` su `master`: anche il loop della VPS lavora su `master` (orari e pausa in `LOOP.md`).
+2. Fai il recall in Hindsight (sezione «Memoria Hindsight»).
+3. Se l'utente chiede di riprendere, leggi `handoff.md` e parti dal suo «Prossimo passo». L'hook `SessionStart` lo ricorda a ogni avvio e dopo `/clear`.
+
+## Workflow delle issue
+
+- Una issue, una sessione, un branch (`PLAYBOOK.md` §10).
+- I command li avvia solo l'utente: `/trinity:workflow:1_create-worktree master ICH-NNN opus` crea worktree e branch; `/trinity:issue-cycle` e i suoi step `/trinity:workflow:*` portano avanti il ciclo (hanno `disable-model-invocation`). Scrivi il comando e fermati: non rifare il ciclo a mano.
+- Branch `<prefisso>/ICH-NNN-<modello>` (prefisso `bug` o `improvments`), worktree `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`, PR con `Fixes ICH-NNN`. Il merge lo fa solo l'utente.
+- Unisci `master` nel branch prima che l'utente faccia il merge, mai mentre lo fa: un push dopo il merge ricrea il branch remoto.
+- Dopo il merge: `git pull`, `git worktree remove`, `git branch -d`, riscrivi `handoff.md` e chiudi la sessione. La issue dopo parte in una sessione nuova, dalla creazione del worktree: non proporre `/trinity:issue-cycle` come passo successivo.
+- Una issue si chiude solo con il merge di una PR con `Fixes`; a mano solo su decisione dell'utente, con un commento (`docs/agents/issue-tracker.md`).
+- Chiedi le decisioni all'utente con `AskUserQuestion`: comportamenti e non funzioni, una domanda per dialogo, la scelta consigliata per prima (`memory/feedback_decisioni-utente.md`). Nel loop la domanda va in `handoff.md` e sulla issue.
+- Sulla mod valgono le regole di `memory/feedback_regole-porting.md`: stessa logica del legacy, un'ADR approvata dall'utente per ogni scostamento (anche per un bug evidente, ADR 0001), clean room.
+- Lingue: commit, documenti, issue e spec in italiano; prompt dei modelli in inglese.
+
+## Fine della sessione: riscrivi `handoff.md`
+
+`handoff.md` dice solo cosa fare nella prossima sessione. Riscrivilo per intero alla fine di ogni sessione; il loop fa lo stesso a ogni iterazione.
+
+1. Prima sposta ciò che deve durare: un fatto in `memory/`, una decisione in `PLAYBOOK.md` o in un'ADR, una regola di comportamento in questo file.
+2. Intestazione: data, nome della sessione e la riga `Milestone corrente: **M<n> — <nome>**`. `loop/iterazione.sh` legge quella riga: non cambiarne la forma.
+3. «Prossimo passo»: le azioni concrete in ordine (issue, comando o prompt), una riga ciascuna, con il rimando alla memoria da leggere se serve.
+4. «In attesa dell'utente»: solo le domande e le azioni che spettano all'utente; togli quelle risolte.
+5. Niente storia, elenchi del lavoro fatto, regole o conoscenza: stanno in git, su Linear, in `memory/` e in questo file. Al massimo circa 30 righe.
+6. Solo nelle sessioni interattive: fai il retain in Hindsight di ciò che manca (sezione «Memoria Hindsight»). Il loop salta questo passo.
+7. Fai il commit su `master` con il messaggio `docs: ripresa dopo la sessione <nome>`, poi il push: il file non passa da PR.
+
+## Memoria del progetto (`memory/`)
+
+- `memory/` contiene la conoscenza durevole: decisioni, fatti verificati, insidie e regole di lavoro.
+- Prima di decidere, leggi il file che l'indice `memory/MEMORY.md` indica per il tema.
+- Un fatto nuovo o cambiato va nel suo file. Se nessun file è adatto, creane uno nuovo con lo stesso frontmatter degli altri e aggiungi una riga nell'indice: `- [Titolo](file.md) — gancio breve`. Il gancio dice di cosa parla il file e quando leggerlo; il contenuto sta nel file, mai nell'indice.
+- Il prefisso del file dice il tipo: `project_` (lavoro in corso, decisioni), `reference_` (fatti verificati, puntatori), `feedback_` (insidie e regole di lavoro).
 
 ## Memoria Hindsight: recall e retain manuali dell'agente
 
@@ -26,8 +75,8 @@ La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più
 - **Retain subito, non a fine sessione,** quando succede una di queste cose: una decisione dell'utente o un'ADR; una scelta architetturale o un cambio di convenzione; una causa radice non ovvia, un workaround, un'incompatibilità o un requisito di versione; un comportamento di Claude Code, del server o degli strumenti provato dal vivo; un vincolo o una preferenza dell'utente; lavoro aperto che una sessione futura deve conoscere.
 - **Forma:** `content` ricco e crudo, con il perché e i riferimenti (issue, PR, commit, file); azioni in forma attiva con soggetto `Claude Code`; `context` di una riga che comincia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio. Nessun tag oltre ai due.
 - **Mai:** segreti, dati personali, log e stack trace interi, ciò che sta già nel codice o nella git history, lo stato effimero della sessione.
-- **Non sostituisce `memory/`:** un fatto durevole va anche nel suo file di `memory/`, come dice la regola sopra.
-- **Fine sessione:** un passo di «Come riscrivere» in `handoff.md` salva ciò che manca.
+- **Non sostituisce `memory/`:** un fatto durevole va anche nel suo file di `memory/`.
+- **Fine sessione:** il passo 6 di «Fine della sessione» salva ciò che manca.
 - **Loop autonomo:** solo recall; il retain resta vietato (`LOOP.md` §1 e §5).
 
 ## Agent skills
@@ -35,5 +84,7 @@ La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più
 ### Issue tracker
 
 Le skill di Matt Pocock (`/trinity:to-spec`, `/trinity:to-tickets`, `/trinity:code-review`, `/trinity:triage`) usano Linear, team ICH, progetto «Hindsight-mod»; `to-spec` e `to-tickets` pubblicano in italiano con la label `ready-for-agent`, stato Todo e priorità media. Comandi, ID e label di triage: `docs/agents/issue-tracker.md`.
+
+`/trinity:to-spec` e `/trinity:to-tickets` le avvia solo l'utente. Prima di pubblicare, fai la review con `gpt-bridge:reviewer`, poi il controllo delle correzioni con lo stesso reviewer (`SendMessage`). Controlla ogni finding sulle fonti prima di correggere.
 
 @memory/MEMORY.md

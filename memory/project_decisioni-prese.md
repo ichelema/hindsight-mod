@@ -218,8 +218,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **2026-11-19 (memoria manuale dell'agente):** nelle sessioni interattive l'agente usa Hindsight a mano: `recall`
   all'inizio della sessione, di ogni issue e prima delle decisioni architetturali; `retain` subito dopo decisioni,
   scelte architetturali, cause radice, comportamenti provati dal vivo, vincoli e lavoro aperto, con tag
-  `claude-code` e `repo:hindsight-mod`. Regole in `CLAUDE.md` («Memoria Hindsight»), passo 7 di «Come riscrivere» in
-  `handoff.md`, riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1): l'utente lo ha confermato lo
+  `claude-code` e `repo:hindsight-mod`. Regole in `CLAUDE.md` («Memoria Hindsight» e passo 6 di «Fine della
+  sessione», fino al 2026-11-22 passo 7 di «Come riscrivere» in `handoff.md`), riga in `PLAYBOOK.md` §1. Il loop resta solo con il recall (`LOOP.md` §1): l'utente lo ha confermato lo
   stesso giorno, il retain nel loop non serve.
 - **2026-11-20 (ICH-544, ADR 0029):** la mod rifiuta `.` e `..` come nome di un bank e come id di una knowledge page.
   Un parser URL toglie quei segmenti, anche scritti `%2E` (prova con `new URL` di Bun), quindi nessuna codifica
@@ -279,3 +279,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `session_end`, e lo toglieva a `claude --resume` dopo un reload seguito da `/exit` senza eventi e dopo un crash con
   la scheda tolta dalla ricerca di un'altra sessione. Scartati la riga di chiusura scritta dalla ricerca nel log della
   sessione morta (rompe «due sessioni non scrivono mai lo stesso file», decisione D2) e i due casi accettati come limiti.
+- **2026-11-22 (ruoli di `handoff.md`, `memory/` e `CLAUDE.md`):** `handoff.md` serve solo al passaggio di consegne: dice
+  alla sessione dopo cosa fare (prossimo passo, domande per l'utente), senza storia né elenco del lavoro fatto. Le memorie
+  durevoli e le cose importanti vanno in `memory/`; l'indice `memory/MEMORY.md` ha solo rimandi brevi ai file. Le regole
+  di comportamento vanno in `CLAUDE.md`, che resta semplice: workflow, struttura delle cartelle, ripresa del lavoro,
+  consultazione di `memory/` e uso di Hindsight. Le regole per riscrivere `handoff.md` passano dal fondo di `handoff.md`
+  a `CLAUDE.md` («Fine della sessione»), e `loop/prompt.md` §7 rimanda lì. Motivo: per l'utente l'handoff era «molto
+  incasinato»; conteneva stato tecnico della mod, storia delle sessioni e insidie (93 righe).

@@ -1,93 +1,35 @@
-# Ripresa del lavoro — Memory Mod `hindsight-mod`
+# Handoff — hindsight-mod
 
-> Si **riscrive alla fine di ogni sessione** e si legge all'inizio della successiva: l'hook
-> `SessionStart` di `.claude/settings.json`, a ogni avvio e dopo `/clear`, lo indica e lo fa leggere
-> se chiedi di riprendere («riprendi»); il loop lo legge per primo. Dice solo dove siamo e cosa fare
-> adesso. Il piano sta in `PLAYBOOK.md`, il lavoro su
-> Linear, la conoscenza in `memory/`.
+Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
+(«Fine della sessione»).
 
-Ultimo aggiornamento: 2026-11-22 · Sessione: interattiva-20261122-ich587 · Milestone corrente: **M2 — Foundation**
-
-## Dove siamo
-
-- **Piano unico:** `PLAYBOOK.md`. **Linear:** progetto «Hindsight-mod» (https://linear.app/ichelema/project/hindsight-mod-2a01e686aee1).
-- **Done su `master`:** ICH-235 (PR #15), ICH-236 (PR #16), ICH-239 (PR #17), ICH-237 (PR #18, config effettiva in `src/core/config.ts`), ICH-238 (PR #19, bank in `src/core/banks.ts`), ICH-242 (PR #20, knowledge page in `src/core/knowledge-page.ts`, merge `1d31a5b`), ICH-544 (PR #21, ADR 0029: nomi `.` e `..` rifiutati, merge `e26afbd`), ICH-243 con ICH-564 e ICH-565 (PR #22, failcheck in shadow in `src/core/failcheck.ts`, ADR 0030, merge `3433f64`), ICH-240 (PR #23, stato di sessione in `src/core/session-state.ts`, merge `2e16fa7`), ICH-241 (PR #24, battito e sessioni morte, merge `ab323a4`), ICH-578 (PR #25, battito anche dagli eventi, merge `213123e`), ICH-579 (PR #26, stato lasciato sigillato dopo `/clear` e al reload, merge `a057964`), ICH-543 (PR #27, `session.end` dietro un gestore fermo, merge `2b8907c`), ICH-571 (PR #28, scadenza condivisa di `session.end`, merge `876c417`), ICH-570 (PR #29, errori della pulizia senza sessione corrente nel log, merge `24a9b51`), ICH-573 (PR #30, inizio della sessione da `$.session.usage()`, merge `58947c4`), ICH-587 (PR #31, nascita senza scheda, merge `8035261`).
-- **Ticket liberi:** ICH-244 (avviso del failcheck nella fascia), ICH-265, ICH-266, ICH-499 («Interattivo»), ICH-504, ICH-526; bug: ICH-545, ICH-546, ICH-547 (basso), ICH-555 (basso, serve una tua decisione, ADR 0001), dalla review di ICH-240 ICH-572 (reload senza superfici non legge la scheda; oggi scrive anche un secondo `session_start`). ICH-245 aspetta ICH-244; ICH-246 aspetta ICH-526; ICH-252 aspetta ICH-251; ICH-253 aspetta ICH-252.
-- **Stato di sessione (ICH-240):** chiavi `s:<id>:`, scheda `meta` = `{ startedAt, seenAt, root }` riservata e scritta per prima; `bornState` (core, `SessionPort.surfaces`) crea lo stato solo con superfici e fuori dai turni dei subagenti, che leggono soltanto la scheda; `claude -p` non tocca lo store. `SessionState` ha `set`, `delete` e `close`, con una coda per chiave in cui la `set` entra prima di aspettare la scheda; niente `get` né aggiornamento atomico (lo aggiungerà chi conta, ICH-252). `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo; un `turn.complete` dopo `session.end` non riapre (`ended`). Errori dello store nel log come `store_error`. Da ICH-573 una scheda nuova e il file del log prendono l'inizio da `$.session.usage().startedAt` (`engineStart` in `hooks/register.ts`, non rifiuta mai): il lancio, il momento del `/clear`, invariato al reload, con `--resume` il primo inizio, quindi il file vecchio della sessione (decisione dell'utente); senza un valore valido l'ora dell'evento. Una scheda valida vince sempre. Da ICH-587, alla nascita con lo store letto senza scheda (`absent`, solo con un'interfaccia) `start()` legge l'ultimo file del log (`lastEvents`) e non scrive `session_start` se `openWithoutCard` trova un `store_error` `set` sulla scheda prima di `session_start` o `session_end` (decisioni dell'utente, spec §9).
-- **Battito e sessioni morte (ICH-241):** `heartbeat` riscrive `seenAt` ogni 60 s nella coda di `meta`; dopo un reload riparte al primo evento, con un battito subito. La ricerca (`sweeper`, una al minuto, senza `await` e fuori da `serial`) cancella le sessioni senza battito da oltre 10 minuti e le orfane, mai la corrente né le chiavi senza `s:`. Alla nascita la scheda dello stesso id senza battito vale come morta (`claude --resume` dopo un crash); con una `delete` rifiutata niente stato e nuovo tentativo all'evento dopo. `lostReporter` passa a `recordLostQuestions` (vuota fino a ICH-264) una volta per morte di un id. `store_sweep` solo se la ricerca pulisce o cancella qualcosa. Da ICH-578 anche `prompt.submit` e `turn.complete` del loop principale battono, senza `await`, se l'ultimo `seenAt` accettato dallo store (`beaten`) ha più di 60 s; il confronto sta nella coda di `meta` e i suoi rifiuti non vanno nel log. Limite noto (spec §9): con l'intervallo chiuso, più di 10 minuti senza eventi del loop principale, anche in un turno lungo, valgono come morte. Da ICH-579 lo stato che la mod lascia (id nuovo dopo `/clear`, reload) passa da `retire` → `seal()` (niente scritture nuove, nessuna cancellazione) e va nella mappa `sealed`; `session.end` di quell'id senza sessione corrente aspetta le scritture in volo al massimo 1 s (`SEALED_WAIT_MS`), poi `clearSession`. Non coperto: dopo un reload e la riapertura dello stesso id, `session.end` (ramo con sessione corrente) non aspetta `sealed`.
-- **Gestori della mod in serie** (`hooks/register.ts`, `serial`): una chiamata `$` lenta ritarda anche gli eventi dopo. Da ICH-543 `session.end` passa da `endSoon`: scrive subito il buffer del log fuori coda, aspetta la coda al massimo 0,5 s (`END_QUEUE_WAIT_MS`, sleep annullato con `AbortController`, sleep rifiutato = nessuna scadenza) e aspetta tutto `end()` se è partito; altrimenti `end()` resta in coda. Decisione dell'utente: a `/exit` dietro un gestore fermo manca `session_end` e la scheda la toglie la ricerca delle sessioni morte. Dai tipi 2.1.330 il limite di 1,5 s di `session.end` è di orologio, anche durante le attese `$`.
-- **Scadenza di `session.end` (ICH-571, opzione A dell'utente):** `endSoon` legge `$.clock.now()` all'inizio e fissa la scadenza a `END_DEADLINE_MS` (1 s). Entro la scadenza finiscono l'attesa della coda, l'attesa delle scritture in volo (`sealed` e `seal()` in `close(until)`) e le `delete`: `clearKeys` legge l'ora prima di ogni `delete`, scheda compresa, e dopo la scadenza lascia le chiavi con la scheda e torna `store_error` `deadline: <n> keys left`. Anche la chiusura tardiva dietro un gestore fermo non cancella niente: le chiavi le toglie la ricerca delle sessioni morte. Misura dal vivo (2.1.330, `spike/ich-571/`): `delete` a 3,9 MiB 6–14 ms con punte vicine a 1 s, in parallelo non più veloci; `next.budget.remainingMs` resta fermo durante i `$`. Da ICH-570 `session.end` senza la sessione corrente dell'id scrive gli errori della pulizia (solo se ci sono) nel file di quell'id con `logLeft`: data dalla scheda (`startedAtOf`), senza scheda da `usage()` se l'id è ancora quello di `$.session.id()` (aspettato solo in quel caso, ICH-573), altrimenti dall'ora dell'evento; config del log da `/config` e dal file del progetto letto con un `projectFileReader()` nuovo (quello delle sessioni ricorda l'ultima lettura); al massimo 300 ms dopo la scadenza (`END_LOG_MS`).
-- **Bank (ICH-238):** `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo `$.session.repo()`): chi usa i bank (ICH-246, 253) passa la stessa porta, come fanno la knowledge page e il failcheck. L'evento `bank` non scrive mai il remote né gli URL; con `@ ? # ;` nell'identità slug e identità vanno come `[REDACTED]`. I nomi `.` e `..` non arrivano all'URL (ADR 0029): nella config sono `invalid` (`dotSegment` in `config.ts`), uno slug così ripiega sulla cartella, una cartella così porta `auto` al core. `bankUrl` e `callHindsight` non controllano da soli (ICH-555).
-- **Knowledge page (ICH-242):** gestore `classic.SessionStart`; `next(e)` parte subito, in coda `serial` vanno solo `ensure` e la scrittura dell'evento, l'attesa del server sta fuori. `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id nuovo, anche a `session.start`. `serial` restituisce l'esito del lavoro in coda. `callHindsight` ha `params` e `query` tipizzati dal contratto (liste come chiave ripetuta).
-- **Failcheck (ICH-243):** `prompt.submit` lancia `failcheckOn` senza `await`: solo `origin.kind` `composer` senza `isMeta`, con `terminal` o `desktop` in `$.session.surfaces()`, un controllo in volo per sessione, config del prompt presa prima delle attese. Vale il §7.3 (ICH-564): un'operazione nata prima della finestra non si segnala anche con un retry recente. `failcheck_page_limit` oltre 100 è `invalid` (ADR 0030). Nel testo dell'evento il bank con un segreto è `[REDACTED]` e l'errore passa da `redact` prima del taglio: ICH-244 deve costruire a parte il testo della fascia.
-- **Evento `config`:** chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`. Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.
-- **Da provare dal vivo:** reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?); campo `type: number` di `/config`; parser URL di `$.http.fetch` con `.` e `..` (ADR 0029, non provato); origine dei prompt scritti in Claude Code Desktop (`composer`?), da provare prima di ICH-244; i percorsi di ICH-240 cambiati dalla review (`session.end` per id, nascita tardiva, riallineamento del log) dopo il merge; di ICH-241 il reload e `claude --resume` con lo stesso id; di ICH-543 un `/clear` con un gestore fermo oltre 1,5 s (la chiusura rimandata usa il `$` di `session.end` già tornato, spec §9: se Claude Code lo rifiuta, valutare il `$` di un evento dopo); di ICH-571 l'attesa di `seal()` limitata dalla scadenza (fix della review `8176c9a`, provata solo nei test; la scadenza sulle `delete` è provata dal vivo); di ICH-570 reload e subito `/exit` con una `delete` che rifiuta (le chiamate `$` del log dopo la scadenza: con una `delete` che sfora di oltre 300 ms la riga può perdersi); di ICH-573 la mod corretta (provato dal vivo solo `usage()` con `spike/ich-573/`), `/resume` dentro la REPL e `--fork-session` (che inizio dà `usage()` a un id nato da un fork?); di ICH-587 la scheda rifiutata alla nascita (store vicino ai 4 MiB, riempito prima dell'avvio con `--session-id`) e poi un reload: nel log nessun secondo `session_start`. Visto dal vivo: `/cost` (comando locale) non avvia il failcheck; `$.clock.every` batte ogni 60 s per tutta la sessione, anche ferma (2.1.330, ICH-578).
-- **Loop in pausa** (`loop/STOP` dal 2026-11-17 08:00): l'utente lavora in modo interattivo.
-- **Modelli (ADR 0014 e 0015):** gate `gpt-5.6-luna` + Jev 0.49; filtro `claude-haiku-5-5` via API Anthropic. Chiave: `HINDSIGHT_ANTHROPIC_API_KEY` nella shell, mai `ANTHROPIC_API_KEY`; la mod la leggerà da `/config`.
-- **Solo VPS:** spike, misure e benchmark si fanno qui (`PLAYBOOK.md` §1). Prove dal vivo della mod sulla VPS o sulla macchina Linux locale, mai sul PC Windows.
-- **Legacy congelato:** prima di leggerlo, `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/` deve mostrare solo 4 file: i due di `benchmark/` (Trinity `75c67ef`) e `hindsight-ensure-up.sh` con il suo test (Trinity `aaf567f`). Da M2 vale la clean room.
+Ultimo aggiornamento: 2026-11-22 · Sessione: interattiva-20261122-handoff · Milestone corrente: **M2 — Foundation**
 
 ## Prossimo passo
 
-1. **Avvio:** `git pull` su `master`. Il loop resta in pausa.
-2. **Prossima issue:** ICH-244, dopo la prova dal vivo dell'origine dei prompt di Claude Code Desktop (la fa l'utente: un prompt nel composer di Desktop con la mod caricata, poi un evento `failcheck` nel log vuol dire `composer`); altrimenti ICH-572 (reload senza superfici non legge la scheda, stessa area di ICH-587). Dopo il merge di una issue la sessione si chiude: la issue dopo parte in una sessione nuova, dalla creazione del worktree (`/trinity:workflow:1_create-worktree master ICH-NNN opus`, lo lancia l'utente). Non proporre `/trinity:issue-cycle` come passo successivo.
-3. **Quando l'utente finisce:** `loop-start`.
-4. **Fine della sessione:** riscrivi questo file, commit e push.
+1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
+   modo interattivo.
+2. **ICH-244** (avviso del failcheck nella fascia), dopo la prova dal vivo dell'utente su Claude Code
+   Desktop (sotto). L'utente avvia `/trinity:workflow:1_create-worktree master ICH-244 opus`. Prima
+   leggi «Failcheck» in `memory/project_architettura-mod.md`: il testo della fascia va costruito a
+   parte.
+3. Se la prova manca ancora: **ICH-572** (un reload senza superfici non legge la scheda e scrive un
+   secondo `session_start`), stessa area di ICH-587.
+4. Altri ticket liberi: ICH-265, ICH-266, ICH-499 («Interattivo»), ICH-504, ICH-526; bug ICH-545,
+   ICH-546, ICH-547 (basso). Bloccati: ICH-245 da ICH-244, ICH-246 da ICH-526, ICH-252 da ICH-251,
+   ICH-253 da ICH-252.
+5. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
-## In attesa dell'utente, fuori dalle PR
+## In attesa dell'utente
 
-- **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare `CLAUDE_FABLE.md` fuori dal repo (il pull lo cancella, `ca5ff15`) e rimetterlo dopo.
-- **Valori aziendali:** `fixtures/redact.local.json` sta solo sulla VPS, fuori da git: copialo sul PC se serve rigenerare i fixtures.
-- **Catalogo delle chiavi:** con la mod in uso l'utente valuterà quali delle 60 chiavi togliere (proposta nelle Note di `spec/ui/spec.md`).
-
-## Attenzione
-
-- **Decisioni dell'utente:** comportamenti e scelte con il dialogo `AskUserQuestion`, una domanda per dialogo, la scelta consigliata per prima quando ce n'è una; mai liste di funzioni (`memory/feedback_decisioni-utente.md`, regola cambiata dall'utente il 2026-11-22).
-- **`issue-cycle` in questo repo:** il branch segue la regola standard dei command (decisione dell'utente del 2026-11-21): i command trovano da soli worktree e branch. Nei worktree di review copia anche i tipi della mod. Con `loop` il report dei reviewer arriva come messaggio del subagente; il reviewer GPT non lancia `mise run test-mod` (riscrive i tipi) ma ne esegue le quattro fasi a mano. Il comando e i suoi step (`/trinity:workflow:*`) hanno `disable-model-invocation`: li avvia solo l'utente. L'agente scrive il comando e si ferma, non rifà il ciclo a mano.
-- **Skill di Matt:** `/trinity:to-spec` e `/trinity:to-tickets` le lancia solo l'utente. Prima di pubblicare, review con `gpt-bridge:reviewer`, poi un controllo delle correzioni con lo stesso reviewer (`SendMessage`); ogni finding va controllato sulle fonti prima di correggere.
-- **ADR 0001:** un difetto del legacy si corregge solo con un'ADR approvata dall'utente, anche se sembra un bug evidente.
-- **Riga «Interattivo»:** il loop non prende le issue che la portano (`LOOP.md` §4, `loop/prompt.md` §3).
-- **Mod e caricatore:** `$` va solo a funzioni dichiarate al livello alto del modulo di hook, nella forma `$.noun.event(...)`; dentro una freccia passata a `serial` va bene; import senza `.ts` (`memory/reference_api-mod-verificate.md`).
-- **`pluginConfigs`:** un valore fuori dalle `options` del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
-- **Test della mod e orologio:** nessuno risponde a `clock.sleep` in `claude plugin test`: fingilo, o la gara di `fetchWithin` finisce subito in timeout; per `setTimeout` serve `declare const setTimeout`. Un hook del `$` finto che lancia viene saltato e la mod riceve un errore senza il messaggio originale: un codice come `ENOENT` si prova nel core con `bun test`. Due `on()` sullo stesso evento fanno fallire il caricamento («registered twice»); con `fakeFs` il timer del log scatta subito, quindi un test sull'ordine dei flush usa un `fs` finto senza `clock.after`. Il kit non ricarica la mod dentro un test (un reload a metà sessione si prova nel core); una `set` in volo si trattiene con `holdingStore` di `tests/mod/hooks.test.ts`. Da ICH-543 ogni `session.end` chiama anche `clock.sleep(500)`: un hook finto che registra le attese la vede. Senza hook finto `session.usage` rifiuta e vale l'ora dell'evento (ICH-573). `fakeFs` ha `refuseRead` (la prima lettura di quel file rifiuta); `logLines` e `CARD_REFUSED` scrivono un file del log già pieno, con la scheda rifiutata (ICH-587). Con la RAM esaurita due test di `failcheck.spec.ts` vanno in timeout: guarda `free -h` e riesegui il file da solo (`memory/feedback_insidie-ambiente.md`).
-- **Sessione dentro un worktree (`EnterWorktree`):** Claude Code rifiuta i comandi Bash composti che non sa ricondurre al worktree (heredoc lunghi, `git` dopo `sed` o `cp`): per i file usa Edit e Write, per git comandi semplici e separati. `mise run test-mod` va lanciato con `mise -C <wt-path>`: dal checkout principale prova `master`. Un `clock.every` finto nei test della mod deve trattenere il periodo, altrimenti il battito scatta in ciclo.
-- **Worktree di review con `EnterWorktree`:** la sessione isolata nel worktree di implementazione non può creare né rimuovere altri worktree: esci con `ExitWorktree` `keep`, gestiscili dal checkout principale e rientra. Dopo una ripresa della sessione i reviewer possono trovare Bash bloccato: falli ripartire con `SendMessage`.
-- **Client Hindsight:** `callHindsight` porta `params` e `query` tipizzati dal contratto (ICH-242): un'area nuova usa quelli, non chiama `fetchWithin` a mano. I test di tipo stanno in `tests/typecheck/` (li legge `tsc`, non `bun`).
-- **Tipi della mod:** `hindsight-mod/.claude-plugin/types/` è ignorato da git. Un worktree nuovo non lo ha: copialo dal checkout di `master`.
-- **Liste in `/config`:** stringhe con valori separati da virgola, mai `multiple: true` (`/config` non mostra quei campi).
-- **Sessioni annidate:** Claude Code con la mod si avvia solo con `.claude/skills/verify/avvia.sh` (niente Trinity, niente MCP, legacy spento). Mai `claude --plugin-dir` a mano, mai `--safe-mode` (spegne anche la mod). Nella REPL: un comando `tmux -L hsverify …` per chiamata, senza niente davanti (regola `allow` in `.claude/settings.json`). In un worktree lancia `bash avvia.sh` (il file non ha il bit di esecuzione); un prompt scartato da un hook torna nella casella, quindi manda un prompt alla volta con `C-u` davanti. `--session-id` permette di riempire lo store prima dell'avvio; `session.end` con lo store si prova solo nella REPL. Con `--plugin-dir` ogni modifica a un file della mod la ricarica nella sessione aperta: durante una misura dal vivo non toccare `hindsight-mod/` (`mise run test-mod` non ricarica).
-- **Ciclo di ogni issue:** branch `<prefisso>/ICH-NNN-<modello>` (prefisso `bug` o `improvments`, scelto da `/trinity:workflow:1_create-worktree`), anche nelle sessioni interattive come nel loop; worktree in `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`; PR con `Fixes ICH-NNN`; merge solo dell'utente; dopo il merge `git pull`, `git worktree remove`, `git branch -d`. Unisci `master` nel branch prima che l'utente faccia il merge, mai mentre lo fa: un push dopo il merge ricrea il branch remoto.
-- **Chiusura delle issue:** solo con il merge di una PR con `Fixes`; a mano solo su decisione dell'utente, con un commento (`docs/agents/issue-tracker.md`).
-- **Subagenti `gpt-bridge:*`:** servono LiteLLM attivo e `CLAUDE_CODE_AUTO_MODE_SERVER=0`. La unit `litellm` è `disabled`: dopo un riavvio della VPS va riaccesa con `systemctl --user start litellm`.
-- **Istruzioni `mcp__hindsight__*` in Trinity:** non cambiarle prima del passaggio dei tool (ADR 0004).
-- **`PLAYBOOK.md` è CRLF** in ogni riga; ADR, spec e memorie sono LF.
-- **Linear:** body lunghi con `--variables @file.json`; nelle mutation l'`id` UUID; il CLI scrive una riga `[linear]` su stderr: per `JSON.parse` usa `2>/dev/null`. Vale `docs/agents/issue-tracker.md`.
-- **Sostituzioni in JavaScript:** in `String.replace` con una stringa, `` $` `` e `$'` sono segnaposti: usa una funzione come secondo argomento.
-- **zsh:** una variabile con spazi non si divide in parole; `====` all'inizio di una parola è un'espansione (usa `'----'`); un glob senza corrispondenze ferma il comando (usa `bash -c` con `nullglob`).
-- **Loop:** dalle 07 alle 14 (ora italiana) anche il loop riscrive questo file e lavora su `master`; quando l'utente lavora, `loop-pausa`. Log: `~/.local/state/hindsight-mod-loop/esiti.log`.
-- **Cancellazioni e push forzati:** Blast Radius mette in coda l'intero comando se contiene `rm -r`, `rm -f` o `--force`, tranne le cancellazioni sotto `~/.claude/tmp/` e in `.review-tmp/` dei worktree di review. Non aggirarlo, e non mettere `rm` nei comandi composti. Il percorso va scritto per esteso: con `rm -r "$R/.review-tmp"` Blast Radius non espande la variabile e mette il comando in coda.
-- **Worktree:** mai `git worktree prune`. `git worktree remove` cancella anche i file ignorati del worktree: guardali prima.
-- **File da non committare:** `*.bak`, `fixtures/redact.local.json`, i documenti sulle mod, `.claude/worktrees/`, `loop/STOP`.
-- **Lingue:** commit, documenti, issue e spec Linear in italiano; prompt dei modelli in inglese.
-
-## Ultima sessione (2026-11-22, interattiva-20261122-ich587)
-
-- ICH-587: decisione dell'utente, «senza scheda» solo con lo store letto. Fix `1a62329`, spec §9 `d7dc646`, memoria `ff7e26b`, semplificazioni `90dec70` e `aba7788`.
-- Review `hard` (Fable): NON APPROVABILE, 3 finding (`--resume` senza `session_start` dopo reload e `/exit`, e dopo un crash con la scheda tolta da un'altra sessione). Decisione dell'utente: regola ristretta al rifiuto della scheda, `4d23024`; #3 `41e8567`.
-- Review `soft` (sonnet): APPROVABILE CON RISERVE, 1 finding LOW (solo spec) `fca7704`. Merge dell'utente `8035261` (PR #31); rimossi worktree e branch.
-- Regola nuova dell'utente: decisioni con `AskUserQuestion` e la scelta consigliata per prima (`d275ec8`).
-
----
-
-## Come riscrivere questo file a fine sessione
-
-1. Aggiorna data, nome della sessione e milestone corrente.
-2. «Dove siamo» e «Prossimo passo»: solo lo stato attuale e la prossima azione concreta (issue, comando o prompt). Niente storia.
-3. «In attesa dell'utente»: togli ciò che è risolto e aggiungi le domande nuove.
-4. «Attenzione»: solo le insidie ancora valide.
-   - I fatti durevoli vanno in `memory/`, con la riga in `MEMORY.md`.
-   - Le decisioni vanno in `PLAYBOOK.md` o in un'ADR.
-5. «Ultima sessione»: 3–5 righe con gli hash dei commit e le PR. Sostituisce quella vecchia.
-6. Al massimo circa 60 righe.
-7. Solo nelle sessioni interattive: `retain` in Hindsight di decisioni, fatti verificati e lavoro aperto della sessione non ancora salvati (`CLAUDE.md`, «Memoria Hindsight»). Il loop salta questo passo.
-8. Commit diretto su `master` (`docs: ripresa dopo la sessione <nome>`) e push: questo file non passa da PR.
+- **Prova dal vivo per ICH-244:** un prompt nel composer di Claude Code Desktop con la mod caricata.
+  Un evento `failcheck` nel log vuol dire origine `composer`.
+- **ICH-555** (bug basso): serve una decisione dell'utente (ADR 0001).
+- **Legacy congelato:** dal tag `legacy-baseline` il diff di `hooks/hindsight/` mostra 11 file, con i
+  commit Trinity `49a718e`, `802b792`, `1dd02b8` e `52b1326` oltre a `75c67ef` e `aaf567f`. Serve
+  sapere se sono cambi attesi; poi va allineato `loop/prompt.md` §4
+  (`memory/feedback_insidie-ambiente.md`, «Legacy congelato»).
+- **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare
+  `CLAUDE_FABLE.md` fuori dal repo e rimetterlo dopo (il pull lo cancella, `ca5ff15`).
+- **Catalogo delle chiavi:** con la mod in uso l'utente valuterà quali delle 60 chiavi togliere
+  (proposta nelle Note di `spec/ui/spec.md`).

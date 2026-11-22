@@ -104,8 +104,8 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
 ## 7. Closing: always, also after a stop or at the wrap-up time
 
 1. Go back to the root of this repo with `cd` as a command of its own, on `master`.
-2. Rewrite `handoff.md` following the instructions at the end of the file, with the iteration
-   name as the session name.
+2. Rewrite `handoff.md` following the section «Fine della sessione» of `CLAUDE.md`, with the
+   iteration name as the session name.
 3. Commit only `handoff.md` with the message `docs: ripresa dopo la sessione <iteration name>`.
    Run `git pull --rebase` if needed, then push. If the push fails because of a conflict, do
    not force it: report it in `MOTIVO`.

@@ -10,8 +10,9 @@ metadata:
 | Percorso | Contenuto |
 |---|---|
 | `PLAYBOOK.md` | **piano unico** del progetto: decisioni, fasi M0–M6, ciclo per issue, test, rilascio, allegati con i fatti verificati |
-| `CLAUDE.md` | scopo della cartella, rimandi, tabella dei percorsi sul PC e sulla VPS, import di `memory/MEMORY.md`; `handoff.md` lo indica l'hook `SessionStart` |
-| `handoff.md` | dove siamo, prossimo passo, domande per l'utente; si riscrive a fine sessione, anche dal loop |
+| `CLAUDE.md` | regole di comportamento, brevi: struttura delle cartelle, tabella dei percorsi sul PC e sulla VPS, ripresa del lavoro, workflow delle issue, fine della sessione con le regole per riscrivere `handoff.md`, uso di `memory/` e di Hindsight; importa `memory/MEMORY.md` |
+| `handoff.md` | solo il passaggio di consegne: milestone corrente (la riga la legge `loop/iterazione.sh`), prossimo passo, domande per l'utente; niente storia né conoscenza. Si riscrive a fine sessione con le regole di `CLAUDE.md`, anche dal loop; lo indica l'hook `SessionStart` |
+| `.claude/` | `settings.json` (hook `SessionStart` che indica `handoff.md`, regola `allow` per `tmux -L hsverify`, `deny` di lettura del legacy per la clean room), `skills/verify/` (ricetta delle prove dal vivo), `worktrees/` (worktree delle issue, fuori da git) |
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |
 | `loop/` | script, prompt, regole `deny` e unit systemd del loop (`LOOP.md` §3); `loop/STOP` mette in pausa il loop ed è fuori da git |
 | `CLAUDE_*.md` | comportamento di ciascun modello (`CLAUDE_FABLE.md`, `CLAUDE_OPUS.md`, `CLAUDE_SONNET.md`, `CLAUDE_GPT.md`, copie di Trinity), iniettato dall'hook `inject-model-behavior.sh` di Trinity; fuori da git dal 2026-11-14 (`.gitignore`), locale a ogni macchina |
@@ -29,6 +30,6 @@ metadata:
 | `doc/baseline-legacy.md` | **baseline del legacy** (ICH-186): numeri dell'uso reale dal log di debug, gate su `jev2`, durata dell'hook del recall sulla VPS, con metodo e comandi; gli script stanno in `doc/baseline-legacy/` |
 | `fixtures/` | dataset etichettati del benchmark legacy, redatti (ICH-185): `jev2` (200 finestre), `jev` (120), `ich84`, `ich89`, `ich149`, più `gold_questions.json` e i corpus versionati; `hs-golden/`: registrazioni redatte dell'hook del recall (domande gold e prompt reali) ed esiti del rilancio (ICH-186); origine, regole di redazione e file esclusi in `fixtures/README.md`, script `fixtures/redact.py` |
 | `docs/agents/issue-tracker.md` | config delle skill di Matt per Linear (ICH-189): CLI, ID di team, progetto e label, relazioni `blocks`, label di triage, default dei ticket nuovi (Todo, priorità media); in italiano. Il rimando sta in `CLAUDE.md`, sezione «Agent skills» |
-| `docs/adr/` | **ADR del primo rilascio** (ICH-192, 2026-10-23): `0001`-`0015`, formato breve della skill `domain-modeling` (frontmatter `status` e `date`); 0014 (modelli) resta `proposed` fino al benchmark di ICH-194 |
-| `hindsight-mod/` | **codice della mod** (G2), da creare in M2; struttura in `PLAYBOOK.md` §7 |
+| `docs/adr/` | **ADR**: `0001`-`0015` del primo rilascio (ICH-192, 2026-10-23), poi quelle delle spec e delle issue, fino a `0030` (2026-11-20); formato breve della skill `domain-modeling` (frontmatter `status` e `date`); 0014 (modelli) accettata dopo il benchmark di ICH-194 |
+| `hindsight-mod/` | **codice della mod** (G2), dal 2026-11-17 (ICH-235, PR #15); struttura in `PLAYBOOK.md` §7, com'è fatta oggi in `project_architettura-mod.md` |
 | `spike/` | mod usa-e-getta degli spike, caricate con `--plugin-dir` e mai installate in `~/.claude/mods`. `spike/ich-191/`: Gate B, risultati in `doc/spike-ich191.md`. `spike/ich-194/`: benchmark dei modelli (mod esecutrice, `core.ts`, `analisi.ts`, `bench.ts`, test) e testi esatti del legacy (`testi.ts`, `LEGACY.md`, generati da `estrai-legacy.py`) |

@@ -1,0 +1,158 @@
+---
+name: architettura-mod
+description: come è fatta oggi la mod TypeScript in hindsight-mod/ (M2): moduli, gestori in serie, stato di sessione in $.store, battito e sessioni morte, session.end con scadenza, bank, knowledge page, failcheck, evento config, client Hindsight, con i limiti noti
+metadata:
+  type: project
+---
+
+# Architettura della mod (M2)
+
+Stato al 2026-11-22, `master` @ `8035261` (merge di ICH-587, PR #31). Spec: `spec/fondamenta/spec.md`
+(§7 bank, §8 client, §9 stato di sessione, §10 log) e `spec/knowledge-page-failcheck/spec.md`. Il
+perché delle scelte sta in `project_decisioni-prese.md`; le prove dal vivo ancora da fare in
+`project_prove-dal-vivo.md`. Una issue che cambia un meccanismo descritto qui aggiorna anche questo
+file.
+
+## Moduli
+
+| File | Contenuto |
+|---|---|
+| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn` |
+| `src/core/config.ts` | config effettiva (ICH-237): `dotSegment`, `projectFileReader` |
+| `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
+| `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
+| `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
+| `src/core/failcheck.ts` | failcheck in shadow (ICH-243, ICH-564, ICH-565) |
+| `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
+| `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
+| `src/ports/ports.ts` | porte del core |
+
+## Gestori in serie (`hooks/register.ts`)
+
+- I gestori della mod passano dalla coda `serial`: una chiamata `$` lenta ritarda anche gli eventi
+  dopo. `serial` restituisce l'esito del lavoro in coda.
+- Da ICH-543 `session.end` passa da `endSoon`: scrive subito il buffer del log fuori coda, aspetta
+  la coda al massimo 0,5 s (`END_QUEUE_WAIT_MS`, sleep annullato con `AbortController`, sleep
+  rifiutato = nessuna scadenza) e aspetta tutto `end()` se è partito; altrimenti `end()` resta in
+  coda.
+- Decisione dell'utente: a `/exit` dietro un gestore fermo manca `session_end` e la scheda la toglie
+  la ricerca delle sessioni morte.
+- Dai tipi 2.1.330 il limite di 1,5 s di `session.end` è di orologio, anche durante le attese `$`.
+
+## Scadenza di `session.end` (ICH-571, ICH-570)
+
+- Opzione A dell'utente: `endSoon` legge `$.clock.now()` all'inizio e fissa la scadenza a
+  `END_DEADLINE_MS` (1 s). Entro la scadenza finiscono l'attesa della coda, l'attesa delle scritture
+  in volo (`sealed` e `seal()` in `close(until)`) e le `delete`.
+- `clearKeys` legge l'ora prima di ogni `delete`, scheda compresa. Dopo la scadenza lascia le chiavi
+  con la scheda e torna `store_error` `deadline: <n> keys left`.
+- Anche la chiusura tardiva dietro un gestore fermo non cancella niente: le chiavi le toglie la
+  ricerca delle sessioni morte.
+- Misura dal vivo (2.1.330, `spike/ich-571/`): `delete` a 3,9 MiB 6–14 ms con punte vicine a 1 s, in
+  parallelo non più veloci; `next.budget.remainingMs` resta fermo durante i `$`.
+- Da ICH-570 `session.end` senza la sessione corrente dell'id scrive gli errori della pulizia (solo
+  se ci sono) nel file di quell'id con `logLeft`. La data viene dalla scheda (`startedAtOf`); senza
+  scheda da `usage()` se l'id è ancora quello di `$.session.id()` (aspettato solo in quel caso,
+  ICH-573), altrimenti dall'ora dell'evento.
+- La config del log di `logLeft` viene da `/config` e dal file del progetto, letto con un
+  `projectFileReader()` nuovo (quello delle sessioni ricorda l'ultima lettura). Il lavoro di
+  `logLeft` finisce al massimo 300 ms dopo la scadenza (`END_LOG_MS`).
+
+## Stato di sessione (ICH-240, ICH-573, ICH-587)
+
+- Chiavi `s:<id>:`. La scheda `meta` = `{ startedAt, seenAt, root }` è riservata e si scrive per
+  prima.
+- `bornState` (core, `SessionPort.surfaces`) crea lo stato solo con superfici e fuori dai turni dei
+  subagenti, che leggono soltanto la scheda. `claude -p` non tocca lo store.
+- `SessionState` ha `set`, `delete` e `close`, con una coda per chiave in cui la `set` entra prima di
+  aspettare la scheda. Niente `get` né aggiornamento atomico: lo aggiungerà chi conta (ICH-252).
+- `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo. Un
+  `turn.complete` dopo `session.end` non riapre (`ended`). Gli errori dello store vanno nel log come
+  `store_error`.
+- Da ICH-573 una scheda nuova e il file del log prendono l'inizio da `$.session.usage().startedAt`
+  (`engineStart` in `hooks/register.ts`, non rifiuta mai): il lancio, il momento del `/clear`,
+  invariato al reload; con `--resume` il primo inizio, quindi il file vecchio della sessione
+  (decisione dell'utente). Senza un valore valido vale l'ora dell'evento. Una scheda valida vince
+  sempre.
+- Da ICH-587, alla nascita con lo store letto senza scheda (`absent`, solo con un'interfaccia),
+  `start()` legge l'ultimo file del log (`lastEvents`). Non scrive `session_start` se
+  `openWithoutCard` trova un `store_error` `set` sulla scheda prima di `session_start` o
+  `session_end` (decisioni dell'utente, spec §9).
+- Limite noto (ICH-572): un reload senza superfici non legge la scheda e oggi scrive anche un secondo
+  `session_start`.
+
+## Battito e sessioni morte (ICH-241, ICH-578, ICH-579)
+
+- `heartbeat` riscrive `seenAt` ogni 60 s nella coda di `meta`. Dopo un reload riparte al primo
+  evento, con un battito subito.
+- La ricerca (`sweeper`, una al minuto, senza `await` e fuori da `serial`) cancella le sessioni senza
+  battito da oltre 10 minuti e le orfane, mai la corrente né le chiavi senza `s:`.
+- Alla nascita la scheda dello stesso id senza battito vale come morta (`claude --resume` dopo un
+  crash). Con una `delete` rifiutata niente stato, e nuovo tentativo all'evento dopo.
+- `lostReporter` passa a `recordLostQuestions` (vuota fino a ICH-264) una volta per morte di un id.
+  `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
+- Da ICH-578 anche `prompt.submit` e `turn.complete` del loop principale battono, senza `await`, se
+  l'ultimo `seenAt` accettato dallo store (`beaten`) ha più di 60 s. Il confronto sta nella coda di
+  `meta` e i suoi rifiuti non vanno nel log.
+- Limite noto (spec §9): con l'intervallo chiuso, più di 10 minuti senza eventi del loop principale,
+  anche in un turno lungo, valgono come morte.
+- Da ICH-579 lo stato che la mod lascia (id nuovo dopo `/clear`, reload) passa da `retire` → `seal()`
+  (niente scritture nuove, nessuna cancellazione) e va nella mappa `sealed`. `session.end` di
+  quell'id senza sessione corrente aspetta le scritture in volo al massimo 1 s (`SEALED_WAIT_MS`),
+  poi `clearSession`.
+- Non coperto: dopo un reload e la riapertura dello stesso id, `session.end` (ramo con sessione
+  corrente) non aspetta `sealed`.
+
+## Bank (ICH-238)
+
+- `resolveBanks` è puro e si chiama a ogni evento con la porta `oneRepo` dell'evento (un solo
+  `$.session.repo()`). Chi usa i bank (ICH-246, ICH-253) passa la stessa porta, come fanno la
+  knowledge page e il failcheck.
+- L'evento `bank` non scrive mai il remote né gli URL. Con `@ ? # ;` nell'identità, slug e identità
+  vanno come `[REDACTED]`.
+- I nomi `.` e `..` non arrivano all'URL (ADR 0029): nella config sono `invalid` (`dotSegment` in
+  `config.ts`), uno slug così ripiega sulla cartella, una cartella così porta `auto` al core.
+  `bankUrl` e `callHindsight` non controllano da soli (ICH-555).
+
+## Knowledge page (ICH-242)
+
+- Gestore `classic.SessionStart`: `next(e)` parte subito; in coda `serial` vanno solo `ensure` e la
+  scrittura dell'evento, l'attesa del server sta fuori.
+- `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id
+  nuovo, anche a `session.start`.
+
+## Failcheck (ICH-243)
+
+- `prompt.submit` lancia `failcheckOn` senza `await`: solo `origin.kind` `composer` senza `isMeta`,
+  con `terminal` o `desktop` in `$.session.surfaces()`, un controllo in volo per sessione, config del
+  prompt presa prima delle attese.
+- Vale il §7.3 di `spec/knowledge-page-failcheck/spec.md` (ICH-564): un'operazione nata prima della
+  finestra non si segnala anche con un retry recente. `failcheck_page_limit` oltre 100 è `invalid`
+  (ADR 0030).
+- Nel testo dell'evento il bank con un segreto è `[REDACTED]` e l'errore passa da `redact` prima del
+  taglio: ICH-244 deve costruire a parte il testo della fascia.
+- Visto dal vivo: `/cost` (comando locale) non avvia il failcheck.
+
+## Evento `config`
+
+- Chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`.
+- Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.
+
+## Client Hindsight
+
+- `callHindsight` ha `params` e `query` tipizzati dal contratto (ICH-242), con le liste come chiave
+  ripetuta. Un'area nuova usa quelli e non chiama `fetchWithin` a mano.
+- I test di tipo stanno in `tests/typecheck/`: li legge `tsc`, non `bun`.
+
+## Test della mod
+
+- `mise run test-mod` ha quattro fasi: `bun test tests/unit` (core, file `*.spec.ts`),
+  `claude plugin test .` (gestori con il `$` finto, file `*.test.ts` in `tests/mod/`), `tsc` (anche
+  `tests/typecheck/`) e `claude plugin validate`. Comandi e insidie: `reference_comandi.md`.
+- Aiuti di `tests/mod/hooks.test.ts`: `holdingStore` trattiene una `set` in volo; `fakeFs` ha
+  `refuseRead` (la prima lettura di quel file rifiuta); `logLines` e `CARD_REFUSED` scrivono un file
+  del log già pieno, con la scheda rifiutata (ICH-587).
+- Da ICH-543 ogni `session.end` chiama anche `clock.sleep(500)`: un hook finto che registra le attese
+  la vede.
+- Insidie del kit di test (`clock.sleep` da fingere, `on()` doppio, reload dentro un test):
+  `reference_api-mod-verificate.md`.

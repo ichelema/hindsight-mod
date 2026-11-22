@@ -35,11 +35,28 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   (prima solo su Windows). Vale dal riavvio di Claude Code; il classificatore locale conta nei
   consumi e aggiunge circa 2 s a ogni comando da giudicare. Senza la variabile passano solo Read,
   Grep, Glob, le regole `allow` e i comandi riconosciuti in sola lettura; in auto mode
-  `Bash(python *)` e `Bash(ruby *)` sono ignorate. I file di Trinity su disco sono uguali al tag
-  `legacy-baseline`, tranne le righe cambiate da `75c67ef` (due benchmark e due descrizioni di
-  `mise.toml`).
+  `Bash(python *)` e `Bash(ruby *)` sono ignorate.
+- **Legacy congelato (tag `legacy-baseline`):** prima di leggere il legacy lancia
+  `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Fino al
+  2026-11-08 i file di `hooks/hindsight/` erano uguali al tag, tranne le righe cambiate da `75c67ef` (due
+  benchmark; il commit cambia anche due descrizioni di `mise.toml`). Stato controllato il 2026-11-22: il
+  diff mostra 11 file (290 righe aggiunte, 55 tolte). Oltre ai due
+  file di `benchmark/` di `75c67ef` ci sono `README.md`, `hindsight-ensure-up.sh`, `hindsight-mm-inject.sh`,
+  `lib/hindsight_config.py`, `ops/hindsight-set-mission.sh`, `tools/hindsight-check.sh` e i test
+  `test_hindsight_check_migrated.py`, `test_hindsight_ensure_up.py`, `test_hindsight_mm_inject.py`. Vengono
+  dai commit Trinity `aaf567f` (2026-11-08, tunnel via unit systemd utente), `49a718e` (2026-11-15, tunnel
+  anche su macOS), `802b792` e `1dd02b8` (2026-11-21, cache dello slug e mental model dal bank del
+  progetto) e `52b1326` (2026-11-22, set-mission sul bank del progetto). Fino al 2026-11-22 `handoff.md`
+  contava come attesi anche `hindsight-ensure-up.sh` e il suo test (`aaf567f`); `loop/prompt.md` §4 si
+  aspetta ancora solo `75c67ef`, quindi il loop scriverà il diff in `handoff.md` finché l'utente non decide
+  quali cambi sono attesi.
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
-  Il tool Write scrive i file con fine riga LF.
+  Il tool Write scrive i file con fine riga LF. `PLAYBOOK.md` è CRLF in ogni riga; ADR, spec e memorie
+  sono LF.
+- JavaScript: in `String.replace` con una stringa come secondo argomento, `` $` `` e `$'` sono segnaposti:
+  usa una funzione come secondo argomento.
+- zsh: `====` all'inizio di una parola è un'espansione (usa `'----'`); un glob senza corrispondenze ferma il
+  comando (usa `bash -c` con `nullglob`); una variabile con spazi non si divide in parole.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
 - Tipi OpenAPI: `bunx openapi-typescript@7 … --default-non-nullable false` (vedi `doc/api/endpoints.md`).
 - Linear: usa la skill `trinity:linear` (`/trinity:linear`), caricata in ogni progetto dal plugin
@@ -64,6 +81,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - `git worktree remove` senza `--force` rifiuta solo file cambiati o non tracciati: i file
   ignorati (`*.bak`, la copia di `fixtures/redact.local.json`) li cancella insieme alla cartella.
   Guardali prima con `git -C <worktree> status --porcelain --ignored` (2026-10-22, ICH-186).
+  Mai `git worktree prune`, anche nelle sessioni interattive (al loop lo vietano già `LOOP.md` e
+  `loop/prompt.md`).
+- Con `/trinity:issue-cycle` in modalità `loop` il report dei reviewer arriva come messaggio del subagente.
 - **Push e merge:** dopo il merge GitHub cancella il branch della PR; un push sul branch arrivato dopo il
   merge lo ricrea (risposta `pull/new/...`). Non fare push sul branch di una PR mentre l'utente può unirla;
   se succede, `git push origin --delete <branch>` e `git branch -D` (2026-11-17, PR #15).
@@ -135,3 +155,5 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `claude -p`, `--system-prompt-file` e la CLI di Linear funzionano lì (2026-10-16).
 - **Blast Radius e variabili (2026-11-21):** in `rm -r "$R/.review-tmp"` la variabile non viene espansa
   nell'analisi del comando, che finisce in coda anche sotto `.review-tmp/`: scrivi il percorso per esteso.
+- `fixtures/redact.local.json` (valori aziendali da redigere, fuori da git) sta solo sulla VPS: copialo sul PC
+  se serve rigenerare i fixtures.

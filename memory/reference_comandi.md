@@ -51,6 +51,11 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 - `claude plugin test <dir>` vuole la radice della mod (con `hooks/hooks.json`), esegue ogni `*.test.ts` e `*.test.tsx`
   sotto la cartella e rifiuta l'import di `bun:test`. Per questo i test di `bun` in `tests/unit` si chiamano `*.spec.ts`
   e il `tsconfig.json` della mod esclude `tests/unit` (provato il 2026-10-27 su una copia di `spike/ich-191`).
+- Da una sessione dentro un worktree lancia `mise -C <percorso del worktree> run test-mod`: dal checkout
+  principale il task prova `master`.
+- `hindsight-mod/.claude-plugin/types/` è ignorato da git: un worktree nuovo, anche di review, non lo ha;
+  copialo dal checkout di `master`.
+- Il reviewer GPT non lancia `mise run test-mod` (riscrive i tipi): ne esegue le quattro fasi a mano.
 
 ## Benchmark del legacy
 

@@ -33,6 +33,8 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   il classificatore lo tratterebbe allo stesso modo). Un comando tmux per chiamata, senza niente
   davanti. Il dialogo di fiducia compare in ogni cartella nuova, anche dopo sessioni `-p`.
 - **`--resume <sid>` con `-p`** riprende la sessione: il log riceve un altro `session_start`.
+- **Durante una misura dal vivo non toccare `hindsight-mod/`:** con `--plugin-dir` ogni modifica a un file
+  della mod la ricarica nella sessione aperta (`mise run test-mod` non ricarica).
 - **Provato il 2026-11-21 (2.1.330, ICH-571):** `avvia.sh` è in git senza il bit di esecuzione
   (`100644`), quindi in un worktree nuovo va lanciato come `bash avvia.sh …`. Un prompt scartato da
   un hook con `{ drop }` torna nella casella: due `send-keys` di seguito si uniscono e il testo

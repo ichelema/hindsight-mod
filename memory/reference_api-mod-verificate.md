@@ -32,7 +32,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
 | Pannelli (`$.ui.open`, `ui.render` di `Pane`) | Pannello chiesto (comando, prompt o bottone della persona dietro l'apertura): collocato a ogni larghezza, in fullscreen `inline` sopra il prompt sotto le 110 colonne e `dock` a destra da 110. Pannello aperto da solo (per esempio a `turn.complete`): da 144 colonne, da 110 per un id chiesto almeno una volta, che Claude Code ricorda in `~/.claude.json` (`pluginPanes.asked`) per tutte le sessioni, finché la persona non chiude il pannello a mano: allora torna a 144 (tipi 2.1.308, `PaneOpenArgs`). La soglia non è configurabile dalla mod. Sotto la soglia aspetta senza disegno (`isPlaced: false`) e viene collocato quando il terminale si allarga. In `-p`: `no-surface` (spike ICH-191, REPL). Tipi 2.1.310: il pannello esiste su ogni superficie; con più pannelli uno è in vista e gli altri sono schede (`UiPane.isShown`); `ui.render` parte per props, larghezza, load e `$.ui.invalidate`, non per un cambio di scheda; `ui.close` ha origine `plugin`, `person` o `unload`; un modulo ricaricato ritrova in `$.ui.panes()` il pannello rimasto aperto (che resti aperto al reload non è provato). |
 | Senza UI | In `claude -p`: `session.start` dà `isInteractive: false`, `surface: null`; `$.session.surfaces()` è `[]`. Nella REPL: `isInteractive: true`, `surface: "terminal"`, `surfaces()` = `["terminal"]`. I turni dei subagenti arrivano a `turn.complete` con `agentId` e non generano `session.start` (spike ICH-191). |
 | `turn.complete` e gate | Scatta anche dopo un'interruzione dell'utente (nella prova 42 ms dopo; i tipi: `isAborted`, `reason === 'aborted'`). Un gate lanciato senza `await` non blocca il turno e sopravvive a un turno nuovo e all'interruzione: i gate si sovrappongono e finiscono da soli (spike ICH-191, REPL). Con `editorMode: vim` un solo Esc non interrompe il turno e ne servono due di seguito (dichiarato dall'utente). |
-| `$.fs.read/write/list/exists/stat` | `write` crea le cartelle; **nessun delete**; limite 4 MiB. |
+| `$.fs.read/write/list/exists/stat` | `write` crea le cartelle; **nessun delete**; limite 4 MiB. `write` non atomico: sostituisce il contenuto sul posto (documentazione web, `doc/claude-mod/appendice_note_ricerca_EN/03_dollar_api_namespaces.md`). |
 | `$.env.get/set(name)` | `set` vale per il processo e i figli avviati dopo (hook, Bash). Nome come stringa letterale. Propagazione agli hook **da verificare** (spike ICH-171). |
 | `$.clock.now/every(ms, fn)` | timer; `every` per polling e heartbeat. |
 | `$.process.run(argv, {cwd, env, stdin, timeoutMs})` | Lancia un comando senza shell e risolve `{exitCode, stdout, stderr}` con qualunque exit code; rifiuta se il comando non parte o se gira ancora allo scadere (30 s di default, 10 minuti al massimo). Git gira con gli hook del repo spenti (tipi 2.1.310). |
@@ -72,7 +72,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
   Il caricatore accetta `$` passato dentro una freccia a una funzione al livello alto (`serial(() => ensure($, true))`).
   Con `claude plugin test`, un hook del `$` finto che lancia viene saltato e la mod riceve l'errore del hook di fondo,
-  senza il messaggio originale (niente `ENOENT`): un codice d'errore non si prova con un fake che lancia.
+  senza il messaggio originale (niente `ENOENT`): un codice d'errore non si prova con un fake che lancia,
+  quindi un codice come `ENOENT` si prova nel core con `bun test`.
 - Provato dal vivo il 2026-11-19 con Claude Code 2.1.328 (ICH-238, PR #19, `claude -p` con `.claude/skills/verify/`):
   in un worktree senza `origin`, `$.session.repo()` restituisce `{ root: <working tree principale>, remote: null }`,
   quindi lo slug di ripiego del §7 è il nome del working tree principale. Fuori da git `repo()` restituisce `null`; in
@@ -103,7 +104,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   esplicito; con `fakeFs` (che finge `clock.after`) il timer scatta subito, quindi un test sull'ordine dei flush deve
   usare un `fs` finto senza `clock.after`. Una sessione isolata in un worktree con `EnterWorktree` non può creare né
   rimuovere altri worktree: per i worktree di review esce con `ExitWorktree` `keep`, li gestisce dal checkout
-  principale e rientra.
+  principale e rientra. Dopo una ripresa della sessione i reviewer (subagenti) possono trovare Bash bloccato:
+  falli ripartire con `SendMessage`.
 - **Kit di test e `$.clock.every` (2026-11-21, ICH-241, Claude Code 2.1.329):** senza un hook finto `$.clock.every`
   viene rifiutato («no implementation for clock.every») e l'intervallo finisce. Un hook finto che risponde subito fa
   scattare il periodo in ciclo: il finto deve trattenere il periodo finché il test non lo libera. Dopo `cancel()` il
@@ -122,6 +124,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   si trattiene con uno store finto scritto nel test (`holdingStore` in `tests/mod/hooks.test.ts`), perché
   `fakeStore` non ha `hold` e un secondo `on('store.set')` fa fallire il caricamento. Un test che passa da
   `session.end` con una sessione lasciata deve fingere `clock.sleep`: senza hook finto l'attesa di 1 s finisce subito.
+  Senza hook finto `$.session.usage()` rifiuta: la mod usa l'ora dell'evento (ICH-573).
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,
