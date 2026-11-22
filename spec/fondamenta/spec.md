@@ -438,6 +438,12 @@ Regole dell'ADR 0011, rese concrete:
   - evento `store_sweep` nel log, con il numero di sessioni e di chiavi cancellate.
 - **Errori dello store:** una `set` o `delete` che rifiuta (per esempio lo store pieno, 4 MiB per
   tutte le sessioni) non rompe l'hook: l'esito torna a chi ha chiamato e va nel log.
+  A `session.end` senza la sessione corrente dell'id (reload e subito `/exit`, sessione lasciata da
+  `/clear`) gli errori della pulizia vanno nel file della sessione di quell'id, solo se ci sono
+  (ICH-570). La data del file viene dalla scheda, che una pulizia con errori lascia nello store;
+  senza scheda vale l'ora dell'evento, come alla nascita. Il log rispetta `debug_log_enabled` di
+  `/config` e del file del progetto, e finisce al massimo 300 ms dopo la scadenza di 1 s: il resto
+  dei 1,5 s resta a `next(e)`.
 
 ### 10. Log di debug
 

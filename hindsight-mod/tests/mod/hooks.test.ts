@@ -1047,6 +1047,89 @@ test('session.end senza sessione corrente (reload e subito /exit) cancella le ch
   expect(ops).toEqual(['keys', `delete s:${ID}:q:1`, `delete s:${ID}:meta`])
 })
 
+// Errori della pulizia senza sessione corrente (ICH-570). La chiave che rifiuta porta un segreto nel nome: il messaggio
+// d'errore di un hook finto che lancia non arriva alla mod, il nome della chiave sì.
+const REFUSED = `s:${ID}:q:token=sk-ant-abcdefghijklmnopqrstuvwxyz`
+function refusingStore(on: On, store: Map<string, unknown>) {
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => {
+    if (e.key === REFUSED) throw new Error('store over 4 MiB')
+    store.delete(e.key)
+    return { value: undefined } as never
+  })
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+}
+// Reload e subito /exit: niente session.start, solo session.end. sleeps riceve le attese di clock.sleep.
+function leftSession(on: On, sleeps: number[] = []) {
+  on('clock.now', () => ({ value: NOW }) as never)
+  on('clock.sleep', async (_, e) => (sleeps.push(e.ms), await wait(20), { value: undefined }) as never)
+  on('session.end', (_, e) => e as never)
+}
+const exitEvent = { sessionId: ID, reason: 'prompt_input_exit' }
+
+test('session.end senza sessione corrente con una delete che rifiuta: store_error nel file della sessione, redatto (ICH-570)', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 19, 23), seenAt: ALIVE, root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta], [REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  refusingStore(on, store)
+  leftSession(on)
+
+  expect(await $.session.end(exitEvent as never)).toMatchObject(exitEvent)
+  // Il file della data della scheda, che resta nello store con la chiave rifiutata.
+  expect([...files.keys()].length).toBe(1)
+  expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
+  expect(events(files).map(e => [e.event, e.op])).toEqual([['store_error', 'delete']])
+  expect(JSON.stringify([...files.values()])).not.toContain('sk-ant-')
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`, REFUSED])
+})
+
+test('senza sessione corrente il file del progetto che spegne il log vale anche per gli errori della pulizia', async ($, on) => {
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: NOW, seenAt: ALIVE, root: '/repo' }], [REFUSED, 'domanda']])
+  const files = new Map<string, string>([['/repo/hindsight-mod.json', '{"debug_log_enabled":false}']])
+  fakeFs(on, files)
+  refusingStore(on, store)
+  on('session.repo', () => ({ value: { root: '/repo', remote: null } }) as never)
+  leftSession(on)
+
+  await $.session.end(exitEvent as never)
+  expect([...files.keys()]).toEqual(['/repo/hindsight-mod.json'])
+})
+
+test('senza sessione corrente e senza scheda gli errori della pulizia vanno nel file della data dell evento', async ($, on) => {
+  const store = new Map<string, unknown>([[REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  refusingStore(on, store)
+  leftSession(on)
+
+  await $.session.end(exitEvent as never)
+  expect([...files.keys()].length).toBe(1)
+  expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-20-abcdef12\.jsonl$/)
+  expect(events(files).map(e => e.event)).toEqual(['store_error'])
+})
+
+test('senza sessione corrente una scrittura del log ferma non trattiene session.end oltre 1,3 s dall inizio', async ($, on) => {
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, { startedAt: NOW, seenAt: ALIVE, root: '/w' }], [REFUSED, 'domanda']])
+  const files = new Map<string, string>()
+  const write = heldWriteFs(on, files)
+  refusingStore(on, store)
+  const sleeps: number[] = []
+  leftSession(on, sleeps)
+
+  try {
+    expect(await $.session.end(exitEvent as never)).toMatchObject(exitEvent)
+    // L'attesa della coda di endSoon, poi quella del log: scadenza di 1 s più 300 ms, con l'orologio fermo.
+    expect(sleeps).toEqual([500, 1300])
+    expect(files.size).toBe(0)
+  } finally {
+    write.release()
+  }
+  await until(() => files.size === 1)
+  expect(events(files).map(e => e.event)).toEqual(['store_error'])
+})
+
 test('uno store che rifiuta non rompe gli hook: next(e) arriva e il log ha store_error', async ($, on) => {
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1157,19 +1240,24 @@ test('dopo un reload il primo evento di un subagente riconosce la sessione nota:
   expect(store.size).toBe(0)
 })
 
-test('a session.end una scrittura del log ferma non blocca la pulizia dello store', async ($, on) => {
-  const files = new Map<string, string>()
-  const store = new Map<string, unknown>()
-  let release = false
-  // fs finto senza clock.after (il buffer va nel file solo con un flush) e con la scrittura trattenuta.
+// fs finto senza clock.after (il buffer va nel file solo con un flush) e con ogni scrittura trattenuta fino a release.
+function heldWriteFs(on: On, files: Map<string, string>) {
+  let released = false
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
   on('fs.write', async (_, e) => {
-    while (!release) await wait(2)
+    while (!released) await wait(2)
     files.set(e.path, e.text)
     return { value: undefined }
   })
+  return { release: () => void (released = true) }
+}
+
+test('a session.end una scrittura del log ferma non blocca la pulizia dello store', async ($, on) => {
+  const files = new Map<string, string>()
+  const store = new Map<string, unknown>()
+  const write = heldWriteFs(on, files)
   fakeStore(on, store)
   fakeSessionState(on)
 
@@ -1178,7 +1266,7 @@ test('a session.end una scrittura del log ferma non blocca la pulizia dello stor
   const ending = $.session.end({ sessionId: ID, reason: 'exit' } as never)
   await wait(50)
   expect(store.size).toBe(0)
-  release = true
+  write.release()
   await ending
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })

@@ -4,7 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { failcheck } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { beatNow, bornState, clearSession, heartbeat, lostReporter, type SessionState, type StoreFailure, type Swept, sweeper, type Until } from '../src/core/session-state'
+import { beatNow, bornState, clearSession, heartbeat, lostReporter, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
@@ -145,6 +145,11 @@ async function sweep($: EngineInterface, cur: Current | undefined) {
   }
 }
 
+// debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
+function logConfig(config: Config, pluginRoot: string): DebugLogConfig {
+  return { enabled: config.debug_log_enabled, dir: config.debug_log_dir.trim() || `${pluginRoot}/logs` }
+}
+
 // main: l'evento viene dal loop principale, non da un subagente.
 async function start($: EngineInterface, id: string, session: SessionPort, main: boolean) {
   await current?.log.flush()
@@ -152,8 +157,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   // Con force il lettore restituisce sempre un file.
   const file = (await readProjectFile(fs, session, true)) as ProjectFile
   const r = resolveConfig(options, file.values)
-  // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
-  const logCfg = { enabled: r.config.debug_log_enabled, dir: r.config.debug_log_dir.trim() || `${$.plugin.root}/logs` }
+  const logCfg = logConfig(r.config, $.plugin.root)
   const { store, session: port } = ports($)
   const born = await bornState(store, port, id, await $.clock.now(), main)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
@@ -219,10 +223,34 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   await logBanks(cur, session, file !== undefined)
 }
 
+// Errori della pulizia a session.end senza la sessione corrente dell'id (reload e subito /exit, sessione lasciata da
+// /clear, ICH-570): vanno nel file della sessione dell'id. La data viene dalla scheda, che una pulizia con errori lascia
+// nello store (clearKeys la cancella per ultima); senza scheda vale l'ora dell'evento, come alla nascita. Il file del
+// progetto si legge con un lettore a parte: quello delle sessioni ricorda l'ultima lettura, e la sessione corrente
+// perderebbe un cambio. Il lavoro finisce al massimo END_LOG_MS dopo la scadenza at: il resto del limite di 1,5 s resta
+// a next(e). Senza at (orologio che rifiuta) niente limite, come per le delete; un orologio che rifiuta qui non aspetta.
+const END_LOG_MS = 300
+async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], at: number | undefined) {
+  // Il file del progetto può solo spegnere il log: spento in /config, niente da leggere.
+  if (!resolveConfig(options, undefined).config.debug_log_enabled) return
+  const { fs, clock, store, session } = ports($)
+  const pluginRoot = $.plugin.root
+  const work = (async () => {
+    const [file, startedAt] = await Promise.all([projectFileReader()(fs, session, true), startedAtOf(store, id)])
+    const r = resolveConfig(options, (file as ProjectFile).values)
+    const log = createDebugLog(fs, clock, logConfig(r.config, pluginRoot), id, startedAt ?? (await clock.now()))
+    for (const error of errors) await log.event('store_error', error)
+    await log.flush()
+  })().catch(() => undefined)
+  if (at === undefined) return work
+  const left = at + END_LOG_MS - (await clock.now().catch(() => Infinity))
+  if (left > 0) await Promise.race([work, clock.sleep(left).catch(() => undefined)])
+}
+
 // session.end chiude solo la sessione con l'id dell'evento: un secondo session.end (/clear e poi /exit) non scrive nel
 // file della sessione chiusa, e un id diverso dalla sessione corrente non ne chiude il log.
-// Senza quella sessione corrente (reload e subito /exit) la mod cancella lo stesso le chiavi dell'id dell'evento.
-// ponytail: in quel caso gli errori della pulizia non vanno in nessun log (manca il log della sessione).
+// Senza quella sessione corrente (reload e subito /exit) la mod cancella lo stesso le chiavi dell'id dell'evento, e
+// gli errori della pulizia vanno nel file della sessione dell'id (logLeft).
 // deadline: la scadenza di session.end (endSoon), per l'attesa delle scritture in volo e le delete; undefined se
 // l'orologio ha rifiutato, e allora niente scadenza.
 async function end($: EngineInterface, sessionId: string, deadline: Promise<number | undefined>) {
@@ -239,7 +267,9 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
       const left = at === undefined ? SEALED_WAIT_MS : at - (await clock.now().catch(() => at))
       if (left > 0) await Promise.race([inFlight, clock.sleep(Math.min(SEALED_WAIT_MS, left)).catch(() => undefined)])
     }
-    return void (await clearSession(store, sessionId, until))
+    const errors = await clearSession(store, sessionId, until)
+    if (errors.length > 0) await logLeft($, sessionId, errors, at)
+    return
   }
   current = undefined
   cur.beat?.cancel()
