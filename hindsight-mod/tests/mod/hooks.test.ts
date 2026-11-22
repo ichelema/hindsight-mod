@@ -1264,9 +1264,41 @@ test('/clear alle 23:59 UTC e primo prompt alle 00:01: la sessione nuova ha la d
   expect(byDate(files)).toEqual(['2026-11-20-abcdef12.jsonl', '2026-11-20-bbbbbbbb.jsonl'])
 })
 
-// Il kit non ricarica la mod dentro un test: il register nuovo di un test è la mod dopo il reload, con lo store senza la
-// scheda che la nascita di ieri non è riuscita a scrivere.
-test('reload il giorno dopo una scrittura della scheda rifiutata: il log resta nel file dell inizio (ICH-573)', async ($, on) => {
+// Scheda rifiutata alla nascita e reload il giorno dopo (scenario 2 della issue), in due metà: il kit non ricarica la
+// mod dentro un test, quindi il giorno dopo è il register nuovo di un altro test.
+test('scheda rifiutata alla nascita: il file e la scheda riscritta dal battito hanno l inizio di usage() (ICH-573)', async ($, on) => {
+  const started = Date.UTC(2026, 10, 19, 23)
+  const prompted = Date.UTC(2026, 10, 20, 0, 10)
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let refused = false
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => {
+    if (e.key === `s:${ID}:meta` && !refused) {
+      refused = true
+      throw new Error('store over 4 MiB')
+    }
+    store.set(e.key, e.value)
+    return { value: undefined } as never
+  })
+  on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }) as never)
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  let now = Date.UTC(2026, 10, 19, 23, 30)
+  fakeSessionState(on, { now: () => now })
+  on('session.usage', () => ({ value: { startedAt: started } }) as never)
+
+  await $.session.start(startTerminal as never)
+  expect(store.size).toBe(0)
+  now = prompted
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: started, seenAt: prompted, root: '/w' })
+  expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank'])
+})
+
+test('il giorno dopo, nel register nuovo del reload senza la scheda: il log resta nel file dell inizio (ICH-573)', async ($, on) => {
   const started = Date.UTC(2026, 10, 19, 23)
   const store = new Map<string, unknown>()
   const files = new Map<string, string>()
@@ -1276,8 +1308,28 @@ test('reload il giorno dopo una scrittura della scheda rifiutata: il log resta n
   on('session.usage', () => ({ value: { startedAt: started } }) as never)
 
   await $.prompt.submit(composer as never)
+  await wait(10)
   expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: started, seenAt: NOW, root: '/w' })
   expect(byDate(files)).toEqual(['2026-11-19-abcdef12.jsonl'])
+  // Senza scheda la mod non sa che la sessione era aperta: un secondo session_start, ma nello stesso file.
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
+})
+
+test('reload con una scheda valida: vince la scheda anche se usage() dà un altro inizio (ICH-573)', async ($, on) => {
+  const meta = { startedAt: Date.UTC(2026, 10, 18, 23), seenAt: ALIVE, root: '/w' }
+  const store = new Map<string, unknown>([[`s:${ID}:meta`, meta]])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeStore(on, store)
+  fakeSessionState(on)
+  on('session.usage', () => ({ value: { startedAt: Date.UTC(2026, 10, 19, 23) } }) as never)
+
+  await $.prompt.submit(composer as never)
+  await wait(10)
+  // Il prompt vale come battito (ICH-578): cambia solo seenAt.
+  expect(store.get(`s:${ID}:meta`)).toEqual({ ...meta, seenAt: NOW })
+  expect(byDate(files)).toEqual(['2026-11-18-abcdef12.jsonl'])
+  expect(events(files).map(e => e.event)).toEqual(['config', 'bank'])
 })
 
 // Valori fuori contratto: un rifiuto, una data fuori da Date, nessun oggetto (anche da un'altra mod che aggancia l'op).
