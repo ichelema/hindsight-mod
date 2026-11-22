@@ -53,10 +53,9 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     if (!cfg.enabled) return undefined
     try {
       const { path, exists } = await target()
+      if (!exists && part === 1) return undefined
       // Un file pieno senza il successivo è l'ultimo.
-      const last = exists ? path : part > 1 ? pathOf(part - 1) : undefined
-      if (last === undefined) return undefined
-      const text = (await fs.read(last)).trimEnd()
+      const text = (await fs.read(exists ? path : pathOf(part - 1))).trimEnd()
       const event: unknown = JSON.parse(text.slice(text.lastIndexOf('\n') + 1))?.event
       return typeof event === 'string' ? event : undefined
     } catch {
