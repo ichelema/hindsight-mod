@@ -354,20 +354,27 @@ comuni a tutte le sessioni. La mod non legge quei file.
 - **Retain non arrivato** (oggi W:1315). La spec del retain chiama `recordRetainNotArrived(messaggio)` quando la POST di
   un salvataggio senza domanda non arriva al server. Testo di oggi: `non arrivato al server — <errore>`.
   - La mod scrive una chiave `fc:local:<ts>:<id casuale>` con `{ts, msg}`; `ts` è nella forma `AAAA-MM-GGTHH:MM:SSZ`.
-  - Il failcheck legge tutte le chiavi `fc:local:`. Cancella quelle con `ts` valido più vecchio del limite. Le altre
-    vanno tra i retain falliti, in ordine di `ts`, con la riga `- retain [locale, <hh:mm>] — <primi 160 code point di
-    msg>`. Dopo l'avviso la mod le cancella (§10).
+  - Il failcheck legge tutte le chiavi `fc:local:`. Cancella quelle con `ts` valido più vecchio del limite della
+    pulizia (passo 5 del §10). Quelle nella finestra o con un `ts` illeggibile vanno tra i retain falliti, in ordine di
+    `ts`, con la riga `- retain [locale, <hh:mm>] — <primi 160 code point di msg>`. Dopo l'avviso la mod le cancella
+    (§10).
 - **Reranker degradato** (oggi REC:302-327). La spec del recall chiama `recordRerankDegraded(messaggi)` con i testi di
   oggi: `rerank globale multi-bank fallito (<errore>)` e `risultati senza scores.reranker: reranker del server in fallback
   RRF`. Quando chiamarla lo dice la spec del recall.
   - La mod tiene una chiave per sessione, `fc:rr:<sessionId>` = `{ts: [...], msg}`. Per ogni messaggio aggiunge un `ts`
-    (lo stesso per i messaggi dello stesso recall), toglie i `ts` più vecchi del limite e tiene in `msg` l'ultimo
-    messaggio. Solo la sessione stessa scrive la sua chiave, in serie (fondamenta §9).
+    (lo stesso per i messaggi dello stesso recall), toglie i `ts` più vecchi del limite della pulizia e tiene in `msg`
+    l'ultimo messaggio. Solo la sessione stessa scrive la sua chiave, in serie (fondamenta §9). Se la lettura della
+    chiave rifiuta, la chiave riparte dai `ts` nuovi: l'evento resta, si perde solo il conteggio di prima.
   - Il failcheck unisce i `ts` di tutte le chiavi `fc:rr:` nella finestra. `N` è il loro numero; primo e ultimo sono il
-    più vecchio e il più recente; il messaggio è il `msg` della chiave con il `ts` più recente.
+    più vecchio e il più recente; il messaggio è il `msg` della chiave con il `ts` più recente (a pari `ts` la prima).
   - Il failcheck segnala se ci sono eventi nella finestra e la chiave `fc:rr-notified` manca, non si legge o è più vecchia
-    del limite. La pausa è uguale alla finestra: 24 h.
-- Le due funzioni non scrivono niente se `failcheck_mode` non è `live` o se la sessione non è interattiva.
+    del limite. La pausa è uguale alla finestra: 24 h con il default. `fc:rr-notified` è un `ts` nella forma dei marker.
+- **Limite della pulizia** (decisione dell'utente del 2026-11-23, ICH-245): i marker sono comuni a tutti i progetti,
+  la finestra è del progetto. Come per `fc:seen:` (§10, passo 5), la mod cancella un marker o un `ts` solo quando è più
+  vecchio di `adesso − max(failcheck_window_hours, 24)` ore; l'avviso, `N` e la pausa usano la finestra. Così un
+  progetto con la finestra corta non cancella un'anomalia che un progetto con il default non ha ancora mostrato.
+- Le due funzioni non scrivono niente se `failcheck_mode` non è `live` o se la sessione non è interattiva (fondamenta
+  §9: `$.session.surfaces()` non vuoto). Non lanciano: un rifiuto dello store torna a chi chiama.
 - Le chiavi `fc:` non hanno il prefisso `s:`: restano dopo la fine della sessione e dopo la pulizia delle sessioni morte
   (fondamenta §9). Così un'anomalia di una sessione chiusa compare nella sessione dopo, come oggi.
 
@@ -389,10 +396,15 @@ comuni a tutte le sessioni. La mod non legge quei file.
      2026-11-23, ICH-244): un rifiuto senza avviso dà `state_failed` con il passo 5 e si ritenta al prompt dopo. Le
      chiavi sono comuni a tutti i progetti, quindi il limite della pulizia è `adesso − max(failcheck_window_hours, 24)`
      ore (decisione dell'utente del 2026-11-23): un progetto con una finestra corta non toglie le chiavi a quelli con il
-     default. Limite noto: una finestra oltre 24 h in un altro progetto può ancora ripetere un'anomalia.
+     default. Limite noto: una finestra oltre 24 h in un altro progetto può ancora ripetere un'anomalia. Con lo stesso
+     limite il passo 5 cancella poi le chiavi `fc:local:` scadute e le chiavi `fc:rr:` senza `ts` dopo il limite (§9),
+     queste ultime solo se il passo 4 non le ha già cancellate tutte.
 - **Lettura rifiutata** (decisione dell'utente del 2026-11-23, ICH-244): se la lettura delle chiavi dello store per i
   «già mostrati» rifiuta, la mod salta quel prompt: nessun avviso, nessuna scrittura, `outcome` `delivery_failed`. Le
-  anomalie restano sul server e compaiono al primo prompt con lo store leggibile.
+  anomalie restano sul server e compaiono al primo prompt con lo store leggibile. Vale anche per la lettura di un
+  marker (ICH-245): così il passo 4 non cancella una chiave `fc:rr:` che il controllo non ha contato.
+- **Chiave sparita:** una chiave che un'altra sessione cancella fra la lista delle chiavi e la lettura non c'è più, e
+  non entra nell'avviso.
 - **ADR 0011:** nessuna lista condivisa tra sessioni. C'è una chiave per anomalia e una chiave per sessione per il
   reranker. `fc:rr-notified` è un solo valore, non una lista: due sessioni che lo scrivono insieme scrivono tutte e due
   «adesso», quindi l'ultima scrittura non perde informazione.
@@ -403,16 +415,18 @@ comuni a tutte le sessioni. La mod non legge quei file.
 
 ### 11. Failcheck: shadow e log
 
-- **`shadow`:** stesso controllo, nessun avviso nella fascia e nessuna scrittura nello store. Senza lo stato dei «già
-  mostrati», l'evento `failcheck` riporta a ogni prompt tutte le anomalie della finestra: il confronto con il legacy le
-  conta una volta per coppia `(bank, created)`.
+- **`shadow`:** stesso controllo, nessun avviso nella fascia e nessuna scrittura nello store: la mod legge i marker
+  locali ma non cancella niente, nemmeno i scaduti. Senza lo stato dei «già mostrati», l'evento `failcheck` riporta a
+  ogni prompt tutte le anomalie della finestra: il confronto con il legacy le conta una volta per coppia
+  `(bank, created)`. Le chiavi `fc:seen:` che un progetto in `live` scrive nello stesso store non contano.
 - **Al passaggio a `live`** le anomalie delle ultime 24 h che il legacy ha già mostrato possono comparire una volta nella
   fascia. Una ripetizione costa meno di un'anomalia mai mostrata: la mod non sa quali anomalie il legacy ha mostrato,
   perché non legge i suoi file.
 - **Evento `failcheck`** nel log di debug, uno per controllo:
   - `mode`;
   - per ogni bank: `bank`, `pages`, `ops`, tipo di errore se c'è;
-  - `raw`, `malformed`, `fresh`, `crit`, `maint`, `local`, `rr_events`, `rr_notify`;
+  - `raw`, `malformed`, `fresh`, `crit`, `maint`, `local` (righe locali nell'avviso), `rr_events` (eventi del
+    reranker nella finestra), `rr_notify` (vero se l'avviso ha P3);
   - `outcome`: `none`, `shown`, `would_show`, `delivery_failed`, `state_failed` (con il passo);
   - `ms`, e `text` quando c'è un avviso.
 - Il legacy scrive solo `failcheck_skip` (interruttore spento) e `failcheck_error` (input dell'hook non valido). Nella mod

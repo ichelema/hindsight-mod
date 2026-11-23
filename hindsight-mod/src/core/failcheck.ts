@@ -6,9 +6,9 @@ import { cp, strip } from './knowledge-page'
 import { redact } from './redact'
 import { failure, type StoreFailure, type StoreResult } from './session-state'
 
-// Failcheck (spec/knowledge-page-failcheck/spec.md §7, §8, §10 e §11): operazioni fallite dei bank nella finestra.
-// shadow: niente stato, niente avviso, niente store. live: i «già mostrati» in fc:seen:, l'avviso nella fascia (§10).
-// Marker locali, reranker e passi 3 e 4 arrivano con ICH-245.
+// Failcheck (spec/knowledge-page-failcheck/spec.md §7–§11): operazioni fallite dei bank nella finestra e marker locali
+// (retain non arrivati, reranker degradato). shadow: legge i marker, niente avviso e nessuna scrittura nello store.
+// live: i «già mostrati» in fc:seen:, l'avviso nella fascia e i passi da 1 a 5 del §10.
 
 const OFFSET_CAP = 1000
 const LINE_ERROR_CP = 160
@@ -17,6 +17,8 @@ const LINE_ERROR_CP = 160
 const P0 = '## ⚠️ Hindsight — anomalie rilevate\n'
 const P1 = "**Retain falliti: memoria NON salvata.** Questi contenuti non sono stati memorizzati e vanno ri-sottomessi (verifica prima il credito OpenAI se l'errore e' RateLimitError):\n"
 const P2 = '\n**Task di mantenimento falliti** (di norma si auto-recuperano, nessuna perdita di dati utente):\n'
+const P3 = (n: number, first: string, last: string, msg: string) =>
+  `\n**Reranker degradato (fail-open attivo):** ${n} recall senza rerank neurale tra le ${first} e le ${last} UTC — ultimo evento: ${msg}. Il recall funziona ma in ordine RRF (qualita' ridotta). Controlla stato/crediti Voyage (VOYAGE_API_KEY) e /tmp/hs.log.`
 
 // Date del §7, punto 5: ISO 8601, frazione di qualsiasi lunghezza, offset Z o ±HH:MM, senza offset UTC.
 // Date.parse leggerebbe una data senza offset come ora locale: qui i campi si controllano uno per uno.
@@ -66,15 +68,19 @@ export type FailcheckEvent = {
   fresh: number
   crit: number
   maint: number
+  // Retain locali nell'avviso, eventi del reranker nella finestra, P3 nell'avviso (§9).
+  local: number
+  rr_events: number
+  rr_notify: boolean
   outcome: 'none' | 'would_show' | 'shown' | 'delivery_failed' | 'state_failed'
   // Il passo del §10 fermato da un rifiuto, con state_failed.
-  step?: 2 | 5
+  step?: 2 | 3 | 4 | 5
   ms: number
   text?: string
 }
 
-// store: le chiavi fc:seen: (senza s:, restano dopo la sessione). deliver: il passo 1, l'avviso nella fascia della
-// sessione (s:<id>:fc:open e invalidate); lo scrive chi conosce la sessione. Solo live li usa.
+// store: le chiavi fc: (senza s:, restano dopo la sessione); shadow le legge soltanto. deliver: il passo 1, l'avviso
+// nella fascia della sessione (s:<id>:fc:open e invalidate); lo scrive chi conosce la sessione. Solo live lo usa.
 export type FailcheckPorts = { http: HttpPort; clock: ClockPort; session: SessionPort; store: StorePort; deliver: (text: string) => Promise<StoreResult> }
 
 // Pagine di un bank (§7, punti 2–3), in serie. Restituisce i record grezzi nella finestra, nell'ordine del server.
@@ -129,19 +135,37 @@ const CRIT = new Set(['retain', 'batch_retain'])
 // non avrebbe più la lunghezza che redact riconosce.
 type Render = { name: (bank: string) => string; error: (e: string) => string }
 const BAND: Render = { name: b => b, error: e => e }
-const line = (o: Op, r: Render) =>
-  `- ${o.task_type} [bank: ${r.name(o.bank)}, ${o.created.slice(11, 16)}] — ${cp(r.error(o.error)).slice(0, LINE_ERROR_CP).join('')}`
+const clip = (text: string, r: Render) => cp(r.error(text)).slice(0, LINE_ERROR_CP).join('')
+const hhmm = (ts: string) => ts.slice(11, 16)
+const line = (o: Op, r: Render) => `- ${o.task_type} [bank: ${r.name(o.bank)}, ${hhmm(o.created)}] — ${clip(o.error, r)}`
 
-// Avviso del §8 senza P3 e senza righe locali (ICH-245), dai gruppi gravi e di manutenzione; null senza gruppi.
-function warning(crit: Op[], maint: Op[], r: Render): string | null {
-  if (crit.length + maint.length === 0) return null
-  const part = (head: string, groups: Op[]) => (groups.length ? [head + groups.map(g => line(g, r)).join('\n')] : [])
-  return [P0, ...part(P1, crit), ...part(P2, maint)].join('\n')
+// Marker locali (§9): un retain non arrivato e gli eventi del reranker di tutte le sessioni nella finestra.
+type Local = { key: string; ts: string; msg: string }
+type Rerank = { n: number; first: string; last: string; msg: string }
+const localLine = (l: Local, r: Render) => `- retain [locale, ${hhmm(l.ts)}] — ${clip(l.msg, r)}`
+
+// Avviso del §8: P1 con le righe del server e poi quelle locali, P2, P3; null senza niente da segnalare.
+function warning(crit: Op[], maint: Op[], locals: Local[], rr: Rerank | null, r: Render): string | null {
+  const crits = [...crit.map(g => line(g, r)), ...locals.map(l => localLine(l, r))]
+  if (crits.length + maint.length === 0 && !rr) return null
+  const part = (head: string, rows: string[]) => (rows.length ? [head + rows.join('\n')] : [])
+  const p3 = rr ? [P3(rr.n, hhmm(rr.first), hhmm(rr.last), clip(rr.msg, r))] : []
+  return [P0, ...part(P1, crits), ...part(P2, maint.map(g => line(g, r))), ...p3].join('\n')
 }
 
-// Già mostrati (§10): una chiave per gruppo; il nome codificato del bank non contiene |.
+// Chiavi del failcheck, senza s:, comuni a tutte le sessioni e a tutti i progetti (§9, §10). Già mostrati: una chiave
+// per gruppo; il nome codificato del bank non contiene |.
 const SEEN = 'fc:seen:'
-const SEEN_MIN_HOURS = 24
+const LOCAL = 'fc:local:'
+const RR = 'fc:rr:'
+const RR_NOTIFIED = 'fc:rr-notified'
+// Le chiavi sono comuni a tutti i progetti, la finestra è del progetto: le cancellazioni dei scaduti usano la finestra,
+// ma almeno CLEAN_MIN_HOURS, così un progetto con una finestra corta non toglie le chiavi a quelli con il default
+// (decisioni dell'utente del 2026-11-23: fc:seen: con ICH-244, marker locali con ICH-245).
+const CLEAN_MIN_HOURS = 24
+const cleanLimit = (now: number, cfg: Config) => now - Math.max(cfg.failcheck_window_hours, CLEAN_MIN_HOURS) * 3_600_000
+// ts dei marker: AAAA-MM-GGTHH:MM:SSZ.
+const stamp = (ms: number) => `${new Date(ms).toISOString().slice(0, 19)}Z`
 const seenKey = (o: Op) => `${SEEN}${o.bank}|${o.created}`
 const seenCreated = (key: string) => key.slice(key.indexOf('|') + 1)
 // Il nome codificato di encodeBank tornato com'era; una sequenza che non si decodifica resta com'è.
@@ -207,46 +231,92 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
 
   const live = cfg.failcheck_mode === 'live'
   const errors: StoreFailure[] = []
-  // live: via i gruppi già mostrati (§7, punto 7). Una lettura che rifiuta salta il prompt senza scrivere niente
-  // (decisione dell'utente del 2026-11-23): le anomalie restano sul server e compaiono al prompt dopo.
+  // Chiavi e marker dello store, in live e in shadow. In live una lettura che rifiuta salta il prompt senza scrivere
+  // niente (decisione dell'utente del 2026-11-23): le anomalie restano e compaiono al prompt dopo. Vale anche per un
+  // marker, così il passo 4 non cancella una chiave fc:rr: che non ha contato. In shadow il marker non letto manca.
   let keys: string[] = []
+  const values = new Map<string, unknown>()
   let unread = false
-  if (live) {
-    try {
-      keys = await ports.store.keys()
-    } catch (e) {
-      errors.push(failure('keys', `${SEEN}*`, e))
-      unread = true
-    }
+  try {
+    keys = await ports.store.keys()
+    const wanted = keys.filter(k => k.startsWith(LOCAL) || k.startsWith(RR) || k === RR_NOTIFIED)
+    const got = await Promise.allSettled(wanted.map(k => ports.store.get(k)))
+    got.forEach((g, i) => {
+      const key = wanted[i] as string
+      if (g.status === 'fulfilled') values.set(key, g.value)
+      else {
+        errors.push(failure('get', key, g.reason))
+        unread = true
+      }
+    })
+  } catch (e) {
+    errors.push(failure('keys', 'fc:*', e))
+    unread = true
   }
-  const seen = new Set(keys)
+  const cleanLimitMs = cleanLimit(t0, cfg)
+  // Un valore undefined è una chiave che un'altra sessione ha cancellato dopo keys(): non c'è più.
+  const read = (prefix: string) =>
+    [...values].filter(([k, v]) => k.startsWith(prefix) && v !== undefined).map(([key, v]) => ({ key, v: (v ?? {}) as { ts?: unknown; msg?: unknown } }))
+  const str = (v: unknown) => (typeof v === 'string' ? v : '')
+
+  // Retain locali (§9): nell'avviso quelli nella finestra o con un ts illeggibile, in ordine di ts; cancellati i
+  // scaduti. Fra la finestra e il limite della pulizia un marker non si mostra e resta, per i progetti con il default.
+  const locals = read(LOCAL).map(({ key, v }) => ({ key, ts: str(v.ts), msg: str(v.msg), ms: isoDate(v.ts) }))
+  const shownLocal: Local[] = locals.filter(l => l.ms === undefined || l.ms >= limitMs).sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0))
+  const oldLocal = locals.filter(l => l.ms !== undefined && l.ms < cleanLimitMs).map(l => l.key)
+
+  // Reranker (§9): i ts di tutte le chiavi fc:rr: nella finestra; il messaggio è quello della chiave con il ts più
+  // recente (a pari ts la prima). Una chiave senza ts dopo il limite della pulizia è scaduta.
+  const rrKeys = keys.filter(k => k.startsWith(RR))
+  const rrRead = read(RR).map(({ key, v }) => ({
+    key,
+    msg: str(v.msg),
+    ts: (Array.isArray(v.ts) ? v.ts : []).flatMap(t => {
+      const ms = isoDate(t)
+      return ms === undefined ? [] : [{ t: t as string, ms }]
+    }),
+  }))
+  const oldRr = rrRead.filter(k => !k.ts.some(x => x.ms >= cleanLimitMs)).map(k => k.key)
+  const events = rrRead.flatMap(k => k.ts.filter(x => x.ms >= limitMs).map(x => ({ ...x, msg: k.msg })))
+  const notified = isoDate(values.get(RR_NOTIFIED))
+  const rrNotify = events.length > 0 && (notified === undefined || notified < limitMs)
+  let rerank: Rerank | null = null
+  if (rrNotify) {
+    // reduce tiene il primo evento a pari ms.
+    const first = events.reduce((a, b) => (b.ms < a.ms ? b : a))
+    const last = events.reduce((a, b) => (b.ms > a.ms ? b : a))
+    rerank = { n: events.length, first: first.t, last: last.t, msg: last.msg }
+  }
+
+  // live: via i gruppi già mostrati (§7, punto 7). In shadow no: lo store è comune ai progetti, e uno in live scrive
+  // fc:seen:.
+  const seen = new Set(live ? keys : [])
   const all = [...groups.values()].filter(g => !seen.has(seenKey(g)))
   const crit = all.filter(g => CRIT.has(g.task_type))
   const maint = all.filter(g => !CRIT.has(g.task_type))
-  const text = warning(crit, maint, { name: logName, error: redact })
+  const text = warning(crit, maint, shownLocal, rerank, { name: logName, error: redact })
 
   let outcome: FailcheckEvent['outcome'] = text === null ? 'none' : 'would_show'
   let step: FailcheckEvent['step']
-  // Passi del §10 (1, 2 e 5; 3 e 4 con ICH-245): al primo rifiuto la mod si ferma. Prima l'avviso, poi lo stato: un
-  // errore porta al massimo a un avviso ripetuto al prompt dopo, mai a un'anomalia persa.
-  const failed = async (n: 2 | 5, op: 'set' | 'delete', key: string, work: () => Promise<void>) => {
+  // Passi del §10: al primo rifiuto la mod si ferma. Prima l'avviso, poi lo stato: un errore porta al massimo a un
+  // avviso ripetuto al prompt dopo, mai a un'anomalia persa.
+  const failed = async (n: 2 | 3 | 4 | 5, op: 'set' | 'delete', key: string, work: () => Promise<void>) => {
     try {
       await work()
       return false
     } catch (e) {
-      errors.push(failure(op, logSeenKey(key), e))
+      errors.push(failure(op, key.startsWith(SEEN) ? logSeenKey(key) : key, e))
       step = n
       return true
     }
   }
+  const del = (n: 3 | 4 | 5, key: string) => failed(n, 'delete', key, () => ports.store.delete(key))
   // Passo 5, a ogni controllo live con lo store leggibile, anche senza avviso (decisione dell'utente del 2026-11-23):
-  // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile resta.
-  // Le chiavi sono comuni a tutti i progetti: la pulizia usa la finestra del progetto, ma almeno SEEN_MIN_HOURS, così un
-  // progetto con una finestra corta non toglie le chiavi a quelli con il default (decisione dell'utente del 2026-11-23).
-  const seenLimitMs = t0 - Math.max(cfg.failcheck_window_hours, SEEN_MIN_HOURS) * 3_600_000
-  const clean = async () => {
-    for (const key of keys)
-      if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < seenLimitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return false
+  // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile di
+  // fc:seen: resta. Poi i marker locali scaduti; le chiavi fc:rr: scadute solo se il passo 4 non le ha già tolte tutte.
+  const clean = async (rrGone: boolean) => {
+    const oldSeen = keys.filter(k => k.startsWith(SEEN) && (isoDate(seenCreated(k)) ?? Infinity) < cleanLimitMs)
+    for (const key of [...oldSeen, ...oldLocal, ...(rrGone ? [] : oldRr)]) if (await del(5, key)) return false
     return true
   }
   const deliver = async (bandText: string): Promise<FailcheckEvent['outcome']> => {
@@ -256,12 +326,17 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
       return 'delivery_failed'
     }
     for (const g of all) if (await failed(2, 'set', seenKey(g), () => ports.store.set(seenKey(g), true))) return 'state_failed'
-    return (await clean()) ? 'shown' : 'state_failed'
+    for (const l of shownLocal) if (await del(3, l.key)) return 'state_failed'
+    if (rerank) {
+      if (await failed(4, 'set', RR_NOTIFIED, () => ports.store.set(RR_NOTIFIED, stamp(t0)))) return 'state_failed'
+      for (const key of rrKeys) if (await del(4, key)) return 'state_failed'
+    }
+    return (await clean(rerank !== null)) ? 'shown' : 'state_failed'
   }
-  // Il testo della fascia, solo in live: stessi gruppi di text, quindi null insieme a text.
-  const bandText = live ? warning(crit, maint, BAND) : null
+  // Il testo della fascia, solo in live: stesse anomalie di text, quindi null insieme a text.
+  const bandText = live ? warning(crit, maint, shownLocal, rerank, BAND) : null
   if (bandText !== null) outcome = unread ? 'delivery_failed' : await deliver(bandText)
-  else if (live && !unread && !(await clean())) outcome = 'state_failed'
+  else if (live && !unread && !(await clean(false))) outcome = 'state_failed'
 
   const event: FailcheckEvent = {
     mode: cfg.failcheck_mode,
@@ -271,6 +346,9 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     fresh: all.length,
     crit: crit.length,
     maint: maint.length,
+    local: shownLocal.length,
+    rr_events: events.length,
+    rr_notify: rrNotify,
     outcome,
     ...(step === undefined ? {} : { step }),
     // Un orologio che rifiuta alla fine dà ms 0, come in fetchWithin: il controllo fatto non si perde.
@@ -278,6 +356,65 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     ...(text === null ? {} : { text }),
   }
   return { event, errors }
+}
+
+// Marker locali (§9), per i moduli di retain e recall. Scrivono solo con failcheck_mode live in una sessione con
+// un'interfaccia (fondamenta §9). Non lanciano: un rifiuto torna a chi chiama, che lo scrive nel log.
+export type MarkerPorts = { store: StorePort; clock: ClockPort; session: SessionPort }
+async function writable(ports: MarkerPorts, cfg: Config) {
+  if (cfg.failcheck_mode !== 'live') return false
+  try {
+    return (await ports.session.surfaces()).length > 0
+  } catch {
+    return false
+  }
+}
+
+// Un retain della mod non arrivato al server: una chiave per evento, con un id casuale contro due eventi nello stesso
+// secondo.
+export async function recordRetainNotArrived(ports: MarkerPorts, cfg: Config, msg: string): Promise<StoreFailure | undefined> {
+  if (!(await writable(ports, cfg))) return
+  let key = `${LOCAL}*`
+  try {
+    const ts = stamp(await ports.clock.now())
+    key = `${LOCAL}${ts}:${Math.random().toString(36).slice(2, 10)}`
+    await ports.store.set(key, { ts, msg })
+  } catch (e) {
+    return failure('set', key, e)
+  }
+}
+
+// Un recall con il reranker degradato: un ts per messaggio, lo stesso per tutti, in fc:rr:<sessionId>. Via i ts più
+// vecchi del limite della pulizia; in msg l'ultimo messaggio. Solo questa sessione scrive la sua chiave, e un processo
+// ha una sessione alla volta: una coda per processo mette in serie lettura e scrittura. Con la lettura rifiutata la
+// chiave riparte dai ts nuovi: l'evento non si perde, si perde solo il conteggio di prima.
+let rrQueue: Promise<unknown> = Promise.resolve()
+export function recordRerankDegraded(ports: MarkerPorts, cfg: Config, sessionId: string, messages: readonly string[]): Promise<StoreFailure | undefined> {
+  const work = async (): Promise<StoreFailure | undefined> => {
+    if (messages.length === 0 || !(await writable(ports, cfg))) return
+    const key = `${RR}${sessionId}`
+    try {
+      const now = await ports.clock.now()
+      let before: unknown[] = []
+      let refused: StoreFailure | undefined
+      try {
+        const v = (await ports.store.get(key)) as { ts?: unknown } | null | undefined
+        before = Array.isArray(v?.ts) ? v.ts : []
+      } catch (e) {
+        refused = failure('get', key, e)
+      }
+      const limitMs = cleanLimit(now, cfg)
+      const kept = before.filter(t => (isoDate(t) ?? -Infinity) >= limitMs)
+      const ts = stamp(now)
+      await ports.store.set(key, { ts: [...kept, ...messages.map(() => ts)], msg: messages.at(-1) })
+      return refused
+    } catch (e) {
+      return failure('set', key, e)
+    }
+  }
+  const done = rrQueue.then(work)
+  rrQueue = done.catch(() => undefined)
+  return done
 }
 
 // Righe della fascia (§8): ogni avviso diviso su "\n", con le righe vuote; fra due avvisi una riga vuota. La riga 0 di
