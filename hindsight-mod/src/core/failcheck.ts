@@ -4,7 +4,7 @@ import type { Config } from './config'
 import { callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
 import { redact } from './redact'
-import type { StoreFailure, StoreResult } from './session-state'
+import { failure, type StoreFailure, type StoreResult } from './session-state'
 
 // Failcheck (spec/knowledge-page-failcheck/spec.md §7, §8, §10 e §11): operazioni fallite dei bank nella finestra.
 // shadow: niente stato, niente avviso, niente store. live: i «già mostrati» in fc:seen:, l'avviso nella fascia (§10).
@@ -143,7 +143,6 @@ function warning(crit: Op[], maint: Op[], r: Render): string | null {
 const SEEN = 'fc:seen:'
 const seenKey = (o: Op) => `${SEEN}${o.bank}|${o.created}`
 const seenCreated = (key: string) => key.slice(key.indexOf('|') + 1)
-const storeFailure = (op: StoreFailure['op'], key: string, e: unknown): StoreFailure => ({ op, key, error: e instanceof Error ? e.message : String(e) })
 
 // Il controllo intero: null con il flag off. Non lancia: ogni errore di un bank resta nel suo BankLog, ogni errore dello
 // store torna in errors.
@@ -204,7 +203,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     try {
       keys = await ports.store.keys()
     } catch (e) {
-      errors.push(storeFailure('keys', `${SEEN}*`, e))
+      errors.push(failure('keys', `${SEEN}*`, e))
       unread = true
     }
   }
@@ -230,7 +229,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
         await work()
         return false
       } catch (e) {
-        errors.push(storeFailure(op, key, e))
+        errors.push(failure(op, key, e))
         step = n
         return true
       }
@@ -305,7 +304,7 @@ export function openBand() {
         try {
           texts = await load(store, id)
         } catch (e) {
-          return { ok: false, ...storeFailure('get', openKey(id), e) }
+          return { ok: false, ...failure('get', openKey(id), e) }
         }
         const next = [...texts, text]
         const r = await set(next)
@@ -319,7 +318,7 @@ export function openBand() {
         try {
           await store.delete(openKey(id))
         } catch (e) {
-          return storeFailure('delete', openKey(id), e)
+          return failure('delete', openKey(id), e)
         }
       }),
   }

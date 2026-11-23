@@ -20,7 +20,7 @@ const isDead = (meta: SessionMeta, now: number) => now - meta.seenAt > DEAD_MS
 const prefix = (id: string) => `s:${id}:`
 const META = 'meta'
 const metaKeyOf = (id: string) => prefix(id) + META
-const failure = (op: StoreFailure['op'], key: string, e: unknown): StoreFailure => ({
+export const failure = (op: StoreFailure['op'], key: string, e: unknown): StoreFailure => ({
   op,
   key,
   error: e instanceof Error ? e.message : String(e),
