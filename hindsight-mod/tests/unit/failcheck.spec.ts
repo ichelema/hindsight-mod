@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { resolveConfig } from '../../src/core/config'
-import { bandRows, failcheck, isoDate, openBand } from '../../src/core/failcheck'
+import { bandRows, failcheck, isoDate, openBand, recordRerankDegraded, recordRetainNotArrived } from '../../src/core/failcheck'
 import type { StoreResult } from '../../src/core/session-state'
-import type { ClockPort, SessionRepo, StorePort } from '../../src/ports/ports'
+import type { ClockPort, SessionPort, SessionRepo, StorePort } from '../../src/ports/ports'
 
 // Spec knowledge page e failcheck §7, §8, §10, §11 e «Decisioni sui test» (shadow: ICH-243; live: ICH-244).
 
@@ -62,7 +62,11 @@ function world(server: Server, repo: SessionRepo | null = null) {
   const refuse = new Set<string>()
   const refused = (op: string, key = '') => [...refuse].some(r => r === op || (r.startsWith(`${op} `) && key.startsWith(r.slice(op.length + 1))))
   const storePort: StorePort = {
-    get: async k => store.get(k),
+    get: async k => {
+      ops.push(`get ${k}`)
+      if (refused('get', k)) throw new Error('store illeggibile')
+      return store.get(k)
+    },
     set: async (k, v) => {
       ops.push(`set ${k}`)
       if (refused('set', k)) throw new Error('store pieno')
@@ -350,7 +354,9 @@ describe('testo (§8) ed evento (§11)', () => {
   test('evento completo, senza testo quando non ci sono gruppi', async () => {
     const { run } = world(onePage([]))
     const r = await run()
-    expect(r?.event).toEqual({ mode: 'shadow', banks: [{ bank: 'trinity-project', pages: 1, ops: 0 }], raw: 0, malformed: 0, fresh: 0, crit: 0, maint: 0, outcome: 'none', ms: 0 })
+    expect(r?.event).toEqual({
+      mode: 'shadow', banks: [{ bank: 'trinity-project', pages: 1, ops: 0 }], raw: 0, malformed: 0, fresh: 0, crit: 0, maint: 0, local: 0, rr_events: 0, rr_notify: false, outcome: 'none', ms: 0,
+    })
   })
 
   test('shadow senza stato: ogni controllo riporta tutte le anomalie della finestra', async () => {
@@ -359,12 +365,12 @@ describe('testo (§8) ed evento (§11)', () => {
     expect((await run())?.event.fresh).toBe(1)
   })
 
-  test('shadow: nessuna consegna e nessuna chiamata allo store', async () => {
+  test('shadow: nessuna consegna e nessuna scrittura nello store, solo la lettura delle chiavi (§11)', async () => {
     const { run, ops } = world(onePage([op('2026-11-20T08:01:00Z')]))
     const r = await run()
     expect(r?.event.outcome).toBe('would_show')
     expect(r?.errors).toEqual([])
-    expect(ops).toEqual([])
+    expect(ops).toEqual(['keys'])
   })
 
   test('con off nessuna richiesta e nessun evento', async () => {
@@ -437,7 +443,7 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     refuse.add('keys')
     const r = await run({ failcheck_mode: 'live' })
     expect(r?.event.outcome).toBe('delivery_failed')
-    expect(r?.errors).toEqual([{ op: 'keys', key: 'fc:seen:*', error: 'store illeggibile' }])
+    expect(r?.errors).toEqual([{ op: 'keys', key: 'fc:*', error: 'store illeggibile' }])
     expect(ops).toEqual(['keys'])
     expect(delivered).toEqual([])
     // Al prompt dopo, con lo store leggibile, le anomalie compaiono.
@@ -515,7 +521,7 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     const shadow = world(onePage([]))
     shadow.store.set(OLD, true)
     await shadow.run()
-    expect(shadow.ops).toEqual([])
+    expect(shadow.ops).toEqual(['keys'])
     const unread = world(onePage([]))
     unread.store.set(OLD, true)
     unread.refuse.add('keys')
@@ -564,6 +570,350 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     await run({ failcheck_mode: 'live' })
     // Il limite è 2026-11-19T10:00Z: la chiave al limite resta, quella prima va via.
     expect([...store.keys()].sort()).toEqual(['fc:seen:altro|2026-11-19T10:00:00Z', SEEN_A].sort())
+  })
+})
+
+// Marker locali (§9) e passi 3 e 4 (§10). Con 24 h il limite della finestra e quello della pulizia sono
+// 2026-11-19T10:00Z; con una finestra di 1 h il limite della finestra è 2026-11-20T09:00Z, quello della pulizia resta.
+const LOC = (ts: string, id = 'a') => `fc:local:${ts}:${id}`
+const LOCAL_A1 = '- retain [locale, 09:15] — non arrivato al server — timeout'
+const RR_MSG1 = 'rerank globale multi-bank fallito (boom)'
+const RR_MSG2 = 'risultati senza scores.reranker: reranker del server in fallback RRF'
+const P3_A1 = "**Reranker degradato (fail-open attivo):** 3 recall senza rerank neurale tra le 07:00 e le 09:30 UTC — ultimo evento: risultati senza scores.reranker: reranker del server in fallback RRF. Il recall funziona ma in ordine RRF (qualita' ridotta). Controlla stato/crediti Voyage (VOYAGE_API_KEY) e /tmp/hs.log."
+const SERVER_A1 = () => onePage([
+  op('2026-11-20T04:22:17.674782+00:00', 'batch_retain', 'RuntimeError: Fact extraction failed'),
+  op('2026-11-20T08:01:00Z', 'consolidation', 'boom'),
+])
+const A1 = [
+  HEAD, '', CRIT, '- batch_retain [bank: trinity-project, 04:22] — RuntimeError: Fact extraction failed', LOCAL_A1, '', MAINT,
+  '- consolidation [bank: trinity-project, 08:01] — boom', '', P3_A1,
+]
+// I marker del vettore A1: un retain locale alle 09:15, tre eventi del reranker in due sessioni tra le 07:00 e le 09:30.
+function markersA1(store: Map<string, unknown>) {
+  store.set(LOC('2026-11-20T09:15:00Z'), { ts: '2026-11-20T09:15:00Z', msg: 'non arrivato al server — timeout' })
+  store.set('fc:rr:s1', { ts: ['2026-11-20T07:00:00Z', '2026-11-20T08:00:00Z'], msg: RR_MSG1 })
+  store.set('fc:rr:s2', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG2 })
+}
+
+describe('marker locali (§9) e avviso con P3 (§8)', () => {
+  test('vettore A1: righe esatte nel testo, nella fascia e nel disegno', async () => {
+    const shadow = world(SERVER_A1())
+    markersA1(shadow.store)
+    const r = await shadow.run()
+    expect(lines(r?.event.text)).toEqual(A1)
+    expect(r?.event).toMatchObject({ crit: 1, maint: 1, local: 1, rr_events: 3, rr_notify: true, outcome: 'would_show' })
+    const live = world(SERVER_A1())
+    markersA1(live.store)
+    await live.run({ failcheck_mode: 'live' })
+    expect(lines(live.delivered[0])).toEqual(A1)
+    const rows = bandRows([live.delivered[0] as string])
+    expect(rows[4]).toEqual([{ text: LOCAL_A1, bold: false }])
+    expect(rows[9]).toEqual([
+      { text: 'Reranker degradato (fail-open attivo):', bold: true },
+      { text: P3_A1.slice('**Reranker degradato (fail-open attivo):**'.length), bold: false },
+    ])
+  })
+
+  test('solo righe locali: l avviso compare con P1', async () => {
+    const { run, store } = world(onePage([]))
+    store.set(LOC('2026-11-20T09:15:00Z'), { ts: '2026-11-20T09:15:00Z', msg: 'non arrivato al server — timeout' })
+    const r = await run()
+    expect(lines(r?.event.text)).toEqual([HEAD, '', CRIT, LOCAL_A1])
+    expect(r?.event).toMatchObject({ crit: 0, local: 1, outcome: 'would_show' })
+  })
+
+  test('solo P3: due righe vuote fra P0 e P3', async () => {
+    const { run, store } = world(onePage([]))
+    markersA1(store)
+    store.delete(LOC('2026-11-20T09:15:00Z'))
+    const r = await run()
+    expect(lines(r?.event.text)).toEqual([HEAD, '', '', P3_A1])
+  })
+
+  test('retain locali: in ordine di ts, scaduti fuori, ts illeggibile nell avviso, taglio a 160 code point', async () => {
+    const { run, store } = world(onePage([]))
+    store.set(LOC('2026-11-20T09:00:00Z', 'b'), { ts: '2026-11-20T09:00:00Z', msg: 'secondo' })
+    store.set(LOC('2026-11-20T08:00:00Z', 'c'), { ts: '2026-11-20T08:00:00Z', msg: '😀'.repeat(170) })
+    store.set(LOC('2026-11-19T09:00:00Z', 'd'), { ts: '2026-11-19T09:00:00Z', msg: 'scaduto' })
+    store.set('fc:local:rotto', { ts: 'ieri', msg: 7 })
+    const r = await run()
+    expect(lines(r?.event.text).slice(3)).toEqual(['- retain [locale, 08:00] — ' + '😀'.repeat(160), '- retain [locale, 09:00] — secondo', '- retain [locale, ] — '])
+    expect(r?.event.local).toBe(3)
+  })
+
+  test('nella fascia il messaggio com è, nel log redatto', async () => {
+    const token = 'ghp_' + 'A'.repeat(36)
+    const { run, store, delivered } = world(onePage([]))
+    store.set(LOC('2026-11-20T09:15:00Z'), { ts: '2026-11-20T09:15:00Z', msg: `non arrivato al server — ${token}` })
+    store.set('fc:rr:s1', { ts: ['2026-11-20T09:30:00Z'], msg: `rerank globale multi-bank fallito (${token})` })
+    const r = await run({ failcheck_mode: 'live' })
+    expect(delivered[0]).toContain(`— non arrivato al server — ${token}`)
+    expect(delivered[0]).toContain(`ultimo evento: rerank globale multi-bank fallito (${token}).`)
+    expect(r?.event.text).not.toContain(token)
+    expect(r?.event.text).toContain('[REDACTED]')
+  })
+
+  test('reranker: eventi solo fuori dalla finestra non si segnalano', async () => {
+    const { run, store } = world(onePage([]))
+    store.set('fc:rr:s1', { ts: ['2026-11-20T08:00:00Z', 'boh', 3], msg: RR_MSG1 })
+    const r = await run({ failcheck_window_hours: 1 })
+    expect(r?.event).toMatchObject({ rr_events: 0, rr_notify: false, outcome: 'none' })
+  })
+
+  test('reranker: messaggio della chiave con il ts più recente; a pari ts la prima', async () => {
+    const { run, store } = world(onePage([]))
+    store.set('fc:rr:s1', { ts: ['2026-11-20T09:30:00Z'], msg: 'primo' })
+    store.set('fc:rr:s2', { ts: ['2026-11-20T09:30:00Z', '2026-11-20T06:00:00Z'], msg: 'secondo' })
+    const r = await run()
+    expect(lines(r?.event.text).at(-1)).toContain('3 recall senza rerank neurale tra le 06:00 e le 09:30 UTC — ultimo evento: primo.')
+  })
+
+  test('reranker: fc:rr-notified recente mette in pausa; assente, illeggibile o scaduta no', async () => {
+    const cases: [unknown, boolean][] = [['2026-11-20T01:00:00Z', false], [undefined, true], ['boh', true], ['2026-11-19T09:59:59Z', true]]
+    for (const [notified, notify] of cases) {
+      const { run, store } = world(onePage([]))
+      store.set('fc:rr:s1', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG2 })
+      if (notified !== undefined) store.set('fc:rr-notified', notified)
+      const r = await run()
+      expect(r?.event).toMatchObject({ rr_events: 1, rr_notify: notify, outcome: notify ? 'would_show' : 'none' })
+    }
+  })
+
+  test('shadow: legge i marker e non scrive né cancella niente, nemmeno i scaduti (§11)', async () => {
+    const { run, store, ops } = world(onePage([]))
+    markersA1(store)
+    store.set(LOC('2026-11-19T09:00:00Z', 'old'), { ts: '2026-11-19T09:00:00Z', msg: 'scaduto' })
+    store.set('fc:rr:morta', { ts: ['2026-11-18T09:00:00Z'], msg: 'x' })
+    store.set(OLD, true)
+    const r = await run()
+    expect(r?.event).toMatchObject({ local: 1, rr_notify: true, outcome: 'would_show' })
+    expect(ops.every(o => o === 'keys' || o.startsWith('get '))).toBe(true)
+    expect(store.size).toBe(6)
+  })
+})
+
+describe('live: passi 3 e 4 e pulizia dei marker (§10)', () => {
+  const NOTIFIED = 'fc:rr-notified'
+  const SEEN_1 = 'fc:seen:trinity-project|2026-11-20T04:22:17.674782+00:00'
+  const SEEN_2 = 'fc:seen:trinity-project|2026-11-20T08:01:00Z'
+  const LOCAL_1 = LOC('2026-11-20T09:15:00Z')
+
+  test('passi in ordine: avviso, fc:seen:, fc:local: mostrate, fc:rr-notified e tutte le fc:rr:, pulizia', async () => {
+    const { run, store, ops } = world(SERVER_A1())
+    markersA1(store)
+    const expired = LOC('2026-11-19T09:00:00Z', 'old')
+    store.set(expired, { ts: '2026-11-19T09:00:00Z', msg: 'scaduto' })
+    store.set('fc:rr:morta', { ts: ['2026-11-18T09:00:00Z'], msg: 'x' })
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ local: 1, rr_events: 3, rr_notify: true, outcome: 'shown' })
+    expect(r?.event.step).toBeUndefined()
+    expect(ops.filter(o => !o.startsWith('get '))).toEqual([
+      'keys', 'deliver', `set ${SEEN_1}`, `set ${SEEN_2}`, `delete ${LOCAL_1}`,
+      `set ${NOTIFIED}`, 'delete fc:rr:s1', 'delete fc:rr:s2', 'delete fc:rr:morta', `delete ${expired}`,
+    ])
+    expect(store.get(NOTIFIED)).toBe('2026-11-20T10:00:00Z')
+    expect([...store.keys()].sort()).toEqual([NOTIFIED, SEEN_1, SEEN_2].sort())
+    // Al prompt dopo niente da segnalare.
+    expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('none')
+  })
+
+  test('senza avviso la pulizia toglie i marker scaduti e lascia quelli fra la finestra e 24 h', async () => {
+    const { run, store, ops, delivered } = world(onePage([]))
+    const between = LOC('2026-11-20T07:00:00Z', 'b')
+    const expired = LOC('2026-11-19T09:00:00Z', 'e')
+    store.set(between, { ts: '2026-11-20T07:00:00Z', msg: 'fuori dalla finestra di 1 h' })
+    store.set(expired, { ts: '2026-11-19T09:00:00Z', msg: 'scaduto' })
+    store.set('fc:rr:viva', { ts: ['2026-11-19T09:00:00Z', '2026-11-20T07:00:00Z'], msg: 'x' })
+    store.set('fc:rr:morta', { ts: ['2026-11-19T09:00:00Z'], msg: 'x' })
+    store.set('fc:rr:rotta', 'boh')
+    store.set(NOTIFIED, '2026-11-20T08:00:00Z')
+    const r = await run({ failcheck_mode: 'live', failcheck_window_hours: 1 })
+    expect(r?.event).toMatchObject({ local: 0, rr_events: 0, outcome: 'none' })
+    expect(delivered).toEqual([])
+    expect(ops.filter(o => o.startsWith('delete'))).toEqual([`delete ${expired}`, 'delete fc:rr:morta', 'delete fc:rr:rotta'])
+    expect([...store.keys()].sort()).toEqual([between, 'fc:rr:viva', NOTIFIED].sort())
+  })
+
+  test('in pausa le chiavi fc:rr: restano e si contano', async () => {
+    const { run, store, ops } = world(onePage([]))
+    store.set('fc:rr:s1', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG2 })
+    store.set(NOTIFIED, '2026-11-20T08:00:00Z')
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ rr_events: 1, rr_notify: false, outcome: 'none' })
+    expect(ops.filter(o => o.startsWith('set') || o.startsWith('delete'))).toEqual([])
+  })
+
+  test('una chiave cancellata da un altra sessione dopo keys() non c è più', async () => {
+    const { run, store } = world(onePage([]))
+    const realGet = store.get.bind(store)
+    store.set(LOCAL_1, { ts: '2026-11-20T09:15:00Z', msg: 'x' })
+    store.get = (k: string) => (k === LOCAL_1 ? undefined : realGet(k))
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ local: 0, outcome: 'none' })
+  })
+
+  test('lettura di un marker rifiutata: nessuna consegna e nessuna scrittura, delivery_failed', async () => {
+    const { run, store, ops, refuse, delivered } = world(SERVER_A1())
+    markersA1(store)
+    refuse.add('get fc:rr:s2')
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event.outcome).toBe('delivery_failed')
+    expect(r?.errors).toEqual([{ op: 'get', key: 'fc:rr:s2', error: 'store illeggibile' }])
+    expect(delivered).toEqual([])
+    expect(ops.filter(o => o.startsWith('set') || o.startsWith('delete'))).toEqual([])
+    refuse.clear()
+    const again = await run({ failcheck_mode: 'live' })
+    expect(again?.event).toMatchObject({ local: 1, rr_events: 3, outcome: 'shown' })
+  })
+
+  test('passo 3 rifiutato: state_failed passo 3; al prompt dopo torna solo la riga locale', async () => {
+    const { run, store, ops, refuse, delivered } = world(SERVER_A1())
+    markersA1(store)
+    refuse.add(`delete ${LOCAL_1}`)
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ outcome: 'state_failed', step: 3 })
+    expect(r?.errors).toEqual([{ op: 'delete', key: LOCAL_1, error: 'store fermo' }])
+    expect(ops.at(-1)).toBe(`delete ${LOCAL_1}`)
+    expect(store.has(NOTIFIED)).toBe(false)
+    refuse.clear()
+    const again = await run({ failcheck_mode: 'live' })
+    // Nessuna anomalia manca: la riga locale si ripete, P3 di nuovo perché il passo 4 non è avvenuto.
+    expect(again?.event).toMatchObject({ fresh: 0, local: 1, rr_notify: true, outcome: 'shown' })
+    expect(delivered.length).toBe(2)
+    expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('none')
+  })
+
+  test('passo 4 rifiutato sulla scrittura: state_failed passo 4, le chiavi fc:rr: restano; P3 torna una volta', async () => {
+    const { run, store, refuse } = world(SERVER_A1())
+    markersA1(store)
+    refuse.add(`set ${NOTIFIED}`)
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ outcome: 'state_failed', step: 4 })
+    expect(r?.errors).toEqual([{ op: 'set', key: NOTIFIED, error: 'store pieno' }])
+    expect(store.has(LOCAL_1)).toBe(false)
+    expect(store.has('fc:rr:s1') && store.has('fc:rr:s2')).toBe(true)
+    refuse.clear()
+    expect((await run({ failcheck_mode: 'live' }))?.event).toMatchObject({ fresh: 0, local: 0, rr_notify: true, outcome: 'shown' })
+    expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('none')
+  })
+
+  test('passo 4 rifiutato su una cancellazione: state_failed passo 4, niente passo 5; P3 in pausa', async () => {
+    const { run, store, refuse } = world(SERVER_A1())
+    markersA1(store)
+    const expired = LOC('2026-11-19T09:00:00Z', 'old')
+    store.set(expired, { ts: '2026-11-19T09:00:00Z', msg: 'scaduto' })
+    refuse.add('delete fc:rr:s2')
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ outcome: 'state_failed', step: 4 })
+    expect(r?.errors).toEqual([{ op: 'delete', key: 'fc:rr:s2', error: 'store fermo' }])
+    expect(store.has(expired)).toBe(true)
+    refuse.clear()
+    const again = await run({ failcheck_mode: 'live' })
+    expect(again?.event).toMatchObject({ rr_events: 1, rr_notify: false, outcome: 'none' })
+    expect(store.has(expired)).toBe(false)
+  })
+})
+
+// Le funzioni dei marker (§9): store finto, orologio fermo a NOW, superfici a scelta.
+function markerWorld(surfaces: () => Promise<readonly string[]> = async () => ['terminal']) {
+  const store = new Map<string, unknown>()
+  const ops: string[] = []
+  const refuse = new Set<string>()
+  let slowGet = false
+  const ports = {
+    store: {
+      get: async (k: string) => {
+        ops.push(`get ${k}`)
+        if (refuse.has(`get ${k}`)) throw new Error('store illeggibile')
+        // Una lettura lenta che legge subito: senza la coda due scritture insieme leggerebbero lo stesso valore.
+        const v = store.get(k)
+        if (slowGet) await new Promise(r => setTimeout(r, 5))
+        return v
+      },
+      set: async (k: string, v: unknown) => {
+        ops.push(`set ${k}`)
+        if (refuse.has('set')) throw new Error('store pieno')
+        store.set(k, v)
+      },
+      delete: async (k: string) => void store.delete(k),
+      keys: async () => [...store.keys()],
+    } satisfies StorePort,
+    clock: { now: async () => NOW, sleep: async () => {}, after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) } satisfies ClockPort,
+    session: { root: async () => '/w', repo: async () => null, surfaces } satisfies SessionPort,
+  }
+  const cfg = (mode: string, extra: Record<string, unknown> = {}) => resolveConfig({ failcheck_mode: mode, ...extra }, undefined).config
+  return { ports, store, ops, refuse, cfg, slow: () => void (slowGet = true) }
+}
+
+describe('recordRetainNotArrived (§9)', () => {
+  test('una chiave fc:local:<ts>:<id> con {ts, msg} per evento', async () => {
+    const { ports, store, cfg } = markerWorld()
+    expect(await recordRetainNotArrived(ports, cfg('live'), 'non arrivato al server — timeout')).toBeUndefined()
+    expect(await recordRetainNotArrived(ports, cfg('live'), 'secondo')).toBeUndefined()
+    const keys = [...store.keys()]
+    expect(keys.length).toBe(2)
+    for (const k of keys) expect(k).toMatch(/^fc:local:2026-11-20T10:00:00Z:[0-9a-z]+$/)
+    expect(store.get(keys[0] as string)).toEqual({ ts: '2026-11-20T10:00:00Z', msg: 'non arrivato al server — timeout' })
+  })
+
+  test('niente scritture senza live o senza interfaccia', async () => {
+    for (const [mode, surfaces] of [['shadow', ['terminal']], ['off', ['terminal']], ['live', []]] as const) {
+      const { ports, ops, cfg } = markerWorld(async () => surfaces)
+      expect(await recordRetainNotArrived(ports, cfg(mode), 'x')).toBeUndefined()
+      expect(ops).toEqual([])
+    }
+    const broken = markerWorld(() => Promise.reject(new Error('niente')))
+    await recordRetainNotArrived(broken.ports, broken.cfg('live'), 'x')
+    expect(broken.ops).toEqual([])
+  })
+
+  test('scrittura rifiutata: il rifiuto torna a chi chiama', async () => {
+    const { ports, refuse, cfg } = markerWorld()
+    refuse.add('set')
+    const r = await recordRetainNotArrived(ports, cfg('live'), 'x')
+    expect(r).toMatchObject({ op: 'set', error: 'store pieno' })
+    expect(r?.key).toMatch(/^fc:local:2026-11-20T10:00:00Z:/)
+  })
+})
+
+describe('recordRerankDegraded (§9)', () => {
+  test('un ts per messaggio, lo stesso per lo stesso recall; in msg l ultimo', async () => {
+    const { ports, store, cfg } = markerWorld()
+    expect(await recordRerankDegraded(ports, cfg('live'), 's1', [RR_MSG1, RR_MSG2])).toBeUndefined()
+    expect(store.get('fc:rr:s1')).toEqual({ ts: ['2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+  })
+
+  test('via i ts più vecchi del limite della pulizia, anche con una finestra corta', async () => {
+    const { ports, store, cfg } = markerWorld()
+    store.set('fc:rr:s1', { ts: ['2026-11-19T09:00:00Z', '2026-11-19T11:00:00Z', '2026-11-20T08:00:00Z', 'boh', 4], msg: 'vecchio' })
+    await recordRerankDegraded(ports, cfg('live', { failcheck_window_hours: 1 }), 's1', [RR_MSG2])
+    expect(store.get('fc:rr:s1')).toEqual({ ts: ['2026-11-19T11:00:00Z', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+  })
+
+  test('niente scritture senza live, senza interfaccia o senza messaggi', async () => {
+    for (const [mode, surfaces, msgs] of [['shadow', ['terminal'], [RR_MSG1]], ['live', [], [RR_MSG1]], ['live', ['terminal'], []]] as const) {
+      const { ports, ops, cfg } = markerWorld(async () => surfaces)
+      expect(await recordRerankDegraded(ports, cfg(mode), 's1', msgs)).toBeUndefined()
+      expect(ops).toEqual([])
+    }
+  })
+
+  test('due chiamate insieme vanno in serie: nessun ts perso', async () => {
+    const { ports, store, cfg, slow } = markerWorld()
+    slow()
+    await Promise.all([recordRerankDegraded(ports, cfg('live'), 's1', [RR_MSG1]), recordRerankDegraded(ports, cfg('live'), 's1', [RR_MSG2])])
+    expect(store.get('fc:rr:s1')).toEqual({ ts: ['2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+  })
+
+  test('lettura rifiutata: la chiave riparte dai ts nuovi e il rifiuto torna; scrittura rifiutata torna', async () => {
+    const { ports, store, refuse, cfg } = markerWorld()
+    store.set('fc:rr:s1', { ts: ['2026-11-20T08:00:00Z'], msg: 'vecchio' })
+    refuse.add('get fc:rr:s1')
+    expect(await recordRerankDegraded(ports, cfg('live'), 's1', [RR_MSG1])).toEqual({ op: 'get', key: 'fc:rr:s1', error: 'store illeggibile' })
+    expect(store.get('fc:rr:s1')).toEqual({ ts: ['2026-11-20T10:00:00Z'], msg: RR_MSG1 })
+    refuse.clear()
+    refuse.add('set')
+    expect(await recordRerankDegraded(ports, cfg('live'), 's1', [RR_MSG1])).toEqual({ op: 'set', key: 'fc:rr:s1', error: 'store pieno' })
   })
 })
 
