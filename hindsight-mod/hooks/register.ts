@@ -2,7 +2,7 @@ import type { EngineInterface, PluginOptions, PromptSubmitInput, Register } from
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
-import { bandRows, failcheck, openBand } from '../src/core/failcheck'
+import { bandRows, failcheck, OPEN, openBand, openKey } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
@@ -371,7 +371,7 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
     // (/clear, session.end) rifiuta la scrittura: l'avviso non va nella fascia di un'altra sessione.
     const deliver = (text: string) =>
       band
-        .add(store, cur.id, text, texts => (cur.state ? cur.state.set('fc:open', texts) : Promise.resolve({ ok: false, op: 'set', key: `s:${cur.id}:fc:open`, error: 'no session state' } as const)))
+        .add(store, cur.id, text, texts => (cur.state ? cur.state.set(OPEN, texts) : Promise.resolve({ ok: false, op: 'set', key: openKey(cur.id), error: 'no session state' } as const)))
         .then(r => (r.ok && invalidateBand($), r))
     const r = await failcheck({ http, clock, session, store, deliver }, config)
     if (!r) return

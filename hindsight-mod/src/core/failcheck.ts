@@ -277,8 +277,8 @@ const pieces = (row: string): Piece[] =>
 
 // Avvisi aperti della sessione (§8): s:<id>:fc:open, una lista di testi che scrive solo la sessione stessa. Le
 // operazioni vanno in serie; la lista in memoria è l'ultima che lo store ha accettato, e dopo un reload si rilegge.
-const OPEN = 'fc:open'
-const openKey = (id: string) => `s:${id}:${OPEN}`
+export const OPEN = 'fc:open'
+export const openKey = (id: string) => `s:${id}:${OPEN}`
 const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every(t => typeof t === 'string')
 export function openBand() {
   let queue: Promise<unknown> = Promise.resolve()
