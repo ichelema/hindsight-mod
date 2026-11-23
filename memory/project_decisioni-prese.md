@@ -312,6 +312,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `adesso − max(failcheck_window_hours, 24)` ore: le chiavi sono comuni a tutti i progetti, e un progetto con una
   finestra corta cancellava chiavi che servivano a quelli con il default (ripetizioni, mai perdite). Limite noto: una
   finestra oltre 24 h in un altro progetto. Scartato: lasciare il limite nella spec senza cambiare il codice.
+- **2026-11-23 (ICH-245, spec §9 e §10):** anche i marker locali (`fc:local:` e i `ts` di `fc:rr:`) si cancellano solo
+  oltre `adesso − max(failcheck_window_hours, 24)` ore, come `fc:seen:`; l'avviso, il conteggio del reranker e la
+  pausa di `fc:rr-notified` usano la finestra del progetto. Motivo: i marker sono comuni a tutti i progetti, e un
+  progetto con la finestra corta cancellava un retain non arrivato prima che un progetto con il default lo mostrasse
+  (anomalia persa). Scartato: la lettura alla lettera della spec, con la finestra di ogni progetto.
 - **2026-11-23 (ICH-555, ADR 0029 estesa):** un nome `.` o `..` da qualunque fonte (argomenti dei comandi, modello,
   `GET /banks`) si ferma nel client: se l'ultimo segmento dell'URL del bank o un parametro di percorso vale `.` o `..`,
   `callHindsight` non chiama `fetch` e restituisce `kind: 'invalid'` («nome non valido»). Motivo: il parser URL toglie

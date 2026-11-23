@@ -22,7 +22,7 @@ file.
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
-| `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565) e live con la fascia (ICH-244): `failcheck`, `bandRows`, `openBand` |
+| `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565), live con la fascia (ICH-244) e marker locali (ICH-245): `failcheck`, `bandRows`, `openBand`, `recordRetainNotArrived`, `recordRerankDegraded` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -131,7 +131,7 @@ file.
 - `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id
   nuovo, anche a `session.start`.
 
-## Failcheck (ICH-243, ICH-244)
+## Failcheck (ICH-243, ICH-244, ICH-245)
 
 - `prompt.submit` lancia `failcheckOn` senza `await`: solo `origin.kind` `composer` senza `isMeta`,
   con `terminal` o `desktop` in `$.session.surfaces()`, un controllo in volo per sessione, config del
@@ -146,10 +146,19 @@ file.
   `fc:seen:<bank>|<created>` e fa i passi 1, 2 e 5 del §10, fermandosi al primo rifiuto (`step` nell'evento).
   Una lettura rifiutata salta il prompt (`delivery_failed`, decisione dell'utente del 2026-11-23). Il
   passo 5 (`clean`) gira a ogni controllo live con lo store leggibile, anche senza avviso, con il
-  limite `max(failcheck_window_hours, 24)` ore (`SEEN_MIN_HOURS`). Gli errori
+  limite `max(failcheck_window_hours, 24)` ore (`CLEAN_MIN_HOURS`, `cleanLimit`). Gli errori
   dello store tornano in `errors`, con il bank delle chiavi `fc:seen:` passato da `logName`
-  (`logSeenKey`), e `failcheckOn` li scrive come `store_error`. Marker locali, reranker e passi 3 e 4:
-  ICH-245.
+  (`logSeenKey`), e `failcheckOn` li scrive come `store_error`.
+- Da ICH-245, marker locali (§9): `failcheck()` legge `store.keys()` e le chiavi `fc:local:`, `fc:rr:` e
+  `fc:rr-notified` anche in shadow (solo letture; in shadow `fc:seen:` non conta). In live una `get`
+  rifiutata salta il prompt come `keys`. Passo 3: via le `fc:local:` mostrate; passo 4: `fc:rr-notified` =
+  `ts` di adesso, poi via tutte le `fc:rr:` lette; il passo 5 toglie anche `fc:local:` e `fc:rr:` scadute
+  con `cleanLimit` (decisione dell'utente). Evento con `local`, `rr_events`, `rr_notify`; nel log i
+  messaggi dei marker passano da `redact`.
+- `recordRetainNotArrived` e `recordRerankDegraded` (core, porte `MarkerPorts` + config, id della sessione
+  per il reranker) scrivono solo con `live` e `surfaces()` non vuoto e restituiscono il rifiuto
+  (`StoreFailure`) senza lanciare. Il reranker ha una coda per processo (`rrQueue`): un processo ha una
+  sessione alla volta. Nessun chiamante fino a ICH-248 (recall) e ICH-256 (retain).
 - Passo 1 (`deliver` in `failcheckOn`): `openBand().add` aggiunge l'avviso alla lista
   `s:<id>:fc:open` con `state.set`, poi `$.ui.invalidate`. `openBand` tiene in memoria l'ultima lista
   accettata dallo store, mette in serie aggiunte, letture e «Chiudi», e dopo un reload rilegge la
