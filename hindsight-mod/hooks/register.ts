@@ -489,4 +489,13 @@ export const register: Register = (on, opts) => {
     const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
     return Box({ flexDirection: 'column', children: [below, Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] })] })
   })
+  // La riga della mod va in fondo alla fascia (decisione dell'utente del 2026-11-23, review di ICH-244): un avviso alto
+  // scorre sotto blast-radius e le altre mod, che restano in vista. L'ordine delle altre righe non cambia.
+  on('ui.render', { component: 'AbovePromptList', plugin: '*' }, ($, e, next) => {
+    const name = $.plugin.name
+    const own = (row: { plugin: string }) => row.plugin === name || row.plugin.startsWith(`${name}@`)
+    const rows = e.props.rows
+    if (!rows.some(own)) return next(e)
+    return next({ ...e, props: { ...e.props, rows: [...rows.filter(r => !own(r)), ...rows.filter(own)] } })
+  })
 }

@@ -326,6 +326,9 @@ Logica di oggi (FC:69-141, 238-274):
   - la mod chiama sempre `next(e)` e mette l'avviso sotto il disegno che riceve, così blast-radius e le altre mod restano
     visibili;
   - con un sondaggio di Claude Code (`hasSurvey`) la mod cede la fascia: l'avviso aspetta e ricompare dopo;
+  - la riga della mod va in fondo alla fascia, sotto le righe delle altre mod, che restano nel loro ordine
+    (`AbovePromptList`, decisione dell'utente del 2026-11-23, ICH-244): un avviso alto scorre senza nascondere
+    blast-radius;
   - quando la fascia porta anche una domanda di salvataggio o di ritiro (sotto la soglia del pannello, ADR 0008), la
     domanda sta sopra e l'avviso sotto. Le domande arrivano con le spec di retain e UI.
 - **Avvisi aperti:** stanno nella chiave di sessione `s:<sessionId>:fc:open`, una lista di testi scritta solo dalla

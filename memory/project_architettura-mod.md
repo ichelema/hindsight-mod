@@ -153,7 +153,9 @@ file.
 - Fascia: gestore `ui.render` di `AbovePrompt`. Dai tipi 2.1.330 la fascia chiede una riga per plugin
   (`e.plugin`) e `AbovePromptList` le impila, quindi `next(e)` è la catena della riga della mod e
   blast-radius ha la sua riga. La mod mette sempre gli avvisi sotto `next(e)`; con `hasSurvey`
-  restituisce solo `next(e)`. Le righe vengono da `bandRows` (core). «Chiudi» (`fc-close`, tasto `c`)
+  restituisce solo `next(e)`. Un gestore di `AbovePromptList` (matcher `plugin: '*'`) mette la riga
+  della mod in fondo, riconoscendola da `$.plugin.name` o `<name>@…` (decisione dell'utente,
+  review). Le righe vengono da `bandRows` (core). «Chiudi» (`fc-close`, tasto `c`)
   chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. `end()`
   chiede un nuovo disegno (a `/clear` arriva `session.end` prima dell'id nuovo); `start()` lo chiede
   quando lascia una sessione ancora aperta.

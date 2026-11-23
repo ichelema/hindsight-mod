@@ -296,3 +296,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `outcome` `delivery_failed` e `store_error` `keys` nel log. Le anomalie restano sul server e compaiono al primo prompt
   con lo store leggibile. Scartato: trattare tutte le anomalie come nuove, che le ripeterebbe a ogni prompt e le
   accumulerebbe nella fascia finché lo store non risponde. La spec copriva solo `set` e `delete` rifiutati.
+- **2026-11-23 (ICH-244, review, spec §8 e nota dell'ADR 0008):** la riga di hindsight-mod va in fondo alla fascia
+  (gestore di `AbovePromptList`), sotto blast-radius e le altre mod, che restano nel loro ordine: un avviso alto scorre
+  senza nascondere i tasti `1` e `2` di blast-radius. Scartati: un avviso accorciato con «altre N anomalie» (cambia il
+  testo di oggi, ADR) e lasciare il rischio.

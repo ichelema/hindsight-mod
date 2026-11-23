@@ -1043,6 +1043,25 @@ test('/clear con un avviso aperto: dopo session.end la fascia non lo mostra più
   await ui.unmount()
 })
 
+// Decisione dell'utente del 2026-11-23 (review, finding 2): la riga della mod va in fondo alla fascia.
+const LIST_PROPS = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 60, scroll: { offset: 0 }, view: 'main' }
+const row = (plugin: string, text: string) => ({ plugin, tree: { type: 'Text', children: [text] } })
+const list = (rows: unknown[]) =>
+  ({ plugin: 'hindsight-mod', surface: 'terminal', component: 'AbovePromptList', props: { ...LIST_PROPS, rows } as never }) as const
+const order = (drawn: unknown) => [...JSON.stringify(drawn).matchAll(/"(riga [a-z-]+)"/g)].map(m => m[1])
+
+test('fascia: la riga della mod va in fondo, le altre restano nel loro ordine', async $ => {
+  const ui = await $.ui.mount(list([row('hindsight-mod', 'riga mod'), row('blast-radius', 'riga blast'), row('altra', 'riga altra')]))
+  expect(order(await ui.drawn())).toEqual(['riga blast', 'riga altra', 'riga mod'])
+  await ui.unmount()
+})
+
+test('fascia: senza la riga della mod l ordine non cambia', async $ => {
+  const ui = await $.ui.mount(list([row('blast-radius', 'riga blast'), row('altra', 'riga altra')]))
+  expect(order(await ui.drawn())).toEqual(['riga blast', 'riga altra'])
+  await ui.unmount()
+})
+
 test('fascia senza avvisi aperti: solo il disegno di next(e)', async ($, on) => {
   fakeStore(on, new Map())
   on('session.id', () => ({ value: FC_ID }) as never)
