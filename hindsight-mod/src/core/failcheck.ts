@@ -268,27 +268,25 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   // Reranker (§9): i ts di tutte le chiavi fc:rr: nella finestra; il messaggio è quello della chiave con il ts più
   // recente (a pari ts la prima). Una chiave senza ts dopo il limite della pulizia è scaduta.
   const rrKeys = keys.filter(k => k.startsWith(RR))
-  const oldRr: string[] = []
-  let rr: Rerank | null = null
-  let firstMs = Infinity
-  let lastMs = -Infinity
-  for (const { key, v } of read(RR)) {
-    const ts = (Array.isArray(v.ts) ? v.ts : []).flatMap(t => {
+  const rrRead = read(RR).map(({ key, v }) => ({
+    key,
+    msg: str(v.msg),
+    ts: (Array.isArray(v.ts) ? v.ts : []).flatMap(t => {
       const ms = isoDate(t)
       return ms === undefined ? [] : [{ t: t as string, ms }]
-    })
-    if (!ts.some(x => x.ms >= cleanLimitMs)) oldRr.push(key)
-    for (const x of ts.filter(x => x.ms >= limitMs)) {
-      rr ??= { n: 0, first: x.t, last: x.t, msg: '' }
-      rr.n++
-      if (x.ms < firstMs) [firstMs, rr.first] = [x.ms, x.t]
-      if (x.ms > lastMs) [lastMs, rr.last, rr.msg] = [x.ms, x.t, str(v.msg)]
-    }
-  }
-  const rrEvents = rr?.n ?? 0
+    }),
+  }))
+  const oldRr = rrRead.filter(k => !k.ts.some(x => x.ms >= cleanLimitMs)).map(k => k.key)
+  const events = rrRead.flatMap(k => k.ts.filter(x => x.ms >= limitMs).map(x => ({ ...x, msg: k.msg })))
   const notified = isoDate(values.get(RR_NOTIFIED))
-  const rrNotify = rrEvents > 0 && (notified === undefined || notified < limitMs)
-  const rerank = rrNotify ? rr : null
+  const rrNotify = events.length > 0 && (notified === undefined || notified < limitMs)
+  let rerank: Rerank | null = null
+  if (rrNotify) {
+    // reduce tiene il primo evento a pari ms.
+    const first = events.reduce((a, b) => (b.ms < a.ms ? b : a))
+    const last = events.reduce((a, b) => (b.ms > a.ms ? b : a))
+    rerank = { n: events.length, first: first.t, last: last.t, msg: last.msg }
+  }
 
   // live: via i gruppi già mostrati (§7, punto 7). In shadow no: lo store è comune ai progetti, e uno in live scrive
   // fc:seen:.
@@ -349,7 +347,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     crit: crit.length,
     maint: maint.length,
     local: shownLocal.length,
-    rr_events: rrEvents,
+    rr_events: events.length,
     rr_notify: rrNotify,
     outcome,
     ...(step === undefined ? {} : { step }),
