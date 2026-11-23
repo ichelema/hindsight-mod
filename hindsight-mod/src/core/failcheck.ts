@@ -420,15 +420,16 @@ function inRrQueue<T>(work: () => Promise<T>): Promise<T> {
   rrQueue = done.catch(() => undefined)
   return done
 }
-// Toglie dalla chiave i ts letti, uno per uno: senza ts rimasti cancella la chiave, altrimenti la riscrive con quelli
-// nuovi. Una chiave già sparita resta com'è. Un rifiuto torna con l'operazione che ha rifiutato.
+// Toglie dalla chiave i ts letti, uno per uno, e quelli illeggibili, come recordRerankDegraded: senza ts rimasti cancella
+// la chiave, altrimenti la riscrive con quelli nuovi. Una chiave già sparita resta com'è. Un rifiuto torna con
+// l'operazione che ha rifiutato.
 async function dropRead(store: StorePort, key: string, read: readonly unknown[]): Promise<StoreFailure | undefined> {
   let op: StoreFailure['op'] = 'get'
   try {
     const v = (await store.get(key)) as { msg?: unknown } | null | undefined
     if (v === undefined) return
-    const left = [...tsList(v)]
-    const before = left.length
+    const before = tsList(v).length
+    const left = tsList(v).filter(t => isoDate(t) !== undefined)
     for (const t of read) {
       const i = left.indexOf(t)
       if (i !== -1) left.splice(i, 1)

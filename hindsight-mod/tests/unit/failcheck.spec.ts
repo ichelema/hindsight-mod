@@ -859,6 +859,20 @@ describe('live: passi 3 e 4 e pulizia dei marker (§10)', () => {
     expect(r2?.errors).toEqual([{ op: 'set', key: 'fc:rr:id', error: 'store pieno' }])
   })
 
+  test('passo 5: la chiave della sessione con ts illeggibili si cancella; i ts leggibili nuovi restano', async () => {
+    const { run, store, hooks } = world(onePage([]))
+    store.set('fc:rr:id', { ts: [{}, 'boh'], msg: 'x' })
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ outcome: 'none' })
+    expect(store.has('fc:rr:id')).toBe(false)
+    // Con un evento scritto dopo la lettura resta solo quello.
+    store.set('fc:rr:id', { ts: [{}], msg: 'x' })
+    store.set('fc:local:2026-11-20T09:15:00Z:a', { ts: '2026-11-20T09:15:00Z', msg: 'avviso' })
+    hooks.duringDeliver = async () => void store.set('fc:rr:id', { ts: [{}, '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+    expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('shown')
+    expect(store.get('fc:rr:id')).toEqual({ ts: ['2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+  })
+
   test('passo 5 rifiutato su un marker scaduto: state_failed passo 5; al prompt dopo la pulizia riprova', async () => {
     for (const key of [LOC('2026-11-19T09:00:00Z', 'old'), 'fc:rr:morta', 'fc:rr:id']) {
       const { run, store, refuse } = world(onePage([]))
