@@ -154,8 +154,9 @@ file.
   (`e.plugin`) e `AbovePromptList` le impila, quindi `next(e)` è la catena della riga della mod e
   blast-radius ha la sua riga. La mod mette sempre gli avvisi sotto `next(e)`; con `hasSurvey`
   restituisce solo `next(e)`. Le righe vengono da `bandRows` (core). «Chiudi» (`fc-close`, tasto `c`)
-  chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. Un id nuovo
-  (`/clear`) chiede un nuovo disegno in `start()`.
+  chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. `end()`
+  chiede un nuovo disegno (a `/clear` arriva `session.end` prima dell'id nuovo); `start()` lo chiede
+  quando lascia una sessione ancora aperta.
 - Kit di test: un `ui.render` finto è il disegno sotto la mod; se la mod lo avvolge, `drawn()` lo
   mostra come nodo `{ type: 'engine' }`. Un `ui.invalidate` finto toglie il nuovo disegno del kit.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
