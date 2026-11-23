@@ -842,6 +842,23 @@ describe('live: passi 3 e 4 e pulizia dei marker (§10)', () => {
     expect(store.get('fc:rr:id')).toEqual({ ts: ['2026-11-20T10:00:00Z'], msg: RR_MSG2 })
   })
 
+  test('passo 4 sulla chiave della sessione: una rilettura o una riscrittura rifiutata va nel log con la sua operazione', async () => {
+    const reread = world(onePage([]))
+    reread.store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
+    // La lettura iniziale riesce, la rilettura in coda no.
+    reread.hooks.duringDeliver = async () => void reread.refuse.add('get fc:rr:id')
+    const r1 = await reread.run({ failcheck_mode: 'live' })
+    expect(r1?.event).toMatchObject({ outcome: 'state_failed', step: 4 })
+    expect(r1?.errors).toEqual([{ op: 'get', key: 'fc:rr:id', error: 'store illeggibile' }])
+    const rewrite = world(onePage([]))
+    rewrite.store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
+    rewrite.hooks.duringDeliver = async () => void rewrite.store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z', '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+    rewrite.refuse.add('set fc:rr:id')
+    const r2 = await rewrite.run({ failcheck_mode: 'live' })
+    expect(r2?.event).toMatchObject({ outcome: 'state_failed', step: 4 })
+    expect(r2?.errors).toEqual([{ op: 'set', key: 'fc:rr:id', error: 'store pieno' }])
+  })
+
   test('passo 5 rifiutato su un marker scaduto: state_failed passo 5; al prompt dopo la pulizia riprova', async () => {
     for (const key of [LOC('2026-11-19T09:00:00Z', 'old'), 'fc:rr:morta', 'fc:rr:id']) {
       const { run, store, refuse } = world(onePage([]))
