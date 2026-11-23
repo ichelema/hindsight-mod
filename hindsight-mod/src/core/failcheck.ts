@@ -405,7 +405,8 @@ export function recordRerankDegraded(ports: MarkerPorts, cfg: Config, sessionId:
       }
       const limitMs = cleanLimit(now, cfg)
       const kept = before.filter(t => (isoDate(t) ?? -Infinity) >= limitMs)
-      await ports.store.set(key, { ts: [...kept, ...messages.map(() => stamp(now))], msg: messages.at(-1) })
+      const ts = stamp(now)
+      await ports.store.set(key, { ts: [...kept, ...messages.map(() => ts)], msg: messages.at(-1) })
       return refused
     } catch (e) {
       return failure('set', key, e)
