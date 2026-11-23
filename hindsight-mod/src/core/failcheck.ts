@@ -228,31 +228,36 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   let step: FailcheckEvent['step']
   // Passi del §10 (1, 2 e 5; 3 e 4 con ICH-245): al primo rifiuto la mod si ferma. Prima l'avviso, poi lo stato: un
   // errore porta al massimo a un avviso ripetuto al prompt dopo, mai a un'anomalia persa.
+  const failed = async (n: 2 | 5, op: 'set' | 'delete', key: string, work: () => Promise<void>) => {
+    try {
+      await work()
+      return false
+    } catch (e) {
+      errors.push(failure(op, logSeenKey(key), e))
+      step = n
+      return true
+    }
+  }
+  // Passo 5, a ogni controllo live con lo store leggibile, anche senza avviso (decisione dell'utente del 2026-11-23):
+  // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile resta.
+  const clean = async () => {
+    for (const key of keys)
+      if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < limitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return false
+    return true
+  }
   const deliver = async (bandText: string): Promise<FailcheckEvent['outcome']> => {
     const r = await ports.deliver(bandText)
     if (!r.ok) {
       errors.push({ op: r.op, key: r.key, error: r.error })
       return 'delivery_failed'
     }
-    const failed = async (n: 2 | 5, op: 'set' | 'delete', key: string, work: () => Promise<void>) => {
-      try {
-        await work()
-        return false
-      } catch (e) {
-        errors.push(failure(op, logSeenKey(key), e))
-        step = n
-        return true
-      }
-    }
     for (const g of all) if (await failed(2, 'set', seenKey(g), () => ports.store.set(seenKey(g), true))) return 'state_failed'
-    // Le chiavi lette prima del passo 2: quelle appena scritte sono nella finestra. Una data illeggibile resta.
-    for (const key of keys)
-      if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < limitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return 'state_failed'
-    return 'shown'
+    return (await clean()) ? 'shown' : 'state_failed'
   }
   // Il testo della fascia, solo in live: stessi gruppi di text, quindi null insieme a text.
   const bandText = live ? warning(crit, maint, BAND) : null
   if (bandText !== null) outcome = unread ? 'delivery_failed' : await deliver(bandText)
+  else if (live && !unread && !(await clean())) outcome = 'state_failed'
 
   const event: FailcheckEvent = {
     mode: cfg.failcheck_mode,

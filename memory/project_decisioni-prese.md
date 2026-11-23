@@ -304,3 +304,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   avvisi aperti la fascia mostra le righe che entrano e poi `… altre <N> righe`, con «Chiudi» sempre presente. Motivo:
   Claude Code non disegna una fascia oltre 100.000 caratteri serializzati, e con circa 480 anomalie l'avviso perdeva
   «Chiudi» fino a fine sessione. Il testo nello store resta intero. Scartato: lasciare il caso raro.
+- **2026-11-23 (ICH-244, review, spec §10):** il passo 5 (pulizia delle chiavi `fc:seen:` scadute) gira a ogni
+  controllo `live` con lo store leggibile, anche senza avviso; un rifiuto senza avviso dà `state_failed` passo 5 e si
+  ritenta al prompt dopo. Motivo: le chiavi devono vivere una finestra (§10, «Crescita»), anche nelle settimane senza
+  anomalie. Scartato: pulizia solo dopo un avviso nuovo.

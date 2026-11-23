@@ -488,8 +488,39 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     refuse.clear()
     ops.length = 0
     expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('none')
-    // Senza avviso non ci sono passi: la chiave vecchia va via al prossimo avviso.
-    expect(ops).toEqual(['keys'])
+    // Senza avviso la pulizia riprova (decisione dell'utente del 2026-11-23, review, finding 5).
+    expect(ops).toEqual(['keys', `delete ${OLD}`])
+    expect(store.has(OLD)).toBe(false)
+  })
+
+  test('senza avviso la pulizia gira lo stesso; un rifiuto dà state_failed passo 5 (review, finding 5)', async () => {
+    const { run, store, ops, refuse, delivered } = world(onePage([]))
+    store.set(OLD, true)
+    store.set(SEEN_A, true)
+    refuse.add(`delete ${OLD}`)
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ fresh: 0, outcome: 'state_failed', step: 5 })
+    expect(r?.errors).toEqual([{ op: 'delete', key: OLD, error: 'store fermo' }])
+    expect(delivered).toEqual([])
+    refuse.clear()
+    ops.length = 0
+    const again = await run({ failcheck_mode: 'live' })
+    expect(again?.event.outcome).toBe('none')
+    expect(again?.event.step).toBeUndefined()
+    expect(ops).toEqual(['keys', `delete ${OLD}`])
+    expect([...store.keys()]).toEqual([SEEN_A])
+  })
+
+  test('shadow e lettura rifiutata: nessuna pulizia', async () => {
+    const shadow = world(onePage([]))
+    shadow.store.set(OLD, true)
+    await shadow.run()
+    expect(shadow.ops).toEqual([])
+    const unread = world(onePage([]))
+    unread.store.set(OLD, true)
+    unread.refuse.add('keys')
+    expect((await unread.run({ failcheck_mode: 'live' }))?.event.outcome).toBe('none')
+    expect(unread.ops).toEqual(['keys'])
   })
 
   test('una chiave fc:seen: rifiutata va nel log senza il segreto del bank (review, finding 1)', async () => {
@@ -511,7 +542,7 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     expect(r?.errors).toEqual([{ op: 'delete', key: 'fc:seen:[REDACTED]|2026-11-19T09:00:00Z', error: 'store fermo' }])
   })
 
-  test('pulizia di fc:seen: dopo la finestra, al prossimo avviso', async () => {
+  test('pulizia di fc:seen: dopo la finestra', async () => {
     const { run, store } = world(onePage([op('2026-11-20T08:01:00Z')]))
     store.set('fc:seen:altro|2026-11-19T10:00:00Z', true)
     store.set(OLD, true)

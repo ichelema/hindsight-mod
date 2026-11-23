@@ -382,6 +382,8 @@ comuni a tutte le sessioni. La mod non legge quei file.
   3. cancella le chiavi `fc:local:` mostrate;
   4. se ha segnalato il reranker, scrive `fc:rr-notified` = adesso e poi cancella tutte le chiavi `fc:rr:`;
   5. cancella le chiavi `fc:seen:` con `created` più vecchio del limite. Tutte hanno una data leggibile (§7, punto 4).
+     Il passo 5 gira a ogni controllo `live` con lo store leggibile, anche senza avviso (decisione dell'utente del
+     2026-11-23, ICH-244): un rifiuto senza avviso dà `state_failed` con il passo 5 e si ritenta al prompt dopo.
 - **Lettura rifiutata** (decisione dell'utente del 2026-11-23, ICH-244): se la lettura delle chiavi dello store per i
   «già mostrati» rifiuta, la mod salta quel prompt: nessun avviso, nessuna scrittura, `outcome` `delivery_failed`. Le
   anomalie restano sul server e compaiono al primo prompt con lo store leggibile.
