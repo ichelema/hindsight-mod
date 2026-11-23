@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -f \"$CLAUDE_PROJECT_DIR/handoff.md\" ]; then echo \"Progetto hindsight-mod: dove siamo e cosa fare adesso è in $CLAUDE_PROJECT_DIR/handoff.md. Se il primo messaggio chiede di riprendere o continuare il lavoro (per esempio: riprendi, continua, vai), leggi quel file per intero con il tool Read e riparti dal suo «Prossimo passo». Se il messaggio chiede altro, segui quella richiesta: leggi il file solo se la richiesta lo prevede.\"; fi; exit 0"
+            "command": "if [ -f \"$CLAUDE_PROJECT_DIR/handoff.md\" ]; then echo \"Progetto hindsight-mod: se il primo messaggio chiede di riprendere o continuare il lavoro (per esempio: riprendi, continua, vai), segui la sezione «Riprendere il lavoro» di CLAUDE.md. Se il messaggio chiede altro, segui quella richiesta.\"; fi; exit 0"
           }
         ]
       }
