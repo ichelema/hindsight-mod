@@ -1,12 +1,14 @@
-import type { ClockPort, HttpPort, SessionPort } from '../ports/ports'
+import type { ClockPort, HttpPort, SessionPort, StorePort } from '../ports/ports'
 import { bankEvent, bankUrl, encodeBank, resolveBanks } from './banks'
 import type { Config } from './config'
 import { callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
 import { redact } from './redact'
+import { failure, type StoreFailure, type StoreResult } from './session-state'
 
-// Failcheck (spec/knowledge-page-failcheck/spec.md §7, §8 e §11): operazioni fallite dei bank nella finestra.
-// In questo ticket solo shadow: niente stato dei «già mostrati» (§7, punto 7), niente avviso, niente store.
+// Failcheck (spec/knowledge-page-failcheck/spec.md §7, §8, §10 e §11): operazioni fallite dei bank nella finestra.
+// shadow: niente stato, niente avviso, niente store. live: i «già mostrati» in fc:seen:, l'avviso nella fascia (§10).
+// Marker locali, reranker e passi 3 e 4 arrivano con ICH-245.
 
 const OFFSET_CAP = 1000
 const LINE_ERROR_CP = 160
@@ -64,12 +66,16 @@ export type FailcheckEvent = {
   fresh: number
   crit: number
   maint: number
-  outcome: 'none' | 'would_show'
+  outcome: 'none' | 'would_show' | 'shown' | 'delivery_failed' | 'state_failed'
+  // Il passo del §10 fermato da un rifiuto, con state_failed.
+  step?: 2 | 5
   ms: number
   text?: string
 }
 
-export type FailcheckPorts = { http: HttpPort; clock: ClockPort; session: SessionPort }
+// store: le chiavi fc:seen: (senza s:, restano dopo la sessione). deliver: il passo 1, l'avviso nella fascia della
+// sessione (s:<id>:fc:open e invalidate); lo scrive chi conosce la sessione. Solo live li usa.
+export type FailcheckPorts = { http: HttpPort; clock: ClockPort; session: SessionPort; store: StorePort; deliver: (text: string) => Promise<StoreResult> }
 
 // Pagine di un bank (§7, punti 2–3), in serie. Restituisce i record grezzi nella finestra, nell'ordine del server.
 async function readBank(ports: FailcheckPorts, cfg: Config, url: string, log: BankLog, limitMs: number): Promise<unknown[]> {
@@ -118,22 +124,38 @@ const RANK: Record<string, number> = { batch_retain: 0, retain: 1 }
 const rank = (t: string) => (Object.hasOwn(RANK, t) ? (RANK[t] as number) : 9)
 const CRIT = new Set(['retain', 'batch_retain'])
 
-// Riga del §7, punto 9; name traduce il nome del bank (nel log: il segnaposto delle credenziali).
-// Il testo va solo nel log: redact sull'errore intero, perché dopo il taglio un token a cavallo dei 160 code point non
-// avrebbe più la lunghezza che redact riconosce. ICH-244 decide il testo della fascia.
-const line = (o: Op, name: (bank: string) => string) =>
-  `- ${o.task_type} [bank: ${name(o.bank)}, ${o.created.slice(11, 16)}] — ${cp(redact(o.error)).slice(0, LINE_ERROR_CP).join('')}`
+// Riga del §7, punto 9. Nella fascia il nome codificato e l'errore com'è, come il testo di oggi. Nel log name è il
+// segnaposto delle credenziali, e redact va sull'errore intero: dopo il taglio un token a cavallo dei 160 code point
+// non avrebbe più la lunghezza che redact riconosce.
+type Render = { name: (bank: string) => string; error: (e: string) => string }
+const BAND: Render = { name: b => b, error: e => e }
+const line = (o: Op, r: Render) =>
+  `- ${o.task_type} [bank: ${r.name(o.bank)}, ${o.created.slice(11, 16)}] — ${cp(r.error(o.error)).slice(0, LINE_ERROR_CP).join('')}`
 
 // Avviso del §8 senza P3 e senza righe locali (ICH-245), dai gruppi gravi e di manutenzione; null senza gruppi.
-function warning(crit: Op[], maint: Op[], name: (bank: string) => string): string | null {
+function warning(crit: Op[], maint: Op[], r: Render): string | null {
   if (crit.length + maint.length === 0) return null
-  const part = (head: string, groups: Op[]) => (groups.length ? [head + groups.map(g => line(g, name)).join('\n')] : [])
+  const part = (head: string, groups: Op[]) => (groups.length ? [head + groups.map(g => line(g, r)).join('\n')] : [])
   return [P0, ...part(P1, crit), ...part(P2, maint)].join('\n')
 }
 
-// Il controllo intero: null con il flag off. live vale come shadow fino a ICH-244: nessun testo per la fascia.
-// Non lancia: ogni errore di un bank resta nel suo BankLog.
-export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ event: FailcheckEvent } | null> {
+// Già mostrati (§10): una chiave per gruppo; il nome codificato del bank non contiene |.
+const SEEN = 'fc:seen:'
+const SEEN_MIN_HOURS = 24
+const seenKey = (o: Op) => `${SEEN}${o.bank}|${o.created}`
+const seenCreated = (key: string) => key.slice(key.indexOf('|') + 1)
+// Il nome codificato di encodeBank tornato com'era; una sequenza che non si decodifica resta com'è.
+const decoded = (bank: string) => {
+  try {
+    return decodeURIComponent(bank)
+  } catch {
+    return bank
+  }
+}
+
+// Il controllo intero: null con il flag off. Non lancia: ogni errore di un bank resta nel suo BankLog, ogni errore dello
+// store torna in errors.
+export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ event: FailcheckEvent; errors: StoreFailure[] } | null> {
   if (cfg.failcheck_mode === 'off') return null
   const t0 = await ports.clock.now()
   const limitMs = t0 - cfg.failcheck_window_hours * 3_600_000
@@ -146,10 +168,13 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   // Lo slug può portare credenziali del remote: nel log vale la regola dell'evento bank (ICH-238). In più la codifica
   // nasconde a redact un segreto del nome (password= diventa password%3D): decide redact sul nome non codificato.
   const slugHidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug
+  // Un bank fuori da names (una chiave fc:seen: di un altro progetto) si decodifica per redact.
   const logName = (bank: string) => {
-    const name = names.get(bank) ?? bank
+    const name = names.get(bank) ?? decoded(bank)
     return (slugHidden && name === banks.slug) || redact(name) !== name ? '[REDACTED]' : bank
   }
+  // Una chiave fc:seen: nel log: il bank come in logName, così un segreto del remote non entra in store_error.
+  const logSeenKey = (key: string) => `${SEEN}${logName(key.slice(SEEN.length, key.indexOf('|')))}${key.slice(key.indexOf('|'))}`
 
   const logs: BankLog[] = [...names.keys()].map(bank => ({ bank, pages: 0, ops: 0 }))
   const perBank = await Promise.all([...names.values()].map((n, i) => readBank(ports, cfg, bankUrl(cfg.api_base, n), logs[i] as BankLog, limitMs)))
@@ -180,10 +205,64 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     }
   })
 
-  const all = [...groups.values()]
+  const live = cfg.failcheck_mode === 'live'
+  const errors: StoreFailure[] = []
+  // live: via i gruppi già mostrati (§7, punto 7). Una lettura che rifiuta salta il prompt senza scrivere niente
+  // (decisione dell'utente del 2026-11-23): le anomalie restano sul server e compaiono al prompt dopo.
+  let keys: string[] = []
+  let unread = false
+  if (live) {
+    try {
+      keys = await ports.store.keys()
+    } catch (e) {
+      errors.push(failure('keys', `${SEEN}*`, e))
+      unread = true
+    }
+  }
+  const seen = new Set(keys)
+  const all = [...groups.values()].filter(g => !seen.has(seenKey(g)))
   const crit = all.filter(g => CRIT.has(g.task_type))
   const maint = all.filter(g => !CRIT.has(g.task_type))
-  const text = warning(crit, maint, logName)
+  const text = warning(crit, maint, { name: logName, error: redact })
+
+  let outcome: FailcheckEvent['outcome'] = text === null ? 'none' : 'would_show'
+  let step: FailcheckEvent['step']
+  // Passi del §10 (1, 2 e 5; 3 e 4 con ICH-245): al primo rifiuto la mod si ferma. Prima l'avviso, poi lo stato: un
+  // errore porta al massimo a un avviso ripetuto al prompt dopo, mai a un'anomalia persa.
+  const failed = async (n: 2 | 5, op: 'set' | 'delete', key: string, work: () => Promise<void>) => {
+    try {
+      await work()
+      return false
+    } catch (e) {
+      errors.push(failure(op, logSeenKey(key), e))
+      step = n
+      return true
+    }
+  }
+  // Passo 5, a ogni controllo live con lo store leggibile, anche senza avviso (decisione dell'utente del 2026-11-23):
+  // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile resta.
+  // Le chiavi sono comuni a tutti i progetti: la pulizia usa la finestra del progetto, ma almeno SEEN_MIN_HOURS, così un
+  // progetto con una finestra corta non toglie le chiavi a quelli con il default (decisione dell'utente del 2026-11-23).
+  const seenLimitMs = t0 - Math.max(cfg.failcheck_window_hours, SEEN_MIN_HOURS) * 3_600_000
+  const clean = async () => {
+    for (const key of keys)
+      if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < seenLimitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return false
+    return true
+  }
+  const deliver = async (bandText: string): Promise<FailcheckEvent['outcome']> => {
+    const r = await ports.deliver(bandText)
+    if (!r.ok) {
+      errors.push({ op: r.op, key: r.key, error: r.error })
+      return 'delivery_failed'
+    }
+    for (const g of all) if (await failed(2, 'set', seenKey(g), () => ports.store.set(seenKey(g), true))) return 'state_failed'
+    return (await clean()) ? 'shown' : 'state_failed'
+  }
+  // Il testo della fascia, solo in live: stessi gruppi di text, quindi null insieme a text.
+  const bandText = live ? warning(crit, maint, BAND) : null
+  if (bandText !== null) outcome = unread ? 'delivery_failed' : await deliver(bandText)
+  else if (live && !unread && !(await clean())) outcome = 'state_failed'
+
   const event: FailcheckEvent = {
     mode: cfg.failcheck_mode,
     banks: logs.map(l => ({ ...l, bank: logName(l.bank) })),
@@ -192,10 +271,83 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     fresh: all.length,
     crit: crit.length,
     maint: maint.length,
-    outcome: text === null ? 'none' : 'would_show',
+    outcome,
+    ...(step === undefined ? {} : { step }),
     // Un orologio che rifiuta alla fine dà ms 0, come in fetchWithin: il controllo fatto non si perde.
     ms: (await ports.clock.now().catch(() => t0)) - t0,
     ...(text === null ? {} : { text }),
   }
-  return { event }
+  return { event, errors }
+}
+
+// Righe della fascia (§8): ogni avviso diviso su "\n", con le righe vuote; fra due avvisi una riga vuota. La riga 0 di
+// ogni avviso perde "## " ed è tutta in grassetto; nelle altre ogni tratto **…** è in grassetto senza asterischi.
+// Una riga vuota è una lista senza pezzi.
+// Tetto del disegno (decisione dell'utente del 2026-11-23, review di ICH-244): Claude Code non disegna una fascia oltre
+// 100.000 caratteri serializzati, contati su tutte le righe e con la struttura dell'albero, e «Chiudi» sparirebbe. Oltre
+// max caratteri di testo l'ultima riga dice quante righe restano. Il testo nello store resta intero.
+export const BAND_CHARS = 20_000
+export type Piece = { text: string; bold: boolean }
+export function bandRows(texts: readonly string[], max = BAND_CHARS): Piece[][] {
+  const rows: Piece[][] = []
+  texts.forEach((t, i) => {
+    if (i > 0) rows.push([])
+    t.split('\n').forEach((row, j) => rows.push(j === 0 ? [{ text: row.replace(/^## /, ''), bold: true }] : pieces(row)))
+  })
+  let used = 0
+  const cut = rows.findIndex(row => (used += row.reduce((n, p) => n + p.text.length, 0)) > max)
+  return cut === -1 ? rows : [...rows.slice(0, cut), [{ text: `… altre ${rows.length - cut} righe`, bold: false }]]
+}
+const pieces = (row: string): Piece[] =>
+  row.split(/\*\*(.+?)\*\*/).flatMap((text, k) => (text === '' ? [] : [{ text, bold: k % 2 === 1 }]))
+
+// Avvisi aperti della sessione (§8): s:<id>:fc:open, una lista di testi che scrive solo la sessione stessa. Le
+// operazioni vanno in serie; la lista in memoria è l'ultima che lo store ha accettato, e dopo un reload si rilegge.
+export const OPEN = 'fc:open'
+export const openKey = (id: string) => `s:${id}:${OPEN}`
+const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every(t => typeof t === 'string')
+export function openBand() {
+  let queue: Promise<unknown> = Promise.resolve()
+  let known: { id: string; texts: string[] } | undefined
+  const inQueue = <T>(work: () => Promise<T>): Promise<T> => {
+    const done = queue.then(work)
+    queue = done.catch(() => undefined)
+    return done
+  }
+  const load = async (store: StorePort, id: string) => {
+    if (known?.id !== id) {
+      const v = await store.get(openKey(id))
+      known = { id, texts: isTexts(v) ? v : [] }
+    }
+    return known.texts
+  }
+  return {
+    // Gli avvisi da disegnare; una lettura che rifiuta disegna niente e riprova al disegno dopo.
+    texts: (store: StorePort, id: string): Promise<string[]> => inQueue(() => load(store, id)).catch(() => []),
+    // Passo 1 del §10: un avviso nuovo sotto quelli aperti. set scrive la lista come chiave della sessione. Senza la
+    // lista di prima (lettura rifiutata) niente scrittura: sovrascriverla perderebbe gli avvisi aperti.
+    add: (store: StorePort, id: string, text: string, set: (texts: string[]) => Promise<StoreResult>): Promise<StoreResult> =>
+      inQueue(async () => {
+        let texts: string[]
+        try {
+          texts = await load(store, id)
+        } catch (e) {
+          return { ok: false, ...failure('get', openKey(id), e) }
+        }
+        const next = [...texts, text]
+        const r = await set(next)
+        if (r.ok) known = { id, texts: next }
+        return r
+      }),
+    // «Chiudi»: via tutti gli avvisi aperti. La fascia si svuota anche se la delete rifiuta; il rifiuto torna.
+    close: (store: StorePort, id: string): Promise<StoreFailure | undefined> =>
+      inQueue(async () => {
+        known = { id, texts: [] }
+        try {
+          await store.delete(openKey(id))
+        } catch (e) {
+          return failure('delete', openKey(id), e)
+        }
+      }),
+  }
 }

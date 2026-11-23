@@ -321,11 +321,18 @@ Logica di oggi (FC:69-141, 238-274):
     Tab), come i tasti `s` e `n` del consenso (ADR 0008). Mai cifre;
   - un avviso nuovo si aggiunge sotto quelli ancora aperti, separato da una riga vuota. «Chiudi» toglie tutti gli
     avvisi aperti;
-  - un avviso più alto della fascia scorre dentro la fascia (`maxRows`, comportamento di Claude Code).
+  - un avviso più alto della fascia scorre dentro la fascia (`maxRows`, comportamento di Claude Code);
+  - **tetto del disegno** (decisione dell'utente del 2026-11-23, ICH-244): Claude Code non disegna una fascia oltre
+    100.000 caratteri serializzati, e «Chiudi» sparirebbe. Oltre 20.000 caratteri di testo degli avvisi aperti la fascia
+    mostra le righe che entrano e poi `… altre <N> righe`; «Chiudi» resta. Il testo in `s:<sessionId>:fc:open` resta
+    intero.
 - **Fascia condivisa** (regole dell'ADR 0008):
   - la mod chiama sempre `next(e)` e mette l'avviso sotto il disegno che riceve, così blast-radius e le altre mod restano
     visibili;
   - con un sondaggio di Claude Code (`hasSurvey`) la mod cede la fascia: l'avviso aspetta e ricompare dopo;
+  - la riga della mod va in fondo alla fascia, sotto le righe delle altre mod, che restano nel loro ordine
+    (`AbovePromptList`, decisione dell'utente del 2026-11-23, ICH-244): un avviso alto scorre senza nascondere
+    blast-radius;
   - quando la fascia porta anche una domanda di salvataggio o di ritiro (sotto la soglia del pannello, ADR 0008), la
     domanda sta sopra e l'avviso sotto. Le domande arrivano con le spec di retain e UI.
 - **Avvisi aperti:** stanno nella chiave di sessione `s:<sessionId>:fc:open`, una lista di testi scritta solo dalla
@@ -375,6 +382,14 @@ comuni a tutte le sessioni. La mod non legge quei file.
   3. cancella le chiavi `fc:local:` mostrate;
   4. se ha segnalato il reranker, scrive `fc:rr-notified` = adesso e poi cancella tutte le chiavi `fc:rr:`;
   5. cancella le chiavi `fc:seen:` con `created` più vecchio del limite. Tutte hanno una data leggibile (§7, punto 4).
+     Il passo 5 gira a ogni controllo `live` con lo store leggibile, anche senza avviso (decisione dell'utente del
+     2026-11-23, ICH-244): un rifiuto senza avviso dà `state_failed` con il passo 5 e si ritenta al prompt dopo. Le
+     chiavi sono comuni a tutti i progetti, quindi il limite della pulizia è `adesso − max(failcheck_window_hours, 24)`
+     ore (decisione dell'utente del 2026-11-23): un progetto con una finestra corta non toglie le chiavi a quelli con il
+     default. Limite noto: una finestra oltre 24 h in un altro progetto può ancora ripetere un'anomalia.
+- **Lettura rifiutata** (decisione dell'utente del 2026-11-23, ICH-244): se la lettura delle chiavi dello store per i
+  «già mostrati» rifiuta, la mod salta quel prompt: nessun avviso, nessuna scrittura, `outcome` `delivery_failed`. Le
+  anomalie restano sul server e compaiono al primo prompt con lo store leggibile.
 - **ADR 0011:** nessuna lista condivisa tra sessioni. C'è una chiave per anomalia e una chiave per sessione per il
   reranker. `fc:rr-notified` è un solo valore, non una lista: due sessioni che lo scrivono insieme scrivono tutte e due
   «adesso», quindi l'ultima scrittura non perde informazione.

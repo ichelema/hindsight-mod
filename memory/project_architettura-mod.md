@@ -22,7 +22,7 @@ file.
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
-| `src/core/failcheck.ts` | failcheck in shadow (ICH-243, ICH-564, ICH-565) |
+| `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565) e live con la fascia (ICH-244): `failcheck`, `bandRows`, `openBand` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -130,7 +130,7 @@ file.
 - `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id
   nuovo, anche a `session.start`.
 
-## Failcheck (ICH-243)
+## Failcheck (ICH-243, ICH-244)
 
 - `prompt.submit` lancia `failcheckOn` senza `await`: solo `origin.kind` `composer` senza `isMeta`,
   con `terminal` o `desktop` in `$.session.surfaces()`, un controllo in volo per sessione, config del
@@ -138,8 +138,33 @@ file.
 - Vale il §7.3 di `spec/knowledge-page-failcheck/spec.md` (ICH-564): un'operazione nata prima della
   finestra non si segnala anche con un retry recente. `failcheck_page_limit` con la parte intera
   oltre 100 è `invalid` (ADR 0030).
-- Nel testo dell'evento il bank con un segreto è `[REDACTED]` e l'errore passa da `redact` prima del
-  taglio: ICH-244 deve costruire a parte il testo della fascia.
+- Due testi: nel log il bank con un segreto è `[REDACTED]` e l'errore passa da `redact` prima del
+  taglio; nella fascia il nome codificato e l'errore com'è, come il testo di oggi (`Render` in
+  `failcheck.ts`).
+- Da ICH-244, con `live`: `failcheck()` legge `store.keys()`, toglie i gruppi con la chiave
+  `fc:seen:<bank>|<created>` e fa i passi 1, 2 e 5 del §10, fermandosi al primo rifiuto (`step` nell'evento).
+  Una lettura rifiutata salta il prompt (`delivery_failed`, decisione dell'utente del 2026-11-23). Il
+  passo 5 (`clean`) gira a ogni controllo live con lo store leggibile, anche senza avviso, con il
+  limite `max(failcheck_window_hours, 24)` ore (`SEEN_MIN_HOURS`). Gli errori
+  dello store tornano in `errors`, con il bank delle chiavi `fc:seen:` passato da `logName`
+  (`logSeenKey`), e `failcheckOn` li scrive come `store_error`. Marker locali, reranker e passi 3 e 4:
+  ICH-245.
+- Passo 1 (`deliver` in `failcheckOn`): `openBand().add` aggiunge l'avviso alla lista
+  `s:<id>:fc:open` con `state.set`, poi `$.ui.invalidate`. `openBand` tiene in memoria l'ultima lista
+  accettata dallo store, mette in serie aggiunte, letture e «Chiudi», e dopo un reload rilegge la
+  chiave. Con la lettura rifiutata non scrive: sovrascrivere perderebbe gli avvisi aperti.
+- Fascia: gestore `ui.render` di `AbovePrompt`. Dai tipi 2.1.330 la fascia chiede una riga per plugin
+  (`e.plugin`) e `AbovePromptList` le impila, quindi `next(e)` è la catena della riga della mod e
+  blast-radius ha la sua riga. La mod mette sempre gli avvisi sotto `next(e)`; con `hasSurvey`
+  restituisce solo `next(e)`. Un gestore di `AbovePromptList` (matcher `plugin: '*'`) mette la riga
+  della mod in fondo, riconoscendola da `$.plugin.name` o `<name>@…` (decisione dell'utente,
+  review). Le righe vengono da `bandRows` (core), con il tetto `BAND_CHARS` (20.000 caratteri di
+  testo, poi `… altre <N> righe`). «Chiudi» (`fc-close`, tasto `c`)
+  chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. `end()`
+  chiede un nuovo disegno (a `/clear` arriva `session.end` prima dell'id nuovo); `start()` lo chiede
+  quando lascia una sessione ancora aperta.
+- Kit di test: un `ui.render` finto è il disegno sotto la mod; se la mod lo avvolge, `drawn()` lo
+  mostra come nodo `{ type: 'engine' }`. Un `ui.invalidate` finto toglie il nuovo disegno del kit.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
   Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 

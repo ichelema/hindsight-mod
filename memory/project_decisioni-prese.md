@@ -291,3 +291,24 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   progetto), sono cambi attesi, come `75c67ef`. Il tag non si sposta; `loop/prompt.md` §4 elenca i commit attesi e il
   loop segnala solo un commit nuovo. Motivo: sono correzioni dell'utente, e da M2 la clean room vieta comunque di
   leggere il legacy.
+- **2026-11-23 (ICH-244, spec knowledge page e failcheck §10):** con `failcheck_mode` `live`, se la lettura delle
+  chiavi `fc:seen:` rifiuta, la mod salta quel prompt: nessun avviso nella fascia, nessuna scrittura nello store,
+  `outcome` `delivery_failed` e `store_error` `keys` nel log. Le anomalie restano sul server e compaiono al primo prompt
+  con lo store leggibile. Scartato: trattare tutte le anomalie come nuove, che le ripeterebbe a ogni prompt e le
+  accumulerebbe nella fascia finché lo store non risponde. La spec copriva solo `set` e `delete` rifiutati.
+- **2026-11-23 (ICH-244, review, spec §8 e nota dell'ADR 0008):** la riga di hindsight-mod va in fondo alla fascia
+  (gestore di `AbovePromptList`), sotto blast-radius e le altre mod, che restano nel loro ordine: un avviso alto scorre
+  senza nascondere i tasti `1` e `2` di blast-radius. Scartati: un avviso accorciato con «altre N anomalie» (cambia il
+  testo di oggi, ADR) e lasciare il rischio.
+- **2026-11-23 (ICH-244, review, spec §8):** tetto del disegno della fascia: oltre 20.000 caratteri di testo degli
+  avvisi aperti la fascia mostra le righe che entrano e poi `… altre <N> righe`, con «Chiudi» sempre presente. Motivo:
+  Claude Code non disegna una fascia oltre 100.000 caratteri serializzati, e con circa 480 anomalie l'avviso perdeva
+  «Chiudi» fino a fine sessione. Il testo nello store resta intero. Scartato: lasciare il caso raro.
+- **2026-11-23 (ICH-244, review, spec §10):** il passo 5 (pulizia delle chiavi `fc:seen:` scadute) gira a ogni
+  controllo `live` con lo store leggibile, anche senza avviso; un rifiuto senza avviso dà `state_failed` passo 5 e si
+  ritenta al prompt dopo. Motivo: le chiavi devono vivere una finestra (§10, «Crescita»), anche nelle settimane senza
+  anomalie. Scartato: pulizia solo dopo un avviso nuovo.
+- **2026-11-23 (ICH-244, review, spec §10):** la pulizia delle chiavi `fc:seen:` usa il limite
+  `adesso − max(failcheck_window_hours, 24)` ore: le chiavi sono comuni a tutti i progetti, e un progetto con una
+  finestra corta cancellava chiavi che servivano a quelli con il default (ripetizioni, mai perdite). Limite noto: una
+  finestra oltre 24 h in un altro progetto. Scartato: lasciare il limite nella spec senza cambiare il codice.

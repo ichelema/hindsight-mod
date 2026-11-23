@@ -2,7 +2,7 @@ import type { EngineInterface, PluginOptions, PromptSubmitInput, Register } from
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
-import { failcheck } from '../src/core/failcheck'
+import { bandRows, failcheck, OPEN, openBand, openKey } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
@@ -38,6 +38,8 @@ function retire(cur: Current | undefined) {
 }
 // Ricerca delle sessioni morte, al massimo una al minuto per processo (§9).
 let sweepDead = sweeper()
+// Avvisi aperti del failcheck nella fascia (s:<id>:fc:open): un reload li rilegge dallo store.
+let band = openBand()
 
 // Aggancio della UI per l'avviso delle domande perse (spec/ui/spec.md §11): lo collega ICH-264, fino ad allora il
 // conteggio si ferma qui.
@@ -176,6 +178,8 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
   retire(current)
   current?.beat?.cancel()
+  // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
+  if (current) invalidateBand($)
   current = cur
   // Senza scheda nello store la sessione ancora aperta la riconosce il log: dopo il suo session_start lo store ha
   // rifiutato la scheda (store pieno, poi un reload; ICH-587). Una sessione chiusa senza session_end non ha quel rifiuto.
@@ -293,6 +297,8 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   }
   current = undefined
   cur.beat?.cancel()
+  // La fascia non mostra più gli avvisi della sessione chiusa (/clear: start() dopo non vede una sessione da lasciare).
+  invalidateBand($)
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
   const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
@@ -362,17 +368,58 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
   try {
     const surfaces = await $.session.surfaces()
     if (!surfaces.some(s => s === 'terminal' || s === 'desktop')) return
-    const { http, clock } = ports($)
-    const r = await failcheck({ http, clock, session }, config)
+    const { http, clock, store } = ports($)
+    // Passo 1 del §10: l'avviso nella chiave della sessione, poi il nuovo disegno della fascia. Una sessione lasciata
+    // (/clear, session.end) rifiuta la scrittura: l'avviso non va nella fascia di un'altra sessione.
+    const deliver = (text: string) =>
+      band
+        .add(store, cur.id, text, texts => (cur.state ? cur.state.set(OPEN, texts) : Promise.resolve({ ok: false, op: 'set', key: openKey(cur.id), error: 'no session state' } as const)))
+        .then(r => (r.ok && invalidateBand($), r))
+    const r = await failcheck({ http, clock, session, store, deliver }, config)
     if (!r) return
     // Come la knowledge page: niente righe dopo session_end, controllo e scrittura in coda.
     await serial(async () => {
-      if (current === cur) await cur.log.event('failcheck', r.event)
+      if (current !== cur) return
+      await logStore(cur, r.errors)
+      await cur.log.event('failcheck', r.event)
     })
   } catch {
     // il failcheck non rompe mai un prompt
   } finally {
     checking.delete(cur.id)
+  }
+}
+
+// Fascia del failcheck (§8). Un nuovo disegno non lancia mai: senza superficie non c'è niente da disegnare.
+function invalidateBand($: EngineInterface) {
+  try {
+    $.ui.invalidate('ui.render')
+  } catch {
+    // niente fascia
+  }
+}
+
+// Gli avvisi aperti della sessione corrente di Claude Code, anche dopo un reload prima di ogni evento.
+async function bandTexts($: EngineInterface): Promise<string[]> {
+  try {
+    return await band.texts(ports($).store, await $.session.id())
+  } catch {
+    return []
+  }
+}
+
+// «Chiudi»: via tutti gli avvisi aperti. Un rifiuto della delete va nel log della sessione, se è ancora aperta.
+async function closeBand($: EngineInterface) {
+  try {
+    const id = await $.session.id()
+    const error = await band.close(ports($).store, id)
+    invalidateBand($)
+    if (error)
+      await serial(async () => {
+        if (current?.id === id) await logStore(current, [error])
+      })
+  } catch {
+    // un id che rifiuta non chiude niente
   }
 }
 
@@ -397,6 +444,7 @@ export const register: Register = (on, opts) => {
   current = undefined
   queue = Promise.resolve()
   sweepDead = sweeper()
+  band = openBand()
 
   on('session.start', async ($, e, next) => {
     void sweep($, await serial(async () => (await ensure($), current)))
@@ -427,5 +475,27 @@ export const register: Register = (on, opts) => {
   on('session.end', async ($, e, next) => {
     await endSoon($, e.sessionId)
     return next(e)
+  })
+  // La riga della mod nella fascia condivisa (ADR 0008): sempre next(e), e gli avvisi aperti sotto il suo disegno.
+  // Con un sondaggio di Claude Code la mod cede la fascia; gli avvisi ricompaiono dopo. Il modello non li riceve.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const below = await next(e)
+    if (e.props.hasSurvey) return below
+    const texts = await bandTexts($)
+    if (texts.length === 0) return below
+    const { Box, Text, Button } = $.ui.resolve(e)
+    // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
+    const rows = bandRows(texts).map(row => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold ? Text({ bold: true, children: p.text }) : p.text)) }))
+    const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
+    return Box({ flexDirection: 'column', children: [below, Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] })] })
+  })
+  // La riga della mod va in fondo alla fascia (decisione dell'utente del 2026-11-23, review di ICH-244): un avviso alto
+  // scorre sotto blast-radius e le altre mod, che restano in vista. L'ordine delle altre righe non cambia.
+  on('ui.render', { component: 'AbovePromptList', plugin: '*' }, ($, e, next) => {
+    const name = $.plugin.name
+    const own = (row: { plugin: string }) => row.plugin === name || row.plugin.startsWith(`${name}@`)
+    const rows = e.props.rows
+    if (!rows.some(own)) return next(e)
+    return next({ ...e, props: { ...e.props, rows: [...rows.filter(r => !own(r)), ...rows.filter(own)] } })
   })
 }

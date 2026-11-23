@@ -35,6 +35,12 @@ blast-radius e le altre mod più interne. La mod non conta di essere l'hook più
 l'ordine tra le mod non è documentato. Con un sondaggio di Claude Code (`hasSurvey`) la mod cede la
 fascia.
 
+**Aggiornamento del 2026-11-23 (ICH-244, decisione dell'utente).** Dai tipi di Claude Code 2.1.330
+la fascia chiede un disegno per ogni plugin e `AbovePromptList` impila le righe: blast-radius ha la
+sua riga, e `next(e)` è solo la catena della riga della mod. La mod chiama ancora sempre `next(e)`
+e cede la fascia con `hasSurvey`. In più mette la sua riga in fondo alla fascia, senza cambiare
+l'ordine delle altre: un avviso alto scorre sotto blast-radius, che resta in vista con i suoi tasti.
+
 **Tasti:** `s` per Sì e `n` per No. Valgono nella fascia dopo un clic o Ctrl+X Tab, e nel pannello
 con il focus.
 
