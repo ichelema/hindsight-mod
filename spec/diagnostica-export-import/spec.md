@@ -165,6 +165,9 @@ Chiave nuova nel catalogo della fondamenta (§5):
   della fondamenta (§7): `core` → `core_bank`, `auto` → la regola di `auto`, ogni altro nome → il nome stesso.
 - **Import** (ADR 0028): ripristino nel bank scritto nell'archivio, oppure nel nome di `--bank`; unione nel bank di
   `--merge`. I due nomi passano dalla stessa regola.
+- **Nomi `.` e `..`** (ADR 0029, ICH-555): un nome così, dall'argomento, da `--bank`, da `--merge` o dalla lista di
+  `GET /banks`, non dà mai una richiesta. Il client della fondamenta (§8) restituisce `kind: 'invalid'` senza `fetch`, e
+  il comando lo mostra come gli altri errori della richiesta.
 - Ogni risposta nomina il bank, così l'utente vede dove la mod ha letto o scritto.
 - **Codifica:** un nome di bank nel percorso usa la codifica dei nomi della fondamenta (§7). Ogni valore nella query
   (`target_bank_id`, `q`, i flag del transfer) usa la stessa codifica, valore per valore: un nome con `&`, `=`, `#`,

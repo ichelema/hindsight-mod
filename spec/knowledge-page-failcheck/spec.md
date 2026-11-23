@@ -178,6 +178,8 @@ Logica di oggi (MM:36-150):
    - un tentativo è una GET della prima pagina con timeout 3 s;
    - il server è pronto se risponde con uno stato HTTP sotto 500, anche 404 o 422;
    - il server non è pronto con un errore di rete, un timeout o uno stato da 500 in su;
+   - un id `.` o `..` non parte mai (fondamenta §8, ICH-555): la sonda smette come con una risposta pronta, e la pagina
+     va nel log con `error: 'invalid'`;
    - dopo un tentativo senza risposta pronta, la mod controlla il tempo: se sono passati 20 s dall'inizio dell'attesa, si
      ferma e non inietta niente; altrimenti aspetta 1 s, con la guardia sul budget del §3, e riprova;
    - la risposta del tentativo pronto vale come prima pagina, senza una richiesta in più.
@@ -263,7 +265,8 @@ Logica di oggi (FC:69-141, 238-274):
 2. **Finestra:** `limite = adesso − failcheck_window_hours`.
 3. **Pagine di un bank:** `pagina = max(1, parte intera di failcheck_page_limit)`, `offset` da 0, una GET per pagina, in
    serie. I bank possono andare in parallelo; i record si uniscono nell'ordine dei bank. Il bank si ferma:
-   - a un errore della richiesta (rete, timeout, stato non 2xx, JSON non valido o non oggetto): restano i record già
+   - a un errore della richiesta (rete, timeout, stato non 2xx, JSON non valido o non oggetto, nome di bank `.` o `..`
+     con `error: 'invalid'`, fondamenta §8): restano i record già
      raccolti;
    - a una lista `operations` assente o vuota;
    - al primo record con `created_at` valido più vecchio del limite: la lista arriva in ordine di `created_at`

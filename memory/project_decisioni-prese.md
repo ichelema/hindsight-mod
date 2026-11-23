@@ -312,3 +312,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `adesso − max(failcheck_window_hours, 24)` ore: le chiavi sono comuni a tutti i progetti, e un progetto con una
   finestra corta cancellava chiavi che servivano a quelli con il default (ripetizioni, mai perdite). Limite noto: una
   finestra oltre 24 h in un altro progetto. Scartato: lasciare il limite nella spec senza cambiare il codice.
+- **2026-11-23 (ICH-555, ADR 0029 estesa):** un nome `.` o `..` da qualunque fonte (argomenti dei comandi, modello,
+  `GET /banks`) si ferma nel client: se l'ultimo segmento dell'URL del bank o un parametro di percorso vale `.` o `..`,
+  `callHindsight` non chiama `fetch` e restituisce `kind: 'invalid'` («nome non valido»). Motivo: il parser URL toglie
+  quei segmenti e la richiesta arriva a un altro indirizzo, anche con `PUT`/`DELETE`/`PATCH` su `/banks/{bank_id}`.
+  Scartati: un controllo in ogni fonte (una fonte nuova può dimenticarlo); solo il limite scritto nelle spec.
