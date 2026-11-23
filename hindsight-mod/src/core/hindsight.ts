@@ -1,5 +1,6 @@
 import type { ClockPort, HttpPort } from '../ports/ports'
 import { encodeBank } from './banks'
+import { dotSegment } from './config'
 import type { paths } from './hindsight-api-1.2.1'
 import { fetchWithin } from './http'
 
@@ -43,7 +44,7 @@ type Call<P extends BankPath, M extends MethodOf<P>> = {
 // Il corpo 2xx resta unknown: può uscire dal contratto (ADR 0018), e ogni area lo controlla.
 export type HindsightEsito =
   | { ok: true; status: number; data: unknown; ms: number }
-  | { ok: false; kind: 'timeout' | 'network' | 'http' | 'json'; status?: number; text?: string; ms: number }
+  | { ok: false; kind: 'timeout' | 'network' | 'http' | 'json' | 'invalid'; status?: number; text?: string; ms: number }
 
 export async function callHindsight<P extends BankPath, M extends MethodOf<P>>(
   http: HttpPort,
@@ -62,7 +63,15 @@ export async function callHindsight<P extends BankPath, M extends MethodOf<P>>(
   // parte come chiave ripetuta (la forma che il server legge come lista).
   // Qui bastano le forme a runtime: i tipi del contratto li ha già controllati la firma.
   const { params = {}, query = {} } = call as { params?: Readonly<Record<string, unknown>>; query?: Readonly<Record<string, unknown>> }
-  const path = call.path.replace(/\{(\w+)\}/g, (_m, k: string) => encodeBank(String(params[k])))
+  // Un segmento . o .. sparisce nel parser URL e la richiesta va a un altro indirizzo: qualunque sia la fonte del nome,
+  // nessuna richiesta (ADR 0029, ICH-555). encodeBank lascia il punto com'è, quindi basta il valore prima della codifica.
+  let invalid = dotSegment(call.bankUrl.slice(call.bankUrl.lastIndexOf('/') + 1))
+  const path = call.path.replace(/\{(\w+)\}/g, (_m, k: string) => {
+    const v = String(params[k])
+    invalid ||= dotSegment(v)
+    return encodeBank(v)
+  })
+  if (invalid) return { ok: false, kind: 'invalid', ms: 0 }
   const search = Object.entries(query)
     .flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).filter(x => x !== undefined && x !== null).map(x => `${encodeBank(k)}=${encodeBank(String(x))}`))
     .join('&')

@@ -54,7 +54,7 @@ function block(pieces: string[], maxChars: number) {
 export type PageLog = {
   id: string
   status?: number
-  error?: 'timeout' | 'network'
+  error?: 'timeout' | 'network' | 'invalid'
   chars: number
   used: boolean
   skipped?: 'status' | 'json' | 'not_object' | 'content'
@@ -63,7 +63,7 @@ export type PageLog = {
 // Pagina valida (§4, punti 5–6): 2xx, oggetto JSON, content stringa non vuota dopo il trim; titolo da name o dall'id.
 function page(id: string, r: HindsightEsito): { piece?: string; log: PageLog } {
   if (!r.ok) {
-    if (r.kind === 'timeout' || r.kind === 'network') return { log: { id, error: r.kind, chars: 0, used: false } }
+    if (r.kind === 'timeout' || r.kind === 'network' || r.kind === 'invalid') return { log: { id, error: r.kind, chars: 0, used: false } }
     return { log: { id, status: r.status, chars: 0, used: false, skipped: r.kind === 'json' ? 'json' : 'status' } }
   }
   const d = r.data
@@ -76,8 +76,9 @@ function page(id: string, r: HindsightEsito): { piece?: string; log: PageLog } {
   return { piece: `### ${title}\n\n${text}`, log: { id, status: r.status, chars: cp(text).length, used: true } }
 }
 
-// Pronto: il server ha risposto con uno stato sotto 500, anche 404 o 422 (§4, punto 3).
-const ready = (r: HindsightEsito) => r.ok || ((r.kind === 'http' || r.kind === 'json') && (r.status ?? 500) < 500)
+// Pronto: il server ha risposto con uno stato sotto 500, anche 404 o 422 (§4, punto 3). Un nome non valido non parte
+// mai (ICH-555): aspettare non lo cambia, quindi la sonda smette come con una risposta.
+const ready = (r: HindsightEsito) => r.ok || r.kind === 'invalid' || ((r.kind === 'http' || r.kind === 'json') && (r.status ?? 500) < 500)
 
 export type Outcome = 'injected' | 'would_inject' | 'no_target' | 'not_ready' | 'empty'
 export type KnowledgePageEvent = {
