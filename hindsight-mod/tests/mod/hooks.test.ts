@@ -914,6 +914,119 @@ test('se surfaces() rifiuta il prompt passa e il prompt dopo fa il controllo', {
   expect(fetched.length).toBe(1)
 })
 
+// Failcheck live: avviso nella fascia (§8, §10).
+const FC_ID = 'abcdef1234567890'
+const FC_OPEN = `s:${FC_ID}:fc:open`
+const FC_SEEN = 'fc:seen:trinity-project|2026-11-20T07:00:00Z'
+const FC_HEAD = '⚠️ Hindsight — anomalie rilevate'
+const BAND_PROPS = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 60, scroll: { offset: 0 }, view: 'main' }
+const band = (props: Record<string, unknown> = {}) =>
+  ({ plugin: 'hindsight-mod', surface: 'terminal', component: 'AbovePrompt', props: { ...BAND_PROPS, ...props } as never }) as const
+// Il disegno delle mod sotto: next(e) della riga della mod.
+const below = (on: On) => on('ui.render', () => ({ type: 'Text', children: ['sotto'] }) as never)
+
+test('live: l avviso va nella fascia e non al modello; una chiave fc:seen: per il gruppo', { options: { failcheck_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  const seen: unknown[] = []
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeOps(on, fetched, { seen, store })
+  let invalidated = 0
+  on('ui.invalidate', () => (invalidated++, { value: undefined }) as never)
+
+  expect(await $.prompt.submit(composer as never)).toMatchObject({ text: 'dal-core' })
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  expect(seen).toEqual([composer])
+  expect(events(files).find(e => e.event === 'failcheck')).toMatchObject({ mode: 'live', fresh: 1, outcome: 'shown' })
+  const open = store.get(FC_OPEN) as string[]
+  expect(open.length).toBe(1)
+  expect(open[0]).toMatch(/^## ⚠️ Hindsight — anomalie rilevate\n/)
+  expect(store.get(FC_SEEN)).toBe(true)
+  expect(invalidated).toBe(1)
+
+  // Il prompt dopo non mostra di nuovo la stessa anomalia.
+  await $.prompt.submit(composer as never)
+  await until(() => events(files).filter(e => e.event === 'failcheck').length > 1)
+  expect(events(files).filter(e => e.event === 'failcheck')[1]).toMatchObject({ fresh: 0, outcome: 'none' })
+  expect((store.get(FC_OPEN) as string[]).length).toBe(1)
+
+  // A fine sessione l'avviso aperto va via, la chiave dei già mostrati resta.
+  await $.session.end({ sessionId: FC_ID, reason: 'exit' } as never)
+  expect(store.has(FC_OPEN)).toBe(false)
+  expect(store.get(FC_SEEN)).toBe(true)
+})
+
+test('fascia: prima il disegno di next(e), poi l avviso e «Chiudi»; la pressione toglie l avviso', async ($, on) => {
+  const store = new Map<string, unknown>([[FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n\n**Grave.** resto']]])
+  const storeOps: string[] = []
+  fakeStore(on, store, storeOps)
+  on('session.id', () => ({ value: FC_ID }) as never)
+  below(on)
+
+  const ui = await $.ui.mount(band())
+  // next(e) resta un nodo del motore, prima del Box dell'avviso.
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn.indexOf('"type":"engine"')).toBeGreaterThan(-1)
+  expect(drawn.indexOf('"type":"engine"')).toBeLessThan(drawn.indexOf('"key":"fc"'))
+  const bold = async (text: string) => (await ui.findAll({ type: 'Text', text })).some(t => t.props.bold === true)
+  expect(await bold(FC_HEAD)).toBe(true)
+  expect(await bold('Grave.')).toBe(true)
+  expect(await bold(' resto')).toBe(false)
+  expect((await ui.find({ key: 'fc-close' }))?.props).toMatchObject({ label: 'Chiudi', hotkey: 'c' })
+
+  await ui.press({ key: 'fc-close' })
+  expect(store.has(FC_OPEN)).toBe(false)
+  expect(storeOps).toContain(`delete ${FC_OPEN}`)
+  expect(await ui.find({ type: 'Text', text: FC_HEAD })).toBeUndefined()
+  expect(await ui.find({ key: 'fc-close' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('fascia: con un sondaggio di Claude Code il disegno è solo quello di next(e)', async ($, on) => {
+  fakeStore(on, new Map<string, unknown>([[FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n- a']]]))
+  on('session.id', () => ({ value: FC_ID }) as never)
+  below(on)
+
+  const ui = await $.ui.mount(band({ hasSurvey: true }))
+  expect(await ui.drawn()).toMatchObject({ type: 'Text', children: ['sotto'] })
+  expect(await ui.find({ key: 'fc-close' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// Ogni test parte da un register nuovo: un avviso già nello store è quello rimasto da prima del reload.
+test('dopo un reload l avviso aperto ricompare, e un avviso nuovo va sotto', { options: { failcheck_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  const store = new Map<string, unknown>([[FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n- prima del reload']], [`s:${FC_ID}:meta`, { startedAt: 0, seenAt: Date.UTC(2026, 10, 20, 8), root: '/w' }]])
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeOps(on, fetched, { store })
+  on('ui.invalidate', () => ({ value: undefined }) as never)
+  // Il battito della sessione nota: il periodo non scatta.
+  on('clock.every', () => new Promise(() => {}) as never)
+  below(on)
+
+  const ui = await $.ui.mount(band())
+  expect(await ui.find({ type: 'Text', text: '- prima del reload' })).toBeDefined()
+  await $.prompt.submit(composer as never)
+  await until(() => events(files).some(e => e.event === 'failcheck'))
+  const open = store.get(FC_OPEN) as string[]
+  expect(open.length).toBe(2)
+  expect(open[0]).toContain('- prima del reload')
+  expect(open[1]).toContain('- consolidation [bank: trinity-project, 07:00] — boom')
+  await ui.unmount()
+})
+
+test('fascia senza avvisi aperti: solo il disegno di next(e)', async ($, on) => {
+  fakeStore(on, new Map())
+  on('session.id', () => ({ value: FC_ID }) as never)
+  below(on)
+
+  const ui = await $.ui.mount(band())
+  expect(await ui.drawn()).toMatchObject({ type: 'Text', children: ['sotto'] })
+  await ui.unmount()
+})
+
 test('un cambio di config durante il controllo non cambia la finestra del controllo già partito', { options: { failcheck_mode: 'shadow' } }, async ($, on) => {
   const fetched: string[] = []
   const files = new Map<string, string>()
