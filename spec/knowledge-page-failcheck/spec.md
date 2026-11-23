@@ -321,7 +321,11 @@ Logica di oggi (FC:69-141, 238-274):
     Tab), come i tasti `s` e `n` del consenso (ADR 0008). Mai cifre;
   - un avviso nuovo si aggiunge sotto quelli ancora aperti, separato da una riga vuota. «Chiudi» toglie tutti gli
     avvisi aperti;
-  - un avviso più alto della fascia scorre dentro la fascia (`maxRows`, comportamento di Claude Code).
+  - un avviso più alto della fascia scorre dentro la fascia (`maxRows`, comportamento di Claude Code);
+  - **tetto del disegno** (decisione dell'utente del 2026-11-23, ICH-244): Claude Code non disegna una fascia oltre
+    100.000 caratteri serializzati, e «Chiudi» sparirebbe. Oltre 20.000 caratteri di testo degli avvisi aperti la fascia
+    mostra le righe che entrano e poi `… altre <N> righe`; «Chiudi» resta. Il testo in `s:<sessionId>:fc:open` resta
+    intero.
 - **Fascia condivisa** (regole dell'ADR 0008):
   - la mod chiama sempre `next(e)` e mette l'avviso sotto il disegno che riceve, così blast-radius e le altre mod restano
     visibili;

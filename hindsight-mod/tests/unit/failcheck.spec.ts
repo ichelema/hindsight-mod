@@ -537,6 +537,13 @@ describe('fascia: righe (§8)', () => {
     expect(rows.map(r => r.map(p => p.text).join(''))).toEqual(['⚠️ Hindsight — anomalie rilevate', '- a', '', '⚠️ Hindsight — anomalie rilevate', '- b'])
   })
 
+  test('oltre il tetto di caratteri l ultima riga dice quante righe restano (review, finding 3)', () => {
+    const rows = bandRows([`${HEAD}\n${'a'.repeat(10)}\n${'b'.repeat(10)}\n${'c'.repeat(10)}`], 50)
+    // 32 + 10 = 42 caratteri entrano; con la riga dopo sarebbero 52.
+    expect(rows.map(r => r.map(p => p.text).join(''))).toEqual(['⚠️ Hindsight — anomalie rilevate', 'a'.repeat(10), '… altre 2 righe'])
+    expect(bandRows([`${HEAD}\n- a`], 50).length).toBe(2)
+  })
+
   test('un ** senza chiusura resta com è', () => {
     expect(bandRows([`${HEAD}\na ** b`])[1]).toEqual([{ text: 'a ** b', bold: false }])
   })

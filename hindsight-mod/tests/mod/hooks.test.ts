@@ -1062,6 +1062,18 @@ test('fascia: senza la riga della mod l ordine non cambia', async $ => {
   await ui.unmount()
 })
 
+test('un avviso oltre il limite della fascia tiene «Chiudi» e dice quante righe restano (review, finding 3)', async ($, on) => {
+  const lines = Array.from({ length: 484 }, (_, i) => `- retain [bank: trinity-project, 08:00] — ${'x'.repeat(160)} ${i}`)
+  fakeStore(on, new Map<string, unknown>([[FC_OPEN, [`## ⚠️ Hindsight — anomalie rilevate\n\n**Retain falliti.** resto\n${lines.join('\n')}`]]]))
+  on('session.id', () => ({ value: FC_ID }) as never)
+  below(on)
+
+  const ui = await $.ui.mount(band())
+  expect(await ui.find({ key: 'fc-close' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^… altre \d+ righe$/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('fascia senza avvisi aperti: solo il disegno di next(e)', async ($, on) => {
   fakeStore(on, new Map())
   on('session.id', () => ({ value: FC_ID }) as never)

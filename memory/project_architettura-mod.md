@@ -155,7 +155,8 @@ file.
   blast-radius ha la sua riga. La mod mette sempre gli avvisi sotto `next(e)`; con `hasSurvey`
   restituisce solo `next(e)`. Un gestore di `AbovePromptList` (matcher `plugin: '*'`) mette la riga
   della mod in fondo, riconoscendola da `$.plugin.name` o `<name>@…` (decisione dell'utente,
-  review). Le righe vengono da `bandRows` (core). «Chiudi» (`fc-close`, tasto `c`)
+  review). Le righe vengono da `bandRows` (core), con il tetto `BAND_CHARS` (20.000 caratteri di
+  testo, poi `… altre <N> righe`). «Chiudi» (`fc-close`, tasto `c`)
   chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. `end()`
   chiede un nuovo disegno (a `/clear` arriva `session.end` prima dell'id nuovo); `start()` lo chiede
   quando lascia una sessione ancora aperta.

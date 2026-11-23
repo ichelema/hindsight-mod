@@ -274,14 +274,20 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
 // Righe della fascia (§8): ogni avviso diviso su "\n", con le righe vuote; fra due avvisi una riga vuota. La riga 0 di
 // ogni avviso perde "## " ed è tutta in grassetto; nelle altre ogni tratto **…** è in grassetto senza asterischi.
 // Una riga vuota è una lista senza pezzi.
+// Tetto del disegno (decisione dell'utente del 2026-11-23, review di ICH-244): Claude Code non disegna una fascia oltre
+// 100.000 caratteri serializzati, contati su tutte le righe e con la struttura dell'albero, e «Chiudi» sparirebbe. Oltre
+// max caratteri di testo l'ultima riga dice quante righe restano. Il testo nello store resta intero.
+export const BAND_CHARS = 20_000
 export type Piece = { text: string; bold: boolean }
-export function bandRows(texts: readonly string[]): Piece[][] {
+export function bandRows(texts: readonly string[], max = BAND_CHARS): Piece[][] {
   const rows: Piece[][] = []
   texts.forEach((t, i) => {
     if (i > 0) rows.push([])
     t.split('\n').forEach((row, j) => rows.push(j === 0 ? [{ text: row.replace(/^## /, ''), bold: true }] : pieces(row)))
   })
-  return rows
+  let used = 0
+  const cut = rows.findIndex(row => (used += row.reduce((n, p) => n + p.text.length, 0)) > max)
+  return cut === -1 ? rows : [...rows.slice(0, cut), [{ text: `… altre ${rows.length - cut} righe`, bold: false }]]
 }
 const pieces = (row: string): Piece[] =>
   row.split(/\*\*(.+?)\*\*/).flatMap((text, k) => (text === '' ? [] : [{ text, bold: k % 2 === 1 }]))

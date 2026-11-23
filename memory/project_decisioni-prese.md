@@ -300,3 +300,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   (gestore di `AbovePromptList`), sotto blast-radius e le altre mod, che restano nel loro ordine: un avviso alto scorre
   senza nascondere i tasti `1` e `2` di blast-radius. Scartati: un avviso accorciato con «altre N anomalie» (cambia il
   testo di oggi, ADR) e lasciare il rischio.
+- **2026-11-23 (ICH-244, review, spec §8):** tetto del disegno della fascia: oltre 20.000 caratteri di testo degli
+  avvisi aperti la fascia mostra le righe che entrano e poi `… altre <N> righe`, con «Chiudi» sempre presente. Motivo:
+  Claude Code non disegna una fascia oltre 100.000 caratteri serializzati, e con circa 480 anomalie l'avviso perdeva
+  «Chiudi» fino a fine sessione. Il testo nello store resta intero. Scartato: lasciare il caso raro.
