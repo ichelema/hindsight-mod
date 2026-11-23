@@ -140,7 +140,8 @@ file.
   oltre 100 è `invalid` (ADR 0030).
 - Nel testo dell'evento il bank con un segreto è `[REDACTED]` e l'errore passa da `redact` prima del
   taglio: ICH-244 deve costruire a parte il testo della fascia.
-- Visto dal vivo: `/cost` (comando locale) non avvia il failcheck.
+- Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
+  Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 
 ## Evento `config`
 

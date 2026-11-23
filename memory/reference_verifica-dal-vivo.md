@@ -26,6 +26,13 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   quelle lavora il controllo della mod.
 - **Log di debug:** di default in `hindsight-mod/logs/` (ignorata da git); la ricetta lo porta in
   `~/.claude/tmp/verify.*/logs`.
+- **Prova in Claude Code Desktop (macchina Linux locale, 2026-11-23):** `avvia.sh` non serve. In
+  `~/.claude/settings.json` aggiungi `:/Dati/AI/Claude/hindsight-mod/hindsight-mod` a
+  `env.CLAUDE_CODE_PLUGIN_DIRS` e le options in `pluginConfigs["hindsight-mod@inline"].options`.
+  Poi chiudi e riapri Desktop e apri una sessione nuova nella scheda Code. Il log va in
+  `hindsight-mod/logs/`. Trinity resta acceso, quindi gira anche il legacy. Dopo la prova togli le
+  due modifiche: finché restano, la mod si carica in ogni sessione nuova. Il file nasce dal template di
+  chezmoi, e un `chezmoi apply` lo riscrive.
 - **Il server Hindsight non registra le richieste HTTP** nel journal: non prova l'assenza di retain.
 - **REPL in tmux:** il classificatore della modalità auto blocca il pilotaggio di Claude Code in
   tmux («Tmux Self Drive»). La regola `Bash(tmux -L hsverify *)` in `.claude/settings.json` lo
