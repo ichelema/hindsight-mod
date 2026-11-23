@@ -492,6 +492,25 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     expect(ops).toEqual(['keys'])
   })
 
+  test('una chiave fc:seen: rifiutata va nel log senza il segreto del bank (review, finding 1)', async () => {
+    const leaky = { root: '/w/proj', remote: 'https://host/o/repo.git?token=segretoSEGRETO99' }
+    const { run, refuse } = world(onePage([op('2026-11-20T08:00:00Z')]), leaky)
+    refuse.add('set fc:seen:')
+    const r = await run({ failcheck_mode: 'live', retain_bank: 'auto', recall_banks: 'auto' })
+    expect(r?.event).toMatchObject({ outcome: 'state_failed', step: 2 })
+    expect(r?.errors).toEqual([{ op: 'set', key: 'fc:seen:[REDACTED]|2026-11-20T08:00:00Z', error: 'store pieno' }])
+  })
+
+  test('una chiave scaduta di un altro progetto con un segreto nel nome va nel log redatta (review, finding 1)', async () => {
+    const { run, store, refuse } = world(onePage([op('2026-11-20T08:01:00Z')]))
+    const foreign = 'fc:seen:password%3Dsupersegreto123|2026-11-19T09:00:00Z'
+    store.set(foreign, true)
+    refuse.add(`delete ${foreign}`)
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ outcome: 'state_failed', step: 5 })
+    expect(r?.errors).toEqual([{ op: 'delete', key: 'fc:seen:[REDACTED]|2026-11-19T09:00:00Z', error: 'store fermo' }])
+  })
+
   test('pulizia di fc:seen: dopo la finestra, al prossimo avviso', async () => {
     const { run, store } = world(onePage([op('2026-11-20T08:01:00Z')]))
     store.set('fc:seen:altro|2026-11-19T10:00:00Z', true)

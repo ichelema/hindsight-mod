@@ -143,6 +143,14 @@ function warning(crit: Op[], maint: Op[], r: Render): string | null {
 const SEEN = 'fc:seen:'
 const seenKey = (o: Op) => `${SEEN}${o.bank}|${o.created}`
 const seenCreated = (key: string) => key.slice(key.indexOf('|') + 1)
+// Il nome codificato di encodeBank tornato com'era; una sequenza che non si decodifica resta com'è.
+const decoded = (bank: string) => {
+  try {
+    return decodeURIComponent(bank)
+  } catch {
+    return bank
+  }
+}
 
 // Il controllo intero: null con il flag off. Non lancia: ogni errore di un bank resta nel suo BankLog, ogni errore dello
 // store torna in errors.
@@ -159,10 +167,13 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   // Lo slug può portare credenziali del remote: nel log vale la regola dell'evento bank (ICH-238). In più la codifica
   // nasconde a redact un segreto del nome (password= diventa password%3D): decide redact sul nome non codificato.
   const slugHidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug
+  // Un bank fuori da names (una chiave fc:seen: di un altro progetto) si decodifica per redact.
   const logName = (bank: string) => {
-    const name = names.get(bank) ?? bank
+    const name = names.get(bank) ?? decoded(bank)
     return (slugHidden && name === banks.slug) || redact(name) !== name ? '[REDACTED]' : bank
   }
+  // Una chiave fc:seen: nel log: il bank come in logName, così un segreto del remote non entra in store_error.
+  const logSeenKey = (key: string) => `${SEEN}${logName(key.slice(SEEN.length, key.indexOf('|')))}${key.slice(key.indexOf('|'))}`
 
   const logs: BankLog[] = [...names.keys()].map(bank => ({ bank, pages: 0, ops: 0 }))
   const perBank = await Promise.all([...names.values()].map((n, i) => readBank(ports, cfg, bankUrl(cfg.api_base, n), logs[i] as BankLog, limitMs)))
@@ -228,7 +239,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
         await work()
         return false
       } catch (e) {
-        errors.push(failure(op, key, e))
+        errors.push(failure(op, logSeenKey(key), e))
         step = n
         return true
       }
