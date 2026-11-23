@@ -93,7 +93,7 @@ function s5(text: string): string {
 
 const pass = (text: string) => s5(s3(text.replace(PEM, PLACEHOLDER).replace(S2g, PLACEHOLDER)).replace(S4g, PLACEHOLDER))
 
-// Il ciclo resta come rete: le passate si ripetono finché il testo non cambia, quindi redact è idempotente.
+// Rete di sicurezza: le passate si ripetono finché il testo non cambia, quindi redact è idempotente.
 // Ogni sostituzione accorcia il testo, quindi il ciclo finisce.
 export function redact(text: string): string {
   for (;;) {
