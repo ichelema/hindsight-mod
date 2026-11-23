@@ -23,4 +23,5 @@ scrivi l'esito nel file giusto (`reference_api-mod-verificate.md` per Claude Cod
 | ICH-571 | l'attesa di `seal()` limitata dalla scadenza (fix della review `8176c9a`, provata solo nei test; la scadenza sulle `delete` è provata dal vivo) |
 | ICH-570 | reload e subito `/exit` con una `delete` che rifiuta: le chiamate `$` del log dopo la scadenza; con una `delete` che sfora di oltre 300 ms la riga può perdersi |
 | ICH-573 | la mod corretta (dal vivo è provato solo `usage()`, con `spike/ich-573/`); `/resume` dentro la REPL; `--fork-session`: che inizio dà `usage()` a un id nato da un fork? |
+| ICH-244 | fix della review provati solo nel kit: la riga della mod in fondo alla fascia (gestore di `AbovePromptList`, e il nome della riga dal vivo: `hindsight-mod` o `hindsight-mod@inline`?) con blast-radius in coda e un avviso più alto di `maxRows`; il tetto di 20.000 caratteri con «… altre N righe»; il nuovo disegno a `session.end` dopo `/clear` |
 | ICH-587 | la scheda rifiutata alla nascita (store vicino ai 4 MiB, riempito prima dell'avvio con `--session-id`), poi un reload: nel log nessun secondo `session_start` |
