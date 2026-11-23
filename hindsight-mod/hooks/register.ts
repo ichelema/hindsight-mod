@@ -297,6 +297,8 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   }
   current = undefined
   cur.beat?.cancel()
+  // La fascia non mostra più gli avvisi della sessione chiusa (/clear: start() dopo non vede una sessione da lasciare).
+  invalidateBand($)
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
   const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])

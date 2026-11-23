@@ -1017,6 +1017,32 @@ test('dopo un reload l avviso aperto ricompare, e un avviso nuovo va sotto', { o
   await ui.unmount()
 })
 
+test('/clear con un avviso aperto: dopo session.end la fascia non lo mostra più (review, finding 4)', async ($, on) => {
+  const store = new Map<string, unknown>([[FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n- a']], [`s:${FC_ID}:meta`, { startedAt: 0, seenAt: Date.UTC(2026, 10, 20, 8), root: '/w' }]])
+  fakeFs(on, new Map())
+  fakeStore(on, store)
+  let id = FC_ID
+  on('session.id', () => ({ value: id }) as never)
+  on('session.surfaces', () => ({ value: ['terminal'] }) as never)
+  on('session.repo', () => ({ value: null }) as never)
+  on('session.root', () => ({ value: '/w' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 20, 8) }) as never)
+  on('clock.sleep', async () => (await wait(50), { value: undefined }) as never)
+  on('clock.every', () => new Promise(() => {}) as never)
+  on('prompt.submit', () => ({ text: 'dal-core' }) as never)
+  on('session.end', (_, e) => e as never)
+  below(on)
+
+  await $.prompt.submit({ ...composer, isMeta: true } as never)
+  const ui = await $.ui.mount(band())
+  expect(await ui.find({ key: 'fc-close' })).toBeDefined()
+  id = 'bbbbbbbb22222222'
+  await $.session.end({ sessionId: FC_ID, reason: 'clear' } as never)
+  expect(store.has(FC_OPEN)).toBe(false)
+  expect(await ui.find({ key: 'fc-close' })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('fascia senza avvisi aperti: solo il disegno di next(e)', async ($, on) => {
   fakeStore(on, new Map())
   on('session.id', () => ({ value: FC_ID }) as never)
