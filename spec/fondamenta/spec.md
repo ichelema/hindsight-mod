@@ -319,7 +319,8 @@ C:488-577); meccanismo nuovo per leggere il repo.
   una lista che lo contiene si ignora intera. Conta il nome come va nell'URL: dopo il trim per
   `retain_bank` e per le due liste di bank, alla lettera per `core_bank` e per gli id. Uno slug `.`
   o `..` vale come uno slug vuoto (regola di `auto`, punto 3). Un nome di cartella `.` o `..`
-  (radice non canonica) non è un nome: `auto` vale `core_bank`, come per la radice di un volume.
+  (radice non canonica) non è un nome: `auto` vale `core_bank`, come per la radice di un volume. Un nome che arriva
+  da un'altra fonte (argomenti dei comandi, modello, `GET /banks`) lo ferma il client (§8, ICH-555).
 - **Cartella:** `$.session.repo()` segue la cartella della sessione, anche dopo `/cd` (ADR 0005).
 - **Differenze di meccanismo, senza ADR:**
   - niente `git` lanciato dalla mod e niente cache dello slug: lo dà `$.session.repo()`;
@@ -348,6 +349,9 @@ C:488-577); meccanismo nuovo per leggere il repo.
 - **Client Hindsight:** sopra la porta, con `Content-Type: application/json` sui body e nessuna
   autenticazione. Aggiunge `kind: 'json'` per un corpo 2xx che non è JSON valido. Riceve l'URL del
   bank già risolto (§7), il metodo, il percorso tipizzato e il timeout.
+- **Nomi `.` e `..` nel percorso (ADR 0029, ICH-555):** se l'ultimo segmento dell'URL del bank o un parametro di
+  percorso vale `.` o `..`, il client non fa la richiesta e restituisce `kind: 'invalid'` («nome non valido»), senza
+  `status`. Vale qualunque sia la fonte del nome; chi chiama lo tratta come gli altri errori della richiesta.
 - **Endpoint del primo rilascio** (`doc/api/endpoints.md`); ogni area aggiunge il suo:
 
   | Endpoint | Metodo | Timeout di oggi | Area |

@@ -54,7 +54,7 @@ export type BankLog = {
   bank: string
   pages: number
   ops: number
-  error?: 'timeout' | 'network' | 'status' | 'json' | 'not_object' | 'format'
+  error?: 'timeout' | 'network' | 'status' | 'json' | 'invalid' | 'not_object' | 'format'
   status?: number
 }
 

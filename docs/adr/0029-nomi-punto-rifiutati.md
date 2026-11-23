@@ -40,3 +40,23 @@ niente all'uso di oggi: nessuno dei 12 bank del server ha un nome che comincia c
 
 **Non provato:** se `$.http.fetch` usa lo stesso parser di Bun; se il legacy, con `urllib`, raggiungeva un bank con
 questi nomi. Il rifiuto vale in tutti e due i casi.
+
+## Estensione del 2026-11-23: il client rifiuta il nome qualunque sia la fonte (ICH-555)
+
+Le regole sopra coprono le fonti di oggi, config e remote. Le aree future portano nomi da altre fonti: gli argomenti di
+`/hindsight-export` e `/hindsight-import` (`--bank`, `--merge`), la lista di `GET /banks`, il `bank` e il `doc_id` che il
+modello passa a `promote_move`. Un `doc_id` `..` porta `…/banks/<bank>/documents/..` a `…/banks/<bank>/`, dove il
+contratto ha anche `PUT`, `DELETE` e `PATCH`.
+
+**Decisione dell'utente del 2026-11-23** (ICH-555): il controllo comune sta nel client Hindsight (fondamenta §8), prima
+di ogni richiesta.
+
+- Se l'ultimo segmento dell'URL del bank o un parametro di percorso vale `.` o `..`, `callHindsight` non chiama `fetch` e
+  restituisce l'esito `{ ok: false, kind: 'invalid' }` («nome non valido»).
+- Chi chiama lo tratta come gli altri errori della richiesta e lo mostra o lo scrive nel log. La knowledge page non
+  aspetta il server per un nome così: aspettare non lo cambia.
+- Le regole della config e del remote restano: danno all'utente il motivo prima di ogni richiesta.
+
+Scartati: un controllo in ogni fonte, con più punti da scrivere e il rischio che una fonte nuova lo dimentichi; nessun
+controllo nuovo, solo il limite scritto nelle spec, perché la richiesta può ancora arrivare a un altro indirizzo senza un
+errore chiaro.

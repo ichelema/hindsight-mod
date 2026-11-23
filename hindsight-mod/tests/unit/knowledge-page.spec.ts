@@ -543,3 +543,14 @@ describe('casi aggiunti dalla review', () => {
     expect(r?.event.truncated).toBe(false)
   })
 })
+
+// La config rifiuta già l'id (ADR 0029): qui arriva solo scritto a mano dopo resolveConfig, per provare il client.
+test('id .. come prima pagina: nessuna richiesta, nessuna attesa, error invalid nel log e le altre arrivano (ICH-555)', async () => {
+  const { env, run } = world({ 'project-conventions': page('regole', 'Convenzioni') })
+  const r = await run({ ...cfgOf(), mental_models_inject_ids: ['..', 'project-conventions'] })
+  expect(env.ids).toEqual(['project-conventions'])
+  expect(pauses(env)).toEqual([])
+  expect(r?.event.attempts).toBe(1)
+  expect(r?.event.pages[0]).toEqual({ id: '..', error: 'invalid', chars: 0, used: false })
+  expect(r?.text).toBe(`${HEADER}### Convenzioni\n\nregole${TRAILER}`)
+})

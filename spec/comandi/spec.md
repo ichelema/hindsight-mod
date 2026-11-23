@@ -244,7 +244,8 @@ Argomenti: `{ "refresh"?: boolean, "include_keep"?: boolean }`.
 2. **Triage:**
    - bank di progetto: `GET {api_base}/banks` con `limit=100` e `offset` crescente finché una pagina porta meno di 100
      bank. Escono `core_bank` e ogni bank il cui nome contiene, senza distinguere maiuscole e minuscole, una voce di
-     `promote_exclude_banks`;
+     `promote_exclude_banks`. Un bank della lista con nome `.` o `..` non dà richieste: il client della fondamenta (§8,
+     ICH-555) restituisce `kind: 'invalid'` senza `fetch`, come un errore della richiesta di quel bank;
    - documenti: per ogni bank `GET {bank}/documents?limit=100&offset=N` finché una pagina porta meno di 100 documenti.
      Escono i documenti con la chiave `<bank>/<id>` in `reviewed`;
    - verdetto: un documento con un verdetto in cache e lo stesso `content_hash` della lista tiene il verdetto. Gli altri
@@ -313,7 +314,9 @@ any list and is never reconsidered.
 Argomenti: `{ "bank": string, "doc_id": string }`.
 
 1. **Controlli:** `bank` uguale a `core_bank`, o con il nome escluso da `promote_exclude_banks` → errore senza
-   richieste (il legacy non controllava: un move dal core cancellava l'originale dal core).
+   richieste (il legacy non controllava: un move dal core cancellava l'originale dal core). `bank` o `doc_id` uguale a
+   `.` o `..` → nessuna richiesta: il client della fondamenta (§8, ICH-555) restituisce `kind: 'invalid'` senza `fetch`,
+   e il tool risponde con l'errore «nome non valido».
 2. `GET {bank}/documents/{doc_id}`: `original_text`, `content_hash`, `retain_params`, `tags`. Testo vuoto → errore.
 3. **Item:**
    - `content`: il testo intero;

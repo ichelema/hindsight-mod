@@ -121,7 +121,8 @@ file.
   vanno come `[REDACTED]`.
 - I nomi `.` e `..` non arrivano all'URL (ADR 0029): nella config sono `invalid` (`dotSegment` in
   `config.ts`), uno slug così ripiega sulla cartella, una cartella così porta `auto` al core.
-  `bankUrl` e `callHindsight` non controllano da soli (ICH-555).
+  Ogni altra fonte la ferma `callHindsight` (ICH-555): ultimo segmento di `bankUrl` o parametro di percorso `.` o
+  `..` → `kind: 'invalid'` senza `fetch`; la knowledge page non aspetta il server per quell'esito.
 
 ## Knowledge page (ICH-242)
 
