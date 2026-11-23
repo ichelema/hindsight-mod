@@ -215,11 +215,10 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
 
   let outcome: FailcheckEvent['outcome'] = text === null ? 'none' : 'would_show'
   let step: FailcheckEvent['step']
-  if (live && text !== null) outcome = unread ? 'delivery_failed' : await deliver()
   // Passi del §10 (1, 2 e 5; 3 e 4 con ICH-245): al primo rifiuto la mod si ferma. Prima l'avviso, poi lo stato: un
   // errore porta al massimo a un avviso ripetuto al prompt dopo, mai a un'anomalia persa.
-  async function deliver(): Promise<FailcheckEvent['outcome']> {
-    const r = await ports.deliver(warning(crit, maint, BAND) as string)
+  const deliver = async (bandText: string): Promise<FailcheckEvent['outcome']> => {
+    const r = await ports.deliver(bandText)
     if (!r.ok) {
       errors.push({ op: r.op, key: r.key, error: r.error })
       return 'delivery_failed'
@@ -240,6 +239,9 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
       if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < limitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return 'state_failed'
     return 'shown'
   }
+  // Il testo della fascia, solo in live: stessi gruppi di text, quindi null insieme a text.
+  const bandText = live ? warning(crit, maint, BAND) : null
+  if (bandText !== null) outcome = unread ? 'delivery_failed' : await deliver(bandText)
 
   const event: FailcheckEvent = {
     mode: cfg.failcheck_mode,
