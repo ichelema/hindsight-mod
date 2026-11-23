@@ -81,7 +81,15 @@ export type FailcheckEvent = {
 
 // store: le chiavi fc: (senza s:, restano dopo la sessione); shadow le legge soltanto. deliver: il passo 1, l'avviso
 // nella fascia della sessione (s:<id>:fc:open e invalidate); lo scrive chi conosce la sessione. Solo live lo usa.
-export type FailcheckPorts = { http: HttpPort; clock: ClockPort; session: SessionPort; store: StorePort; deliver: (text: string) => Promise<StoreResult> }
+// sessionId: la sessione del controllo, per la sua chiave fc:rr: (passi 4 e 5).
+export type FailcheckPorts = {
+  http: HttpPort
+  clock: ClockPort
+  session: SessionPort
+  store: StorePort
+  deliver: (text: string) => Promise<StoreResult>
+  sessionId: string
+}
 
 // Pagine di un bank (§7, punti 2–3), in serie. Restituisce i record grezzi nella finestra, nell'ordine del server.
 async function readBank(ports: FailcheckPorts, cfg: Config, url: string, log: BankLog, limitMs: number): Promise<unknown[]> {
@@ -159,6 +167,11 @@ const SEEN = 'fc:seen:'
 const LOCAL = 'fc:local:'
 const RR = 'fc:rr:'
 const RR_NOTIFIED = 'fc:rr-notified'
+// I ts di un valore fc:rr: come lo store lo restituisce; un valore fuori forma non ne ha.
+const tsList = (v: unknown): unknown[] => {
+  const ts = (v as { ts?: unknown } | null | undefined)?.ts
+  return Array.isArray(ts) ? ts : []
+}
 // Le chiavi sono comuni a tutti i progetti, la finestra è del progetto: le cancellazioni dei scaduti usano la finestra,
 // ma almeno CLEAN_MIN_HOURS, così un progetto con una finestra corta non toglie le chiavi a quelli con il default
 // (decisioni dell'utente del 2026-11-23: fc:seen: con ICH-244, marker locali con ICH-245).
@@ -271,7 +284,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   const rrRead = read(RR).map(({ key, v }) => ({
     key,
     msg: str(v.msg),
-    ts: (Array.isArray(v.ts) ? v.ts : []).flatMap(t => {
+    ts: tsList(v).flatMap(t => {
       const ms = isoDate(t)
       return ms === undefined ? [] : [{ t: t as string, ms }]
     }),
@@ -311,12 +324,24 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     }
   }
   const del = (n: 3 | 4 | 5, key: string) => failed(n, 'delete', key, () => ports.store.delete(key))
+  // La chiave fc:rr: della sessione del controllo (ICH-597): recordRerankDegraded può scriverla dopo la lettura. In
+  // serie con lui la mod la rilegge e toglie solo i ts letti all'inizio: un evento nuovo resta. Le chiavi delle altre
+  // sessioni si cancellano intere (nessun compare-and-set, ADR 0011).
+  const dropRr = async (n: 4 | 5, key: string) => {
+    if (key !== `${RR}${ports.sessionId}`) return del(n, key)
+    const refused = await inRrQueue(() => dropRead(ports.store, key, tsList(values.get(key))))
+    if (!refused) return false
+    errors.push(refused)
+    step = n
+    return true
+  }
   // Passo 5, a ogni controllo live con lo store leggibile, anche senza avviso (decisione dell'utente del 2026-11-23):
   // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile di
   // fc:seen: resta. Poi i marker locali scaduti; le chiavi fc:rr: scadute solo se il passo 4 non le ha già tolte tutte.
   const clean = async (rrGone: boolean) => {
     const oldSeen = keys.filter(k => k.startsWith(SEEN) && (isoDate(seenCreated(k)) ?? Infinity) < cleanLimitMs)
-    for (const key of [...oldSeen, ...oldLocal, ...(rrGone ? [] : oldRr)]) if (await del(5, key)) return false
+    for (const key of [...oldSeen, ...oldLocal]) if (await del(5, key)) return false
+    if (!rrGone) for (const key of oldRr) if (await dropRr(5, key)) return false
     return true
   }
   const deliver = async (bandText: string): Promise<FailcheckEvent['outcome']> => {
@@ -329,7 +354,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
     for (const l of shownLocal) if (await del(3, l.key)) return 'state_failed'
     if (rerank) {
       if (await failed(4, 'set', RR_NOTIFIED, () => ports.store.set(RR_NOTIFIED, stamp(t0)))) return 'state_failed'
-      for (const key of rrKeys) if (await del(4, key)) return 'state_failed'
+      for (const key of rrKeys) if (await dropRr(4, key)) return 'state_failed'
     }
     return (await clean(rerank !== null)) ? 'shown' : 'state_failed'
   }
@@ -387,8 +412,36 @@ export async function recordRetainNotArrived(ports: MarkerPorts, cfg: Config, ms
 // Un recall con il reranker degradato: un ts per messaggio, lo stesso per tutti, in fc:rr:<sessionId>. Via i ts più
 // vecchi del limite della pulizia; in msg l'ultimo messaggio. Solo questa sessione scrive la sua chiave, e un processo
 // ha una sessione alla volta: una coda per processo mette in serie lettura e scrittura. Con la lettura rifiutata la
-// chiave riparte dai ts nuovi: l'evento non si perde, si perde solo il conteggio di prima.
+// chiave riparte dai ts nuovi: l'evento non si perde, si perde solo il conteggio di prima. Nella stessa coda il failcheck
+// toglie dalla chiave della sessione i ts che ha contato (dropRead, ICH-597).
 let rrQueue: Promise<unknown> = Promise.resolve()
+function inRrQueue<T>(work: () => Promise<T>): Promise<T> {
+  const done = rrQueue.then(work)
+  rrQueue = done.catch(() => undefined)
+  return done
+}
+// Toglie dalla chiave i ts letti, uno per uno, e quelli illeggibili, come recordRerankDegraded: senza ts rimasti cancella
+// la chiave, altrimenti la riscrive con quelli nuovi. Una chiave già sparita resta com'è. Un rifiuto torna con
+// l'operazione che ha rifiutato.
+async function dropRead(store: StorePort, key: string, read: readonly unknown[]): Promise<StoreFailure | undefined> {
+  let op: StoreFailure['op'] = 'get'
+  try {
+    const v = (await store.get(key)) as { msg?: unknown } | null | undefined
+    if (v === undefined) return
+    const before = tsList(v).length
+    const left = tsList(v).filter(t => isoDate(t) !== undefined)
+    for (const t of read) {
+      const i = left.indexOf(t)
+      if (i !== -1) left.splice(i, 1)
+    }
+    if (left.length === before && before > 0) return
+    op = left.length === 0 ? 'delete' : 'set'
+    if (left.length === 0) await store.delete(key)
+    else await store.set(key, { ts: left, msg: v?.msg })
+  } catch (e) {
+    return failure(op, key, e)
+  }
+}
 export function recordRerankDegraded(ports: MarkerPorts, cfg: Config, sessionId: string, messages: readonly string[]): Promise<StoreFailure | undefined> {
   const work = async (): Promise<StoreFailure | undefined> => {
     if (messages.length === 0 || !(await writable(ports, cfg))) return
@@ -398,8 +451,7 @@ export function recordRerankDegraded(ports: MarkerPorts, cfg: Config, sessionId:
       let before: unknown[] = []
       let refused: StoreFailure | undefined
       try {
-        const v = (await ports.store.get(key)) as { ts?: unknown } | null | undefined
-        before = Array.isArray(v?.ts) ? v.ts : []
+        before = tsList(await ports.store.get(key))
       } catch (e) {
         refused = failure('get', key, e)
       }
@@ -412,9 +464,7 @@ export function recordRerankDegraded(ports: MarkerPorts, cfg: Config, sessionId:
       return failure('set', key, e)
     }
   }
-  const done = rrQueue.then(work)
-  rrQueue = done.catch(() => undefined)
-  return done
+  return inRrQueue(work)
 }
 
 // Righe della fascia (§8): ogni avviso diviso su "\n", con le righe vuote; fra due avvisi una riga vuota. La riga 0 di

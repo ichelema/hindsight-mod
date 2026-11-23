@@ -375,7 +375,7 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
       band
         .add(store, cur.id, text, texts => (cur.state ? cur.state.set(OPEN, texts) : Promise.resolve({ ok: false, op: 'set', key: openKey(cur.id), error: 'no session state' } as const)))
         .then(r => (r.ok && invalidateBand($), r))
-    const r = await failcheck({ http, clock, session, store, deliver }, config)
+    const r = await failcheck({ http, clock, session, store, deliver, sessionId: cur.id }, config)
     if (!r) return
     // Come la knowledge page: niente righe dopo session_end, controllo e scrittura in coda.
     await serial(async () => {

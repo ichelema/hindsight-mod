@@ -390,7 +390,10 @@ comuni a tutte le sessioni. La mod non legge quei file.
   1. scrive l'avviso in `s:<sessionId>:fc:open` (consegna). Se fallisce, `outcome` è `delivery_failed` e nulla cambia;
   2. scrive una chiave `fc:seen:` per ogni gruppo nuovo;
   3. cancella le chiavi `fc:local:` mostrate;
-  4. se ha segnalato il reranker, scrive `fc:rr-notified` = adesso e poi cancella tutte le chiavi `fc:rr:`;
+  4. se ha segnalato il reranker, scrive `fc:rr-notified` = adesso e poi cancella tutte le chiavi `fc:rr:`. La chiave
+     della sessione del controllo fa eccezione (ICH-597): il recall della stessa sessione può scriverla dopo la lettura.
+     In serie con `recordRerankDegraded` la mod la rilegge e toglie solo i `ts` letti all'inizio: senza `ts` rimasti la
+     cancella, altrimenti la riscrive con quelli nuovi. Le chiavi delle altre sessioni si cancellano intere (ADR 0011);
   5. cancella le chiavi `fc:seen:` con `created` più vecchio del limite. Tutte hanno una data leggibile (§7, punto 4).
      Il passo 5 gira a ogni controllo `live` con lo store leggibile, anche senza avviso (decisione dell'utente del
      2026-11-23, ICH-244): un rifiuto senza avviso dà `state_failed` con il passo 5 e si ritenta al prompt dopo. Le
@@ -398,7 +401,8 @@ comuni a tutte le sessioni. La mod non legge quei file.
      ore (decisione dell'utente del 2026-11-23): un progetto con una finestra corta non toglie le chiavi a quelli con il
      default. Limite noto: una finestra oltre 24 h in un altro progetto può ancora ripetere un'anomalia. Con lo stesso
      limite il passo 5 cancella poi le chiavi `fc:local:` scadute e le chiavi `fc:rr:` senza `ts` dopo il limite (§9),
-     queste ultime solo se il passo 4 non le ha già cancellate tutte.
+     queste ultime solo se il passo 4 non le ha già cancellate tutte; per la chiave della sessione vale l'eccezione del
+     passo 4.
 - **Lettura rifiutata** (decisione dell'utente del 2026-11-23, ICH-244): se la lettura delle chiavi dello store per i
   «già mostrati» rifiuta, la mod salta quel prompt: nessun avviso, nessuna scrittura, `outcome` `delivery_failed`. Le
   anomalie restano sul server e compaiono al primo prompt con lo store leggibile. Vale anche per la lettura di un

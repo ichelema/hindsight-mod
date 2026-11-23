@@ -83,17 +83,21 @@ function world(server: Server, repo: SessionRepo | null = null) {
       return [...store.keys()]
     },
   }
+  // duringDeliver: lavoro di un altro modulo mentre il controllo consegna (dopo la lettura dello store).
+  const hooks = { duringDeliver: async () => {} }
   const deliver = async (text: string): Promise<StoreResult> => {
     ops.push('deliver')
     if (refused('deliver')) return { ok: false, op: 'set', key: 's:id:fc:open', error: 'store pieno' }
     delivered.push(text)
+    await hooks.duringDeliver()
     return { ok: true }
   }
+  // La sessione del controllo è "id", come in s:id:fc:open.
   const run = (extra: Record<string, unknown> = {}) =>
-    failcheck({ http, clock, session, store: storePort, deliver }, resolveConfig({ failcheck_mode: 'shadow', ...extra }, undefined).config)
+    failcheck({ http, clock, session, store: storePort, deliver, sessionId: 'id' }, resolveConfig({ failcheck_mode: 'shadow', ...extra }, undefined).config)
   // Dalla chiamata n di now() in poi l'orologio rifiuta (fetchWithin ripiega da solo).
   const clockFails = (n: number) => void (failFrom = n)
-  return { env, run, clockFails, store, ops, delivered, refuse }
+  return { env, run, clockFails, store, ops, delivered, refuse, hooks, storePort, clock }
 }
 
 // Solo il core (fuori da git auto vale il core): una pagina con questi record e nient'altro.
@@ -811,6 +815,77 @@ describe('live: passi 3 e 4 e pulizia dei marker (§10)', () => {
     const again = await run({ failcheck_mode: 'live' })
     expect(again?.event).toMatchObject({ rr_events: 1, rr_notify: false, outcome: 'none' })
     expect(store.has(expired)).toBe(false)
+  })
+
+  // ICH-597: la chiave fc:rr: della sessione del controllo ("id") perde solo i ts letti all'inizio.
+  test('passo 4: un evento scritto nella chiave della sessione dopo la lettura resta', async () => {
+    const { run, store, hooks } = world(onePage([]))
+    store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
+    store.set('fc:rr:s2', { ts: ['2026-11-20T09:00:00Z'], msg: RR_MSG1 })
+    hooks.duringDeliver = async () => void store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z', '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ rr_events: 2, rr_notify: true, outcome: 'shown' })
+    expect(store.get('fc:rr:id')).toEqual({ ts: ['2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+    expect(store.has('fc:rr:s2')).toBe(false)
+  })
+
+  test('passo 4 in serie con recordRerankDegraded della sessione: l evento nuovo resta, quelli contati no', async () => {
+    const { run, store, hooks, storePort, clock } = world(onePage([]))
+    store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
+    const ports = { store: storePort, clock, session: { root: async () => '/w', repo: async () => null, surfaces: async () => ['terminal'] } }
+    let recorded: Promise<unknown> = Promise.resolve()
+    hooks.duringDeliver = async () => {
+      recorded = recordRerankDegraded(ports, resolveConfig({ failcheck_mode: 'live' }, undefined).config, 'id', [RR_MSG2])
+    }
+    expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('shown')
+    expect(await recorded).toBeUndefined()
+    expect(store.get('fc:rr:id')).toEqual({ ts: ['2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+  })
+
+  test('passo 4 sulla chiave della sessione: una rilettura o una riscrittura rifiutata va nel log con la sua operazione', async () => {
+    const reread = world(onePage([]))
+    reread.store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
+    // La lettura iniziale riesce, la rilettura in coda no.
+    reread.hooks.duringDeliver = async () => void reread.refuse.add('get fc:rr:id')
+    const r1 = await reread.run({ failcheck_mode: 'live' })
+    expect(r1?.event).toMatchObject({ outcome: 'state_failed', step: 4 })
+    expect(r1?.errors).toEqual([{ op: 'get', key: 'fc:rr:id', error: 'store illeggibile' }])
+    const rewrite = world(onePage([]))
+    rewrite.store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
+    rewrite.hooks.duringDeliver = async () => void rewrite.store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z', '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+    rewrite.refuse.add('set fc:rr:id')
+    const r2 = await rewrite.run({ failcheck_mode: 'live' })
+    expect(r2?.event).toMatchObject({ outcome: 'state_failed', step: 4 })
+    expect(r2?.errors).toEqual([{ op: 'set', key: 'fc:rr:id', error: 'store pieno' }])
+  })
+
+  test('passo 5: la chiave della sessione con ts illeggibili si cancella; i ts leggibili nuovi restano', async () => {
+    const { run, store, hooks } = world(onePage([]))
+    store.set('fc:rr:id', { ts: [{}, 'boh'], msg: 'x' })
+    const r = await run({ failcheck_mode: 'live' })
+    expect(r?.event).toMatchObject({ outcome: 'none' })
+    expect(store.has('fc:rr:id')).toBe(false)
+    // Con un evento scritto dopo la lettura resta solo quello.
+    store.set('fc:rr:id', { ts: [{}], msg: 'x' })
+    store.set('fc:local:2026-11-20T09:15:00Z:a', { ts: '2026-11-20T09:15:00Z', msg: 'avviso' })
+    hooks.duringDeliver = async () => void store.set('fc:rr:id', { ts: [{}, '2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+    expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('shown')
+    expect(store.get('fc:rr:id')).toEqual({ ts: ['2026-11-20T10:00:00Z'], msg: RR_MSG2 })
+  })
+
+  test('passo 5 rifiutato su un marker scaduto: state_failed passo 5; al prompt dopo la pulizia riprova', async () => {
+    for (const key of [LOC('2026-11-19T09:00:00Z', 'old'), 'fc:rr:morta', 'fc:rr:id']) {
+      const { run, store, refuse } = world(onePage([]))
+      store.set(key, key.startsWith('fc:local:') ? { ts: '2026-11-19T09:00:00Z', msg: 'scaduto' } : { ts: ['2026-11-18T09:00:00Z'], msg: 'x' })
+      refuse.add(`delete ${key}`)
+      const r = await run({ failcheck_mode: 'live' })
+      expect(r?.event).toMatchObject({ outcome: 'state_failed', step: 5 })
+      expect(r?.errors).toEqual([{ op: 'delete', key, error: 'store fermo' }])
+      expect(store.has(key)).toBe(true)
+      refuse.clear()
+      expect((await run({ failcheck_mode: 'live' }))?.event.outcome).toBe('none')
+      expect(store.has(key)).toBe(false)
+    }
   })
 })
 
