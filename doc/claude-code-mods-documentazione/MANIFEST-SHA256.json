@@ -1,0 +1,1402 @@
+[
+  {
+    "path": "LEGGIMI.html",
+    "bytes": 174954,
+    "sha256": "c5902292707592e10ec1f56ad4008e223d96557e45d9cb10bbd009b80c18fd5b"
+  },
+  {
+    "path": "LICENZE-E-PROVENIENZA.md",
+    "bytes": 1274,
+    "sha256": "148f4f08c0599c617ec97da0ea7a2c9f45cff644d57a273224c5d4b7e26ea09f"
+  },
+  {
+    "path": "README.md",
+    "bytes": 3114,
+    "sha256": "d13b9e626e82e06705e98b9925000312d690163e354af7a2a36651d96664db0e"
+  },
+  {
+    "path": "VALIDAZIONE.json",
+    "bytes": 1201,
+    "sha256": "4bec35d6466afbca5a1019ddb581ea25c77358457b98107faef15c37670eac66"
+  },
+  {
+    "path": "VALIDAZIONE.md",
+    "bytes": 1345,
+    "sha256": "d18201a704fb7ca0a14e6c08a25811fe63cd0bcd3fbc066ebbd5b3df114334fb"
+  },
+  {
+    "path": "agente/BRIEF-MOD.md",
+    "bytes": 961,
+    "sha256": "2455b79c3db20dee2e6d5c76706a04690d921e44dc0e173155658c7153c7320b"
+  },
+  {
+    "path": "agente/SYSTEM-PROMPT.md",
+    "bytes": 1372,
+    "sha256": "b7d0f78735ec51d02e05dbc5795c9fb2dc7258cfa927cc77f519c04d44f2c1b6"
+  },
+  {
+    "path": "catalogo/INDICE.md",
+    "bytes": 3511,
+    "sha256": "51da02e2783ed6eb63c4f6d544b06d80a71aa51bfd1e5ddf29006a2adeb4c83c"
+  },
+  {
+    "path": "catalogo/builtin/agents-md.md",
+    "bytes": 953,
+    "sha256": "a3efc694e3374f1166af074429fb5f54fc94006fc59a7c9cac69fe58d3208777"
+  },
+  {
+    "path": "catalogo/builtin/diff.md",
+    "bytes": 973,
+    "sha256": "6073b2622e316abc0af6282e6603f6b544e67090a6090fb7932fef4163692fd5"
+  },
+  {
+    "path": "catalogo/builtin/sec-default.md",
+    "bytes": 946,
+    "sha256": "bc6f6197a0963a85aa9ee7f22d767fc78a0d0ce42c510bd10c82c67354d1f437"
+  },
+  {
+    "path": "catalogo/builtin/telemetry.md",
+    "bytes": 898,
+    "sha256": "9e09545f08a8e5d59bebaad90573cf89b260274d5bb1c1f9313af3c92a10a0fc"
+  },
+  {
+    "path": "catalogo/community/agent-radar.md",
+    "bytes": 2362,
+    "sha256": "fbb3ec1f509a62f8f02d92ed535c8ca76a18d4050c29f56432025845add55144"
+  },
+  {
+    "path": "catalogo/community/blast-radius.md",
+    "bytes": 3335,
+    "sha256": "699da23a201b772943204ce4e7cfc58a55c787a4bea73afab253d6f2bc7c00ae"
+  },
+  {
+    "path": "catalogo/community/browser-lanes.md",
+    "bytes": 2885,
+    "sha256": "57a069321fe61fbe67446645d77ced6752ab701e36f9a042c45836521e7ea4d0"
+  },
+  {
+    "path": "catalogo/community/cache-clock.md",
+    "bytes": 3646,
+    "sha256": "f9681fca01151774574b649d84df5747052d111b2c9cdd41255163830891b1a2"
+  },
+  {
+    "path": "catalogo/community/context-bar.md",
+    "bytes": 2482,
+    "sha256": "e68be837b8a8cf6cd09dbf45b14fd2af08f5e07a675008f4eb5da5aba82f2c43"
+  },
+  {
+    "path": "catalogo/community/glance.md",
+    "bytes": 3033,
+    "sha256": "74c6f1083f806f6fbe580cd5f8deedc85e9dfe724afb952c2e3bd0109ebd1765"
+  },
+  {
+    "path": "catalogo/community/md-preview.md",
+    "bytes": 3332,
+    "sha256": "065859d541d3773a6708f1c8e90680615a93d55370ab2c842bdfb97e4a583d4c"
+  },
+  {
+    "path": "catalogo/community/merge-gate.md",
+    "bytes": 3286,
+    "sha256": "ac2e600e93d7511f5adaa0bb484f5d0c0b18381896a95089e60db808582cd989"
+  },
+  {
+    "path": "catalogo/community/mission-control.md",
+    "bytes": 2988,
+    "sha256": "02577d67b15f9bdeb7162c9180f7ca225e1f2f47f9da70065588ffd3bb74c99b"
+  },
+  {
+    "path": "catalogo/community/next-steps.md",
+    "bytes": 2910,
+    "sha256": "3fb45dbf2454068391dec00fb48d5e1f0730c933af20dfcde8ad6c6bee533a42"
+  },
+  {
+    "path": "catalogo/community/now-playing.md",
+    "bytes": 2938,
+    "sha256": "7d5d0897ed68e9ca630cd898b8f529303196077440df7dc83f7ba6e272eac0f1"
+  },
+  {
+    "path": "catalogo/community/openai-balance.md",
+    "bytes": 3141,
+    "sha256": "d0ec9951eb5ff6615803165935998e314a2907f06e29302e20c7c3104c72d0b7"
+  },
+  {
+    "path": "catalogo/community/prayer-times.md",
+    "bytes": 3916,
+    "sha256": "70f2078e45debafab470ee7b7fc0805b3e5c53d382f79a01039e2e57efa0535a"
+  },
+  {
+    "path": "catalogo/community/reels.md",
+    "bytes": 2571,
+    "sha256": "e469bc10cf8b0defd29d8bb729161d6c2c3864ec08d86680e2980c8b3ef1fee2"
+  },
+  {
+    "path": "catalogo/community/replay-theater.md",
+    "bytes": 2486,
+    "sha256": "111387f32f9a3d672299691fddf5343291f038c86362feafb804613bde66b965"
+  },
+  {
+    "path": "catalogo/community/review-watch.md",
+    "bytes": 2615,
+    "sha256": "2866eca20a7da439aac671b0e7be52926f79301d62e52dd215dd3f51e0b2da76"
+  },
+  {
+    "path": "catalogo/community/rulebook-guard.md",
+    "bytes": 2661,
+    "sha256": "35dd30c8b33051fdfc90adea623f8b90b1cd3c0d3a8140496dc43c2f13d35da5"
+  },
+  {
+    "path": "catalogo/community/session-saver.md",
+    "bytes": 2795,
+    "sha256": "953eddba6372d8cce649f48aa35d3ee59cf2c258bb93300cd6dadd1f6bf757f4"
+  },
+  {
+    "path": "catalogo/community/snake.md",
+    "bytes": 2801,
+    "sha256": "94019bea243dad54290e0ed55d7cb9bb5fc8c7d494c7d8240d0c28406517864d"
+  },
+  {
+    "path": "catalogo/community/switchboard.md",
+    "bytes": 3915,
+    "sha256": "e795981b078e35526a9e255a1676131fe326338fd8b230d46daad7bfc18c317c"
+  },
+  {
+    "path": "catalogo/community/token-weather.md",
+    "bytes": 4110,
+    "sha256": "fe4bc6e4c63c06919003051b30e8e84d0492f83ef0ed6bee565579cbeea6e7b2"
+  },
+  {
+    "path": "catalogo/community/usage-meter.md",
+    "bytes": 2556,
+    "sha256": "4bb1b17e1bb196f275dfe3062cd5f22220a28b58b6f94c687e19170cd944a62c"
+  },
+  {
+    "path": "catalogo/community/where-am-i.md",
+    "bytes": 2457,
+    "sha256": "aa36094bb98f8d3e65143762dd39650a8ac600c92aa4d1bbb3044e1e1726f28f"
+  },
+  {
+    "path": "catalogo/ufficiale/blast-radius.md",
+    "bytes": 5279,
+    "sha256": "dd1aece9ef25255b4013169dd26505c05b558ce0ca2bdbef0627e53c98971c72"
+  },
+  {
+    "path": "catalogo/ufficiale/replay-theater.md",
+    "bytes": 4995,
+    "sha256": "dc021763023f9c7b91b79f763fc00606436d194433098d3ae8528f43ac33ab35"
+  },
+  {
+    "path": "catalogo/ufficiale/token-weather.md",
+    "bytes": 4273,
+    "sha256": "cbb8221cae69336cfe642da7997abb627055a0d3181f58e984c8b1e455633c9b"
+  },
+  {
+    "path": "documentazione/01-panorama.md",
+    "bytes": 1434,
+    "sha256": "b65fd1f8fb8e1428333694cfa5ae530ba59e154fdb9c57210bcea2e730165149"
+  },
+  {
+    "path": "documentazione/02-versioni-e-fonti.md",
+    "bytes": 1738,
+    "sha256": "282148e83bc3baeed24f7e3ac711b52c8049b6adb00f63877ab4c5e0ce6286ba"
+  },
+  {
+    "path": "documentazione/03-struttura-e-workflow.md",
+    "bytes": 1481,
+    "sha256": "ab26125cb29856467cda0d532729ba650b79359be962a8e6c931f573f38224bf"
+  },
+  {
+    "path": "documentazione/04-eventi-middleware.md",
+    "bytes": 1426,
+    "sha256": "73867b3592b24aa11fc54add37412947fb2e8ce05f97cfc97efdd123cb2be04c"
+  },
+  {
+    "path": "documentazione/05-ui-e-stato.md",
+    "bytes": 1393,
+    "sha256": "7014924130fdc92cd8b71fc93f664c3df55029237ac3d07c621678a9420eadb7"
+  },
+  {
+    "path": "documentazione/06-model-network-background.md",
+    "bytes": 1406,
+    "sha256": "3b3401bc01e01ec0f1bab13a55cef3730b14b78bd9cc28a35c013243178b6ba4"
+  },
+  {
+    "path": "documentazione/07-limiti.md",
+    "bytes": 1289,
+    "sha256": "e7ec0139730073818abce6a5da0818a3dd8c06bcd4f4c3cfbc263b829502efe7"
+  },
+  {
+    "path": "documentazione/08-test-e-debug.md",
+    "bytes": 1483,
+    "sha256": "02e4738b80184fc4a0a06b47bf9c6f479379efbe4537dce51086ff7ab739dde4"
+  },
+  {
+    "path": "documentazione/09-permessi-e-organizzazioni.md",
+    "bytes": 1580,
+    "sha256": "f3cf1713c97d6d9636188e5936e021393a62cb20fd23d20b4fb1bb0ed4cbcd0c"
+  },
+  {
+    "path": "documentazione/10-packaging-distribuzione.md",
+    "bytes": 1754,
+    "sha256": "5747355e848787abc8a368e473650c269adadbaf795428f8b3a62049704703d4"
+  },
+  {
+    "path": "documentazione/11-superfici-compatibilita.md",
+    "bytes": 1520,
+    "sha256": "9b1de97fa994d2a7b377402f44b9e0b1a487ec9002192055df500bd43070ad67"
+  },
+  {
+    "path": "documentazione/12-architettura-mod-complessa.md",
+    "bytes": 4358,
+    "sha256": "27c0ab057438bc0ccfb0155f01e7cd09d4563c3ffef45b787e91e8315464f43f"
+  },
+  {
+    "path": "documentazione/13-blueprint-refactor-control.md",
+    "bytes": 2897,
+    "sha256": "5868247e210304a7f04dbd388822cb4f7a1792f7bffd04290dbde6e095daf460"
+  },
+  {
+    "path": "documentazione/14-blueprint-policy-gateway.md",
+    "bytes": 2599,
+    "sha256": "01bc39e7fb51f72303789cae146e820353ef66179adc5253b1187a51aff353b5"
+  },
+  {
+    "path": "documentazione/15-blueprint-resource-scheduler.md",
+    "bytes": 2159,
+    "sha256": "6398946c5d018709f9346be1157a66fa70dfe1058ede05ae6c0052cf5a49486c"
+  },
+  {
+    "path": "documentazione/16-anti-pattern.md",
+    "bytes": 1958,
+    "sha256": "b2e8c7534d554fee8ef4b002cc383efea1d972828d8480d7fc440d8108027835"
+  },
+  {
+    "path": "documentazione/17-piano-verifica.md",
+    "bytes": 1861,
+    "sha256": "057e6104f3eb81009fedd675ed20a0a9d7f8c90a9cb013bea70fe17725bb41b0"
+  },
+  {
+    "path": "documentazione/18-agente-istruzioni.md",
+    "bytes": 1640,
+    "sha256": "9558da94ed7d69412145a65f0a6edd2639fc88cecd11774b34fc1983a5584813"
+  },
+  {
+    "path": "documentazione/19-domande-aperte.md",
+    "bytes": 1533,
+    "sha256": "1e7ea6fcefed62c3695f4267e8dcce2a2aabfb812cf7196dfb033d6cff0e78fb"
+  },
+  {
+    "path": "esempi/community/.claude-plugin/marketplace.json",
+    "bytes": 6232,
+    "sha256": "4378546735bc70c8b5610b1142a7335d98d8f80a330be77ba51a7b98a8e7d140"
+  },
+  {
+    "path": "esempi/community/CONTRIBUTING.md",
+    "bytes": 745,
+    "sha256": "0791aa4a56f022a58fc098f3aa4307e882bb94ee4e27d8cb2913fe24b17804f0"
+  },
+  {
+    "path": "esempi/community/LICENSE",
+    "bytes": 1068,
+    "sha256": "c47403cdc6c0253daaf83e5be439e37ca65b8fdfd13d57fc17140cd8c15d5647"
+  },
+  {
+    "path": "esempi/community/README.md",
+    "bytes": 9443,
+    "sha256": "a442280ce93192dfb9b30742bb28e02af403141c29a20a4dbc4d83ca7c18915a"
+  },
+  {
+    "path": "esempi/community/SECURITY.md",
+    "bytes": 193,
+    "sha256": "910c19cf04973a3575814564fd453656e7209136c47c6c41fa67d949b3351baf"
+  },
+  {
+    "path": "esempi/community/docs/demo.md",
+    "bytes": 1611,
+    "sha256": "1d63c38654fa859e9fda2f84c3ab7a099f2a48fd7cbd8ef4a4c654f6542f5ece"
+  },
+  {
+    "path": "esempi/community/docs/mods.md",
+    "bytes": 27127,
+    "sha256": "a41c4235fef8781cad5caebf9a44a820fe600c759404a0e76ccc5a6f4b281995"
+  },
+  {
+    "path": "esempi/community/images/bands.png",
+    "bytes": 79708,
+    "sha256": "f8d24dddb7042014edd24a40aa6c2bf037220a7e9001723656b300ba7662250d"
+  },
+  {
+    "path": "esempi/community/images/blast-radius.png",
+    "bytes": 144061,
+    "sha256": "5b2704f11a7edc04f44a48dfa52016cc0e07c44fa497bc55ca35419200525e6d"
+  },
+  {
+    "path": "esempi/community/images/claude-wave.gif",
+    "bytes": 15834,
+    "sha256": "0b4dc7c7692bd024c7c9f2b134b20758d2d01bf8bc1a1f639b50419a35c2aa39"
+  },
+  {
+    "path": "esempi/community/images/context-bar.png",
+    "bytes": 54419,
+    "sha256": "073dc9f57a763e3ce5a505cd604cb6019ec7eb0deb89674790632ce629e0b1b0"
+  },
+  {
+    "path": "esempi/community/images/gallery/blast-radius.png",
+    "bytes": 20651,
+    "sha256": "0acaf5b1d6f21f104de4666254534601d023af312d482c0c78bcefde1159f461"
+  },
+  {
+    "path": "esempi/community/images/gallery/lines.png",
+    "bytes": 22522,
+    "sha256": "a5c44a228850894ec456f92a14f4197c168f678ebb5f10623b677c4af017f058"
+  },
+  {
+    "path": "esempi/community/images/gallery/mission-control.png",
+    "bytes": 28274,
+    "sha256": "c40990adf6d375999f2a60b3ac6d2168bc291904851ac09aaec437c58029d087"
+  },
+  {
+    "path": "esempi/community/images/gallery/replay-theater.png",
+    "bytes": 23058,
+    "sha256": "6bce9ae95403cc732bdcbcf7117565697ad6aa813576002396cf8b776b87524f"
+  },
+  {
+    "path": "esempi/community/images/gallery/where-am-i.png",
+    "bytes": 19671,
+    "sha256": "eba87c0fe4675270af4d8676a8a83a24a495ebd6b3af36e4d9a653ca9c2ab4a9"
+  },
+  {
+    "path": "esempi/community/images/md-preview.png",
+    "bytes": 256383,
+    "sha256": "c683a5d95e78d9204ea9a80c7359790c8097b405be7ddf8a74fe9797c16cc7d8"
+  },
+  {
+    "path": "esempi/community/images/mission-control.gif",
+    "bytes": 3433670,
+    "sha256": "1b97990e39c76c23353c2526e0a95ca29ba2fc7bba938b08494a489a05cc0450"
+  },
+  {
+    "path": "esempi/community/images/now-playing.png",
+    "bytes": 16742,
+    "sha256": "fdda62650d0e8c4e9d62f23dfc35cf7e55b5c39f4e1c2a3c4a677d1e31df3591"
+  },
+  {
+    "path": "esempi/community/images/openai-balance.png",
+    "bytes": 14377,
+    "sha256": "7dcd651d3b2c7f43601df6268d5f63a57c98b14cb43b8b0c80f8b2377641fef3"
+  },
+  {
+    "path": "esempi/community/images/prayer-times.png",
+    "bytes": 12215,
+    "sha256": "940c22bf61933df30797f4266d98692e5fa86b5f99519b9bc042a9e98c2b15e8"
+  },
+  {
+    "path": "esempi/community/images/reels-demo.gif",
+    "bytes": 9453383,
+    "sha256": "0c4212ca564d393c573207d603abab1a34f94837cb3dbda622828d516242e165"
+  },
+  {
+    "path": "esempi/community/images/replay-theater.png",
+    "bytes": 70051,
+    "sha256": "81a1c0b33383819b0529ed4914a1f4da639ae17d13568c96c13e3e881cbcdd29"
+  },
+  {
+    "path": "esempi/community/images/review-watch.png",
+    "bytes": 27307,
+    "sha256": "7373c8c829d97132cd37eb73e587123b3d166183f6bf974b518d7f90f6beec8b"
+  },
+  {
+    "path": "esempi/community/images/rulebook-guard.png",
+    "bytes": 91240,
+    "sha256": "983c063f99d9168f19c4f6025aa3a8eec9cbab903828eda7394825420619ef48"
+  },
+  {
+    "path": "esempi/community/images/where-am-i.png",
+    "bytes": 76760,
+    "sha256": "585be7e5fd524437efa74e063729fafacc32ecbf04fb53823fc66d9e54609c0f"
+  },
+  {
+    "path": "esempi/community/mods/agent-radar/.claude-plugin/plugin.json",
+    "bytes": 324,
+    "sha256": "07010865e9ed1e166bbd426a04180ced1a19da3760f0c4fa084be81b3e35523a"
+  },
+  {
+    "path": "esempi/community/mods/agent-radar/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/agent-radar/hooks/register.tsx",
+    "bytes": 9408,
+    "sha256": "f7549f3960c132ebc183938c7e71941b2fc11f74a8fd60366e546e05f1d6e24f"
+  },
+  {
+    "path": "esempi/community/mods/agent-radar/tests/agent-radar.test.tsx",
+    "bytes": 3465,
+    "sha256": "3b0711c4bf8fd5531f9d7090387fb55f16c62ecfd05ea704db5fabed4fa8ba53"
+  },
+  {
+    "path": "esempi/community/mods/agent-radar/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/agent-radar/types/index.d.ts",
+    "bytes": 335,
+    "sha256": "5e6aedbabb19e7cfbf4b74252f2ab5f16becfe972da0a223372cc274658b438d"
+  },
+  {
+    "path": "esempi/community/mods/blast-radius/.claude-plugin/plugin.json",
+    "bytes": 543,
+    "sha256": "5d0a61b44e5fab7b4fc713f99e78850f445b43e03753567d88bf4da1ff437000"
+  },
+  {
+    "path": "esempi/community/mods/blast-radius/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/blast-radius/hooks/register.tsx",
+    "bytes": 12876,
+    "sha256": "333c018416f96488922c4fb46a04666855e5663ef6388f9bc987bc2440055d02"
+  },
+  {
+    "path": "esempi/community/mods/blast-radius/tests/blast-radius.test.tsx",
+    "bytes": 12347,
+    "sha256": "ec8d6e4326f405fee2028ed4d8906067c89d183928ebfae44a361d3ad189c8c6"
+  },
+  {
+    "path": "esempi/community/mods/blast-radius/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/blast-radius/types/index.d.ts",
+    "bytes": 398,
+    "sha256": "692406c15fc189d664bdb8845abd89cacd356e59358059ca530cc51848b15749"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/.claude-plugin/plugin.json",
+    "bytes": 370,
+    "sha256": "1f55cf4c2a3e28dd2a92087e8d06f3b3e23bac8a043b638a8058b5b87092a6c2"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/hooks/attach.ts",
+    "bytes": 4948,
+    "sha256": "e45b66be9686faf7812743af6f5ccf464692114c9dc8bd5603b7ad79e6d64e6a"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/hooks/register.tsx",
+    "bytes": 12515,
+    "sha256": "7b87ffb5c921fea9983336f80355f3b99db23a1d3ecf45a5b3c0a4b650357e8e"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/tests/browser-lanes.test.tsx",
+    "bytes": 10366,
+    "sha256": "d2cbdfc2a2dc20ceada991f28fd072e5ae1a4e4706458ac5f3a79614633746c0"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/browser-lanes/types/index.d.ts",
+    "bytes": 602,
+    "sha256": "5e9484106c17181b84a8a2b749af62779f839c94f1edddbad606941db98bdd4d"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/.claude-plugin/plugin.json",
+    "bytes": 312,
+    "sha256": "25a3d5f95ecdfa5f09b71803bfba61c7374032c5ec448572abbc26ae34cf59b6"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/hooks/hooks.json",
+    "bytes": 33,
+    "sha256": "c835c92d8e1159d20a40ca78ad654da7433942c3694ffeda0b376b0c4dfd52cf"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/hooks/register.ts",
+    "bytes": 9700,
+    "sha256": "245f9bc5fae6cde18cc5b84fad33a16dbc82aeee50af1dc4256c2897d2ee9c05"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/statusline/cache-clock.mjs",
+    "bytes": 1687,
+    "sha256": "d8066c4d224e9cd5e814fb80cbdc9cde311cda547a42c4346e6b8eec57cb17cc"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/statusline/render.mjs",
+    "bytes": 2526,
+    "sha256": "4c0b5751cd8b1af98a8591cde0215b318fa852b87604c8561d25458a7c5865f0"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/tests/render.test.ts",
+    "bytes": 3493,
+    "sha256": "716e2dfa8e86f1d111e4d0099155d54ce92bc28606a63c5f5fb16d7d6da4a202"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/tests/setup.test.ts",
+    "bytes": 9789,
+    "sha256": "5bbda43ed7322f45ba27bc6672f8e2bc5074f4208ba7ae1a49369e5208ce712b"
+  },
+  {
+    "path": "esempi/community/mods/cache-clock/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/context-bar/.claude-plugin/plugin.json",
+    "bytes": 343,
+    "sha256": "4fb77365d407ce3be8bf802d1aedba87681a0ec3e03e26f3e6867f606223ad52"
+  },
+  {
+    "path": "esempi/community/mods/context-bar/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/context-bar/hooks/register.tsx",
+    "bytes": 8023,
+    "sha256": "0084f5b294ff071191fe3379f08c1954235ce3e67ec504a8cd4b280d83e6b721"
+  },
+  {
+    "path": "esempi/community/mods/context-bar/tests/context-bar.test.tsx",
+    "bytes": 7453,
+    "sha256": "fa1edc5c5b9a804597a6b996704d393dff3ec39a1b35d3495eeaf138abef197e"
+  },
+  {
+    "path": "esempi/community/mods/context-bar/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/context-bar/types/index.d.ts",
+    "bytes": 443,
+    "sha256": "2598ed73860a223ae10b5aea5e82d3a072eefaee78c47c2e2a808db6806b1fd6"
+  },
+  {
+    "path": "esempi/community/mods/glance/.claude-plugin/plugin.json",
+    "bytes": 304,
+    "sha256": "d477a580421a8a5fd323c6cdfde73fc8ce6b804cacdea78537519900a4f16e11"
+  },
+  {
+    "path": "esempi/community/mods/glance/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/glance/hooks/pick.ts",
+    "bytes": 10815,
+    "sha256": "4640b28a3bf6e4fdfd9a6e3f2d8ccbdac4dda9ccbb31145d0ff86b1d5dfc98e6"
+  },
+  {
+    "path": "esempi/community/mods/glance/hooks/register.tsx",
+    "bytes": 8291,
+    "sha256": "4df31bff3d95367aff49800d9b42dbd39bd10976cfc69c24d62381d9933b9df4"
+  },
+  {
+    "path": "esempi/community/mods/glance/tests/glance.test.tsx",
+    "bytes": 11960,
+    "sha256": "aa8921749095c7da6080034a3e1ad85673c33d1a803ef5653e05bb69be6adb6a"
+  },
+  {
+    "path": "esempi/community/mods/glance/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/glance/types/index.d.ts",
+    "bytes": 861,
+    "sha256": "36e1d1b586eddd3afd8852f97c94647c81fc2c8967eefdf457a8ad5888fb256b"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/.claude-plugin/plugin.json",
+    "bytes": 323,
+    "sha256": "4d7892554500719c02ac0cf24f9dd7fd82c2bafdcc5476120da90820119a2fa6"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/hooks/md.ts",
+    "bytes": 20782,
+    "sha256": "c34de7d77fb9d3ce6eff465d82b1184ce85af9daf1952c09861afde0506c80b6"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/hooks/page.ts",
+    "bytes": 6783,
+    "sha256": "0945a81c7939761fb3550fd9e303f6bfada7b1d3eac4467607ba56831d088d09"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/hooks/register.tsx",
+    "bytes": 36923,
+    "sha256": "eed7a2ec330d22e5e39354053ed297fe3e4a5703d70c77a9bea63f8f0ac0a639"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/tests/md-preview.test.tsx",
+    "bytes": 34426,
+    "sha256": "38303212d587450dae1e4f1038e0f29618d6241ab7d457a9264fb1aed7ab9dde"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/md-preview/types/index.d.ts",
+    "bytes": 935,
+    "sha256": "3661b88ef2c9d52ba24000123015e417b99ac456e727f9a714d295ec0bb034c2"
+  },
+  {
+    "path": "esempi/community/mods/merge-gate/.claude-plugin/plugin.json",
+    "bytes": 338,
+    "sha256": "d24c90d89b87a7fb46303d3015f5e64686d481bbbe9adfc5b1768c62d6756968"
+  },
+  {
+    "path": "esempi/community/mods/merge-gate/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/merge-gate/hooks/register.tsx",
+    "bytes": 17482,
+    "sha256": "1ea89796e9e3a4f054366936343efba52e0be34181e6b9e32007862a56030eaa"
+  },
+  {
+    "path": "esempi/community/mods/merge-gate/tests/merge-gate.test.tsx",
+    "bytes": 15111,
+    "sha256": "5cdc5ee34395bf61baa3b07ee4130e540959a30e341d2333f4115098b0358e03"
+  },
+  {
+    "path": "esempi/community/mods/merge-gate/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/merge-gate/types/index.d.ts",
+    "bytes": 271,
+    "sha256": "f90e0bdb0b24ff161908edc9d3026ad708da1cf8b3c2c557ce3317cf7669e7ae"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/.claude-plugin/plugin.json",
+    "bytes": 315,
+    "sha256": "1d72865c8143b8e89fca2760b056737378c9525569667316f7c245689eb8dbb7"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/hooks/map.ts",
+    "bytes": 13017,
+    "sha256": "181f1163f339fb413f3d0b988ee213641842b63244deb47239d70a65572d4ccd"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/hooks/register.tsx",
+    "bytes": 16490,
+    "sha256": "13c2a7ec10470d6f32a6be9977dd4ed055ef59524e5f3949133442efe6633356"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/hooks/tree.ts",
+    "bytes": 4365,
+    "sha256": "e95b4c884faa45ebcc39702ce7f5a9ac5635f204dcb5a8b15a970145df563021"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/tests/mission-control.test.tsx",
+    "bytes": 11662,
+    "sha256": "2961bd53cc29f5f6ec3b7019a6e36ddf783098d9cd25c264827a36d35927f734"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/mission-control/types/index.d.ts",
+    "bytes": 929,
+    "sha256": "cdad8c9156650bfcad012b9dcec75ef177f654f81d020ab9db39ac1d244bf036"
+  },
+  {
+    "path": "esempi/community/mods/next-steps/.claude-plugin/plugin.json",
+    "bytes": 314,
+    "sha256": "26cecfcbbc8538d27560fd56e20fc4c91cdeaf4da0cb69b7e9d9a2036d3e1b47"
+  },
+  {
+    "path": "esempi/community/mods/next-steps/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/next-steps/hooks/register.tsx",
+    "bytes": 7905,
+    "sha256": "50ec834fb830bebb6182fa86f797cbd1264a7b58e1da9ee72f574f4f3583141d"
+  },
+  {
+    "path": "esempi/community/mods/next-steps/tests/next-steps.test.ts",
+    "bytes": 9024,
+    "sha256": "28dbdb704282c3622f25dfc419d0b81f78cae45586ca25bdcca5f7f0784b781a"
+  },
+  {
+    "path": "esempi/community/mods/next-steps/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/next-steps/types/index.d.ts",
+    "bytes": 187,
+    "sha256": "6c9ba3525ac59734fc238c8eed37de8e8882e5137254fb4c99c393cea0755add"
+  },
+  {
+    "path": "esempi/community/mods/now-playing/.claude-plugin/plugin.json",
+    "bytes": 603,
+    "sha256": "02e8ba896c0fc849c1fe1906f1959d58b7438aa5b6c5bf66642a6bbfc94d6ffb"
+  },
+  {
+    "path": "esempi/community/mods/now-playing/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/now-playing/hooks/register.tsx",
+    "bytes": 13622,
+    "sha256": "360c8b5559d6f27f552c6f2049489da9f8c3a09415ac23fb553ce39420615192"
+  },
+  {
+    "path": "esempi/community/mods/now-playing/tests/now-playing.test.tsx",
+    "bytes": 10094,
+    "sha256": "6ef61d20cb60aa44d8f04330e01742c1744fc7d57845e5a044aeaacad461529e"
+  },
+  {
+    "path": "esempi/community/mods/now-playing/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/now-playing/types/index.d.ts",
+    "bytes": 549,
+    "sha256": "b453120c43e82eadc5233c4f44758a0b68d9680047ee73282e9c31368b3eabd7"
+  },
+  {
+    "path": "esempi/community/mods/openai-balance/.claude-plugin/plugin.json",
+    "bytes": 753,
+    "sha256": "40f3ad5b3310a409ef073feed10c50df1d89a7d96bc6289f1b27fc3e3cf3bc72"
+  },
+  {
+    "path": "esempi/community/mods/openai-balance/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/openai-balance/hooks/register.tsx",
+    "bytes": 20019,
+    "sha256": "7578fac5d3156db51a6e63ba9a5855b5945a8eaaa867bf52bc4f7995576a21a8"
+  },
+  {
+    "path": "esempi/community/mods/openai-balance/tests/openai-balance.test.tsx",
+    "bytes": 8320,
+    "sha256": "7d2535918c6c734d9cdac743ebfd296a0162156b07776d10ecf8a41f55b69297"
+  },
+  {
+    "path": "esempi/community/mods/openai-balance/tsconfig.json",
+    "bytes": 54,
+    "sha256": "88437ec880f7008b5df208a95a7d47330f0e3a8204d78d6c5cc272e5941c3511"
+  },
+  {
+    "path": "esempi/community/mods/openai-balance/types/index.d.ts",
+    "bytes": 706,
+    "sha256": "69bec4d9270c36282f0839a15ed8dbe05e526f253601c8c8411673d37e55138f"
+  },
+  {
+    "path": "esempi/community/mods/prayer-times/.claude-plugin/plugin.json",
+    "bytes": 3102,
+    "sha256": "fdc38d9ff4e16ca08597dd080354958e7cae33bd3cd877ef08964330d534c027"
+  },
+  {
+    "path": "esempi/community/mods/prayer-times/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/prayer-times/hooks/register.tsx",
+    "bytes": 16562,
+    "sha256": "2ca7ba7aaf8bbd4cf310cc30b9c5125e729f912e9056827036a653736cae7a1a"
+  },
+  {
+    "path": "esempi/community/mods/prayer-times/tests/prayer-times.test.tsx",
+    "bytes": 11824,
+    "sha256": "cbdf658b95426c969f3b041725f652bc97c1d30550b6e34a92f73cbdc785436a"
+  },
+  {
+    "path": "esempi/community/mods/prayer-times/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/prayer-times/types/index.d.ts",
+    "bytes": 180,
+    "sha256": "7c814cd4cfa625bbe94d9d22516ad8737188bc1abb8ba3cb05c3990304f1b376"
+  },
+  {
+    "path": "esempi/community/mods/reels/.claude-plugin/plugin.json",
+    "bytes": 273,
+    "sha256": "74cea6c56b6e9e498d6672bc4ef21ac11740f0801e8fe1014c3bd9424aa7202a"
+  },
+  {
+    "path": "esempi/community/mods/reels/helper/reels.cjs",
+    "bytes": 6628,
+    "sha256": "69c190905c986413bcbefc47d3eed43feeb2fa1cf948e802eec9ba1aafa6113a"
+  },
+  {
+    "path": "esempi/community/mods/reels/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/reels/hooks/register.tsx",
+    "bytes": 7625,
+    "sha256": "9629465e867c7c25945dd928fa9df2c8344698d1ff9f48f9c11e788769e0bffd"
+  },
+  {
+    "path": "esempi/community/mods/reels/tests/reels.test.tsx",
+    "bytes": 4024,
+    "sha256": "8abbd8e47ae2a164610f009b907defd4f1efd03b662d462a8cd6b0015ef6e898"
+  },
+  {
+    "path": "esempi/community/mods/reels/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/reels/types/index.d.ts",
+    "bytes": 222,
+    "sha256": "f05f81777bd3594eda7f4865aa1423af37271c5a65ea41f65343f43ca98ecd30"
+  },
+  {
+    "path": "esempi/community/mods/replay-theater/.claude-plugin/plugin.json",
+    "bytes": 254,
+    "sha256": "3125af6ca20c96bed85d43201ae436967a11feb57a1cc4d87a14ee4d4ddce2c0"
+  },
+  {
+    "path": "esempi/community/mods/replay-theater/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/replay-theater/hooks/register.tsx",
+    "bytes": 6595,
+    "sha256": "5d04dc99646c8a79dbdf5e30a1c1671b56e84884361e360d9809d45b46d7c50a"
+  },
+  {
+    "path": "esempi/community/mods/replay-theater/tests/replay-theater.test.tsx",
+    "bytes": 4307,
+    "sha256": "7c637e7537ff474df47004800a031e16b76d700a530c8bfbf56ee1ce864fed46"
+  },
+  {
+    "path": "esempi/community/mods/replay-theater/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/replay-theater/types/index.d.ts",
+    "bytes": 221,
+    "sha256": "62412b57f5ebcad5cff0b284483b7f6abf113316cab33f7aae42b6a6ffe2c8ed"
+  },
+  {
+    "path": "esempi/community/mods/review-watch/.claude-plugin/plugin.json",
+    "bytes": 379,
+    "sha256": "b8ad2060d0936e330db60ffec1aa583493e2f1b8f09e77df361834d64088be66"
+  },
+  {
+    "path": "esempi/community/mods/review-watch/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/review-watch/hooks/register.tsx",
+    "bytes": 12740,
+    "sha256": "63692be42551b841167876568c5ee1c48b1ce929e75fb698ef5516b010ec8336"
+  },
+  {
+    "path": "esempi/community/mods/review-watch/tests/review-watch.test.tsx",
+    "bytes": 8501,
+    "sha256": "41bc2f6ff68acfe30236751bd582dcc96a1ba7ce93eb456618b0ca0d8648f54c"
+  },
+  {
+    "path": "esempi/community/mods/review-watch/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/review-watch/types/index.d.ts",
+    "bytes": 604,
+    "sha256": "82d601509055bd358e686725b87e62d303b97675c5bb5b68b1f42d98f9c1c943"
+  },
+  {
+    "path": "esempi/community/mods/rulebook-guard/.claude-plugin/plugin.json",
+    "bytes": 308,
+    "sha256": "ca0bc25bc1422a6b640345f241351fab5b2d9a4efe2c375e181dbcddb4479179"
+  },
+  {
+    "path": "esempi/community/mods/rulebook-guard/hooks/hooks.json",
+    "bytes": 33,
+    "sha256": "c835c92d8e1159d20a40ca78ad654da7433942c3694ffeda0b376b0c4dfd52cf"
+  },
+  {
+    "path": "esempi/community/mods/rulebook-guard/hooks/register.ts",
+    "bytes": 8353,
+    "sha256": "9a0941691c4b357aec2d6e7b6442ae34a9f65b98c59b5e69c975e13d24eff918"
+  },
+  {
+    "path": "esempi/community/mods/rulebook-guard/tests/rulebook-guard.test.ts",
+    "bytes": 5433,
+    "sha256": "6145ab70c2ba33ca151d4185650d37c3739768e0b02a1bb8d9513685cd35b306"
+  },
+  {
+    "path": "esempi/community/mods/rulebook-guard/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/session-saver/.claude-plugin/plugin.json",
+    "bytes": 297,
+    "sha256": "0b5a456d4ac15899ba055c66291b99e3b1c29d2c0298b96f13c982da1b616eaf"
+  },
+  {
+    "path": "esempi/community/mods/session-saver/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/session-saver/hooks/register.tsx",
+    "bytes": 8989,
+    "sha256": "7eb4fcef5e64741d2826d0c7f1eb8af197ce6709ed0d478fd7d551ad6e1fcadf"
+  },
+  {
+    "path": "esempi/community/mods/session-saver/tests/session-saver.test.tsx",
+    "bytes": 7242,
+    "sha256": "4721af6d5c78403225b0cdca09a1ea3917dc7178d3031e9d61164c4e543b242e"
+  },
+  {
+    "path": "esempi/community/mods/session-saver/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/session-saver/types/index.d.ts",
+    "bytes": 211,
+    "sha256": "95d48037b17cf8bf3dd6508aebc75f2349afbc5ca725ebcf53710f0a82ceb5a8"
+  },
+  {
+    "path": "esempi/community/mods/snake/.claude-plugin/plugin.json",
+    "bytes": 282,
+    "sha256": "e2b714b0a6634da23f286de78a2bfcb2b328c532588c02bcd78f2cc206a754b8"
+  },
+  {
+    "path": "esempi/community/mods/snake/hooks/game.tsx",
+    "bytes": 3919,
+    "sha256": "e7e3bcd2fb5499efaeb660e6c83aa6b5e1993d12aaa06f3c3d1928f8c695e2a1"
+  },
+  {
+    "path": "esempi/community/mods/snake/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/snake/hooks/register.tsx",
+    "bytes": 4115,
+    "sha256": "e2d4b729991131145cae3d353eb99f8ae5ba99662fa87625a91a48f646e4ea63"
+  },
+  {
+    "path": "esempi/community/mods/snake/hooks/snake.ts",
+    "bytes": 2563,
+    "sha256": "dc4f8f9d626a89fb17d64c028da68d3c4868ed9965b5b32698b55d3e409fe93e"
+  },
+  {
+    "path": "esempi/community/mods/snake/tests/mod.test.tsx",
+    "bytes": 7298,
+    "sha256": "d1caaac2830fa56a1b628bcdda9940341fe70dcb4831e6c59fcd388a865763ad"
+  },
+  {
+    "path": "esempi/community/mods/snake/tests/snake.test.ts",
+    "bytes": 1743,
+    "sha256": "627f94566a4f5733931af9ab90552afc738bf9d4e7b4673cd931409968a65204"
+  },
+  {
+    "path": "esempi/community/mods/snake/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/snake/types/index.d.ts",
+    "bytes": 202,
+    "sha256": "914db3dfdf9531a9189c4c7f73425705ee9db0f9411b6f9664d9932ed04965b3"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/.claude-plugin/plugin.json",
+    "bytes": 3091,
+    "sha256": "a149c4fafbb5a5825666ac08db64d372ed1df0379c708054697325905ab29ee0"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/hooks/register.tsx",
+    "bytes": 13359,
+    "sha256": "9c2cf97a7dd6efcae7ec2fa860a3dfad0bc60925c4f2dc080f31a13a07021f7b"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/hooks/route.ts",
+    "bytes": 9298,
+    "sha256": "297f129a1c4118d77cee871e6841b97b32011bd4a30c84b75d454878d1dba76b"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/tests/switchboard.test.tsx",
+    "bytes": 15300,
+    "sha256": "2f012984c975431ff9c58f49f55825dc96c7994a106a4e3d515cc310387c8c70"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/switchboard/types/index.d.ts",
+    "bytes": 1192,
+    "sha256": "412a41867c89c00706363767401602d20915a39428cef2ef874dcc6acde17659"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/.claude-plugin/plugin.json",
+    "bytes": 609,
+    "sha256": "8c0844ea4ff6e307b22da940486dd4dfb5b8c88e386183e9d50ad73d89b08ac6"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/hooks/register.tsx",
+    "bytes": 11700,
+    "sha256": "f4ad4506e194136a560f789e8b8a48305b1ab398d59504271b9e5159e4a2aa0c"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/tests/cache-countdown.test.ts",
+    "bytes": 8881,
+    "sha256": "91da89e9125f0f3a96f837eb3bff1e45f4a35cb36c44abe43dc61a9e75160fd4"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/tests/cache-ttl-detect.test.ts",
+    "bytes": 7878,
+    "sha256": "aa616c2bc09fba5438048a0272faad3c4da59828bcdde6812a23375227dd3e09"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/tests/token-weather.test.ts",
+    "bytes": 2843,
+    "sha256": "32ea88ac3ca42c0c5cca7f377b337d506e3c7ffb2decbb9f13db6299f68835e6"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/token-weather/types/index.d.ts",
+    "bytes": 645,
+    "sha256": "4f331f480f475008d34a75b0822cf6e9348809976097518bceaf8f040ad8ab2a"
+  },
+  {
+    "path": "esempi/community/mods/usage-meter/.claude-plugin/plugin.json",
+    "bytes": 306,
+    "sha256": "2c3886bb7d388263c32ade37949f97b522a0c97c64d17aaa4f78b0c35a8c14f3"
+  },
+  {
+    "path": "esempi/community/mods/usage-meter/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/usage-meter/hooks/register.tsx",
+    "bytes": 7574,
+    "sha256": "1ce01aa6f6b981e13f3242794dbc3edda0a6f777490820763fd9b17f664e1d7a"
+  },
+  {
+    "path": "esempi/community/mods/usage-meter/tests/usage-meter.test.ts",
+    "bytes": 9089,
+    "sha256": "25cad84511008c336c6603b90c55e95787f74912cf7a14961b34869d33ef027e"
+  },
+  {
+    "path": "esempi/community/mods/usage-meter/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/usage-meter/types/index.d.ts",
+    "bytes": 363,
+    "sha256": "cc9b5749e7b00759d0ad2d6e35908d3979ffe2d4d74c29fe793468031ac06cbd"
+  },
+  {
+    "path": "esempi/community/mods/where-am-i/.claude-plugin/plugin.json",
+    "bytes": 284,
+    "sha256": "9d6d03152bc860dd08d0e42c5e95247331caa030f5c1688d316e02f893e6c66a"
+  },
+  {
+    "path": "esempi/community/mods/where-am-i/hooks/hooks.json",
+    "bytes": 34,
+    "sha256": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828"
+  },
+  {
+    "path": "esempi/community/mods/where-am-i/hooks/register.tsx",
+    "bytes": 7134,
+    "sha256": "72adc5ec5466e0353d85a43d2f46d53ea7d4f4a7ec7316fa6938fee6172a5a33"
+  },
+  {
+    "path": "esempi/community/mods/where-am-i/tests/where-am-i.test.tsx",
+    "bytes": 6229,
+    "sha256": "15e5d97911a294dee77c7021f916fb439a026665b2f3c859b24c2b3ad2c7fc48"
+  },
+  {
+    "path": "esempi/community/mods/where-am-i/tsconfig.json",
+    "bytes": 56,
+    "sha256": "4087cf0ba92fde503ed0e7c56f37bcb26ad0c085873f10219d0336c0f19b5a8f"
+  },
+  {
+    "path": "esempi/community/mods/where-am-i/types/index.d.ts",
+    "bytes": 372,
+    "sha256": "7ffd98fffef5376b69d5d9d0dd22217c64ff773972f17b9617988a415c750526"
+  },
+  {
+    "path": "esempi/ufficiali-playground/.claude-plugin/marketplace.json",
+    "bytes": 753,
+    "sha256": "08236e1ddfd7794d81d3870f704413f80814f7d6dba5efd06402b4990344b896"
+  },
+  {
+    "path": "esempi/ufficiali-playground/LICENSE",
+    "bytes": 11358,
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "path": "esempi/ufficiali-playground/README-repository-upstream.md",
+    "bytes": 4642,
+    "sha256": "594f5a7421b6c96ccd8d28dcdc6a030ba33b73b0ec9d103c5b5854d0ba8bcf0f"
+  },
+  {
+    "path": "esempi/ufficiali-playground/README.md",
+    "bytes": 1449,
+    "sha256": "c1aa05a8c956f3d8626b6b13cea3fbfcdf77dc12d7108390a3c178f113e6271b"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/.claude-plugin/plugin.json",
+    "bytes": 336,
+    "sha256": "652995f76363ac13da67cddf3fce1eece065cb0fca1c4130eec8cc75896ef873"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/.gitignore",
+    "bytes": 103,
+    "sha256": "7ee60622a75e861f05fbaf97d29a1dbf78d3938dc8ecc4ef8a51c9533b5be6fd"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/README.md",
+    "bytes": 10161,
+    "sha256": "6361fe0779eb16852194bafa953131bc9e43f4ab30a2eac39fe5c6cc82b44896"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/hooks/blast-radius.mjs",
+    "bytes": 22555,
+    "sha256": "b19dedca1b8c5c246cfe05bd00da08246b210369c18c906152de02fdc2fb8b09"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/hooks/hooks.json",
+    "bytes": 173,
+    "sha256": "50286f405f3d7b9db469f7e435b0fb6f3476dbc4e873a921e5548d5bdd450ba4"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/screenshots/blast-radius-band.png",
+    "bytes": 44592,
+    "sha256": "0afef5048c29e3d2ce1b18c4b3a3c9d884abb3b91e38c675e2fff8ced5fb15bb"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/screenshots/blast-radius-cancelled.png",
+    "bytes": 24123,
+    "sha256": "348825f2a0c6783612a0966398224a659bf38d55c597d9d460f6ec75c46e7e6a"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/screenshots/blast-radius-pane.png",
+    "bytes": 57548,
+    "sha256": "c5c1171e32caf8748cc5e127e7e94d0cc48744352ad94f0452ab807991025a29"
+  },
+  {
+    "path": "esempi/ufficiali-playground/blast-radius/screenshots/blast-radius-proceeded.png",
+    "bytes": 35736,
+    "sha256": "8a48e0fa35ac4cfe8d33598fff2bf9de684ebc9466207421051adf6cfc767c83"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/.claude-plugin/plugin.json",
+    "bytes": 219,
+    "sha256": "a03e0733ae37089e6137f3dbecdd4ce1b3a353fe17a6963e60bc3baf86b75adc"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/.gitignore",
+    "bytes": 103,
+    "sha256": "7ee60622a75e861f05fbaf97d29a1dbf78d3938dc8ecc4ef8a51c9533b5be6fd"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/README.md",
+    "bytes": 6678,
+    "sha256": "ab22c42c210d8fb46fe92452df89130fc9f637b7d830d5abb89d5e39381331a7"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/hooks/hooks.json",
+    "bytes": 50,
+    "sha256": "2ed2d30c67873e39e903329968d80a5e10dee6a454154ae510fd8942275f5f33"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/hooks/replay-theater.mjs",
+    "bytes": 10061,
+    "sha256": "66f6a9591a5c354391db1bd0d5182bbecd1274bc3d91751d0794c779bf4209aa"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/screenshots/replay-theater-80-columns.png",
+    "bytes": 89348,
+    "sha256": "148811e0dbeb257f5dddc5c0d3a1a90bda7a1bb4a36c224235ccade40acb7399"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/screenshots/replay-theater-hint.png",
+    "bytes": 97619,
+    "sha256": "53cb6ab5f6a8c6640070e225fc7d8edc8f268f3a2c8bd378bca2611e3a29d72e"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/screenshots/replay-theater-pane.png",
+    "bytes": 106276,
+    "sha256": "7e832e4d230cebc00837e9a83c89d3a774dc26aceb22d6f01de319bf1522e066"
+  },
+  {
+    "path": "esempi/ufficiali-playground/replay-theater/screenshots/replay-theater-write.png",
+    "bytes": 122492,
+    "sha256": "aa41af2b35c4cae1d676dd7b2c109ca5c29342f66c174f6ec9ffdf615250668f"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/.claude-plugin/plugin.json",
+    "bytes": 255,
+    "sha256": "fee0ce40e337e524da9f8fe51d7569f5a34615af63c0a95c429175e0cc771a96"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/.gitignore",
+    "bytes": 103,
+    "sha256": "7ee60622a75e861f05fbaf97d29a1dbf78d3938dc8ecc4ef8a51c9533b5be6fd"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/README.md",
+    "bytes": 6160,
+    "sha256": "8eb4a82c714616c7658e49db3018e633939d21bb106018a58389dad99ca85b2a"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/hooks/hooks.json",
+    "bytes": 49,
+    "sha256": "a395403b07ddf4dddc07657145783cfe40363449540ecba033a7b7d9fe55e075"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/hooks/token-weather.mjs",
+    "bytes": 4246,
+    "sha256": "547cadbeaa2f9a662ce27cf9935d7963fc7833c377a938d2b872afe9f7fba3af"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/screenshots/token-weather-clear.png",
+    "bytes": 27185,
+    "sha256": "ffb45a278ce4bcd7175344c973dbd329cbdf5ac61932a73c2e85e2e6fccc7f3b"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/screenshots/token-weather-showers.png",
+    "bytes": 55074,
+    "sha256": "1d8b126a1472261ccd704286e6a8354996be30d603128720fc302122323ce789"
+  },
+  {
+    "path": "esempi/ufficiali-playground/token-weather/screenshots/token-weather-storm.png",
+    "bytes": 74840,
+    "sha256": "bcfeb7cbdb031bb88a4814f7c4faa71fadc2fbec54396c3eb9636cd8ddb602e5"
+  },
+  {
+    "path": "fonti/FONTI.md",
+    "bytes": 6351,
+    "sha256": "0aa907e27a3e8157c79b76c203335e51b7650b41ef10c85723276d5cc7c9b1eb"
+  },
+  {
+    "path": "fonti/fonti.json",
+    "bytes": 12841,
+    "sha256": "0603559bc2687bc0d5a499555ed2463357f41a647a992a93557089b47ffa759d"
+  },
+  {
+    "path": "fonti/repository.json",
+    "bytes": 770,
+    "sha256": "ea1ea26c11c54948ce7be5b75af79ea8e979d9b1e33215219b3ed3dc766ea257"
+  },
+  {
+    "path": "rag/chunks.jsonl",
+    "bytes": 192945,
+    "sha256": "0154084453e0897923f50e490cce2855594d806bf4c4c239f8e48372650c5d23"
+  },
+  {
+    "path": "rag/code-index.json",
+    "bytes": 26019,
+    "sha256": "bc626a05097dcd39dada0731c33a24219e1ad8fa7c36a75a0e9d44d56ba6caa8"
+  },
+  {
+    "path": "rag/examples.json",
+    "bytes": 20032,
+    "sha256": "7516b72bedea7cc3ed8fbe4719e21a66fe5c04c4b86e951540211476c446fae3"
+  },
+  {
+    "path": "rag/metadata.json",
+    "bytes": 168,
+    "sha256": "d933457ac65a471e39303d1f0d30bdb30284f44daf587bbaa489812cd159d7d3"
+  },
+  {
+    "path": "riferimenti/API-USATE.md",
+    "bytes": 1438,
+    "sha256": "af9f4cb83aee3a3a45ad2e45d99857d13e01c87d57e497e3a2cca27d4ddbbb47"
+  },
+  {
+    "path": "riferimenti/MAPPA-GUIDE.md",
+    "bytes": 24807,
+    "sha256": "73db61ab8f4f31ab2c97c7ede8741c3f62e680e86d40e04760a9b3590d9d941e"
+  },
+  {
+    "path": "riferimenti/builtin-file-index.json",
+    "bytes": 439898,
+    "sha256": "d3ac320f54367affdc065b8d099e327ac9244b45210df550f344f69f404b5331"
+  },
+  {
+    "path": "riferimenti/type-symbols-public.json",
+    "bytes": 8510,
+    "sha256": "82d8fd81dd135a0a949804ec00955d1c052b007bb84cd2fc0416f49d510e1675"
+  },
+  {
+    "path": "strumenti/README.md",
+    "bytes": 798,
+    "sha256": "109d38ffa3eb7466abe53a8de07d9d3ff1c601f3726708b7be63193bfed98758"
+  },
+  {
+    "path": "strumenti/acquisisci_core.py",
+    "bytes": 1628,
+    "sha256": "0e023a39c424fd4ef69d9fb1569a5de71e77365445b00218edfdaba6be6d55d4"
+  },
+  {
+    "path": "strumenti/leggi_rag.py",
+    "bytes": 695,
+    "sha256": "f2ffc827071cfcd5333aca2a141a3a437c69c5e0917aeeaf3c693f650d2d1e6d"
+  },
+  {
+    "path": "strumenti/verifica_integrita.py",
+    "bytes": 407,
+    "sha256": "13fe39a66bc5a3561c32f55cab412f18644ab810d6c7e7aae9a05aa940ee016e"
+  }
+]

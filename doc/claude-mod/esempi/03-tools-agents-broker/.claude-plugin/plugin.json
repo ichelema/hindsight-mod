@@ -1,0 +1,92 @@
+{
+  "name": "tools-agents-broker",
+  "version": "0.1.0",
+  "description": "Estende il modello con tool propri (memoria di progetto e checklist), un subagent reviewer e comandi /broker, con livelli di controllo, tetti, audit e redazione dei segreti.",
+  "author": { "name": "Esempio della knowledge base mod" },
+  "license": "MIT",
+  "keywords": ["mod", "tools", "agents", "memory", "audit"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "level": {
+      "type": "string",
+      "title": "Livello di controllo del modello",
+      "description": "off: nessun tool al modello. read: solo ricerca e lettura. write: anche salvataggio, checklist e cancellazione.",
+      "options": ["off", "read", "write"],
+      "default": "write"
+    },
+    "confirm": {
+      "type": "string",
+      "title": "Quando chiedere conferma alla persona",
+      "description": "never: mai. destructive: solo per cancellare (predefinito). writes: per ogni scrittura (con scorciatoia 'per questa sessione'). Senza interfaccia (claude -p) o dentro un subagent le azioni da confermare vengono negate.",
+      "options": ["never", "destructive", "writes"],
+      "default": "destructive"
+    },
+    "maxCallsPerTurn": {
+      "type": "number",
+      "title": "Tetto di chiamate ai tool per turno",
+      "description": "Oltre questo numero il broker nega le chiamate fino al turno successivo (anti-loop). Le scritture hanno un tetto proprio pari a un terzo.",
+      "default": 15,
+      "min": 3,
+      "max": 100
+    },
+    "maxNotes": {
+      "type": "number",
+      "title": "Numero massimo di note",
+      "description": "Oltre il tetto le note meno usate e non fissate vengono compattate (eliminate) al salvataggio successivo.",
+      "default": 200,
+      "min": 20,
+      "max": 1000
+    },
+    "redaction": {
+      "type": "string",
+      "title": "Trattamento dei segreti nelle note",
+      "description": "mask: sostituisce chiavi, token e password con [REDACTED:...]. reject: rifiuta il salvataggio e spiega perche.",
+      "options": ["mask", "reject"],
+      "default": "mask"
+    },
+    "autoLabel": {
+      "type": "boolean",
+      "title": "Etichetta automaticamente le note con il modello",
+      "description": "Dopo il salvataggio una chiamata breve a $.model.classify assegna un argomento alla nota. Usa il tuo piano; rispetta il budget qui sotto.",
+      "default": true
+    },
+    "modelBudget": {
+      "type": "number",
+      "title": "Budget di chiamate al modello per sessione",
+      "description": "Massimo di chiamate $.model.* (etichette e /broker summarize) per sessione. 0 le disattiva.",
+      "default": 20,
+      "min": 0,
+      "max": 200
+    },
+    "modelDeadlineSec": {
+      "type": "number",
+      "title": "Scadenza di ogni chiamata al modello (secondi)",
+      "description": "Oltre la scadenza il broker rinuncia e degrada (nota senza etichetta, riassunto deterministico).",
+      "default": 8,
+      "min": 2,
+      "max": 60
+    },
+    "reviewerModel": {
+      "type": "string",
+      "title": "Modello del subagent reviewer",
+      "description": "Alias del modello usato dal tipo di subagent tools-agents-broker:reviewer. inherit usa quello della sessione.",
+      "options": ["inherit", "haiku", "sonnet", "opus"],
+      "default": "sonnet"
+    },
+    "reviewerOffer": {
+      "type": "string",
+      "title": "Chi puo avviare il reviewer",
+      "description": "command-only: solo la persona con /broker spawn (il modello non lo vede). model: il tipo e offerto anche al modello tramite il tool Agent.",
+      "options": ["command-only", "model"],
+      "default": "command-only"
+    },
+    "maxReviewers": {
+      "type": "number",
+      "title": "Reviewer in parallelo",
+      "description": "Numero massimo di subagent reviewer attivi insieme (vale anche per quelli avviati dal modello).",
+      "default": 2,
+      "min": 1,
+      "max": 5
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "description": "tools-agents-broker: tool, subagent e memoria di progetto per il modello",
+  "modules": ["./register.ts"]
+}

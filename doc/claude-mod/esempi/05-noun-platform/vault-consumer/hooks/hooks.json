@@ -1,0 +1,4 @@
+{
+  "description": "vault-consumer: cache dei risultati degli strumenti di sola lettura sopra $.vault",
+  "modules": ["./register.ts"]
+}

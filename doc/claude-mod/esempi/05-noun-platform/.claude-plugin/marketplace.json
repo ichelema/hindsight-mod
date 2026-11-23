@@ -1,0 +1,17 @@
+{
+  "name": "noun-platform",
+  "description": "Esempio di piattaforma a più mod: vault-provider aggiunge il noun $.vault, vault-consumer lo usa per una cache dei risultati degli strumenti.",
+  "owner": { "name": "knowledge-base esempi" },
+  "plugins": [
+    {
+      "name": "vault-provider",
+      "source": "./vault-provider",
+      "description": "Aggiunge il noun $.vault: key-value store a namespace con TTL, quote e versioni compare-and-swap, sopra $.store."
+    },
+    {
+      "name": "vault-consumer",
+      "source": "./vault-consumer",
+      "description": "Cache con TTL dei risultati degli strumenti di sola lettura, sopra $.vault. Dipende da vault-provider."
+    }
+  ]
+}

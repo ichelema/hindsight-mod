@@ -1,7 +1,4 @@
 *.bak
-# documentazione esterna sulle mod: non è nostra, si copia a mano (anche sulla VPS)
-doc/claude-mod/
-doc/claude-code-mods-documentazione/
 # worktree creati dai workflow di Trinity (/trinity:workflow:1_create-worktree)
 .claude/worktrees/
 # pausa del loop creata a mano sulla VPS (LOOP.md §6); se arriva da un commit resta tracciata

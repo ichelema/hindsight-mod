@@ -1,0 +1,58 @@
+{
+  "name": "flightdeck",
+  "version": "1.0.0",
+  "description": "Cruscotto di osservabilità della sessione: timeline delle chiamate agli strumenti, p50/p95, tasso di errore e throughput, in un pannello (/flightdeck) e in una banda sopra il prompt.",
+  "author": { "name": "claude-mod esempi" },
+  "license": "MIT",
+  "keywords": ["observability", "telemetry", "pane", "band", "example"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "exportPath": {
+      "type": "string",
+      "title": "Percorso dello snapshot JSON",
+      "description": "Dove /flightdeck export scrive lo snapshot. Relativo alla cartella di lavoro o assoluto (C:\\dati\\fd.json o C:/dati/fd.json). Accetta il segnaposto {stamp} (AAAAMMGG-OOMMSS). Senza estensione .json viene aggiunta.",
+      "default": ".claude/flightdeck/snapshot-{stamp}.json"
+    },
+    "ringSize": {
+      "type": "number",
+      "title": "Capacità del buffer ad anello",
+      "description": "Quante voci della timeline restano in memoria di sessione (le più vecchie escono per prime). I contatori complessivi non escono mai.",
+      "default": 300,
+      "min": 50,
+      "max": 1000
+    },
+    "refreshSeconds": {
+      "type": "number",
+      "title": "Aggiornamento del cruscotto (secondi)",
+      "description": "Ogni quanto il timer fa avanzare l'orologio del pannello (finestra scorrevole, durata delle chiamate in corso).",
+      "default": 2,
+      "min": 1,
+      "max": 30
+    },
+    "detail": {
+      "type": "string",
+      "title": "Dettaglio registrato per ogni chiamata",
+      "description": "none: solo nome dello strumento. summary: programma di Bash, nome del file, host (predefinito, niente argomenti). full: argomenti troncati (possono contenere segreti, finiscono anche nello snapshot).",
+      "options": ["none", "summary", "full"],
+      "default": "summary"
+    },
+    "showBand": {
+      "type": "boolean",
+      "title": "Banda sopra il prompt",
+      "description": "Mostra una riga di riepilogo sopra il prompt (si fa da parte quando c’è un sondaggio).",
+      "default": true
+    },
+    "trackSteps": {
+      "type": "boolean",
+      "title": "Registra i passi del modello",
+      "description": "Osserva turn.step (una richiesta al modello) e ne registra durata, token e motivo di arresto. Solo osservazione: non cambia modello né effort.",
+      "default": true
+    },
+    "exportOnEnd": {
+      "type": "boolean",
+      "title": "Esporta alla chiusura",
+      "description": "Scrive lo snapshot anche quando la sessione termina (session.end ha 1,5 s in tutto).",
+      "default": false
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{ "name": "pulse", "version": "0.1.0", "description": "Esempio di base della KB: pulse", "author": { "name": "KB claude-mod" }, "types": "./types/index.d.ts" }

@@ -1,0 +1,356 @@
+[
+  {
+    "id": "S01",
+    "url": "https://code.claude.com/docs/en/plugins/overview.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "eb8b9f92d75d42d777d3bdbc89273c2df881b6a3cf58afaa63418d55a70538f5",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S02",
+    "url": "https://code.claude.com/docs/en/plugins/install.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "36f80c095b64fc5cea98684dfe6592ff428d928a26c09371bf4f9ba4c7644edd",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S03",
+    "url": "https://code.claude.com/docs/en/plugins/anthropic-marketplaces.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "0c5af63bba6c84c30284ff089a227baeb832337edb867282bf0a701cb15eef96",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S04",
+    "url": "https://code.claude.com/docs/en/plugins/code-intelligence.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "54d9c2715a4be046254d140d4f3fdc00be190e7b719be9ebbf8e751c1cf80054",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S05",
+    "url": "https://code.claude.com/docs/en/plugins/security.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "00692b78a21589e73a1740279aa8168429b86c930520860d31573bc4021e2949",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S06",
+    "url": "https://code.claude.com/docs/en/plugins/create.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "6b5c435d8f053dbec7634b7b0c72f71c9ae1b2f8f80af86aa76f49c093081ca4",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S07",
+    "url": "https://code.claude.com/docs/en/plugins/components.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "d6e29a83e653ddb855c42be1ce8bcac953075dda88b8f710bd88784105a97006",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S08",
+    "url": "https://code.claude.com/docs/en/plugins/dependencies.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "ab7cf916fd89be2ea090314e85d49b2f2eeef075ac37d19eff6063388cb32e99",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S09",
+    "url": "https://code.claude.com/docs/en/plugin-evals.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "943a63ef6fd88dd8c6451e344436b44e4294bf0f92f2047a784a1fd9c4b9f51d",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S10",
+    "url": "https://code.claude.com/docs/en/plugins/publish.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "9d4dc32f6cd4f29aff651686d8ef32900a67e70ceae45f20ebf0311ddda80a02",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S11",
+    "url": "https://code.claude.com/docs/en/plugins/measure.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "da4e58bf01f5de1d4eeef6c849c3a47354976ab7e10d3336aa5d6e35bdb1b186",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S12",
+    "url": "https://code.claude.com/docs/en/plugins/cli-hints.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "8f7f28fb9568c8acfce79a0ed6761c175062ffb6c01b91936d2780ebd2e91257",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S13",
+    "url": "https://code.claude.com/docs/en/plugins/mods/overview.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "fe5601eb58bd3be5cb06eb28fda9cbf09852ece268729d71b3cfffed882a2825",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S14",
+    "url": "https://code.claude.com/docs/en/plugins/mods/create.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "9b820aecef3fba43b845f65ec662278a086de4188b59138fcad11b2410241f67",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S15",
+    "url": "https://code.claude.com/docs/en/plugins/mods/reference.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "b6ff422e7b68cbcb4268e49425312bd1969d968ff512b97c62b7419c73ec12dc",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S16",
+    "url": "https://code.claude.com/docs/en/plugins/mods/interface.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "5d86e539cf9caa13fdfa52cc800a08547dc8325788dd9c6d56553ba2129facec",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S17",
+    "url": "https://code.claude.com/docs/en/plugins/mods/gallery.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "f450fdb56c59295a7f037441b288dd3054a1aafd41390b5e948c4e5d41988963",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S18",
+    "url": "https://code.claude.com/docs/en/plugins/mods/events.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "07233a8b8ec6582e473fb4c635a20209363e683d2dfb8a1ff8802d548a45de77",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S19",
+    "url": "https://code.claude.com/docs/en/plugins/mods/api.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "9f5669815bc99a5040298aee4c88a5c5ab3d2726b6906574482332d6a5ac1e25",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S20",
+    "url": "https://code.claude.com/docs/en/plugins/mods/test.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "833c7baa491ab8af5f990bf7a5ac0ed3f436e4fb392b72ab9ecf6480ca3451b4",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S21",
+    "url": "https://code.claude.com/docs/en/plugins/mods/troubleshoot.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "2159ed798ed0ffcde295b8e162cdc2444ef1bac4979d02cae98e3d46aa92c812",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S22",
+    "url": "https://code.claude.com/docs/en/plugins/create-marketplace.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "0597250fec9a5eb9734df9c6821409431623604656129cf8e462f93460db6a84",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S23",
+    "url": "https://code.claude.com/docs/en/plugins/host-marketplace.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "b7d397a8393137fd3a4e630140b48282d2d0d492ce220a853a44a1896a4900d9",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S24",
+    "url": "https://code.claude.com/docs/en/plugins/relevance.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "bcbe647fd4e587be1dcaf436077181c1a863f9a4ddd18833d96b7862aeed17e9",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S25",
+    "url": "https://code.claude.com/docs/en/plugins/org.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "693654a82eb3a7b498adb664087b35c5ad0f6a45ef5a8bd12760498ee1bb0936",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S26",
+    "url": "https://code.claude.com/docs/en/plugins/mods/admin.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "f9d91528775c3cd4a595f34288b82d22a70ea5fb4d793dff1bd780af6616c4e2",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S27",
+    "url": "https://code.claude.com/docs/en/plugins/troubleshooting.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "8ee8806f2183fc83439d9d71564b274ce021b2c20ea54afec2be0581ea77dafb",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S28",
+    "url": "https://code.claude.com/docs/en/plugins/loading.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "5f2c61daf0df22624ca9977d86a73873e2afac685c389fd0c3e9213fd1cc950f",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S29",
+    "url": "https://code.claude.com/docs/en/plugins/manifest-reference.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "16b6dafd91d4a258bd1afcb901ee6efafca67c6de52e8c7a2b3c65c3884b5f3d",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S30",
+    "url": "https://code.claude.com/docs/en/plugins/marketplace-reference.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "f4b52438f0ef4af76ddcfcd710c14949c380b5f28508bfc1a6626cbad8f609f6",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S31",
+    "url": "https://code.claude.com/docs/en/plugins/cli-reference.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "c2346f30a836617b4d415699d77365e18e5c78cfc21ea967fe4d4f11e89c333d",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S32",
+    "url": "https://code.claude.com/docs/en/hooks.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "ad56e03ba949864cab3346b7d69a896b34a004f1af26f0a7666a9c5bdc44553b",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S33",
+    "url": "https://code.claude.com/docs/en/mcp.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "7ef0c97a0e48229b972a97db9adef998f9cf4e22a86223b861b324d28cef21cb",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S34",
+    "url": "https://code.claude.com/docs/en/skills.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "3a4428d15e821c576506d6a870844f8a9744cc69f85a63bd563e159b00eb0b11",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S35",
+    "url": "https://code.claude.com/docs/en/sub-agents.md",
+    "consultato_il": "2026-10-10",
+    "categoria": "documentazione ufficiale",
+    "acquisizione": "ok",
+    "sha256_analisi": "8f2fd54755e35862095b49f7008b0ef5f74285be368286b068d47bfc1c039784",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S36",
+    "url": "https://claude.dev/blog/getting-started-with-claude-code-mods/",
+    "consultato_il": "2026-10-10",
+    "categoria": "articolo di lancio/tutorial",
+    "acquisizione": "ok",
+    "sha256_analisi": "c4deb34ad846934475975df119fd64368982346a71f43f7ef24a16e39e7c554d",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "S37",
+    "url": "https://claude.com/resources/articles/claude-code-mods",
+    "consultato_il": "2026-10-10",
+    "categoria": "articolo di lancio/tutorial",
+    "acquisizione": "ok",
+    "sha256_analisi": "abcad73d732d29159de34542622151976aa8b2212498854ac99be11e8b8aee8b",
+    "copia_integrale_inclusa": false
+  },
+  {
+    "id": "R01",
+    "url": "https://github.com/anthropics/claude-code-playground/tree/569c5283d9a0a7ee7938df85bb32e4f48cbb8c86",
+    "consultato_il": "2026-10-10",
+    "categoria": "repository pinned",
+    "license": "Apache-2.0"
+  },
+  {
+    "id": "R02",
+    "url": "https://github.com/hamzafer/claude-code-mods/tree/e687416b0f2df0f3ad7f4dfc2065eefe6bc17ea9",
+    "consultato_il": "2026-10-10",
+    "categoria": "repository pinned",
+    "license": "MIT"
+  },
+  {
+    "id": "R03",
+    "url": "https://github.com/anthropics/claude-code/tree/2301018b1f61073c501a8e7a4813ef48c239163b",
+    "consultato_il": "2026-10-10",
+    "categoria": "repository pinned",
+    "license": "Proprietaria: Commercial Terms of Service"
+  }
+]

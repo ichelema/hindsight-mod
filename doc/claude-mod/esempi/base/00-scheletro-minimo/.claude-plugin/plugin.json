@@ -1,0 +1,17 @@
+{
+  "name": "scheletro-minimo",
+  "version": "0.1.0",
+  "description": "Scheletro minimo di mod: guardia tool.call, comando slash, stato con contratto",
+  "author": { "name": "KB claude-mod" },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "maxBash": {
+      "type": "number",
+      "title": "Massimo chiamate Bash",
+      "description": "Dopo questo numero di chiamate Bash nella sessione le successive sono negate",
+      "default": 3,
+      "min": 1,
+      "max": 100
+    }
+  }
+}

@@ -23,7 +23,7 @@ metadata:
 | `spec/<area>/spec.md` | **spec di area** del Gate C (ICH-193), scritte con `/trinity:to-spec` e pubblicate anche su Linear: `fondamenta/spec.md` approvata il 2026-10-24 (ICH-195) |
 | `spec/retain/us-01-domanda-consenso.md` | user story del **consenso del retain** (domanda Sì/No fuori contesto). D1 valida, D2 superata dall'opzione B, D3 promossa a G1 |
 | `spec/spec.md` | spec di **ICH-171** (retain gate su Haiku via bridge), **cancellata** il 2026-10-16: resta come storico e per il testo dell'addendum del gate (§5.2). In inglese |
-| `doc/` | documentazione esterna: PDF sull'architettura dei function hooks; `doc/claude-mod/` e `doc/claude-code-mods-documentazione/` sono basi di conoscenza sulle mod, fuori da git (`.gitignore`): si copiano a mano, sulla VPS ci sono dal 2026-10-16 |
+| `doc/` | documentazione esterna: PDF sull'architettura dei function hooks; `doc/claude-mod/` e `doc/claude-code-mods-documentazione/` sono basi di conoscenza sulle mod, tracciate in git dal 2026-11-23 (decisione dell'utente) |
 | `doc/api/` | contratto OpenAPI di Hindsight, tipi TypeScript generati (`hindsight-api-<versione>.d.ts`), mappa degli endpoint usati. Vedi `doc/api/endpoints.md` |
 | `doc/inventario-legacy.md` | **inventario del legacy** Hindsight di Trinity al tag `legacy-baseline` (ICH-184): una riga per file, hook, funzione, chiave di config e comportamento, con chiamanti reali, destino, proposta e prova; la tabella «Stato del lavoro» dice quali parti mancano |
 | `doc/benchmark-modelli.md` | **benchmark dei modelli** (ICH-194): Haiku contro luna su gate (`jev2`, con e senza Jev) e filtro (18 domande gold), soglie di Jev candidate, metodo e comandi; dati per finestra in `doc/benchmark-modelli/` |

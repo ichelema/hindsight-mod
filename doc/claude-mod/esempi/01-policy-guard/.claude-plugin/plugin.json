@@ -1,0 +1,70 @@
+{
+  "name": "policy-guard",
+  "version": "0.1.0",
+  "description": "Motore di policy dichiarativo per le chiamate agli strumenti: regole JSON (strumento, argomenti, percorsi, classi di comando), deny/ask/allow/log/rewrite, modalita' enforce o audit, domanda all'utente con timeout, guardia fail-closed, ledger di audit, comando /policy.",
+  "author": { "name": "Esempio didattico" },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "mode": {
+      "type": "string",
+      "title": "Modalita'",
+      "description": "enforce: la policy blocca, chiede e riscrive. audit: registra cosa farebbe senza toccare nulla (utile per provare un file regole).",
+      "required": false,
+      "default": "enforce",
+      "options": ["enforce", "audit"]
+    },
+    "rulesFile": {
+      "type": "file",
+      "title": "File regole",
+      "description": "File JSON con le tue regole (vedi rules/example.json). Se vuoto o non valido valgono solo le regole incorporate. Si rilegge con /policy reload.",
+      "required": false
+    },
+    "askTimeoutSeconds": {
+      "type": "number",
+      "title": "Timeout delle domande (s)",
+      "description": "Dopo quanti secondi senza risposta una richiesta di conferma viene negata.",
+      "required": false,
+      "default": 60,
+      "min": 5,
+      "max": 600
+    },
+    "headlessPolicy": {
+      "type": "string",
+      "title": "Senza utente (-p, SDK)",
+      "description": "Cosa fare delle richieste di conferma quando nessuno puo' rispondere. deny (consigliato): nega. allow: consente e registra.",
+      "required": false,
+      "default": "deny",
+      "options": ["deny", "allow"]
+    },
+    "ledgerSize": {
+      "type": "number",
+      "title": "Voci del ledger",
+      "description": "Quante decisioni tenere nel registro di audit (buffer circolare, condiviso tra sessioni).",
+      "required": false,
+      "default": 200,
+      "min": 20,
+      "max": 2000
+    },
+    "extraRoots": {
+      "type": "directory",
+      "title": "Cartelle extra del progetto",
+      "description": "Altre cartelle da trattare come 'dentro il progetto' (le cartelle temporanee lo sono gia').",
+      "required": false,
+      "multiple": true
+    },
+    "statusLine": {
+      "type": "boolean",
+      "title": "Riga di stato",
+      "description": "Mostra i contatori sotto il prompt.",
+      "required": false,
+      "default": true
+    },
+    "toasts": {
+      "type": "boolean",
+      "title": "Notifiche sui blocchi",
+      "description": "Mostra una notifica a ogni chiamata negata.",
+      "required": false,
+      "default": true
+    }
+  }
+}

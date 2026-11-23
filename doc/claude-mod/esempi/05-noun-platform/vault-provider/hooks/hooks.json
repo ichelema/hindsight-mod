@@ -1,0 +1,4 @@
+{
+  "description": "vault-provider: aggiunge $.vault in engine.create e serve il comando /vault",
+  "modules": ["./register.ts"]
+}

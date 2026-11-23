@@ -1,0 +1,23 @@
+[
+  {
+    "id": "R01",
+    "repository": "https://github.com/anthropics/claude-code-playground",
+    "commit": "569c5283d9a0a7ee7938df85bb32e4f48cbb8c86",
+    "license": "Apache-2.0",
+    "incluso": "claude-code/mods + LICENSE + README"
+  },
+  {
+    "id": "R02",
+    "repository": "https://github.com/hamzafer/claude-code-mods",
+    "commit": "e687416b0f2df0f3ad7f4dfc2065eefe6bc17ea9",
+    "license": "MIT",
+    "incluso": "mods + docs + immagini + marketplace + notices"
+  },
+  {
+    "id": "R03",
+    "repository": "https://github.com/anthropics/claude-code",
+    "commit": "2301018b1f61073c501a8e7a4813ef48c239163b",
+    "license": "Proprietaria: Commercial Terms of Service",
+    "incluso": "solo metadati, analisi e helper opzionale; nessuna copia integrale"
+  }
+]

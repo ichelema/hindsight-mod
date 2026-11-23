@@ -1,0 +1,46 @@
+{
+  "name": "vault-consumer",
+  "version": "0.1.0",
+  "description": "Cache con TTL dei risultati degli strumenti di sola lettura (Grep, Glob, WebFetch...) sopra il noun $.vault di vault-provider, con invalidazione quando un altro strumento modifica i file. Comando /toolcache.",
+  "author": { "name": "knowledge-base esempi" },
+  "keywords": ["mod", "cache", "vault", "tool.call", "dependencies"],
+  "types": "./types/index.d.ts",
+  "dependencies": [{ "name": "vault-provider", "version": "^0.1.0" }],
+  "userConfig": {
+    "mode": {
+      "type": "string",
+      "title": "Modalità",
+      "description": "cache: risponde dalla cache. observe: non risponde mai, misura quante hit avrebbe fatto e quante sarebbero state stantie. off: non fa nulla.",
+      "default": "cache",
+      "options": ["cache", "observe", "off"]
+    },
+    "ttlSeconds": {
+      "type": "number",
+      "title": "TTL dei risultati (s)",
+      "description": "Per quanto tempo un risultato resta valido. Il provider può ridurlo al proprio TTL massimo.",
+      "default": 120,
+      "min": 5,
+      "max": 3600
+    },
+    "cacheTools": {
+      "type": "string",
+      "title": "Strumenti in cache",
+      "description": "Nomi separati da virgola; accetta un asterisco finale (mcp__docs__*). Read è escluso di proposito: vedi il README.",
+      "default": "Grep,Glob,WebFetch"
+    },
+    "maxResultBytes": {
+      "type": "number",
+      "title": "Risultato massimo (byte)",
+      "description": "I risultati JSON più grandi di così non vengono memorizzati.",
+      "default": 32768,
+      "min": 256,
+      "max": 262144
+    },
+    "annotate": {
+      "type": "boolean",
+      "title": "Avvisa il modello",
+      "description": "Aggiunge una nota a un risultato servito dalla cache, con la sua età.",
+      "default": true
+    }
+  }
+}

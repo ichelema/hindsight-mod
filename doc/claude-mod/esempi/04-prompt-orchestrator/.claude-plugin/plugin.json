@@ -1,0 +1,100 @@
+{
+  "name": "prompt-orchestrator",
+  "version": "0.1.0",
+  "description": "Orchestrazione di prompt e contesto: convenzioni di progetto nel system prompt (prompt.compose), macro !nome / @file:percorso / #snippet nei prompt (prompt.submit), comando /macro e completamento automatico.",
+  "author": { "name": "esempio didattico" },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "mode": {
+      "type": "string",
+      "title": "Convenzioni nel system prompt",
+      "description": "off: non tocca il prompt. append: aggiunge la sezione e lascia quella gia' presente. replace: aggiunge o sostituisce la sezione. strip: rimuove la sezione (anche se aggiunta da altri).",
+      "options": ["off", "append", "replace", "strip"],
+      "default": "append"
+    },
+    "conventionsFile": {
+      "type": "string",
+      "title": "File delle convenzioni",
+      "description": "Percorso relativo alla radice del progetto (o assoluto dentro il progetto) del file con le convenzioni, es. CONVENTIONS.md. Non puo' uscire dal progetto.",
+      "default": "CONVENTIONS.md"
+    },
+    "conventionsMaxChars": {
+      "type": "number",
+      "title": "Tetto convenzioni (caratteri)",
+      "description": "Il file viene troncato a questo numero di caratteri prima di entrare nel system prompt.",
+      "default": 8000,
+      "min": 500,
+      "max": 60000
+    },
+    "macrosDir": {
+      "type": "string",
+      "title": "Cartella delle macro",
+      "description": "Cartella con le macro (un file nome.md per macro, piu' snippets.txt per gli #snippet). Relativa alla radice del progetto, oppure assoluta ma dentro il progetto: non puo' uscirne.",
+      "default": ".claude/macros"
+    },
+    "expandPrompts": {
+      "type": "boolean",
+      "title": "Espandi macro nei prompt",
+      "description": "Attiva l'espansione di !nome, #snippet e @file:percorso nei prompt digitati.",
+      "default": true
+    },
+    "maxDepth": {
+      "type": "number",
+      "title": "Profondita' massima",
+      "description": "Quante macro possono contenere altre macro (limite della ricorsione).",
+      "default": 3,
+      "min": 1,
+      "max": 8
+    },
+    "maxExpansions": {
+      "type": "number",
+      "title": "Espansioni massime per prompt",
+      "description": "Tetto al numero totale di macro, snippet e file espansi in un solo prompt (protegge dalle esplosioni esponenziali).",
+      "default": 40,
+      "min": 1,
+      "max": 500
+    },
+    "maxOutputChars": {
+      "type": "number",
+      "title": "Caratteri espansi massimi",
+      "description": "Tetto ai caratteri aggiunti da macro e snippet in un prompt.",
+      "default": 40000,
+      "min": 1000,
+      "max": 150000
+    },
+    "maxFiles": {
+      "type": "number",
+      "title": "File massimi per prompt",
+      "description": "Quanti riferimenti @file: distinti possono essere allegati a un prompt. 0 li disattiva.",
+      "default": 5,
+      "min": 0,
+      "max": 20
+    },
+    "maxFileChars": {
+      "type": "number",
+      "title": "Tetto per file (caratteri)",
+      "description": "Ogni file allegato con @file: viene troncato a questo numero di caratteri.",
+      "default": 20000,
+      "min": 500,
+      "max": 80000
+    },
+    "showSummary": {
+      "type": "boolean",
+      "title": "Mostra il riepilogo",
+      "description": "Mostra un avviso breve con cio' che e' stato espanso o rifiutato dopo ogni prompt.",
+      "default": true
+    },
+    "autocomplete": {
+      "type": "boolean",
+      "title": "Completamento automatico",
+      "description": "Suggerisce macro (!), snippet (#) e file (@file:) mentre si scrive.",
+      "default": true
+    },
+    "guardMentions": {
+      "type": "boolean",
+      "title": "Proteggi le menzioni @file",
+      "description": "Rifiuta le menzioni @percorso del motore che puntano a file sensibili (.env, chiavi private, credenziali).",
+      "default": true
+    }
+  }
+}

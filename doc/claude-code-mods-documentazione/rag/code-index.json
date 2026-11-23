@@ -1,0 +1,1196 @@
+[
+  {
+    "example_id": "E01",
+    "path": "esempi/ufficiali-playground/blast-radius/hooks/blast-radius.mjs",
+    "hooks_literal": [
+      "tool.call",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.now",
+      "noun.method",
+      "process.run",
+      "session.cwd",
+      "ui.close",
+      "ui.invalidate",
+      "ui.open",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E02",
+    "path": "esempi/ufficiali-playground/replay-theater/hooks/replay-theater.mjs",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.close",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.sleep",
+      "command.register",
+      "fs.exists",
+      "fs.read",
+      "session.cwd",
+      "ui.close",
+      "ui.invalidate",
+      "ui.open",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E03",
+    "path": "esempi/ufficiali-playground/token-weather/hooks/token-weather.mjs",
+    "hooks_literal": [
+      "session.start",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "noun.method",
+      "session.usage",
+      "ui.invalidate",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E04",
+    "path": "esempi/community/mods/agent-radar/hooks/register.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "agent.list",
+      "clock.every",
+      "command.register",
+      "session.messages",
+      "ui.close",
+      "ui.open",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E04",
+    "path": "esempi/community/mods/agent-radar/tests/agent-radar.test.tsx",
+    "hooks_literal": [
+      "agent.list",
+      "agent.spawn",
+      "clock.every",
+      "command.register",
+      "session.messages",
+      "session.start",
+      "turn.complete",
+      "ui.open",
+      "ui.panes",
+      "ui.render",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E05",
+    "path": "esempi/community/mods/blast-radius/hooks/register.tsx",
+    "hooks_literal": [
+      "tool.call",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.now",
+      "env.get",
+      "process.run",
+      "session.surfaces",
+      "ui.close",
+      "ui.open",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E05",
+    "path": "esempi/community/mods/blast-radius/tests/blast-radius.test.tsx",
+    "hooks_literal": [
+      "env.get",
+      "process.run",
+      "session.surfaces",
+      "tool.call",
+      "ui.close",
+      "ui.open"
+    ],
+    "api_calls_literal": [
+      "tool.call",
+      "ui.mount"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E06",
+    "path": "esempi/community/mods/browser-lanes/hooks/register.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.end",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "process.run",
+      "session.cwd",
+      "session.id",
+      "store.get",
+      "store.set",
+      "ui.ask",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E06",
+    "path": "esempi/community/mods/browser-lanes/tests/browser-lanes.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "process.run",
+      "session.cwd",
+      "session.end",
+      "session.id",
+      "session.start",
+      "store.get",
+      "store.set",
+      "tool.call",
+      "ui.render",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.end",
+      "session.start",
+      "tool.call",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E07",
+    "path": "esempi/community/mods/cache-clock/hooks/register.ts",
+    "hooks_literal": [
+      "command.run",
+      "session.start"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "env.get",
+      "fs.exists",
+      "fs.read",
+      "fs.write",
+      "process.run",
+      "session.root",
+      "session.version",
+      "settings.read"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E07",
+    "path": "esempi/community/mods/cache-clock/tests/setup.test.ts",
+    "hooks_literal": [
+      "command.register",
+      "fs.exists",
+      "fs.read",
+      "fs.write",
+      "process.run",
+      "session.cwd",
+      "session.root",
+      "session.start",
+      "session.version",
+      "settings.read"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E08",
+    "path": "esempi/community/mods/context-bar/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.compact",
+      "session.start",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "session.usage",
+      "store.get",
+      "store.set",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E08",
+    "path": "esempi/community/mods/context-bar/tests/context-bar.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "session.compact",
+      "session.start",
+      "session.usage",
+      "store.get",
+      "store.set",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.compact",
+      "session.start",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E09",
+    "path": "esempi/community/mods/glance/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.every",
+      "clock.now",
+      "command.register",
+      "mcp.call",
+      "process.run",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E09",
+    "path": "esempi/community/mods/glance/tests/glance.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "mcp.call",
+      "process.run",
+      "session.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E10",
+    "path": "esempi/community/mods/md-preview/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.after",
+      "clock.now",
+      "env.get",
+      "fs.exists",
+      "fs.read",
+      "fs.write",
+      "process.run",
+      "ui.close",
+      "ui.open",
+      "ui.panes",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E10",
+    "path": "esempi/community/mods/md-preview/tests/md-preview.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "env.get",
+      "fs.exists",
+      "fs.read",
+      "fs.write",
+      "process.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.close",
+      "ui.open",
+      "ui.panes",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.mount"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E11",
+    "path": "esempi/community/mods/merge-gate/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "env.get",
+      "fs.read",
+      "process.run",
+      "session.cwd",
+      "store.get",
+      "store.set",
+      "ui.ask",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E11",
+    "path": "esempi/community/mods/merge-gate/tests/merge-gate.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "env.get",
+      "fs.read",
+      "process.run",
+      "session.cwd",
+      "session.start",
+      "store.get",
+      "store.set",
+      "tool.call",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E12",
+    "path": "esempi/community/mods/mission-control/hooks/register.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.after",
+      "clock.every",
+      "command.register",
+      "env.get",
+      "fs.exists",
+      "fs.read",
+      "fs.write",
+      "model.complete",
+      "process.run",
+      "ui.close",
+      "ui.open",
+      "ui.panes",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E12",
+    "path": "esempi/community/mods/mission-control/tests/mission-control.test.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "command.register",
+      "env.get",
+      "fs.exists",
+      "fs.read",
+      "fs.write",
+      "model.complete",
+      "process.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.open",
+      "ui.panes",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E13",
+    "path": "esempi/community/mods/next-steps/hooks/register.tsx",
+    "hooks_literal": [
+      "prompt.edit",
+      "prompt.submit",
+      "turn.complete",
+      "turn.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "agent.list",
+      "model.complete",
+      "session.messages",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E13",
+    "path": "esempi/community/mods/next-steps/tests/next-steps.test.ts",
+    "hooks_literal": [
+      "agent.list",
+      "model.complete",
+      "prompt.edit",
+      "prompt.submit",
+      "session.messages",
+      "session.start",
+      "state.get",
+      "state.set",
+      "turn.complete",
+      "turn.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "prompt.edit",
+      "prompt.submit",
+      "session.start",
+      "turn.complete",
+      "turn.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E14",
+    "path": "esempi/community/mods/now-playing/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.end",
+      "session.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.every",
+      "clock.now",
+      "clock.sleep",
+      "command.register",
+      "process.run",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E14",
+    "path": "esempi/community/mods/now-playing/tests/now-playing.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "http.fetch",
+      "process.run",
+      "session.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E15",
+    "path": "esempi/community/mods/openai-balance/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.every",
+      "clock.now",
+      "http.fetch",
+      "process.run",
+      "store.get",
+      "store.set",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E15",
+    "path": "esempi/community/mods/openai-balance/tests/openai-balance.test.tsx",
+    "hooks_literal": [
+      "clock.every",
+      "clock.now",
+      "command.register",
+      "http.fetch",
+      "process.run",
+      "session.start",
+      "store.get",
+      "store.set",
+      "turn.complete",
+      "ui.render",
+      "ui.status"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E16",
+    "path": "esempi/community/mods/prayer-times/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.every",
+      "clock.now",
+      "command.register",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E16",
+    "path": "esempi/community/mods/prayer-times/tests/prayer-times.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "session.start",
+      "ui.render",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E17",
+    "path": "esempi/community/mods/reels/helper/reels.cjs",
+    "hooks_literal": [
+      "Page.screencastFrame",
+      "SIGINT",
+      "SIGTERM",
+      "close",
+      "load"
+    ],
+    "api_calls_literal": [],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E17",
+    "path": "esempi/community/mods/reels/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.end",
+      "session.start",
+      "turn.complete",
+      "turn.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "env.get",
+      "fs.exists",
+      "http.fetch",
+      "process.spawn",
+      "ui.blit",
+      "ui.close",
+      "ui.log",
+      "ui.open",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E17",
+    "path": "esempi/community/mods/reels/tests/reels.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "env.get",
+      "fs.exists",
+      "http.fetch",
+      "process.spawn",
+      "session.start",
+      "turn.complete",
+      "turn.start",
+      "ui.blit",
+      "ui.close",
+      "ui.log",
+      "ui.open"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "turn.start",
+      "ui.mount"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E18",
+    "path": "esempi/community/mods/replay-theater/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "fs.read",
+      "ui.close",
+      "ui.open",
+      "ui.resolve",
+      "ui.status",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E18",
+    "path": "esempi/community/mods/replay-theater/tests/replay-theater.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "fs.read",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.open",
+      "ui.status",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "turn.start",
+      "ui.mount"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E19",
+    "path": "esempi/community/mods/review-watch/hooks/register.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "agent.list",
+      "clock.every",
+      "env.get",
+      "process.run",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E19",
+    "path": "esempi/community/mods/review-watch/tests/review-watch.test.tsx",
+    "hooks_literal": [
+      "agent.list",
+      "agent.spawn",
+      "env.get",
+      "process.run",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.render",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "agent.spawn",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E20",
+    "path": "esempi/community/mods/rulebook-guard/hooks/register.ts",
+    "hooks_literal": [
+      "tool.call"
+    ],
+    "api_calls_literal": [
+      "env.get",
+      "fs.exists",
+      "process.run",
+      "ui.ask",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E20",
+    "path": "esempi/community/mods/rulebook-guard/tests/rulebook-guard.test.ts",
+    "hooks_literal": [
+      "env.get",
+      "fs.exists",
+      "process.run",
+      "tool.call",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "tool.call"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E21",
+    "path": "esempi/community/mods/session-saver/hooks/register.tsx",
+    "hooks_literal": [
+      "classic.SessionStart",
+      "command.run",
+      "prompt.submit",
+      "session.start",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "model.complete",
+      "process.run",
+      "session.id",
+      "session.messages",
+      "session.turns",
+      "store.get",
+      "store.set",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E21",
+    "path": "esempi/community/mods/session-saver/tests/session-saver.test.tsx",
+    "hooks_literal": [
+      "classic.SessionStart",
+      "command.register",
+      "model.complete",
+      "process.run",
+      "prompt.submit",
+      "session.id",
+      "session.messages",
+      "session.start",
+      "session.turns",
+      "store.get",
+      "store.set",
+      "turn.complete",
+      "ui.render",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "classic.SessionStart",
+      "command.run",
+      "prompt.submit",
+      "session.start",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E22",
+    "path": "esempi/community/mods/snake/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "turn.start",
+      "ui.message",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "store.get",
+      "store.set",
+      "ui.close",
+      "ui.open",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E22",
+    "path": "esempi/community/mods/snake/tests/mod.test.tsx",
+    "hooks_literal": [
+      "command.register",
+      "session.start",
+      "store.get",
+      "store.set",
+      "turn.complete",
+      "turn.start",
+      "ui.close",
+      "ui.open",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "turn.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E23",
+    "path": "esempi/community/mods/switchboard/hooks/register.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.every",
+      "clock.sleep",
+      "command.register",
+      "env.get",
+      "ui.close",
+      "ui.open",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E23",
+    "path": "esempi/community/mods/switchboard/tests/switchboard.test.tsx",
+    "hooks_literal": [
+      "agent.spawn",
+      "clock.sleep",
+      "command.register",
+      "env.get",
+      "http.fetch",
+      "session.start",
+      "turn.complete",
+      "ui.open",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "agent.spawn",
+      "command.run",
+      "session.start",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E24",
+    "path": "esempi/community/mods/token-weather/hooks/register.tsx",
+    "hooks_literal": [
+      "session.end",
+      "session.start",
+      "turn.complete",
+      "turn.step",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.after",
+      "clock.now",
+      "env.get",
+      "fs.read",
+      "fs.stat",
+      "process.run",
+      "session.id",
+      "session.root",
+      "session.usage",
+      "settings.read",
+      "store.get",
+      "store.set",
+      "ui.invalidate",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E24",
+    "path": "esempi/community/mods/token-weather/tests/cache-countdown.test.ts",
+    "hooks_literal": [
+      "session.end",
+      "session.start",
+      "session.usage",
+      "settings.read",
+      "turn.step",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "session.end",
+      "session.start",
+      "turn.step",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E24",
+    "path": "esempi/community/mods/token-weather/tests/cache-ttl-detect.test.ts",
+    "hooks_literal": [
+      "fs.read",
+      "fs.stat",
+      "process.run",
+      "session.id",
+      "session.root",
+      "session.start",
+      "session.usage",
+      "store.get",
+      "store.set",
+      "turn.complete",
+      "turn.step",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "session.start",
+      "turn.complete",
+      "turn.step",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E24",
+    "path": "esempi/community/mods/token-weather/tests/token-weather.test.ts",
+    "hooks_literal": [
+      "session.start",
+      "session.usage",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "session.start",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E25",
+    "path": "esempi/community/mods/usage-meter/hooks/register.tsx",
+    "hooks_literal": [
+      "session.measure",
+      "session.start",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "clock.every",
+      "clock.now",
+      "session.usage",
+      "ui.resolve",
+      "ui.toast"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E25",
+    "path": "esempi/community/mods/usage-meter/tests/usage-meter.test.ts",
+    "hooks_literal": [
+      "session.measure",
+      "session.start",
+      "session.usage",
+      "ui.render",
+      "ui.toast"
+    ],
+    "api_calls_literal": [
+      "session.measure",
+      "session.start",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E26",
+    "path": "esempi/community/mods/where-am-i/hooks/register.tsx",
+    "hooks_literal": [
+      "command.run",
+      "prompt.submit",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.register",
+      "model.complete",
+      "session.messages",
+      "state.get",
+      "ui.resolve"
+    ],
+    "test": false,
+    "method": "regex lexical, non validator"
+  },
+  {
+    "example_id": "E26",
+    "path": "esempi/community/mods/where-am-i/tests/where-am-i.test.tsx",
+    "hooks_literal": [
+      "agent.list",
+      "command.register",
+      "command.run",
+      "model.complete",
+      "prompt.submit",
+      "session.messages",
+      "session.start",
+      "state.get",
+      "tool.call",
+      "turn.complete",
+      "ui.render"
+    ],
+    "api_calls_literal": [
+      "command.run",
+      "prompt.submit",
+      "session.start",
+      "tool.call",
+      "turn.complete",
+      "ui.mount",
+      "ui.resolve"
+    ],
+    "test": true,
+    "method": "regex lexical, non validator"
+  }
+]

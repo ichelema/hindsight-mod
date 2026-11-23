@@ -1,0 +1,65 @@
+{
+  "name": "vault-provider",
+  "version": "0.1.0",
+  "description": "Aggiunge il noun $.vault: key-value store a namespace con TTL, quote per namespace e versioni compare-and-swap, sopra $.store. Comando /vault stats|purge.",
+  "author": { "name": "knowledge-base esempi" },
+  "keywords": ["mod", "noun", "engine.create", "vault", "store"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "defaultTtlSeconds": {
+      "type": "number",
+      "title": "TTL predefinito (s)",
+      "description": "TTL di una voce quando set non ne indica uno e il namespace non ne ha uno proprio.",
+      "default": 600,
+      "min": 1,
+      "max": 2592000
+    },
+    "maxTtlSeconds": {
+      "type": "number",
+      "title": "TTL massimo (s)",
+      "description": "Nessuna voce può vivere più di così: un TTL richiesto più alto viene ridotto a questo valore.",
+      "default": 86400,
+      "min": 1,
+      "max": 2592000
+    },
+    "maxNamespaces": {
+      "type": "number",
+      "title": "Namespace massimi",
+      "description": "Numero massimo di namespace. Il provider lo riduce se la somma delle quote supererebbe lo store da 4 MiB.",
+      "default": 8,
+      "min": 1,
+      "max": 32
+    },
+    "maxEntries": {
+      "type": "number",
+      "title": "Voci per namespace (tetto)",
+      "description": "Tetto massimo che un consumer può chiedere con vault.configure per le voci di un namespace.",
+      "default": 500,
+      "min": 1,
+      "max": 5000
+    },
+    "maxBytes": {
+      "type": "number",
+      "title": "Byte per namespace (tetto)",
+      "description": "Tetto del costo di un namespace (chiavi + valori JSON + 64 byte per voce).",
+      "default": 262144,
+      "min": 1024,
+      "max": 524288
+    },
+    "maxValueBytes": {
+      "type": "number",
+      "title": "Byte per valore (tetto)",
+      "description": "Dimensione massima del JSON di un singolo valore.",
+      "default": 65536,
+      "min": 64,
+      "max": 524288
+    },
+    "onFull": {
+      "type": "string",
+      "title": "Namespace pieno",
+      "description": "Comportamento predefinito di un namespace pieno: rifiutare la scrittura o espellere le voci più vecchie.",
+      "default": "reject",
+      "options": ["reject", "evict"]
+    }
+  }
+}

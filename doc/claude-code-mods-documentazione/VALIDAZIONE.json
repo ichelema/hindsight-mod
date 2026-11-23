@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "checks": {
+    "json": 86,
+    "python_syntax": 3,
+    "plugin_entry": 26,
+    "relative_import": 66,
+    "marketplace_entry": 26,
+    "local_link": 120,
+    "mjs_syntax": 5,
+    "reader_js_syntax": 1,
+    "jsonl_record": 249,
+    "upstream_identical_file": 202
+  },
+  "errors": [],
+  "warnings": [],
+  "observations": [
+    "Import Node nello script statusline esterno, non nel hooks module: esempi/community/mods/cache-clock/statusline/cache-clock.mjs → node:child_process",
+    "Import Node nello script statusline esterno, non nel hooks module: esempi/community/mods/cache-clock/statusline/cache-clock.mjs → node:fs",
+    "Import Node nello script statusline esterno, non nel hooks module: esempi/community/mods/cache-clock/statusline/cache-clock.mjs → node:path",
+    "Import Node nello script statusline esterno, non nel hooks module: esempi/community/mods/cache-clock/statusline/cache-clock.mjs → node:url"
+  ],
+  "not_run": [
+    "claude plugin validate",
+    "claude plugin test",
+    "TypeScript typecheck",
+    "live terminal/desktop smoke test"
+  ],
+  "reason": "CLI Claude non installato; i tipi della build target non sono generati in questa sessione."
+}

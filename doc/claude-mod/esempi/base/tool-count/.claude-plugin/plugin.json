@@ -1,0 +1,1 @@
+{ "name": "tool-count", "version": "0.1.0", "description": "Esempio di base della KB: tool-count", "author": { "name": "KB claude-mod" }, "types": "./types/index.d.ts" }

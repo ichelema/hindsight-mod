@@ -1,0 +1,8 @@
+{
+  "chunks": 249,
+  "examples": 26,
+  "code_index_entries": 52,
+  "format": "JSONL UTF-8; chunk per sezione",
+  "embedding_included": false,
+  "as_of": "2026-10-10"
+}
