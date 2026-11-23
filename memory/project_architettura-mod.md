@@ -144,7 +144,8 @@ file.
 - Da ICH-244, con `live`: `failcheck()` legge `store.keys()`, toglie i gruppi con la chiave
   `fc:seen:<bank>|<created>` e fa i passi 1, 2 e 5 del §10, fermandosi al primo rifiuto (`step` nell'evento).
   Una lettura rifiutata salta il prompt (`delivery_failed`, decisione dell'utente del 2026-11-23). Il
-  passo 5 (`clean`) gira a ogni controllo live con lo store leggibile, anche senza avviso. Gli errori
+  passo 5 (`clean`) gira a ogni controllo live con lo store leggibile, anche senza avviso, con il
+  limite `max(failcheck_window_hours, 24)` ore (`SEEN_MIN_HOURS`). Gli errori
   dello store tornano in `errors`, con il bank delle chiavi `fc:seen:` passato da `logName`
   (`logSeenKey`), e `failcheckOn` li scrive come `store_error`. Marker locali, reranker e passi 3 e 4:
   ICH-245.

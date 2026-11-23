@@ -141,6 +141,7 @@ function warning(crit: Op[], maint: Op[], r: Render): string | null {
 
 // Già mostrati (§10): una chiave per gruppo; il nome codificato del bank non contiene |.
 const SEEN = 'fc:seen:'
+const SEEN_MIN_HOURS = 24
 const seenKey = (o: Op) => `${SEEN}${o.bank}|${o.created}`
 const seenCreated = (key: string) => key.slice(key.indexOf('|') + 1)
 // Il nome codificato di encodeBank tornato com'era; una sequenza che non si decodifica resta com'è.
@@ -240,9 +241,12 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   }
   // Passo 5, a ogni controllo live con lo store leggibile, anche senza avviso (decisione dell'utente del 2026-11-23):
   // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile resta.
+  // Le chiavi sono comuni a tutti i progetti: la pulizia usa la finestra del progetto, ma almeno SEEN_MIN_HOURS, così un
+  // progetto con una finestra corta non toglie le chiavi a quelli con il default (decisione dell'utente del 2026-11-23).
+  const seenLimitMs = t0 - Math.max(cfg.failcheck_window_hours, SEEN_MIN_HOURS) * 3_600_000
   const clean = async () => {
     for (const key of keys)
-      if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < limitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return false
+      if (key.startsWith(SEEN) && (isoDate(seenCreated(key)) ?? Infinity) < seenLimitMs && (await failed(5, 'delete', key, () => ports.store.delete(key)))) return false
     return true
   }
   const deliver = async (bandText: string): Promise<FailcheckEvent['outcome']> => {

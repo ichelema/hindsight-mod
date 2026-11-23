@@ -308,3 +308,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   controllo `live` con lo store leggibile, anche senza avviso; un rifiuto senza avviso dà `state_failed` passo 5 e si
   ritenta al prompt dopo. Motivo: le chiavi devono vivere una finestra (§10, «Crescita»), anche nelle settimane senza
   anomalie. Scartato: pulizia solo dopo un avviso nuovo.
+- **2026-11-23 (ICH-244, review, spec §10):** la pulizia delle chiavi `fc:seen:` usa il limite
+  `adesso − max(failcheck_window_hours, 24)` ore: le chiavi sono comuni a tutti i progetti, e un progetto con una
+  finestra corta cancellava chiavi che servivano a quelli con il default (ripetizioni, mai perdite). Limite noto: una
+  finestra oltre 24 h in un altro progetto. Scartato: lasciare il limite nella spec senza cambiare il codice.

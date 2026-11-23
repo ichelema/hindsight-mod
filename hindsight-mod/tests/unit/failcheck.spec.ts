@@ -542,6 +542,21 @@ describe('live: già mostrati e consegna (§7.7, §10)', () => {
     expect(r?.errors).toEqual([{ op: 'delete', key: 'fc:seen:[REDACTED]|2026-11-19T09:00:00Z', error: 'store fermo' }])
   })
 
+  test('con una finestra corta la pulizia aspetta almeno 24 h (review, finding 6)', async () => {
+    const { run, store } = world(onePage([]))
+    const recent = 'fc:seen:trinity-project|2026-11-20T07:00:00Z'
+    store.set(recent, true)
+    store.set(OLD, true)
+    // Finestra di 1 h: la chiave delle 07:00 è fuori dalla finestra ma ha meno di 24 h, e resta.
+    await run({ failcheck_mode: 'live', failcheck_window_hours: 1 })
+    expect([...store.keys()]).toEqual([recent])
+    // Con una finestra più larga di 24 h vale quella.
+    const wide = world(onePage([]))
+    wide.store.set(OLD, true)
+    await wide.run({ failcheck_mode: 'live', failcheck_window_hours: 48 })
+    expect([...wide.store.keys()]).toEqual([OLD])
+  })
+
   test('pulizia di fc:seen: dopo la finestra', async () => {
     const { run, store } = world(onePage([op('2026-11-20T08:01:00Z')]))
     store.set('fc:seen:altro|2026-11-19T10:00:00Z', true)
