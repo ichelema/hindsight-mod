@@ -291,3 +291,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   progetto), sono cambi attesi, come `75c67ef`. Il tag non si sposta; `loop/prompt.md` §4 elenca i commit attesi e il
   loop segnala solo un commit nuovo. Motivo: sono correzioni dell'utente, e da M2 la clean room vieta comunque di
   leggere il legacy.
+- **2026-11-23 (ICH-244, spec knowledge page e failcheck §10):** con `failcheck_mode` `live`, se la lettura delle
+  chiavi `fc:seen:` rifiuta, la mod salta quel prompt: nessun avviso nella fascia, nessuna scrittura nello store,
+  `outcome` `delivery_failed` e `store_error` `keys` nel log. Le anomalie restano sul server e compaiono al primo prompt
+  con lo store leggibile. Scartato: trattare tutte le anomalie come nuove, che le ripeterebbe a ogni prompt e le
+  accumulerebbe nella fascia finché lo store non risponde. La spec copriva solo `set` e `delete` rifiutati.
