@@ -167,6 +167,11 @@ const SEEN = 'fc:seen:'
 const LOCAL = 'fc:local:'
 const RR = 'fc:rr:'
 const RR_NOTIFIED = 'fc:rr-notified'
+// I ts di un valore fc:rr: come lo store lo restituisce; un valore fuori forma non ne ha.
+const tsList = (v: unknown): unknown[] => {
+  const ts = (v as { ts?: unknown } | null | undefined)?.ts
+  return Array.isArray(ts) ? ts : []
+}
 // Le chiavi sono comuni a tutti i progetti, la finestra è del progetto: le cancellazioni dei scaduti usano la finestra,
 // ma almeno CLEAN_MIN_HOURS, così un progetto con una finestra corta non toglie le chiavi a quelli con il default
 // (decisioni dell'utente del 2026-11-23: fc:seen: con ICH-244, marker locali con ICH-245).
@@ -279,8 +284,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   const rrRead = read(RR).map(({ key, v }) => ({
     key,
     msg: str(v.msg),
-    raw: Array.isArray(v.ts) ? (v.ts as unknown[]) : [],
-    ts: (Array.isArray(v.ts) ? v.ts : []).flatMap(t => {
+    ts: tsList(v).flatMap(t => {
       const ms = isoDate(t)
       return ms === undefined ? [] : [{ t: t as string, ms }]
     }),
@@ -323,10 +327,8 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   // La chiave fc:rr: della sessione del controllo (ICH-597): recordRerankDegraded può scriverla dopo la lettura. In
   // serie con lui la mod la rilegge e toglie solo i ts letti all'inizio: un evento nuovo resta. Le chiavi delle altre
   // sessioni si cancellano intere (nessun compare-and-set, ADR 0011).
-  const ownRr = `${RR}${ports.sessionId}`
-  const readTs = new Map(rrRead.map(k => [k.key, k.raw]))
   const dropRr = (n: 4 | 5, key: string) =>
-    key === ownRr ? failed(n, 'delete', key, () => inRrQueue(() => dropRead(ports.store, key, readTs.get(key) ?? []))) : del(n, key)
+    key === `${RR}${ports.sessionId}` ? failed(n, 'delete', key, () => inRrQueue(() => dropRead(ports.store, key, tsList(values.get(key))))) : del(n, key)
   // Passo 5, a ogni controllo live con lo store leggibile, anche senza avviso (decisione dell'utente del 2026-11-23):
   // le chiavi lette prima del passo 2, perché quelle appena scritte sono nella finestra. Una data illeggibile di
   // fc:seen: resta. Poi i marker locali scaduti; le chiavi fc:rr: scadute solo se il passo 4 non le ha già tolte tutte.
@@ -415,9 +417,9 @@ function inRrQueue<T>(work: () => Promise<T>): Promise<T> {
 // Toglie dalla chiave i ts letti, uno per uno: senza ts rimasti cancella la chiave, altrimenti la riscrive con quelli
 // nuovi. Una chiave già sparita resta com'è.
 async function dropRead(store: StorePort, key: string, read: readonly unknown[]) {
-  const v = (await store.get(key)) as { ts?: unknown; msg?: unknown } | null | undefined
+  const v = (await store.get(key)) as { msg?: unknown } | null | undefined
   if (v === undefined) return
-  const left = Array.isArray(v?.ts) ? [...v.ts] : []
+  const left = [...tsList(v)]
   const before = left.length
   for (const t of read) {
     const i = left.indexOf(t)
@@ -436,8 +438,7 @@ export function recordRerankDegraded(ports: MarkerPorts, cfg: Config, sessionId:
       let before: unknown[] = []
       let refused: StoreFailure | undefined
       try {
-        const v = (await ports.store.get(key)) as { ts?: unknown } | null | undefined
-        before = Array.isArray(v?.ts) ? v.ts : []
+        before = tsList(await ports.store.get(key))
       } catch (e) {
         refused = failure('get', key, e)
       }
