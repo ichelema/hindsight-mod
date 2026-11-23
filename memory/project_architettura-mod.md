@@ -155,6 +155,10 @@ file.
   `ts` di adesso, poi via tutte le `fc:rr:` lette; il passo 5 toglie anche `fc:local:` e `fc:rr:` scadute
   con `cleanLimit` (decisione dell'utente). Evento con `local`, `rr_events`, `rr_notify`; nel log i
   messaggi dei marker passano da `redact`.
+- Da ICH-597 la chiave `fc:rr:<id>` della sessione del controllo (`FailcheckPorts.sessionId`, da
+  `cur.id`) non si cancella intera ai passi 4 e 5: `dropRr` passa da `inRrQueue`, la stessa coda di
+  `recordRerankDegraded`, e `dropRead` la rilegge e toglie solo i `ts` letti all'inizio. Le chiavi
+  delle altre sessioni restano cancellate intere (nessun compare-and-set, ADR 0011).
 - `recordRetainNotArrived` e `recordRerankDegraded` (core, porte `MarkerPorts` + config, id della sessione
   per il reranker) scrivono solo con `live` e `surfaces()` non vuoto e restituiscono il rifiuto
   (`StoreFailure`) senza lanciare. Il reranker ha una coda per processo (`rrQueue`): un processo ha una
