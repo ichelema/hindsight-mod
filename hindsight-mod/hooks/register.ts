@@ -4,6 +4,7 @@ import { type Config, configEvent, type ProjectFile, projectFileReader, resolveC
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { bandRows, failcheck, OPEN, openBand, openKey } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
+import { recall } from '../src/core/recall'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -390,6 +391,24 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
   }
 }
 
+// Recall staccato (spec/recall/spec.md §15): fino a ICH-249 solo shadow, anche con live. Ogni prompt.submit conta, di
+// qualsiasi origine; un recall per prompt, senza code e senza stato; il gestore non lo aspetta. La config è quella del
+// prompt, letta prima delle attese; con off il core non fa niente. Non lancia mai.
+async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort) {
+  try {
+    const { http, clock } = ports($)
+    const r = await recall({ http, clock, session }, cur.config, e.text)
+    if (!r) return
+    // Come il failcheck: niente righe dopo session_end, controllo e scrittura in coda.
+    await serial(async () => {
+      if (current !== cur) return
+      for (const ev of r.events) await cur.log.event(ev.name, ev.fields)
+    })
+  } catch {
+    // il recall non rompe mai un prompt
+  }
+}
+
 // Fascia del failcheck (§8). Un nuovo disegno non lancia mai: senza superficie non c'è niente da disegnare.
 function invalidateBand($: EngineInterface) {
   try {
@@ -455,7 +474,10 @@ export const register: Register = (on, opts) => {
     // La sessione aperta da questo evento, letta in coda: se ensure rifiuta resta undefined, mai quella di prima.
     const cur = await serial(async () => (await ensure($, session), current))
     void sweep($, cur)
-    if (cur) void failcheckOn($, e, cur, session)
+    if (cur) {
+      void failcheckOn($, e, cur, session)
+      void recallOn($, e, cur, session)
+    }
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {

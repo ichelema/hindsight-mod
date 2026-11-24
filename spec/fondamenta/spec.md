@@ -149,7 +149,10 @@ Con tutte le funzioni `off`, i gestori fanno solo il lavoro della fondamenta e c
   stringa con valori separati da virgola, come accettava `_cast` del legacy.
 - **Campi numerici senza valore** (`null` nel legacy, cioè disattivo): campo `number` senza
   `default`. Se `/config` non permette di svuotare un campo numerico già impostato, il campo diventa
-  stringa, con la stringa vuota per «disattivo». Lo prova la prima issue.
+  stringa, con la stringa vuota per «disattivo». Provato in ICH-246 (Claude Code 2.1.331): `/config` non svuota un
+  campo numerico già impostato, quindi le chiavi «numero o vuoto» hanno un campo stringa. Il testo vuoto vale
+  «disattivo», un testo numerico o un numero vale la soglia, un altro testo è `invalid`; la regola vale anche nel file
+  del progetto (decisione dell'utente del 2026-11-24).
 
 ### 4. Chiavi bloccate per il file di progetto
 

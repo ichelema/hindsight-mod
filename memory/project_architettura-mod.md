@@ -17,12 +17,13 @@ file.
 
 | File | Contenuto |
 |---|---|
-| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn` |
+| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn` |
 | `src/core/config.ts` | config effettiva (ICH-237): `dotSegment`, `projectFileReader` |
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
 | `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565), live con la fascia (ICH-244) e marker locali (ICH-245): `failcheck`, `bandRows`, `openBand`, `recordRetainNotArrived`, `recordRerankDegraded` |
+| `src/core/recall.ts` | recall (ICH-246): `recall`, un bank, filtro spento, solo shadow |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -182,7 +183,24 @@ file.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
   Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 
+## Recall (ICH-246)
+
+- `prompt.submit` lancia `recallOn` senza `await`, dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt
+  dei plugin). Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese. Gli eventi
+  vanno nel log in coda `serial`, solo se la sessione è ancora aperta.
+- `recall()` (core, `src/core/recall.ts`) restituisce il blocco e gli eventi; null con `off` o con più bank di lettura
+  (arrivano con ICH-248, oggi nessuna riga di log). Non lancia mai: ogni errore diventa `recall_error`.
+- Fino a ICH-249 `live` vale come `shadow`: il blocco si prepara ma non entra nel `context`.
+- Filtro spento in ogni caso: tutti i risultati sono automatici con `route` `filter_disabled` (filtro con ICH-247).
+- `error` di `recall_error`: `timeout`, `network`, `http <stato>`, `json` (anche risposta fuori formato), `invalid`,
+  o il messaggio di un'eccezione. `banks` dell'evento passa da `bankEvent`. Memorie tutte con testo vuoto: `injected`
+  vuota e `outcome` `dropped`.
+- Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
+
 ## Evento `config`
+
+- Le soglie «numero o vuoto» (`floor` in `config.ts`) accettano anche un testo, da `/config` e dal file del progetto:
+  vuoto → `null`, numero decimale → numero, altro → `invalid` (ICH-246).
 
 - Chiavi applicate solo per nome (mai valori), segreti come `set`/`unset`.
 - Se `repo()` o `root()` rifiutano vale l'ultima radice nota, altrimenti `no_root`.

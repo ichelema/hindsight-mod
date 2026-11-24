@@ -109,6 +109,92 @@
       "title": "Pagina del failcheck",
       "description": "Operazioni fallite chieste al server in ogni pagina, al massimo 100. La mod usa la parte intera, almeno 1.",
       "default": 100
+    },
+    "recall_budget": {
+      "type": "string",
+      "title": "Budget del recall",
+      "description": "Quanto lavora il server per ogni ricerca delle memorie.",
+      "options": ["low", "mid", "high"],
+      "default": "mid"
+    },
+    "recall_max_tokens": {
+      "type": "number",
+      "title": "Token del recall",
+      "description": "Token massimi delle memorie che il server restituisce per ogni ricerca.",
+      "default": 2048
+    },
+    "recall_tags": {
+      "type": "string",
+      "title": "Tag del recall",
+      "description": "Tag delle memorie da cercare, separati da virgola.",
+      "default": "claude-code"
+    },
+    "recall_tags_match": {
+      "type": "string",
+      "title": "Confronto dei tag del recall",
+      "description": "Come i tag del recall scelgono le memorie.",
+      "options": ["any", "all", "any_strict", "all_strict", "exact"],
+      "default": "any"
+    },
+    "recall_types": {
+      "type": "string",
+      "title": "Tipi di memoria del recall",
+      "description": "Tipi di memoria da cercare, separati da virgola: world, experience, observation. Vuoto: tutti i tipi.",
+      "default": "observation,world,experience"
+    },
+    "recall_include_entities": {
+      "type": "boolean",
+      "title": "Entità nel recall",
+      "description": "Chiede al server anche le entità di ogni memoria.",
+      "default": false
+    },
+    "recall_min_semantic": {
+      "type": "string",
+      "title": "Soglia semantica del recall",
+      "description": "Punteggio semantico minimo di una memoria, per esempio 0.3. Vuoto: nessuna soglia.",
+      "default": ""
+    },
+    "recall_min_keyword": {
+      "type": "string",
+      "title": "Soglia per parole del recall",
+      "description": "Punteggio minimo per parole di una memoria, per esempio 0.3. Vuoto: nessuna soglia.",
+      "default": ""
+    },
+    "recall_min_reranker": {
+      "type": "string",
+      "title": "Soglia del reranker del recall",
+      "description": "Punteggio minimo del reranker del server per una memoria, per esempio 0.45. Vuoto: nessuna soglia.",
+      "default": "0.45"
+    },
+    "recall_min_final": {
+      "type": "string",
+      "title": "Soglia finale del recall",
+      "description": "Punteggio finale minimo di una memoria, per esempio 0.3. Vuoto: nessuna soglia.",
+      "default": ""
+    },
+    "recall_min_prompt_chars": {
+      "type": "number",
+      "title": "Prompt minimo del recall",
+      "description": "Caratteri minimi di un prompt per cercare le memorie. Un intero maggiore o uguale a 0.",
+      "default": 24
+    },
+    "recall_max_prompt_chars": {
+      "type": "number",
+      "title": "Prompt massimo del recall",
+      "description": "Caratteri del prompt usati per la ricerca: oltre questo numero il prompt si taglia. Un intero maggiore di 0.",
+      "default": 1500
+    },
+    "recall_max_results": {
+      "type": "number",
+      "title": "Memorie del recall",
+      "description": "Memorie massime per prompt con un bank di lettura. Un intero maggiore di 0.",
+      "default": 3
+    },
+    "recall_timeout": {
+      "type": "number",
+      "title": "Timeout del recall",
+      "description": "Secondi di attesa per la ricerca delle memorie in un bank. Un numero maggiore di 0.",
+      "default": 10
     }
   }
 }

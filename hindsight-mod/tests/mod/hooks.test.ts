@@ -2335,3 +2335,156 @@ test('il turno di un subagente non vale come battito', async ($, on) => {
   await wait(10)
   expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW, root: '/w' })
 })
+
+// Recall (spec/recall/spec.md §15 e «Decisioni sui test», punto di bordo): per ora solo shadow, anche con live.
+const RECALL_ID = 'abcdef1234567890'
+const RECALL_REPLY = JSON.stringify({ results: [{ text: 'una memoria', type: 'world' }] })
+const recallPrompt = { ...composer, text: 'che cosa abbiamo deciso sul recall?', context: ['preesistente'] }
+const recallLog = (files: Map<string, string>) => events(files).filter(e => e.event.startsWith('recall'))
+// Server finto del recall; gate trattiene la risposta, fail fa lanciare http.fetch. La scadenza finta di fetchWithin è di 2 s.
+// Fuori da git il bank di lettura è uno solo (il core). opened e storeOps raccolgono ui.open e le chiamate allo store.
+function fakeRecall(on: On, fetched: { url: string; body: string }[], opts: { gate?: () => Promise<void>; fail?: boolean; seen?: unknown[]; opened?: unknown[]; storeOps?: string[] } = {}) {
+  fakeStore(on, new Map(), opts.storeOps)
+  on('http.fetch', async (_, e) => {
+    fetched.push({ url: e.url, body: typeof e.init?.body === 'string' ? e.init.body : '' })
+    if (opts.fail) throw new Error('rete giù')
+    await opts.gate?.()
+    return { value: { status: 200, ok: true, text: RECALL_REPLY } } as never
+  })
+  on('ui.open', (_, e) => (opts.opened?.push(e), { value: { isPlaced: false, reason: 'no' } }) as never)
+  on('session.surfaces', () => ({ value: ['terminal'] }) as never)
+  on('session.id', () => ({ value: RECALL_ID }) as never)
+  on('session.repo', () => ({ value: null }) as never)
+  on('session.root', () => ({ value: '/w' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 24, 8) }) as never)
+  on('clock.sleep', async () => (await wait(2000), { value: undefined }) as never)
+  on('prompt.submit', (_, e) => (opts.seen?.push(e), { text: 'dal-core' }) as never)
+  on('session.end', (_, e) => e as never)
+}
+const recallDone = (files: Map<string, string>) => until(() => recallLog(files).length > 0)
+
+for (const [name, submit] of [
+  ['isMeta', { ...recallPrompt, isMeta: true }],
+  ['origin plugin', { ...recallPrompt, origin: { kind: 'plugin', name: 'altra' } }],
+  ['origin scheduled-trigger', { ...recallPrompt, origin: { kind: 'scheduled-trigger' } }],
+] as const)
+test(`con ${name} il recall gira lo stesso`, { options: { recall_mode: 'shadow', recall_banks: 'core' } }, async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, fetched)
+
+  await $.prompt.submit(submit as never)
+  await recallDone(files)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(fetched.map(f => f.url)).toEqual(['http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall'])
+  expect(JSON.parse(fetched[0]?.body ?? '{}').query).toBe(recallPrompt.text)
+  expect(recallLog(files).map(e => e.event)).toEqual(['recall'])
+})
+
+test('shadow: next riceve l evento invariato prima della risposta del server, nessun pannello, nessuna scrittura nello store', { options: { recall_mode: 'shadow', recall_banks: 'core' } }, async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const order: string[] = []
+  const seen: unknown[] = []
+  const opened: unknown[] = []
+  const storeOps: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  // La risposta arriva solo dopo la fine di prompt.submit: un gestore che aspettasse il recall vedrebbe la scadenza finta (2 s).
+  let submitted = false
+  fakeRecall(on, fetched, { seen, opened, storeOps, gate: async () => {
+    while (!submitted) await wait(2)
+    order.push('risposta del server')
+  } })
+
+  expect(await $.prompt.submit(recallPrompt as never)).toMatchObject({ text: 'dal-core' })
+  order.push('fine di prompt.submit')
+  submitted = true
+  await recallDone(files)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+
+  expect(order).toEqual(['fine di prompt.submit', 'risposta del server'])
+  expect(seen).toEqual([recallPrompt])
+  expect(opened).toEqual([])
+  expect(storeOps.filter(op => op.startsWith('set') || op.startsWith('delete'))).toEqual([`set s:${RECALL_ID}:meta`, `delete s:${RECALL_ID}:meta`])
+  const log = recallLog(files)
+  expect(log.length).toBe(1)
+  expect(log[0]).toMatchObject({ event: 'recall', mode: 'shadow', source: 'fresh', n_results: 1, outcome: 'would_inject', banks: ['trinity-project'] })
+  expect(log[0].injected).toEqual([{ route: 'filter_disabled', type: 'world', text: 'una memoria' }])
+})
+
+test('http.fetch che lancia: recall_error nel log, nessun rifiuto e next chiamato', { options: { recall_mode: 'shadow', recall_banks: 'core' } }, async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const seen: unknown[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, fetched, { seen, fail: true })
+
+  expect(await $.prompt.submit(recallPrompt as never)).toMatchObject({ text: 'dal-core' })
+  await recallDone(files)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(seen).toEqual([recallPrompt])
+  expect(fetched.length).toBe(1)
+  const log = recallLog(files)
+  expect(log.map(e => e.event)).toEqual(['recall_error'])
+  expect(log[0]).toMatchObject({ query: recallPrompt.text, error: 'network' })
+})
+
+test('live vale come shadow: mode shadow e context invariato', { options: { recall_mode: 'live', recall_banks: 'core' } }, async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const seen: unknown[] = []
+  const opened: unknown[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, fetched, { seen, opened })
+
+  await $.prompt.submit(recallPrompt as never)
+  await recallDone(files)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(seen).toEqual([recallPrompt])
+  expect(opened).toEqual([])
+  expect(recallLog(files)).toMatchObject([{ event: 'recall', mode: 'shadow', outcome: 'would_inject' }])
+})
+
+test('live con http.fetch che lancia: recall_error e next chiamato', { options: { recall_mode: 'live', recall_banks: 'core' } }, async ($, on) => {
+  const seen: unknown[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, [], { seen, fail: true })
+
+  await $.prompt.submit(recallPrompt as never)
+  await recallDone(files)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(seen).toEqual([recallPrompt])
+  expect(recallLog(files).map(e => e.event)).toEqual(['recall_error'])
+})
+
+test('recall_mode off (il default): nessuna http.fetch e nessuna riga recall nel log', async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, fetched)
+
+  await $.prompt.submit(recallPrompt as never)
+  await wait(100)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(fetched).toEqual([])
+  expect(recallLog(files)).toEqual([])
+})
+
+test('session.end durante il recall: nessuna riga recall dopo session_end', { options: { recall_mode: 'shadow', recall_banks: 'core' } }, async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  let release = false
+  fakeRecall(on, fetched, { gate: async () => {
+    while (!release) await wait(2)
+  } })
+
+  await $.prompt.submit(recallPrompt as never)
+  await until(() => fetched.length > 0)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  release = true
+  await wait(100)
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+})

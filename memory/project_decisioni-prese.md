@@ -322,3 +322,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `callHindsight` non chiama `fetch` e restituisce `kind: 'invalid'` («nome non valido»). Motivo: il parser URL toglie
   quei segmenti e la richiesta arriva a un altro indirizzo, anche con `PUT`/`DELETE`/`PATCH` su `/banks/{bank_id}`.
   Scartati: un controllo in ogni fonte (una fonte nuova può dimenticarlo); solo il limite scritto nelle spec.
+- **2026-11-24 (ICH-246, fondamenta §3):** `/config` non svuota un campo numerico già impostato (provato dal vivo), quindi
+  le soglie «numero o vuoto» del recall hanno un campo stringa nel manifest, con la stringa vuota per «nessuna soglia»
+  (`floor` in `config.ts`). La stessa regola vale nel file del progetto: testo vuoto → nessuna soglia, testo numerico o
+  numero → soglia, altro testo → `invalid`; `null` lascia il valore sotto. Motivo: una regola sola, e dal file si può
+  spegnere una soglia. Scartato: la stringa solo in `/config`, con il file che non può spegnere una soglia accesa.
+  Oggi vale per `recall_min_semantic`, `recall_min_keyword`, `recall_min_reranker`, `recall_min_final`; ICH-248 la
+  estende a `recall_max_results_multibank` e `recall_min_rerank_score` quando porta i loro campi.
