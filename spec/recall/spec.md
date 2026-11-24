@@ -415,7 +415,9 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
   - `query` (redatta), `source` `fresh`, `banks` (gli id dei bank);
   - con più bank: `merge`, `rerank_error`, `min_score`, `min_score_filtered`, `per_bank_counts`, se presenti e non vuoti;
   - `n_results` (dopo il taglio del §9), `routing` con i conteggi di oggi `bypass`, `high`, `medium`, `low`, `fail_open`;
-  - `classifier_model`, `classifier_latency_ms`, `classifier_error`;
+  - `classifier_model`, `classifier_latency_ms`, `classifier_error`: tutti `null` quando la chiamata al filtro non parte
+    (filtro spento, nessun risultato, nessun candidato); con la chiave vuota `classifier_model` è il modello,
+    `classifier_latency_ms` è `null` e `classifier_error` è `missing_key`;
   - `injected`: le memorie che entrano senza domanda (gli automatici con `consent_recall_high: use`, le medium con
     `consent_recall_medium: use`). Per ognuna `route`, `type` com'è (`?` se manca) e i primi 300 code point di `text`
     senza spazi ai bordi;
