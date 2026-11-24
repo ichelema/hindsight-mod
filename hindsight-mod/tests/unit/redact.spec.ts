@@ -79,6 +79,38 @@ describe('redact: proprietà', () => {
   })
 })
 
+// Esiti uguali a quelli delle passate ripetute di prima (ICH-526).
+describe('redact: catene e tempo lineare', () => {
+  test.each([
+    ['due catene separate', 'pwd: pwd: abcdefgh x pwd: pwd: abcdefgh', `${R} x ${R}`],
+    ['la catena si ferma a una chiave senza valore', 'pwd: x pwd: abcdefgh', `pwd: x ${R}`],
+    ['valore attaccato alla chiave dopo', 'pwd:x-pwd: 12345678', R],
+    ['chiave in coda a un token S4: S4 la consuma prima della catena', `sk-${'ant-'}${'a'.repeat(23)}-pwd: pwd: abcdefgh`, `${R}: ${R}`],
+    ['S5 dopo un gruppo di eyJ senza punto', `eyJ-eyJ-eyJ-x ${JWT}`, `eyJ-eyJ-eyJ-x ${R}`],
+  ])('%s', (_: string, input: string, out: string) => expect(redact(input)).toBe(out))
+
+  const timed = (input: string) => {
+    const start = performance.now()
+    const out = redact(input)
+    return { out, ms: performance.now() - start }
+  }
+
+  test('catena di 40.000 chiavi che finisce con un valore: sotto 200 ms', () => {
+    const { out, ms } = timed(`${'pwd: '.repeat(40000)}abcdefgh`)
+    expect(out).toBe(R)
+    expect(ms).toBeLessThan(200)
+  })
+
+  test.each([
+    ['catena di 40.000 chiavi senza valore', `${'pwd: '.repeat(40000)}abc`],
+    ['eyJ- ripetuto 50.000 volte', 'eyJ-'.repeat(50000)],
+  ])('%s: invariato, sotto 200 ms', (_: string, input: string) => {
+    const { out, ms } = timed(input)
+    expect(out).toBe(input)
+    expect(ms).toBeLessThan(200)
+  })
+})
+
 describe('hasOutcomeSecret: insieme largo', () => {
   test.each([
     ['S1', BEGIN],
