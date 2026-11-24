@@ -197,11 +197,14 @@ file.
 
 - `redact` fa una passata S1 (blocco PEM), S2, S3, S4, S5 e la ripete finché il testo non cambia:
   il ciclo garantisce l'idempotenza.
-- Da ICH-526 il tempo è lineare, con gli stessi esiti delle passate ripetute: ogni segnaposto di S3
-  si allarga a sinistra finché una chiave lo raggiunge (`keyBefore`), invece di una passata per anello;
-  S5 prova solo dove inizia `eyJ` e, dopo un tentativo fallito, salta alla fine del gruppo
-  `[A-Za-z0-9_-]`. Confronto con la versione a passate su 300.000 testi casuali: esiti identici
-  (2026-11-24). Un cambio a `pass` va riprovato con lo stesso confronto.
+- Da ICH-526 il tempo è lineare, con gli stessi esiti delle passate ripetute: dopo una passata
+  intera, ogni segnaposto seguito da uno spazio o dalla fine del testo si allarga a sinistra finché
+  una chiave lo raggiunge (`chains`, `keyBefore`), invece di una passata per anello; S5 prova solo
+  dove inizia `eyJ` e, dopo un tentativo fallito, salta alla fine del gruppo `[A-Za-z0-9_-]`.
+  L'allargamento va dopo S4 e S5: un token `sk-ant-…-` può consumare la chiave (finding della
+  review). Confronto con la versione a passate su circa 4,7 milioni di testi casuali, anche con token
+  S4 e S5 attaccati alle chiavi: esiti identici (2026-11-24). Un cambio a `pass` o a `chains` va
+  riprovato con lo stesso confronto.
 - Limite noto, di prima di ICH-526: un tratto di S3 trovato per primo può consumare la chiave
   dopo e lasciarne il valore in chiaro (`pwd:abcdefgh-pwd: 12345678` → `[REDACTED] 12345678`). È la
   semantica di `replace` con i pattern del §11: cambiarla chiede un'ADR.
