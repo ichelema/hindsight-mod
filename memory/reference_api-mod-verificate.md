@@ -70,6 +70,12 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   ricarica la mod (`options changed — reloaded`) e `session.start` riparte con lo stesso id. Un subagente non cambia
   `$.session.id()`. La regola `deny` `Read(//Dati/...)` nel `.claude/settings.json` del progetto blocca Read con
   `File is in a directory that is denied by your permission settings`.
+- Provato dal vivo il 2026-11-24 con Claude Code 2.1.331 (ICH-246, REPL in tmux con `avvia.sh`): `/config` **non
+  svuota** un campo `number` già impostato: con il campo vuoto «Save» risponde «It takes a number» e il valore resta.
+  Un campo `number` senza `default` arriva a `register` come stringa vuota `""`, anche nel kit di `claude plugin test`.
+  `/config` scrive le options di una mod caricata con `--plugin-dir` in `~/.claude/settings.json`
+  (`pluginConfigs["hindsight-mod@inline"]`) anche con `--setting-sources project,local`: prima di una prova salva una
+  copia del file e rimettila dopo.
 - Provato il 2026-11-19 con Claude Code 2.1.328 (ICH-237, PR #18): un valore di `pluginConfigs` fuori dalle `options`
   del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
   Il caricatore accetta `$` passato dentro una freccia a una funzione al livello alto (`serial(() => ensure($, true))`).
