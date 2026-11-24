@@ -24,7 +24,8 @@ file.
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
 | `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565), live con la fascia (ICH-244) e marker locali (ICH-245): `failcheck`, `bandRows`, `openBand`, `recordRetainNotArrived`, `recordRerankDegraded` |
-| `src/core/recall.ts` | recall (ICH-246): `recall`, un bank, filtro spento, solo shadow |
+| `src/core/recall.ts` | recall (ICH-246, ICH-247): `recall`, un bank, scelta e consenso; `live` arriva come shadow fino a ICH-249 |
+| `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
