@@ -10,7 +10,7 @@ metadata:
 | Percorso | Contenuto |
 |---|---|
 | `PLAYBOOK.md` | **piano unico** del progetto: decisioni, fasi M0–M6, ciclo per issue, test, rilascio, allegati con i fatti verificati |
-| `CLAUDE.md` | regole di comportamento, brevi: struttura delle cartelle, tabella dei percorsi sul PC e sulla VPS, ripresa del lavoro, workflow delle issue, fine della sessione con le regole per riscrivere `handoff.md`, uso di `memory/` e di Hindsight; importa `memory/MEMORY.md` |
+| `CLAUDE.md` | regole di comportamento, brevi: struttura delle cartelle, tabella dei percorsi sul PC e sulla VPS, ripresa del lavoro, workflow delle issue, chiusura dopo il merge, fine della sessione con le regole per riscrivere `handoff.md`, uso di `memory/` e di Hindsight; importa `memory/MEMORY.md` |
 | `handoff.md` | solo il passaggio di consegne: milestone corrente (la riga la legge `loop/iterazione.sh`), prossimo passo, domande per l'utente; niente storia né conoscenza. Si riscrive a fine sessione con le regole di `CLAUDE.md`, anche dal loop; lo indica l'hook `SessionStart` |
 | `.claude/` | `settings.json` (hook `SessionStart` che indica `handoff.md`, regola `allow` per `tmux -L hsverify`, `deny` di lettura del legacy per la clean room), `skills/verify/` (ricetta delle prove dal vivo), `worktrees/` (worktree delle issue, fuori da git) |
 | `LOOP.md` | piano del loop autonomo sulla VPS: decisioni, script, permessi, uso, cosa manca sulla VPS |

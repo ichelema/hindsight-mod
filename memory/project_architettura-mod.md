@@ -1,14 +1,15 @@
 ---
 name: architettura-mod
-description: come è fatta oggi la mod TypeScript in hindsight-mod/ (M2): moduli, gestori in serie, stato di sessione in $.store, battito e sessioni morte, session.end con scadenza, bank, knowledge page, failcheck, evento config, client Hindsight, redazione, con i limiti noti
+description: come è fatta oggi la mod TypeScript in hindsight-mod/ (M2): moduli, gestori in serie, stato di sessione in $.store, battito e sessioni morte, session.end con scadenza, bank, knowledge page, failcheck, recall, evento config, client Hindsight, redazione, con i limiti noti
 metadata:
   type: project
 ---
 
 # Architettura della mod (M2)
 
-Stato al 2026-11-22, `master` @ `8035261` (merge di ICH-587, PR #31). Spec: `spec/fondamenta/spec.md`
-(§7 bank, §8 client, §9 stato di sessione, §10 log) e `spec/knowledge-page-failcheck/spec.md`. Il
+Le issue unite stanno in `project_stato-e-roadmap.md`. Spec: `spec/fondamenta/spec.md`
+(§7 bank, §8 client, §9 stato di sessione, §10 log), `spec/knowledge-page-failcheck/spec.md` e
+`spec/recall/spec.md`. Il
 perché delle scelte sta in `project_decisioni-prese.md`; le prove dal vivo ancora da fare in
 `project_prove-dal-vivo.md`. Una issue che cambia un meccanismo descritto qui aggiorna anche questo
 file.

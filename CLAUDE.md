@@ -42,12 +42,25 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 - I command li avvia solo l'utente: `/trinity:workflow:1_create-worktree master ICH-NNN opus` crea worktree e branch; `/trinity:issue-cycle` e i suoi step `/trinity:workflow:*` portano avanti il ciclo (hanno `disable-model-invocation`). Scrivi il comando e fermati: non rifare il ciclo a mano.
 - Branch `<prefisso>/ICH-NNN-<modello>` (prefisso `bug` o `improvments`), worktree `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`, PR con `Fixes ICH-NNN`. Il merge lo fa solo l'utente.
 - Unisci `master` nel branch prima che l'utente faccia il merge, mai mentre lo fa: un push dopo il merge ricrea il branch remoto.
-- Quando proponi il merge (dopo la review, in «Cosa fai ora»), scrivi subito sotto, nel suo blocco di codice, il comando che l'utente avvia dopo il merge: `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-<modello>`. Il comando rimuove worktree e branch, poi esegue la «Chiusura dopo il merge».
-- **Chiusura dopo il merge** (la esegue `5_remove-worktree`, oppure tu se l'utente lo chiede): `git pull` su `master`; la issue tra le unite di `memory/project_stato-e-roadmap.md`; `handoff.md` riscritto come dice «Fine della sessione», con il commit e il push su `master`; poi chiudi la sessione. La issue dopo parte in una sessione nuova, dalla creazione del worktree: non proporre `/trinity:issue-cycle` come passo successivo.
+- Quando proponi il merge (dopo la review, in «Cosa fai ora»), scrivi subito sotto, nel suo blocco di codice, il comando che l'utente avvia dopo il merge: `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-<modello>`. Vale anche nel formato breve di `3_independent-review`: lì il comando è la seconda azione dopo «Fai il merge della PR». Il comando rimuove worktree e branch, poi esegue la «Chiusura dopo il merge».
 - Una issue si chiude solo con il merge di una PR con `Fixes`; a mano solo su decisione dell'utente, con un commento (`docs/agents/issue-tracker.md`).
 - Chiedi le decisioni all'utente con `AskUserQuestion`: comportamenti e non funzioni, una domanda per dialogo, la scelta consigliata per prima (`memory/feedback_decisioni-utente.md`). Nel loop la domanda va in `handoff.md` e sulla issue.
 - Sulla mod valgono le regole di `memory/feedback_regole-porting.md`: stessa logica del legacy, un'ADR approvata dall'utente per ogni scostamento (anche per un bug evidente, ADR 0001), clean room.
 - Lingue: commit, documenti, issue e spec in italiano; prompt dei modelli in inglese.
+
+## Chiusura dopo il merge
+
+Vale nelle sessioni interattive: il loop non fa merge e su `master` committa solo `handoff.md` (`LOOP.md` §4). La esegue `/trinity:workflow:5_remove-worktree` dopo aver rimosso worktree e branch, per intero e in ordine. Senza il comando la esegui tu quando l'utente la chiede, dopo `git pull` su `master`.
+
+Prima di scrivere controlla che il checkout principale sia su `master`, in pari con `origin/master` e con `git status` vuoto. Se una condizione manca o un controllo del passo 1 fallisce, lascia i file come sono e di' all'utente che la chiusura resta da fare.
+
+1. **Controlli.** `mise run test-mod` dal checkout principale: il repo non ha una CI (con la memoria esaurita: `memory/feedback_insidie-ambiente.md`). Su Linear la issue è a Done, messa dall'automazione: se non lo è, dillo all'utente. Dopo una PR parziale riportala in Todo (stesso file, «PR parziale e Linear»).
+2. **Scrivi ciò che solo il merge rende vero.**
+   - `memory/project_stato-e-roadmap.md`: la issue tra le unite, con PR e commit di merge; la data nel titolo e nella `description`; la milestone se cambia.
+   - `memory/project_prove-dal-vivo.md`: togli le prove fatte nella issue, dopo aver controllato che l'esito sia nel file indicato in testa; aggiungi i comportamenti della issue provati solo nei test.
+3. **Controlla ciò che la PR doveva già scrivere.** Elenca i file con `git diff --name-only <merge>^ <merge> -- memory spec docs/adr` e confrontali con il lavoro della issue: meccanismi in `project_architettura-mod.md`, decisioni e ADR in `project_decisioni-prese.md`, comportamenti provati dal vivo in `reference_api-mod-verificate.md`, poi gli altri temi dell'indice. Scrivi solo ciò che manca. Se la sessione non ha lavorato la issue, prendi i fatti dalla PR e dal commento del ciclo su Linear.
+4. Committa i file dei passi 2 e 3 con `docs: ICH-NNN unita (PR #NN)`.
+5. Esegui «Fine della sessione» per intero (`handoff.md`, retain di ciò che manca, commit e push), poi chiudi la sessione. La issue dopo parte in una sessione nuova, dalla creazione del worktree: il passo successivo da proporre è `/trinity:workflow:1_create-worktree`.
 
 ## Fine della sessione: riscrivi `handoff.md`
 

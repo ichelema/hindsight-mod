@@ -107,6 +107,9 @@ tmux -L hsverify send-keys -t v Enter
   before and after the run, and report the keys your run left behind.
 - Each run in `$R` is a new project folder for Claude Code: session transcripts go under
   `~/.claude/projects/`, with a name derived from `$R`.
+- Saving in `/config` writes the mod's options to the user's `~/.claude/settings.json`
+  (`pluginConfigs["hindsight-mod@inline"]`), even with `--setting-sources project,local`. Copy the
+  file to `$R` before a `/config` test and put it back after.
 
 ## Cleanup
 
@@ -114,3 +117,9 @@ tmux -L hsverify send-keys -t v Enter
 2. Stop the fake server you started (`TaskStop` or `kill <pid>`).
 3. Delete `$R` (deletions under `~/.claude/tmp/` need no confirmation).
 4. `git -C "$WT" status --short` must be empty.
+
+## Recording the result
+
+After the cleanup, on the issue branch and in the same PR: write the outcome in the file that
+`memory/project_prove-dal-vivo.md` names in its header, and remove the test's row from that file.
+A behaviour seen only in tests becomes a new row there.
