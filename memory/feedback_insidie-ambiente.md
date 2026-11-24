@@ -49,6 +49,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   progetto) e `52b1326` (2026-11-22, set-mission sul bank del progetto). Il 2026-11-22 l'utente ha deciso
   che tutti questi commit sono cambi attesi: `loop/prompt.md` §4 li elenca, e il loop scrive il diff in
   `handoff.md` solo se `git log legacy-baseline..master -- hooks/hindsight/` mostra un altro commit.
+- **Clean room e subagenti:** nella review di ICH-247 (2026-11-24, macchina Linux locale) un subagente
+  `trinity:reviewer` ha letto `hooks/hindsight/` di Trinity: i deny di `PLAYBOOK.md` §5 non lo hanno fermato. Nel
+  prompt di un reviewer o di un implementer scrivi che il Python del legacy non si legge.
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
   Il tool Write scrive i file con fine riga LF. `PLAYBOOK.md` è CRLF in ogni riga; ADR, spec e memorie
   sono LF.
