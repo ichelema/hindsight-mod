@@ -2382,7 +2382,7 @@ test(`con ${name} il recall gira lo stesso`, { options: { recall_mode: 'shadow',
   expect(recallLog(files).map(e => e.event)).toEqual(['recall'])
 })
 
-test('shadow: next riceve l evento invariato prima della risposta del server, nessun pannello, nessuna scrittura nello store', { options: { recall_mode: 'shadow', recall_banks: 'core' } }, async ($, on) => {
+test('shadow: next riceve l evento invariato prima della risposta del server, nessun pannello, nessuna scrittura nello store', { options: { recall_mode: 'shadow', recall_banks: 'core', recall_result_filter_enabled: false } }, async ($, on) => {
   const fetched: { url: string; body: string }[] = []
   const order: string[] = []
   const seen: unknown[] = []

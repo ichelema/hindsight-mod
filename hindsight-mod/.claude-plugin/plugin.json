@@ -195,6 +195,51 @@
       "title": "Timeout del recall",
       "description": "Secondi di attesa per la ricerca delle memorie in un bank. Un numero maggiore di 0.",
       "default": 10
+    },
+    "recall_result_filter_enabled": {
+      "type": "boolean",
+      "title": "Filtro del recall",
+      "description": "Un modello divide le memorie trovate in utili (entrano), incerte (la mod chiede) e inutili (cadono). Spento: entrano tutte.",
+      "default": true
+    },
+    "recall_result_filter_model": {
+      "type": "string",
+      "title": "Modello del filtro del recall",
+      "description": "Modello Anthropic che classifica le memorie trovate.",
+      "default": "claude-haiku-5-5"
+    },
+    "recall_result_filter_timeout": {
+      "type": "number",
+      "title": "Timeout del filtro del recall",
+      "description": "Secondi di attesa per la risposta del filtro: dopo, le memorie entrano senza filtro. Un numero maggiore di 0.",
+      "default": 10
+    },
+    "recall_result_filter_threshold": {
+      "type": "number",
+      "title": "Soglia del filtro del recall",
+      "description": "Una memoria con punteggio del reranker da questo valore in su entra senza passare dal filtro. Un numero tra 0 e 1.",
+      "default": 0.8
+    },
+    "anthropic_api_key": {
+      "type": "string",
+      "title": "Chiave API di Anthropic",
+      "description": "Chiave del filtro del recall. Vuota: le memorie trovate entrano senza filtro.",
+      "sensitive": true,
+      "default": ""
+    },
+    "consent_recall_high": {
+      "type": "string",
+      "title": "Memorie utili del recall",
+      "description": "Cosa fa la mod con le memorie che il filtro giudica utili. use: le usa; ask: chiede prima.",
+      "options": ["use", "ask"],
+      "default": "use"
+    },
+    "consent_recall_medium": {
+      "type": "string",
+      "title": "Memorie incerte del recall",
+      "description": "Cosa fa la mod quando trova solo memorie incerte. ask: chiede prima; use: le usa; drop: le scarta.",
+      "options": ["ask", "use", "drop"],
+      "default": "ask"
     }
   }
 }

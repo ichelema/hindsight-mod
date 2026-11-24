@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { resolveConfig } from '../../src/core/config'
 import { recall } from '../../src/core/recall'
-import type { ClockPort, HttpInit, SessionPort } from '../../src/ports/ports'
+import { filterResults } from '../../src/core/recall-filter'
+import type { ClockPort, ConsentAnswer, HttpInit, RecallMemory, SessionPort } from '../../src/ports/ports'
 
-// Spec recall §2–§6, §9–§11, §13, §15 e «Decisioni sui test», punto principale (un bank di lettura, filtro spento).
+// Spec recall §2–§6, §9–§11, §13, §15 e «Decisioni sui test», punto principale (un bank di lettura). I test prima del
+// filtro lo spengono: il filtro, la scelta e il consenso hanno i loro gruppi in fondo.
 
 const URL = 'http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall'
 const HEADER = '## Hindsight persistent memory (advisory, source: fresh)\n\n'
@@ -39,12 +41,14 @@ function world(reply: Reply = found(), repo: SessionPort['repo'] = async () => (
     },
   }
   const session: SessionPort = { root: async () => '/w', repo, surfaces: async () => [] }
-  const run = (text: string, extra: Record<string, unknown> = {}) => recall({ http, clock, session }, cfgOf(extra), text)
+  const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
+  const run = (text: string, extra: Record<string, unknown> = {}) => recall({ http, clock, session, consent }, cfgOf(extra), text)
   const body = () => JSON.parse(calls[0]?.init?.body ?? 'null')
   return { calls, run, body }
 }
 
-const cfgOf = (extra: Record<string, unknown> = {}) => resolveConfig({ recall_mode: 'shadow', recall_banks: 'core', ...extra }, undefined).config
+const cfgOf = (extra: Record<string, unknown> = {}) =>
+  resolveConfig({ recall_mode: 'shadow', recall_banks: 'core', recall_result_filter_enabled: false, ...extra }, undefined).config
 const names = (r: Awaited<ReturnType<typeof recall>>) => r?.events.map(e => e.name)
 const event = (r: Awaited<ReturnType<typeof recall>>, name: string) => r?.events.find(e => e.name === name)?.fields
 
@@ -351,6 +355,7 @@ describe('blocco', () => {
 
 describe('evento recall', () => {
   const routing = { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }
+  const idle = { classifier_model: null, classifier_latency_ms: null, classifier_error: null }
 
   test('campi esatti con memorie: would_inject', async () => {
     const w = world(found({ text: 'a', type: 'world' }, { text: 'b', type: 'experience' }))
@@ -365,6 +370,7 @@ describe('evento recall', () => {
           banks: ['trinity-project'],
           n_results: 2,
           routing,
+          ...idle,
           injected: [
             { route: 'filter_disabled', type: 'world', text: 'a' },
             { route: 'filter_disabled', type: 'experience', text: 'b' },
@@ -380,7 +386,7 @@ describe('evento recall', () => {
     const w = world(found())
     const r = await w.run(PROMPT)
     expect(r?.block).toBeNull()
-    expect(event(r, 'recall')).toEqual({ mode: 'shadow', query: PROMPT, source: 'fresh', banks: ['trinity-project'], n_results: 0, routing, injected: [], to_ask: [], outcome: 'none' })
+    expect(event(r, 'recall')).toEqual({ mode: 'shadow', query: PROMPT, source: 'fresh', banks: ['trinity-project'], n_results: 0, routing, ...idle, injected: [], to_ask: [], outcome: 'none' })
   })
 
   test('memorie tutte di testo vuoto: dropped, con injected vuota', async () => {
@@ -409,10 +415,10 @@ describe('evento recall', () => {
     ])
   })
 
-  test('recall_mode live dà lo stesso mode shadow', async () => {
+  test('recall_mode live: mode live, injected e lo stesso blocco', async () => {
     const w = world(found({ text: 'a', type: 'world' }))
     const r = await w.run(PROMPT, { recall_mode: 'live' })
-    expect(event(r, 'recall')?.mode).toBe('shadow')
+    expect(event(r, 'recall')).toMatchObject({ mode: 'live', outcome: 'injected' })
     expect(r?.block).toBe(`${HEADER}- (world) a${TRAILER}`)
   })
 })
@@ -446,5 +452,538 @@ describe('quando non lavora', () => {
     const r = await w.run(PROMPT, { recall_banks: 'auto,core' })
     expect(w.calls.map(c => c.url)).toEqual([URL])
     expect(names(r)).toEqual(['recall'])
+  })
+})
+
+// Filtro (§10), scelta (§11) e consenso (§15). Anthropic, Hindsight e la domanda sono finti; l'orologio avanza solo con
+// le risposte di Anthropic (120 ms) e con la domanda (1500 ms).
+
+const ANTHROPIC = 'https://api.anthropic.com/v1/messages'
+const KEY = 'sk-ant-prova'
+// Testi del §10, scritti qui alla lettera: il test non li prende dal modulo.
+const PROMPT_10 = `Classifica ogni memoria rispetto al prompt corrente. Valuta la sua utilità concreta, non la somiglianza di parole.
+
+Livelli:
+- high: contiene una decisione, preferenza, regola, configurazione, vincolo, causa/fix o fatto storico specifico e direttamente azionabile per il prompt. Potrebbe cambiare o rendere più sicura la risposta.
+- medium: è plausibilmente utile, ma il collegamento non è abbastanza diretto o manca contesto per iniettarla senza chiedere all'utente.
+- low: è generica, ridondante col prompt, tangenziale, non azionabile o irrilevante.
+
+Regole:
+1. Classifica ogni indice indipendentemente; restituisci esattamente una voce per indice.
+2. Non alzare il livello per precauzione: medium esiste proprio per i dubbi.
+3. Una memoria sullo stesso strumento ma su un problema diverso è low.
+4. Una memoria mutabile ma specifica può essere high: verrà comunque verificata nel repository.
+5. Non valutare se Hindsight avrebbe dovuto essere chiamato; valuta soltanto le memorie fornite.`
+const ISTRUZIONE_10 = '\n\nReply with one JSON object and nothing else: no text before or after it, no code fences. The object must match this JSON Schema exactly: every listed property present, in the order listed, no other properties, values within the enums.\n'
+const SCHEMA_10 = '{"type":"object","additionalProperties":false,"properties":{"classifications":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"index":{"type":"integer"},"confidence":{"type":"string","enum":["low","medium","high"]},"reason":{"type":"string","enum":["directly_actionable","generic_or_redundant","irrelevant","plausible_but_uncertain","specific_constraint","specific_history","specific_preference","tangential"]}},"required":["index","confidence","reason"]}}},"required":["classifications"]}'
+const SYSTEM_10 = PROMPT_10 + ISTRUZIONE_10 + SCHEMA_10
+
+type Answer = ConsentAnswer | Error
+const mem = (text: string, reranker?: unknown, type: string | null = 'world') => ({ text, type, scores: { reranker } })
+const c = (index: unknown, confidence: unknown, reason: unknown = 'directly_actionable') => ({ index, confidence, reason })
+const message = (text: string, extra: Record<string, unknown> = {}): Reply =>
+  ok({ id: 'msg_1', type: 'message', role: 'assistant', content: [{ type: 'text', text }], stop_reason: 'end_turn', ...extra })
+const classified = (classifications: unknown) => message(JSON.stringify({ classifications }))
+
+function fworld(hindsight: Reply, anthropic: Reply = classified([]), answer: Answer = 'yes') {
+  const calls: { url: string; init: HttpInit | undefined }[] = []
+  const sleeps: number[] = []
+  const asked: (readonly RecallMemory[])[] = []
+  let t = NOW
+  let timeout = false
+  const clock: ClockPort = {
+    now: async () => t,
+    sleep: ms => {
+      sleeps.push(ms)
+      return timeout ? Promise.resolve() : new Promise(() => {})
+    },
+    after: () => ({ cancel() {} }),
+    every: () => ({ cancel() {} }),
+  }
+  const http = {
+    fetch: async (url: string, init?: HttpInit) => {
+      calls.push({ url, init })
+      const reply = url === ANTHROPIC ? anthropic : hindsight
+      if (reply === 'network') throw new Error('ECONNREFUSED')
+      if (reply === 'timeout') {
+        timeout = true
+        return new Promise<never>(() => {})
+      }
+      if (url === ANTHROPIC) t += 120
+      return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, text: reply.text }
+    },
+  }
+  const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [] }
+  const consent = {
+    ask: async (memories: readonly RecallMemory[]) => {
+      asked.push(memories)
+      t += 1500
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+  }
+  const run = (extra: Record<string, unknown> = {}, text = PROMPT) =>
+    recall({ http, clock, session, consent }, cfgOf({ recall_result_filter_enabled: true, anthropic_api_key: KEY, recall_max_results: 10, ...extra }), text)
+  const claude = () => calls.filter(x => x.url === ANTHROPIC)
+  const claudeBody = () => JSON.parse(claude()[0]?.init?.body ?? 'null')
+  const hindsightBody = () => JSON.parse(calls.find(x => x.url === URL)?.init?.body ?? 'null')
+  return { calls, sleeps, asked, run, claude, claudeBody, hindsightBody }
+}
+
+const routes = (r: Awaited<ReturnType<typeof recall>>, field: 'injected' | 'to_ask') =>
+  (event(r, 'recall')?.[field] as { route: string; text: string }[]).map(m => [m.route, m.text])
+const lines = (...texts: string[]) => `${HEADER}${texts.map(x => `- (world) ${x}`).join('\n')}${TRAILER}`
+
+describe('filtro: bypass e candidati', () => {
+  test('reranker 0,8 esatto è bypass: nessun candidato, nessuna chiamata ad Anthropic', async () => {
+    const w = fworld(found(mem('a', 0.8), mem('b', 0.95)))
+    const r = await w.run()
+    expect(w.claude()).toEqual([])
+    expect(event(r, 'recall')).toMatchObject({
+      routing: { bypass: 2, high: 0, medium: 0, low: 0, fail_open: 0 },
+      classifier_model: null,
+      classifier_latency_ms: null,
+      classifier_error: null,
+      injected: [{ route: 'bypass', type: 'world', text: 'a' }, { route: 'bypass', type: 'world', text: 'b' }],
+      outcome: 'would_inject',
+    })
+    expect(r?.block).toBe(lines('a', 'b'))
+  })
+
+  test('0,79, true, Infinity, testo, null e scores assente sono candidati', async () => {
+    const results = [
+      '{"text":"a","type":"world","scores":{"reranker":0.79}}',
+      '{"text":"b","type":"world","scores":{"reranker":true}}',
+      '{"text":"c","type":"world","scores":{"reranker":1e999}}',
+      '{"text":"d","type":"world","scores":{"reranker":"0.9"}}',
+      '{"text":"e","type":"world","scores":{"reranker":null}}',
+      '{"text":"f","type":"world"}',
+      '{"text":"g","type":"world","scores":0.9}',
+    ]
+    const w = fworld({ status: 200, text: `{"results":[${results.join(',')}]}` }, classified([0, 1, 2, 3, 4, 5, 6].map(i => c(i, 'high'))))
+    const r = await w.run()
+    expect(w.claude().length).toBe(1)
+    expect(w.claudeBody().messages[0].content).toBe(
+      `## Prompt corrente\n${PROMPT}\n\n## Memorie da classificare\n[0] (world) a\n[1] (world) b\n[2] (world) c\n[3] (world) d\n[4] (world) e\n[5] (world) f\n[6] (world) g`,
+    )
+    expect(event(r, 'recall')?.routing).toEqual({ bypass: 0, high: 7, medium: 0, low: 0, fail_open: 0 })
+  })
+
+  test('NaN, -Infinity e false non sono bypass', async () => {
+    const results = [mem('a', Number.NaN), mem('b', Number.NEGATIVE_INFINITY), mem('c', false)]
+    const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
+    const calls: string[] = []
+    const http = { fetch: async (url: string) => (calls.push(url), { status: 200, ok: true, text: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ classifications: [c(0, 'low'), c(1, 'low'), c(2, 'low')] }) }] }) }) }
+    const f = await filterResults(http, clock, cfgOf({ recall_result_filter_enabled: true, anthropic_api_key: KEY }), PROMPT, results)
+    expect(calls).toEqual([ANTHROPIC])
+    expect(f.routing).toEqual({ bypass: 0, high: 0, medium: 0, low: 3, fail_open: 0 })
+  })
+
+  test('gli indici dei candidati sono quelli della lista dei risultati, anche non contigui', async () => {
+    const w = fworld(found(mem('a', 0.1), mem('b', 0.9), mem('c', 0.2)), classified([c(0, 'high'), c(2, 'high')]))
+    const r = await w.run()
+    expect(w.claudeBody().messages[0].content).toEndWith('## Memorie da classificare\n[0] (world) a\n[2] (world) c')
+    expect(routes(r, 'injected')).toEqual([['bypass', 'b'], ['classifier_high', 'a'], ['classifier_high', 'c']])
+  })
+
+  test('la soglia viene da recall_result_filter_threshold', async () => {
+    const w = fworld(found(mem('a', 0.5), mem('b', 0.49)), classified([c(1, 'high')]))
+    const r = await w.run({ recall_result_filter_threshold: 0.5 })
+    expect(event(r, 'recall')?.routing).toEqual({ bypass: 1, high: 1, medium: 0, low: 0, fail_open: 0 })
+  })
+
+  test('filtro spento: nessuna chiamata e tutti filter_disabled', async () => {
+    const w = fworld(found(mem('a', 0.1), mem('b', 0.9)))
+    const r = await w.run({ recall_result_filter_enabled: false })
+    expect(w.claude()).toEqual([])
+    expect(routes(r, 'injected')).toEqual([['filter_disabled', 'a'], ['filter_disabled', 'b']])
+    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }, classifier_model: null, classifier_error: null })
+  })
+
+  test('nessun risultato: nessuna chiamata e outcome none', async () => {
+    const w = fworld(found())
+    const r = await w.run()
+    expect(w.claude()).toEqual([])
+    expect(event(r, 'recall')).toMatchObject({ classifier_model: null, classifier_latency_ms: null, classifier_error: null, outcome: 'none' })
+  })
+
+  test('il filtro taglia prima: recall_max_results conta i risultati che vanno al filtro', async () => {
+    const w = fworld(found(mem('a', 0.1), mem('b', 0.1), mem('c', 0.1)), classified([c(0, 'high'), c(1, 'high')]))
+    const r = await w.run({ recall_max_results: 2 })
+    expect(w.claudeBody().messages[0].content).toEndWith('[0] (world) a\n[1] (world) b')
+    expect(event(r, 'recall')?.n_results).toBe(2)
+  })
+})
+
+describe('filtro: richiesta', () => {
+  test('URL, metodo, header e corpo uguali al §10, con type nullo, vuoto e assente', async () => {
+    const w = fworld(found(mem('uno', 0.1), mem('due', 0.1, null), mem('tre', 0.1, ''), { text: 'quattro' }), classified([0, 1, 2, 3].map(i => c(i, 'low'))))
+    await w.run()
+    expect(w.claude().length).toBe(1)
+    const call = w.claude()[0]
+    expect(call?.url).toBe('https://api.anthropic.com/v1/messages')
+    expect(call?.init?.method).toBe('POST')
+    expect(call?.init?.headers).toEqual({ 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01', 'x-api-key': KEY })
+    const USER_10 = `## Prompt corrente\n${PROMPT}\n\n## Memorie da classificare\n[0] (world) uno\n[1] (?) due\n[2] (?) tre\n[3] (?) quattro`
+    const body = w.claudeBody()
+    expect(body.system).toBe(SYSTEM_10)
+    expect(body.messages).toEqual([{ role: 'user', content: USER_10 }])
+    expect(body).toEqual({
+      model: 'claude-haiku-5-5',
+      max_tokens: 4096,
+      system: SYSTEM_10,
+      messages: [{ role: 'user', content: USER_10 }],
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: JSON.parse(SCHEMA_10) } },
+    })
+    // Lo schema va nel corpo con le chiavi nell'ordine del §10.
+    expect(call?.init?.body).toContain(`"schema":${SCHEMA_10}`)
+    expect(SYSTEM_10.startsWith('Classifica ogni memoria rispetto al prompt corrente.')).toBe(true)
+  })
+
+  test('modello e timeout (in secondi) dalla config', async () => {
+    const w = fworld(found(mem('a', 0.1)), classified([c(0, 'low')]))
+    await w.run({ recall_result_filter_model: 'claude-altro', recall_result_filter_timeout: 2.5, recall_timeout: 4 })
+    expect(w.claudeBody().model).toBe('claude-altro')
+    expect(w.sleeps).toEqual([4000, 2500])
+  })
+
+  test('la chiave è anthropic_api_key di /config, senza spazi ai bordi', async () => {
+    const w = fworld(found(mem('a', 0.1)), classified([c(0, 'low')]))
+    await w.run({ anthropic_api_key: `  ${KEY}\n` })
+    expect(w.claude()[0]?.init?.headers?.['x-api-key']).toBe(KEY)
+  })
+
+  test('la query di USER è quella del payload di Hindsight: redatta e tagliata', async () => {
+    const w = fworld(found(mem('a', 0.1)), classified([c(0, 'low')]))
+    await w.run({}, `${'a'.repeat(1484)} ghp_${'A1b2'.repeat(9)} ${'b'.repeat(20)}`)
+    const query = w.hindsightBody().query
+    expect(query).toContain('[REDACTED]')
+    expect(w.claudeBody().messages[0].content).toBe(`## Prompt corrente\n${query}\n\n## Memorie da classificare\n[0] (world) a`)
+  })
+
+  test('tagli a 6000 code point per la query e a 3000 per il testo, senza togliere gli spazi', async () => {
+    const text = `  ${'😀'.repeat(3500)}`
+    const w = fworld(found(mem(text, 0.1)), classified([c(0, 'low')]))
+    await w.run({ recall_max_prompt_chars: 7000 }, '😀'.repeat(6500))
+    expect(w.hindsightBody().query).toBe('😀'.repeat(6500))
+    expect(w.claudeBody().messages[0].content).toBe(`## Prompt corrente\n${'😀'.repeat(6000)}\n\n## Memorie da classificare\n[0] (world)   ${'😀'.repeat(2998)}`)
+  })
+})
+
+describe('filtro: risposta valida', () => {
+  test('voci in disordine: prima i bypass nell\'ordine dei risultati, poi gli high per indice; medium e low per indice', async () => {
+    const results = [mem('r0', 0.1), mem('r1', 0.9), mem('r2', 0.1), mem('r3', 0.85), mem('r4', 0.1), mem('r5', 0.1)]
+    const w = fworld(found(...results), classified([c(5, 'high', 'specific_history'), c(2, 'low', 'irrelevant'), c(4, 'medium', 'plausible_but_uncertain'), c(0, 'high')]))
+    const r = await w.run()
+    expect(event(r, 'recall')).toMatchObject({
+      n_results: 6,
+      routing: { bypass: 2, high: 2, medium: 1, low: 1, fail_open: 0 },
+      classifier_model: 'claude-haiku-5-5',
+      classifier_latency_ms: 120,
+      classifier_error: null,
+      injected: [
+        { route: 'bypass', type: 'world', text: 'r1' },
+        { route: 'bypass', type: 'world', text: 'r3' },
+        { route: 'classifier_high', type: 'world', text: 'r0', confidence: 'high', reason: 'directly_actionable' },
+        { route: 'classifier_high', type: 'world', text: 'r5', confidence: 'high', reason: 'specific_history' },
+      ],
+      to_ask: [],
+      outcome: 'would_inject',
+    })
+    expect(r?.block).toBe(lines('r1', 'r3', 'r0', 'r5'))
+  })
+
+  test('le voci bypass non hanno confidence né reason', async () => {
+    const w = fworld(found(mem('a', 0.9), mem('b', 0.1)), classified([c(1, 'high')]))
+    const r = await w.run()
+    expect(event(r, 'recall')?.injected).toEqual([
+      { route: 'bypass', type: 'world', text: 'a' },
+      { route: 'classifier_high', type: 'world', text: 'b', confidence: 'high', reason: 'directly_actionable' },
+    ])
+  })
+
+  test('sole medium e low: le medium da chiedere in ordine crescente di indice', async () => {
+    const w = fworld(found(mem('m0', 0.1), mem('l1', 0.1), mem('m2', 0.1)), classified([c(2, 'medium'), c(1, 'low', 'tangential'), c(0, 'medium', 'plausible_but_uncertain')]))
+    const r = await w.run()
+    expect(event(r, 'recall')?.to_ask).toEqual([
+      { route: 'classifier_medium', type: 'world', text: 'm0', confidence: 'medium', reason: 'plausible_but_uncertain' },
+      { route: 'classifier_medium', type: 'world', text: 'm2', confidence: 'medium', reason: 'directly_actionable' },
+    ])
+    expect(event(r, 'recall')?.routing).toEqual({ bypass: 0, high: 0, medium: 2, low: 1, fail_open: 0 })
+  })
+
+  test('il testo è nel primo blocco di content con type text, anche dopo un blocco di altro tipo', async () => {
+    const text = JSON.stringify({ classifications: [c(0, 'high')] })
+    const w = fworld(found(mem('a', 0.1)), ok({ content: [{ type: 'thinking', thinking: 'x' }, { type: 'text', text }, { type: 'text', text: 'altro' }], stop_reason: 'end_turn' }))
+    const r = await w.run()
+    expect(routes(r, 'injected')).toEqual([['classifier_high', 'a']])
+  })
+})
+
+describe('filtro: fail-open', () => {
+  const RESULTS = found(mem('bypass', 0.9), mem('uno', 0.1), mem('due', 0.1))
+  const good = [c(1, 'high'), c(2, 'low')]
+  const valid = JSON.stringify({ classifications: good })
+  const bad: [string, Reply, string][] = [
+    ['indice doppio', classified([c(1, 'high'), c(1, 'low')]), 'json'],
+    ['indice mancante', classified([c(1, 'high')]), 'json'],
+    ['indice in più', classified([...good, c(3, 'high')]), 'json'],
+    ['indice di un bypass al posto di un candidato', classified([c(0, 'high'), c(1, 'high')]), 'json'],
+    ['indice booleano', classified([c(true, 'high'), c(2, 'low')]), 'json'],
+    ['indice decimale', classified([c(1.5, 'high'), c(2, 'low')]), 'json'],
+    ['indice testo', classified([c('1', 'high'), c(2, 'low')]), 'json'],
+    ['confidence fuori enum', classified([c(1, 'very_high'), c(2, 'low')]), 'json'],
+    ['reason fuori enum', classified([c(1, 'high', 'useful'), c(2, 'low')]), 'json'],
+    ['proprietà in più nella voce', classified([{ ...c(1, 'high'), note: 'x' }, c(2, 'low')]), 'json'],
+    ['proprietà mancante nella voce', classified([{ index: 1, confidence: 'high' }, c(2, 'low')]), 'json'],
+    ['voce non oggetto', classified([1, c(2, 'low')]), 'json'],
+    ['proprietà in più nell\'oggetto', message(JSON.stringify({ classifications: good, extra: 1 })), 'json'],
+    ['classifications assente', message('{}'), 'json'],
+    ['classifications non lista', message('{"classifications":{}}'), 'json'],
+    ['testo JSON non oggetto', message('[]'), 'json'],
+    ['refusal', message(valid, { stop_reason: 'refusal' }), 'refusal'],
+    ['nessun blocco text', ok({ content: [{ type: 'thinking', thinking: valid }], stop_reason: 'end_turn' }), 'json'],
+    ['content assente', ok({ stop_reason: 'end_turn' }), 'json'],
+    ['text non stringa', ok({ content: [{ type: 'text', text: { classifications: good } }] }), 'json'],
+    ['testo non JSON', message(`Ecco: ${valid}`), 'json'],
+    ['testo in un code fence', message(`\`\`\`json\n${valid}\n\`\`\``), 'json'],
+    ['corpo non JSON', { status: 200, text: '<html>' }, 'json'],
+    ['corpo non oggetto', ok([]), 'json'],
+    ['stato 400', { status: 400, text: valid }, 'http 400'],
+    ['stato 529', { status: 529, text: '{}' }, 'http 529'],
+    ['rete', 'network', 'network'],
+    ['timeout', 'timeout', 'timeout'],
+  ]
+  const failOpen = {
+    routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 3 },
+    injected: ['bypass', 'uno', 'due'].map(text => ({ route: 'fail_open', type: 'world', text })),
+    to_ask: [],
+    outcome: 'would_inject',
+  }
+
+  test('la risposta di controllo è valida', async () => {
+    const w = fworld(RESULTS, classified(good))
+    expect(event(await w.run(), 'recall')).toMatchObject({ routing: { bypass: 1, high: 1, low: 1 }, classifier_error: null })
+  })
+
+  for (const [name, reply, error] of bad)
+    test(`${name}: tutti i risultati, bypass compresi, automatici con route fail_open e classifier_error ${error}`, async () => {
+      const w = fworld(RESULTS, reply)
+      const r = await w.run()
+      expect(w.claude().length).toBe(1)
+      expect(event(r, 'recall')).toMatchObject({ ...failOpen, classifier_model: 'claude-haiku-5-5', classifier_error: error })
+      expect(typeof event(r, 'recall')?.classifier_latency_ms).toBe('number')
+      expect(r?.block).toBe(lines('bypass', 'uno', 'due'))
+    })
+
+  for (const key of ['', '   '])
+    test(`chiave ${JSON.stringify(key)}: nessuna chiamata ad Anthropic, fail-open con missing_key`, async () => {
+      const w = fworld(RESULTS, classified(good))
+      const r = await w.run({ anthropic_api_key: key })
+      expect(w.claude()).toEqual([])
+      expect(event(r, 'recall')).toMatchObject({ ...failOpen, classifier_model: 'claude-haiku-5-5', classifier_latency_ms: null, classifier_error: 'missing_key' })
+    })
+
+  test('la latenza è quella della chiamata', async () => {
+    const w = fworld(RESULTS, { status: 400, text: '{}' })
+    expect(event(await w.run(), 'recall')?.classifier_latency_ms).toBe(120)
+  })
+
+  test('fail-open conta come high: con consent_recall_high ask la mod chiede tutti i risultati', async () => {
+    const w = fworld(RESULTS, 'network', 'yes')
+    const r = await w.run({ recall_mode: 'live', consent_recall_high: 'ask' })
+    expect(w.asked.map(m => m.map(x => x.text))).toEqual([['bypass', 'uno', 'due']])
+    expect(r?.block).toBe(lines('bypass', 'uno', 'due'))
+  })
+
+  test('filtro spento conta come high: con consent_recall_high ask la mod chiede', async () => {
+    const w = fworld(RESULTS, classified(good), 'no')
+    const r = await w.run({ recall_mode: 'live', consent_recall_high: 'ask', recall_result_filter_enabled: false })
+    expect(w.asked.map(m => m.map(x => x.text))).toEqual([['bypass', 'uno', 'due']])
+    expect(r?.block).toBeNull()
+  })
+})
+
+describe('scelta', () => {
+  // Un automatico (bypass) se auto, una medium se medium, sempre una low: il filtro classifica i candidati in ordine.
+  function scenario(auto: boolean, medium: boolean, answer: Answer) {
+    const results = [...(auto ? [mem('auto', 0.9)] : []), ...(medium ? [mem('medio', 0.1)] : []), mem('basso', 0.2)]
+    const first = auto ? 1 : 0
+    const classifications = [...(medium ? [c(first, 'medium', 'plausible_but_uncertain')] : []), c(first + (medium ? 1 : 0), 'low', 'irrelevant')]
+    return fworld(found(...results), classified(classifications), answer)
+  }
+  // Attese del §11: con automatici decide consent_recall_high su di loro, con sole medium consent_recall_medium.
+  const expected = (auto: boolean, medium: boolean, high: string, med: string) => {
+    const pool = auto ? 'auto' : medium ? 'medio' : null
+    const choice = auto ? high : medium ? med : 'drop'
+    return { pool, use: choice === 'use', ask: choice === 'ask' }
+  }
+
+  for (const high of ['use', 'ask'])
+    for (const med of ['ask', 'use', 'drop'])
+      for (const auto of [true, false])
+        for (const medium of [true, false]) {
+          const { pool, use, ask } = expected(auto, medium, high, med)
+          const label = `high ${high}, medium ${med}, automatici ${auto ? 'sì' : 'no'}, medium ${medium ? 'sì' : 'no'}`
+          for (const answer of ['yes', 'no', 'timeout', 'no_ui'] as const)
+            test(`live, ${label}, risposta ${answer}`, async () => {
+              const w = scenario(auto, medium, answer)
+              const r = await w.run({ recall_mode: 'live', consent_recall_high: high, consent_recall_medium: med })
+              expect(w.asked.map(m => m.map(x => x.text))).toEqual(ask && pool ? [[pool]] : [])
+              expect(r?.block).toBe(pool && (use || (ask && answer === 'yes')) ? lines(pool) : null)
+              expect(names(r)).toEqual(ask ? ['recall', 'recall_consent'] : ['recall'])
+              expect(event(r, 'recall')?.outcome).toBe(use ? 'injected' : ask ? 'asked' : 'dropped')
+              expect(routes(r, 'injected').map(([, text]) => text)).toEqual(use && pool ? [pool] : [])
+              expect(routes(r, 'to_ask').map(([, text]) => text)).toEqual(ask && pool ? [pool] : [])
+              if (ask) expect(event(r, 'recall_consent')).toEqual({ n: 1, answer, wait_ms: 1500 })
+            })
+          test(`shadow, ${label}: la porta non viene mai chiamata`, async () => {
+            const w = scenario(auto, medium, 'yes')
+            const r = await w.run({ recall_mode: 'shadow', consent_recall_high: high, consent_recall_medium: med })
+            expect(w.asked).toEqual([])
+            expect(names(r)).toEqual(['recall'])
+            expect(r?.block).toBe(use && pool ? lines(pool) : null)
+            expect(event(r, 'recall')?.outcome).toBe(use ? 'would_inject' : ask ? 'would_ask' : 'dropped')
+            expect(routes(r, 'injected').map(([, text]) => text)).toEqual(use && pool ? [pool] : [])
+            expect(routes(r, 'to_ask').map(([, text]) => text)).toEqual(ask && pool ? [pool] : [])
+          })
+        }
+
+  test('con automatici le medium cadono anche con consent_recall_high ask: la domanda ha solo gli automatici', async () => {
+    const w = fworld(found(mem('a', 0.9), mem('m', 0.1), mem('h', 0.1)), classified([c(1, 'medium'), c(2, 'high')]), 'yes')
+    const r = await w.run({ recall_mode: 'live', consent_recall_high: 'ask', consent_recall_medium: 'use' })
+    expect(w.asked.map(m => m.map(x => x.text))).toEqual([['a', 'h']])
+    expect(r?.block).toBe(lines('a', 'h'))
+    expect(event(r, 'recall_consent')).toEqual({ n: 2, answer: 'yes', wait_ms: 1500 })
+  })
+
+  test('una medium con testo vuoto non va nella domanda ma conta in routing', async () => {
+    const w = fworld(found(mem('  ', 0.1), mem('buona', 0.1)), classified([c(0, 'medium'), c(1, 'medium')]), 'yes')
+    const r = await w.run({ recall_mode: 'live' })
+    expect(w.asked.map(m => m.map(x => x.text))).toEqual([['buona']])
+    expect(event(r, 'recall')).toMatchObject({ n_results: 2, routing: { medium: 2 }, outcome: 'asked' })
+    expect(event(r, 'recall_consent')).toEqual({ n: 1, answer: 'yes', wait_ms: 1500 })
+    expect(r?.block).toBe(lines('buona'))
+  })
+
+  test('medium tutte di testo vuoto: nessuna domanda, outcome dropped', async () => {
+    const w = fworld(found(mem('', 0.1)), classified([c(0, 'medium')]), 'yes')
+    const r = await w.run({ recall_mode: 'live' })
+    expect(w.asked).toEqual([])
+    expect(names(r)).toEqual(['recall'])
+    expect(event(r, 'recall')?.outcome).toBe('dropped')
+  })
+
+  test('automatici tutti di testo vuoto: le medium cadono lo stesso', async () => {
+    const w = fworld(found(mem(' ', 0.9), mem('m', 0.1)), classified([c(1, 'medium')]), 'yes')
+    const r = await w.run({ recall_mode: 'live' })
+    expect(w.asked).toEqual([])
+    expect(event(r, 'recall')).toMatchObject({ injected: [], to_ask: [], outcome: 'dropped' })
+    expect(r?.block).toBeNull()
+  })
+})
+
+describe('log', () => {
+  const SHADOW = { mode: 'shadow', query: PROMPT, source: 'fresh', banks: ['trinity-project'] }
+  const FILTER = { classifier_model: 'claude-haiku-5-5', classifier_latency_ms: 120, classifier_error: null }
+
+  test('shadow, would_ask: to_ask con route, type, testo, confidence e reason, e i campi del filtro', async () => {
+    const w = fworld(found(mem('  medio  ', 0.1, null), { text: 'basso', scores: { reranker: 0.3 } }), classified([c(1, 'low', 'irrelevant'), c(0, 'medium', 'plausible_but_uncertain')]))
+    const r = await w.run()
+    expect(r).toEqual({
+      block: null,
+      events: [
+        {
+          name: 'recall',
+          fields: {
+            ...SHADOW,
+            n_results: 2,
+            routing: { bypass: 0, high: 0, medium: 1, low: 1, fail_open: 0 },
+            ...FILTER,
+            injected: [],
+            to_ask: [{ route: 'classifier_medium', type: null, text: 'medio', confidence: 'medium', reason: 'plausible_but_uncertain' }],
+            outcome: 'would_ask',
+          },
+        },
+      ],
+    })
+  })
+
+  test('shadow, dropped: medium con consent_recall_medium drop', async () => {
+    const w = fworld(found(mem('medio', 0.1)), classified([c(0, 'medium')]))
+    const r = await w.run({ consent_recall_medium: 'drop' })
+    expect(r?.events).toEqual([
+      {
+        name: 'recall',
+        fields: { ...SHADOW, n_results: 1, routing: { bypass: 0, high: 0, medium: 1, low: 0, fail_open: 0 }, ...FILTER, injected: [], to_ask: [], outcome: 'dropped' },
+      },
+    ])
+  })
+
+  test('shadow, dropped: sole low', async () => {
+    const w = fworld(found(mem('basso', 0.1)), classified([c(0, 'low', 'tangential')]))
+    const r = await w.run()
+    expect(event(r, 'recall')).toMatchObject({ routing: { low: 1 }, injected: [], to_ask: [], outcome: 'dropped' })
+  })
+
+  test('live, injected: nessun recall_consent', async () => {
+    const w = fworld(found(mem('a', 0.9), mem('b', 0.1)), classified([c(1, 'high', 'specific_constraint')]))
+    const r = await w.run({ recall_mode: 'live' })
+    expect(r?.events).toEqual([
+      {
+        name: 'recall',
+        fields: {
+          ...SHADOW,
+          mode: 'live',
+          n_results: 2,
+          routing: { bypass: 1, high: 1, medium: 0, low: 0, fail_open: 0 },
+          ...FILTER,
+          injected: [
+            { route: 'bypass', type: 'world', text: 'a' },
+            { route: 'classifier_high', type: 'world', text: 'b', confidence: 'high', reason: 'specific_constraint' },
+          ],
+          to_ask: [],
+          outcome: 'injected',
+        },
+      },
+    ])
+    expect(r?.block).toBe(lines('a', 'b'))
+  })
+
+  test('live, asked: l\'evento recall prima, recall_consent dopo la risposta con n, answer e wait_ms', async () => {
+    const w = fworld(found(mem('m', 0.1)), classified([c(0, 'medium')]), 'no')
+    const r = await w.run({ recall_mode: 'live' })
+    expect(r?.events).toEqual([
+      {
+        name: 'recall',
+        fields: {
+          ...SHADOW,
+          mode: 'live',
+          n_results: 1,
+          routing: { bypass: 0, high: 0, medium: 1, low: 0, fail_open: 0 },
+          ...FILTER,
+          injected: [],
+          to_ask: [{ route: 'classifier_medium', type: 'world', text: 'm', confidence: 'medium', reason: 'directly_actionable' }],
+          outcome: 'asked',
+        },
+      },
+      { name: 'recall_consent', fields: { n: 1, answer: 'no', wait_ms: 1500 } },
+    ])
+    expect(r?.block).toBeNull()
+  })
+
+  test('live, la porta della domanda che rifiuta: recall_error con la query e nessun blocco', async () => {
+    const w = fworld(found(mem('m', 0.1)), classified([c(0, 'medium')]), new Error('pannello rotto'))
+    const r = await w.run({ recall_mode: 'live' })
+    expect(names(r)).toEqual(['recall', 'recall_error'])
+    expect(event(r, 'recall_error')).toEqual({ query: PROMPT, error: 'pannello rotto' })
+    expect(r?.block).toBeNull()
+  })
+
+  test('shadow con la stessa domanda: mai recall_consent', async () => {
+    const w = fworld(found(mem('m', 0.1)), classified([c(0, 'medium')]), 'yes')
+    const r = await w.run({ recall_mode: 'shadow' })
+    expect(names(r)).toEqual(['recall'])
+    expect(w.asked).toEqual([])
   })
 })
