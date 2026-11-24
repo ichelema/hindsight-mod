@@ -30,24 +30,23 @@ const S5y = new RegExp(S5.source, 'y')
 const JWT_START = /\beyJ/g
 const JWT_RUN = /[A-Za-z0-9_-]*/y
 const SPACE = /\s/
+const CHAIN_END = /\[REDACTED\](?=\s|$)/g
 
 // Una sostituzione di S3 può dare il valore a una chiave a sinistra (`pwd: pwd: abcdefgh` → `pwd: [REDACTED]`):
-// con una passata per anello una catena lunga costa il quadrato della lunghezza (ICH-526). Dopo la prima passata
-// solo S3 trova tratti nuovi, e solo con un valore che arriva a un segnaposto appena scritto da S3. Un tratto di S3
-// finisce prima di uno spazio, quindi due catene non si toccano: ogni segnaposto si allarga a sinistra finché una
-// chiave lo raggiunge, con lo stesso esito delle passate ripetute.
-function s3(text: string): string {
+// con una passata per anello una catena lunga costa il quadrato della lunghezza (ICH-526). Dopo una passata intera
+// solo S3 trova tratti nuovi, e solo con un valore che arriva a un segnaposto seguito da uno spazio o dalla fine del
+// testo, come quelli scritti da S3; due catene non si toccano. Ogni segnaposto così si allarga a sinistra finché una
+// chiave lo raggiunge, con lo stesso esito delle passate ripetute. Va dopo S4 e S5: un loro token può consumare la
+// chiave (`sk-ant-…-pwd: …`).
+function chains(t: string): string {
   const spans: [number, number][] = []
-  let shrink = 0
-  const t = text.replace(S3g, (m: string, at: number) => {
-    spans.push([at - shrink, at - shrink + PLACEHOLDER.length])
-    shrink += m.length - PLACEHOLDER.length
-    return PLACEHOLDER
-  })
   let lo = 0
-  for (const span of spans) {
-    for (let key: number; (key = keyBefore(t, span[0], lo)) >= 0; ) span[0] = key
-    lo = span[1]
+  CHAIN_END.lastIndex = 0
+  for (let m; (m = CHAIN_END.exec(t)); ) {
+    let start = m.index
+    for (let key: number; (key = keyBefore(t, start, lo)) >= 0; ) start = key
+    lo = CHAIN_END.lastIndex
+    if (start < m.index) spans.push([start, lo])
   }
   let out = ''
   let at = 0
@@ -91,13 +90,13 @@ function s5(text: string): string {
   return out + text.slice(at)
 }
 
-const pass = (text: string) => s5(s3(text.replace(PEM, PLACEHOLDER).replace(S2g, PLACEHOLDER)).replace(S4g, PLACEHOLDER))
+const pass = (text: string) => s5([PEM, S2g, S3g, S4g].reduce((t, re) => t.replace(re, PLACEHOLDER), text))
 
 // Rete di sicurezza: le passate si ripetono finché il testo non cambia, quindi redact è idempotente.
 // Ogni sostituzione accorcia il testo, quindi il ciclo finisce.
 export function redact(text: string): string {
   for (;;) {
-    const next = pass(text)
+    const next = chains(pass(text))
     if (next === text) return text
     text = next
   }

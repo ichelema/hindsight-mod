@@ -85,6 +85,7 @@ describe('redact: catene e tempo lineare', () => {
     ['due catene separate', 'pwd: pwd: abcdefgh x pwd: pwd: abcdefgh', `${R} x ${R}`],
     ['la catena si ferma a una chiave senza valore', 'pwd: x pwd: abcdefgh', `pwd: x ${R}`],
     ['valore attaccato alla chiave dopo', 'pwd:x-pwd: 12345678', R],
+    ['chiave in coda a un token S4: S4 la consuma prima della catena', `sk-${'ant-'}${'a'.repeat(23)}-pwd: pwd: abcdefgh`, `${R}: ${R}`],
     ['S5 dopo un gruppo di eyJ senza punto', `eyJ-eyJ-eyJ-x ${JWT}`, `eyJ-eyJ-eyJ-x ${R}`],
   ])('%s', (_: string, input: string, out: string) => expect(redact(input)).toBe(out))
 
