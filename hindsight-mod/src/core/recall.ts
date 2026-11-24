@@ -1,22 +1,23 @@
-import type { ClockPort, HttpPort, SessionPort } from '../ports/ports'
+import type { ClockPort, HttpPort, RecallConsentPort, RecallMemory, SessionPort } from '../ports/ports'
 import { bankEvent, bankUrl, resolveBanks } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight, type HindsightEsito } from './hindsight'
 import { cp, strip, TRAILER } from './knowledge-page'
+import { filterResults, type Routed } from './recall-filter'
 import { redact } from './redact'
 
-// Recall (spec/recall/spec.md): un bank di lettura, filtro spento (ICH-246). Fino a ICH-249 live vale come shadow: il
-// blocco si prepara ma non entra nel contesto. Più bank di lettura, filtro e domanda arrivano con ICH-247 e ICH-248.
+// Recall (spec/recall/spec.md): un bank di lettura (ICH-246), filtro, scelta e consenso (ICH-247). Più bank di lettura
+// arrivano con ICH-248.
 
 const HEADER = '## Hindsight persistent memory (advisory, source: fresh)\n\n'
 const LOG_TEXT_CHARS = 300
 
-export type RecallPorts = { http: HttpPort; clock: ClockPort; session: SessionPort }
-export type RecallEvent = { name: 'recall' | 'recall_skip' | 'recall_truncate' | 'recall_error'; fields: Record<string, unknown> }
+export type RecallPorts = { http: HttpPort; clock: ClockPort; session: SessionPort; consent: RecallConsentPort }
+export type RecallEvent = { name: 'recall' | 'recall_skip' | 'recall_truncate' | 'recall_error' | 'recall_consent'; fields: Record<string, unknown> }
 export type RecallResult = { block: string | null; events: RecallEvent[] }
 
-// Memoria valida del §6: gli altri campi non contano.
-type Memory = { text: string; type?: string | null; entities?: string[] | null }
+// Memoria valida del §6; scores lo legge il filtro (§10), che non lo pretende.
+type Memory = RecallMemory & { scores?: unknown }
 
 type RecallBody = BodyOf<'/memories/recall', 'post'>
 
@@ -65,9 +66,21 @@ function line(m: Memory) {
   return `- (${type}) ${strip(m.text)}${entities === '' ? '' : `  [entities: ${entities}]`}`
 }
 
+const block = (list: Routed<Memory>[]) => (list.length > 0 ? HEADER + list.map(m => line(m.memory)).join('\n') + TRAILER : null)
+
+// Voce di injected e to_ask nell'evento recall (§15), con confidence e reason se li ha dati il filtro.
+const logged = ({ memory: m, route, confidence, reason }: Routed<Memory>) => ({
+  route,
+  type: m.type === undefined ? '?' : m.type,
+  text: cp(strip(m.text)).slice(0, LOG_TEXT_CHARS).join(''),
+  ...(confidence === undefined ? {} : { confidence, reason }),
+})
+
 // Il recall di un prompt (§3–§15). null quando non lavora: recall_mode off, oppure più bank di lettura (ICH-248).
+// In shadow nessuna domanda: l'evento dice cosa farebbe la mod e il blocco è quello degli injected. In live l'evento
+// recall precede la domanda, recall_consent la segue.
 // Non lancia mai: ogni errore, anche fuori dalle porte, diventa recall_error, con la query se è già pronta.
-export async function recall({ http, clock, session }: RecallPorts, cfg: Config, text: string): Promise<RecallResult | null> {
+export async function recall({ http, clock, session, consent }: RecallPorts, cfg: Config, text: string): Promise<RecallResult | null> {
   if (cfg.recall_mode === 'off') return null
   const events: RecallEvent[] = []
   let query: string | undefined
@@ -98,26 +111,45 @@ export async function recall({ http, clock, session }: RecallPorts, cfg: Config,
       return { block: null, events }
     }
 
-    // Taglio (§9), filtro spento (§10), scelta con consent_recall_high use (§11): tutti automatici, tutti nel blocco.
-    // Una memoria con testo vuoto non dà una riga (§13) e non entra.
+    // Taglio (§9) e filtro (§10), con la query del payload.
     const results = found.slice(0, cfg.recall_max_results)
-    const used = results.filter(m => strip(m.text) !== '')
-    const block = used.length > 0 ? HEADER + used.map(line).join('\n') + TRAILER : null
+    const f = await filterResults(http, clock, cfg, query, results)
+
+    // Scelta (§11): con automatici le medium cadono, le low sempre. Una memoria con testo vuoto non dà una riga (§13) e
+    // non entra: conta solo in routing e n_results.
+    const [pool, choice] = f.auto.length > 0 ? [f.auto, cfg.consent_recall_high] : [f.ask, cfg.consent_recall_medium]
+    const shown = pool.filter(m => strip(m.memory.text) !== '')
+    const injected = choice === 'use' ? shown : []
+    const toAsk = choice === 'ask' ? shown : []
+    const live = cfg.recall_mode === 'live'
     events.push({
       name: 'recall',
       fields: {
-        mode: 'shadow',
+        mode: cfg.recall_mode,
         query,
         source: 'fresh',
         banks: bankEvent(banks).recall_banks,
         n_results: results.length,
-        routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 },
-        injected: used.map(m => ({ route: 'filter_disabled', type: m.type === undefined ? '?' : m.type, text: cp(strip(m.text)).slice(0, LOG_TEXT_CHARS).join('') })),
-        to_ask: [],
-        outcome: block !== null ? 'would_inject' : results.length > 0 ? 'dropped' : 'none',
+        routing: f.routing,
+        classifier_model: f.classifier_model,
+        classifier_latency_ms: f.classifier_latency_ms,
+        classifier_error: f.classifier_error,
+        injected: injected.map(logged),
+        to_ask: toAsk.map(logged),
+        outcome:
+          injected.length > 0 ? (live ? 'injected' : 'would_inject')
+          : toAsk.length > 0 ? (live ? 'asked' : 'would_ask')
+          : results.length > 0 ? 'dropped'
+          : 'none',
       },
     })
-    return { block, events }
+    if (!live || toAsk.length === 0) return { block: block(injected), events }
+
+    // Domanda (§12): solo con yes le memorie chieste entrano. Una porta che rifiuta finisce in recall_error.
+    const t0 = await clock.now()
+    const answer = await consent.ask(toAsk.map(m => m.memory))
+    events.push({ name: 'recall_consent', fields: { n: toAsk.length, answer, wait_ms: (await clock.now()) - t0 } })
+    return { block: answer === 'yes' ? block(toAsk) : null, events }
   } catch (e) {
     events.push({ name: 'recall_error', fields: { ...(query === undefined ? {} : { query }), error: e instanceof Error ? e.message : String(e) } })
     return { block: null, events }

@@ -329,3 +329,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   spegnere una soglia. Scartato: la stringa solo in `/config`, con il file che non può spegnere una soglia accesa.
   Oggi vale per `recall_min_semantic`, `recall_min_keyword`, `recall_min_reranker`, `recall_min_final`; ICH-248 la
   estende a `recall_max_results_multibank` e `recall_min_rerank_score` quando porta i loro campi.
+- **2026-11-24 (ICH-247, spec recall §11, §12, §15):** il core `recall()` ha già il ramo `live` completo: dopo la
+  scelta chiede a `RecallConsentPort` (`yes`, `no`, `timeout`, `no_ui`), decide le memorie del blocco e scrive
+  `recall_consent`. Fino a ICH-249 `hooks/register.ts` passa al core `recall_mode: shadow` anche con `live`, e
+  l'adapter della porta su `$` risponde sempre `no_ui`: a runtime nessuna domanda. Motivo: i test provano le risposte
+  della porta sul percorso vero, e ICH-249 toglie solo la forzatura e collega il pannello. Scartato: una funzione di
+  scelta a parte, che `recall()` non chiama fino a ICH-249 (codice che a runtime nessuno usa).

@@ -41,3 +41,12 @@ export type SessionPort = {
   repo: () => Promise<SessionRepo | null>
   surfaces: () => Promise<readonly string[]>
 }
+
+// Memoria di una risposta valida del recall (spec/recall/spec.md §6): gli altri campi non contano.
+export type RecallMemory = { text: string; type?: string | null; entities?: string[] | null }
+export type ConsentAnswer = 'yes' | 'no' | 'timeout' | 'no_ui'
+
+// Domanda del recall (spec/recall/spec.md §1, §12): riceve le memorie da chiedere; il core non conosce il pannello.
+export type RecallConsentPort = {
+  ask: (memories: readonly RecallMemory[]) => Promise<ConsentAnswer>
+}

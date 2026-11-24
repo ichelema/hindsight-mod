@@ -90,8 +90,9 @@ export const CATALOG = {
   recall_tags_match: oneOf('any', ['any', 'all', 'any_strict', 'all_strict', 'exact']),
   recall_result_filter_enabled: bool(true),
   recall_result_filter_model: str('claude-haiku-5-5', { valid: filled }),
-  recall_result_filter_timeout: num(10, positive),
-  recall_result_filter_threshold: num(0.8, unit),
+  // Il filtro fa i conti con timeout e soglia: mai null.
+  recall_result_filter_timeout: entry<number>('number', 10, { valid: positive }),
+  recall_result_filter_threshold: entry<number>('number', 0.8, { valid: unit }),
   recall_timeout: entry<number>('number', 10, { valid: positive }),
   recall_rerank_timeout: num(6, positive),
   retain_overlap_turns: num(1),

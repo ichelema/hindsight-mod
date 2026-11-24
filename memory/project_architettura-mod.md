@@ -24,7 +24,8 @@ file.
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
 | `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565), live con la fascia (ICH-244) e marker locali (ICH-245): `failcheck`, `bandRows`, `openBand`, `recordRetainNotArrived`, `recordRerankDegraded` |
-| `src/core/recall.ts` | recall (ICH-246): `recall`, un bank, filtro spento, solo shadow |
+| `src/core/recall.ts` | recall (ICH-246, ICH-247): `recall`, un bank, scelta e consenso; `live` arriva come shadow fino a ICH-249 |
+| `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -184,15 +185,32 @@ file.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
   Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 
-## Recall (ICH-246)
+## Recall (ICH-246, ICH-247)
 
 - `prompt.submit` lancia `recallOn` senza `await`, dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt
   dei plugin). Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese. Gli eventi
   vanno nel log in coda `serial`, solo se la sessione è ancora aperta.
 - `recall()` (core, `src/core/recall.ts`) restituisce il blocco e gli eventi; null con `off` o con più bank di lettura
   (arrivano con ICH-248, oggi nessuna riga di log). Non lancia mai: ogni errore diventa `recall_error`.
-- Fino a ICH-249 `live` vale come `shadow`: il blocco si prepara ma non entra nel `context`.
-- Filtro spento in ogni caso: tutti i risultati sono automatici con `route` `filter_disabled` (filtro con ICH-247).
+- Il core ha il ramo `live` completo (decisione A di ICH-247): l'evento `recall` dice `injected`/`asked`, poi
+  `RecallConsentPort.ask` riceve le memorie da chiedere e l'evento `recall_consent` (`n`, `answer`, `wait_ms`) segue;
+  con `yes` le memorie chieste vanno nel blocco. Una porta che rifiuta dà `recall_error` e nessun blocco. In `shadow` la
+  porta non si chiama mai.
+- Fino a ICH-249 `recallOn` passa al core `recall_mode: shadow` anche con `live` e l'adapter della porta risponde
+  `no_ui`: il blocco si prepara ma non entra nel `context`.
+- Filtro (`src/core/recall-filter.ts`, `filterResults`): gira anche in `shadow`, sui risultati già tagliati e con la
+  query del payload. Bypass con `scores.reranker` ≥ soglia; i candidati vanno ad Anthropic con `fetchWithin`.
+  `classifier_*` sono `null` se la chiamata non parte; con chiave vuota `classifier_model` c'è e `classifier_latency_ms`
+  è `null`. `classifier_error`: `missing_key`, `timeout`, `network`, `http <stato>`, `json` (anche fuori schema),
+  `refusal`. `routing` conta le route: in fail-open `bypass` vale 0.
+- Scelta (§11) in `recall.ts`: con automatici vale `consent_recall_high`, senza vale `consent_recall_medium`. Il testo
+  vuoto si toglie dopo la scelta: automatici tutti vuoti fanno cadere le medium (`dropped`).
+- `recall_result_filter_timeout` e `recall_result_filter_threshold` sono `number`, mai `null`.
+- **Limite noto, da risolvere in ICH-249:** `recall()` restituisce gli eventi solo alla fine e `recallOn` li scrive dopo,
+  quindi in `live` l'evento `recall` arriverebbe nel log dopo l'attesa della domanda, non prima come vuole il §15 (un
+  reload durante l'attesa lo perderebbe). Oggi non ha effetti: la porta risponde subito `no_ui` e `live` arriva al core
+  come `shadow`. Opzione vista: una funzione di log nelle porte, chiamata prima di `ask`.
+- Il pannello del §12 mostra le memorie nella forma del blocco: `line()` di `recall.ts` non è esportata (ICH-249).
 - `error` di `recall_error`: `timeout`, `network`, `http <stato>`, `json` (anche risposta fuori formato), `invalid`,
   o il messaggio di un'eccezione. `banks` dell'evento passa da `bankEvent`. Memorie tutte con testo vuoto: `injected`
   vuota e `outcome` `dropped`.

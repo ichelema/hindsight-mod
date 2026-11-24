@@ -142,6 +142,26 @@ describe('validità del §5', () => {
     expect(project({ recall_types: ['world'] }).config.recall_types).toEqual(['world'])
   })
 
+  test('consenso del recall (spec recall §2): consent_recall_high accetta use e ask, consent_recall_medium ask, use e drop', () => {
+    for (const high of ['use', 'ask']) expect(project({ consent_recall_high: high }).config.consent_recall_high).toBe(high)
+    for (const medium of ['ask', 'use', 'drop']) expect(project({ consent_recall_medium: medium }).config.consent_recall_medium).toBe(medium)
+    // Un altro valore lascia il valore sotto: quello di /config, non il default.
+    for (const bad of ['drop', 'yes', 'USE', '', true, 1]) {
+      const { config, ignored } = resolveConfig({ consent_recall_high: 'ask' }, { consent_recall_high: bad })
+      expect([bad, config.consent_recall_high]).toEqual([bad, 'ask'])
+      expect(ignored).toEqual([{ source: 'project', key: 'consent_recall_high', reason: 'invalid' }])
+    }
+    for (const bad of ['keep', 'no', 'ASK', '', false, 0]) {
+      const { config, ignored } = resolveConfig({ consent_recall_medium: 'drop' }, { consent_recall_medium: bad })
+      expect([bad, config.consent_recall_medium]).toEqual([bad, 'drop'])
+      expect(ignored).toEqual([{ source: 'project', key: 'consent_recall_medium', reason: 'invalid' }])
+    }
+    expect(resolveConfig({ consent_recall_high: 'drop', consent_recall_medium: 'save' }, undefined).ignored).toEqual([
+      { source: 'config', key: 'consent_recall_high', reason: 'invalid' },
+      { source: 'config', key: 'consent_recall_medium', reason: 'invalid' },
+    ])
+  })
+
   test('ADR 0029: . e .. non sono nomi di bank né id di pagina', () => {
     const keys = ['core_bank', 'retain_bank', 'recall_banks', 'mental_model_inject_banks', 'mental_models_inject_ids']
     const { config, ignored } = resolveConfig(
