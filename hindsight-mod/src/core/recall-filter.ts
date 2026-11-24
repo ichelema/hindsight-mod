@@ -172,8 +172,9 @@ export async function filterResults<M extends Candidate>(http: HttpPort, clock: 
   if (!cfg.recall_result_filter_enabled || results.length === 0) return done(all('filter_disabled'), idle)
 
   const threshold = cfg.recall_result_filter_threshold
-  const passed: Routed<M>[] = results.filter(m => bypass(m, threshold)).map(memory => ({ memory, route: 'bypass' }))
-  const candidates = results.flatMap((m, i) => (bypass(m, threshold) ? [] : [[i, m] as const]))
+  const passed: Routed<M>[] = []
+  const candidates: (readonly [number, M])[] = []
+  results.forEach((memory, i) => (bypass(memory, threshold) ? passed.push({ memory, route: 'bypass' }) : candidates.push([i, memory])))
   if (candidates.length === 0) return done(passed, idle)
 
   const model = cfg.recall_result_filter_model
