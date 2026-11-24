@@ -15,7 +15,7 @@ scrivi l'esito nel file giusto (`reference_api-mod-verificate.md` per Claude Cod
 
 | Area o issue | Cosa provare |
 |---|---|
-| `/config` | il reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?); il campo `type: number` |
+| `/config` | il reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?) |
 | Bank (ADR 0029) | il parser URL di `$.http.fetch` con `.` e `..` (non provato) |
 | ICH-240 | i percorsi cambiati dalla review, dopo il merge: `session.end` per id, nascita tardiva, riallineamento del log |
 | ICH-241 | il reload e `claude --resume` con lo stesso id |
