@@ -19,10 +19,12 @@ describe('catalogo e precedenza', () => {
     expect(ignored).toEqual([])
   })
 
-  test('i default del manifest sono quelli del catalogo, le liste come stringhe con virgole', () => {
+  test('i default del manifest sono quelli del catalogo, le liste come stringhe con virgole, le soglie come testo', () => {
     for (const [key, field] of Object.entries(manifest.userConfig)) {
-      const def = CATALOG[key as keyof typeof CATALOG].def
-      expect([key, field.default]).toEqual([key, Array.isArray(def) ? def.join(',') : def])
+      const e = CATALOG[key as keyof typeof CATALOG]
+      const def = e.def
+      const want = Array.isArray(def) ? def.join(',') : 'text' in e ? (def === null ? '' : String(def)) : def
+      expect([key, field.default]).toEqual([key, want])
     }
   })
 
@@ -164,6 +166,131 @@ describe('validità del §5', () => {
 
   test('un campo «numero o vuoto» accetta un numero', () => {
     expect(project({ recall_min_semantic: 0.3 }).config.recall_min_semantic).toBe(0.3)
+  })
+})
+
+describe('conteggi del recall (ADR 0018)', () => {
+  const COUNTS = [
+    ['recall_min_prompt_chars', 24, 0],
+    ['recall_max_prompt_chars', 1500, 1],
+    ['recall_max_results', 3, 1],
+  ] as const
+  const via = {
+    config: (key: string, v: unknown) => resolveConfig({ [key]: v }, undefined),
+    project: (key: string, v: unknown) => resolveConfig({}, { [key]: v }),
+  }
+
+  for (const [key, def, min] of COUNTS)
+    for (const source of ['config', 'project'] as const) {
+      test(`${key} da ${source}: negativo, decimali e booleano lasciano il valore sotto`, () => {
+        for (const bad of [-1, 1.5, 0.5, true, false]) {
+          const { config, ignored } = via[source](key, bad)
+          expect([bad, config[key]]).toEqual([bad, def])
+          expect(ignored).toEqual([{ source, key, reason: 'invalid' }])
+        }
+      })
+
+      test(`${key} da ${source}: ${min === 0 ? '0 vale' : '0 non vale'}`, () => {
+        const { config, ignored } = via[source](key, 0)
+        if (min === 0) {
+          expect(config[key]).toBe(0)
+          expect(ignored).toEqual([])
+        } else {
+          expect(config[key]).toBe(def)
+          expect(ignored).toEqual([{ source, key, reason: 'invalid' }])
+        }
+      })
+
+      test(`${key} da ${source}: un intero valido vale`, () => {
+        const { config, ignored } = via[source](key, 7)
+        expect(config[key]).toBe(7)
+        expect(ignored).toEqual([])
+      })
+    }
+
+  test('un valore non valido nel file lascia quello di /config, non il default', () => {
+    const { config, ignored } = resolveConfig({ recall_max_results: 5, recall_min_prompt_chars: 10 }, { recall_max_results: 2.5, recall_min_prompt_chars: -3 })
+    expect([config.recall_max_results, config.recall_min_prompt_chars]).toEqual([5, 10])
+    expect(ignored).toEqual([
+      { source: 'project', key: 'recall_max_results', reason: 'invalid' },
+      { source: 'project', key: 'recall_min_prompt_chars', reason: 'invalid' },
+    ])
+  })
+
+  test('un testo numerico non vale: questi campi non sono soglie', () => {
+    expect(resolveConfig({ recall_max_results: '3' }, undefined).ignored).toEqual([{ source: 'config', key: 'recall_max_results', reason: 'invalid' }])
+  })
+})
+
+describe('soglie del recall: numero o testo', () => {
+  const KEYS = ['recall_min_semantic', 'recall_min_keyword', 'recall_min_reranker', 'recall_min_final'] as const
+
+  test('da /config il testo vuoto vale null e si applica, per tutte e quattro', () => {
+    for (const key of KEYS) {
+      const { config, applied, ignored } = resolveConfig({ [key]: '' }, undefined)
+      expect(config[key]).toBeNull()
+      expect(applied.config).toEqual({ [key]: null })
+      expect(ignored).toEqual([])
+    }
+  })
+
+  test('da /config un testo di soli spazi vale come vuoto', () => {
+    const { config, ignored } = resolveConfig({ recall_min_reranker: '   ' }, undefined)
+    expect(config.recall_min_reranker).toBeNull()
+    expect(ignored).toEqual([])
+  })
+
+  test('da /config un testo numerico vale il numero, anche con spazi', () => {
+    const { config, ignored } = resolveConfig({ recall_min_semantic: ' 0.3 ', recall_min_keyword: '1', recall_min_final: '.5', recall_min_reranker: '0' }, undefined)
+    expect([config.recall_min_semantic, config.recall_min_keyword, config.recall_min_final, config.recall_min_reranker]).toEqual([0.3, 1, 0.5, 0])
+    expect(ignored).toEqual([])
+  })
+
+  test('da /config un testo non numerico è invalid e resta il default', () => {
+    const { config, ignored } = resolveConfig({ recall_min_reranker: 'abc', recall_min_semantic: '0.3x', recall_min_final: '0,3' }, undefined)
+    expect([config.recall_min_reranker, config.recall_min_semantic, config.recall_min_final]).toEqual([0.45, null, null])
+    expect(ignored).toEqual([
+      { source: 'config', key: 'recall_min_reranker', reason: 'invalid' },
+      { source: 'config', key: 'recall_min_semantic', reason: 'invalid' },
+      { source: 'config', key: 'recall_min_final', reason: 'invalid' },
+    ])
+  })
+
+  test('da /config un numero vale come numero', () => {
+    expect(resolveConfig({ recall_min_final: 0.2 }, undefined).config.recall_min_final).toBe(0.2)
+  })
+
+  test('dal file il testo vuoto spegne una soglia accesa in /config', () => {
+    const { config, applied, ignored } = resolveConfig({ recall_min_reranker: '0.3' }, { recall_min_reranker: '' })
+    expect(config.recall_min_reranker).toBeNull()
+    expect(applied).toEqual({ config: { recall_min_reranker: 0.3 }, project: { recall_min_reranker: null } })
+    expect(ignored).toEqual([])
+  })
+
+  test('dal file il testo vuoto spegne anche la soglia di default', () => {
+    expect(project({ recall_min_reranker: '' }).config.recall_min_reranker).toBeNull()
+  })
+
+  test('dal file un numero vale', () => {
+    const { config, ignored } = resolveConfig({ recall_min_reranker: '0.3' }, { recall_min_reranker: 0.3, recall_min_final: 0.7 })
+    expect([config.recall_min_reranker, config.recall_min_final]).toEqual([0.3, 0.7])
+    expect(ignored).toEqual([])
+  })
+
+  test('dal file null lascia il valore sotto, senza finire tra le ignorate', () => {
+    const { config, applied, ignored } = resolveConfig({ recall_min_final: '0.2' }, { recall_min_final: null, recall_min_reranker: null })
+    expect([config.recall_min_final, config.recall_min_reranker]).toEqual([0.2, 0.45])
+    expect(applied.project).toEqual({})
+    expect(ignored).toEqual([])
+  })
+
+  test('dal file un testo non numerico o un booleano è invalid e resta il valore sotto', () => {
+    const { config, ignored } = resolveConfig({ recall_min_reranker: '0.3' }, { recall_min_reranker: 'abc', recall_min_final: true })
+    expect([config.recall_min_reranker, config.recall_min_final]).toEqual([0.3, null])
+    expect(ignored).toEqual([
+      { source: 'project', key: 'recall_min_reranker', reason: 'invalid' },
+      { source: 'project', key: 'recall_min_final', reason: 'invalid' },
+    ])
   })
 })
 

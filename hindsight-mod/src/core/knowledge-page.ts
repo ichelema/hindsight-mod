@@ -6,7 +6,8 @@ import { callHindsight, type HindsightEsito } from './hindsight'
 // Knowledge page (spec/knowledge-page-failcheck/spec.md §3–§5): la logica di oggi (MM:36-150) su porte della mod.
 
 const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)\n\n'
-const TRAILER = '\n\nUse as consultative context. Verify mutable facts against the repo.'
+// Lo stesso trailer chiude il blocco del recall (spec/recall/spec.md §13).
+export const TRAILER = '\n\nUse as consultative context. Verify mutable facts against the repo.'
 const SEP = '\n\n'
 const MARKER = '\n[...troncato: budget contesto]'
 

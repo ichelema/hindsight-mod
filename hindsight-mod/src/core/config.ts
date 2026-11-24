@@ -7,8 +7,8 @@ type Value = string | number | boolean | readonly string[] | null
 type Kind = 'string' | 'number' | 'boolean' | 'list'
 // free: il file del progetto la cambia; blocked: il file non la tocca (§4); down: flag che il file può solo abbassare (D1).
 type Rule = 'free' | 'blocked' | 'down'
-// valid riceve un valore che ha già il tipo di kind.
-type Entry<T extends Value> = { kind: Kind; def: T; valid: (v: never) => boolean; project: Rule; sensitive: boolean }
+// valid riceve un valore che ha già il tipo di kind. text: numero che arriva anche come testo, con il testo vuoto per null.
+type Entry<T extends Value> = { kind: Kind; def: T; valid: (v: never) => boolean; project: Rule; sensitive: boolean; text?: boolean }
 
 const any = () => true
 const entry = <T extends Value>(kind: Kind, def: T, more: Partial<Entry<T>> = {}): Entry<T> =>
@@ -27,6 +27,12 @@ const flag = () => oneOf<Mode>('off', MODES, 'down')
 const filled = (v: string) => v.trim() !== ''
 const positive = (v: number) => v > 0
 const unit = (v: number) => v >= 0 && v <= 1
+// ADR 0018: un conteggio che non è un intero almeno pari a min lascia il valore sotto.
+const count = (def: number, min: number) => entry<number>('number', def, { valid: (v: number) => Number.isInteger(v) && v >= min })
+// /config non svuota un campo numerico già impostato (provato dal vivo con 2.1.331, ICH-246): una soglia «numero o vuoto»
+// ha un campo stringa, con la stringa vuota per «nessuna soglia» (fondamenta §3). La stessa regola vale nel file del
+// progetto (decisione dell'utente del 2026-11-24).
+const floor = (def: number | null) => entry<number | null>('number', def, { text: true })
 const blocked = { project: 'blocked' } as const
 const secret = () => str('', { project: 'blocked', sensitive: true })
 // ADR 0029: un parser URL toglie i segmenti . e .., anche scritti %2E: quel nome non indirizza né un bank né una pagina.
@@ -63,28 +69,30 @@ export const CATALOG = {
   // ADR 0030: /operations vuole limit al massimo 100; il failcheck usa max(1, parte intera).
   failcheck_page_limit: entry<number>('number', 100, { valid: (v: number) => Math.trunc(v) <= 100 }),
   recall_budget: oneOf('mid', ['low', 'mid', 'high']),
-  recall_max_tokens: num(2048),
-  recall_max_results: num(3),
+  // Il recall fa i conti con recall_max_tokens, recall_max_results, recall_min_prompt_chars, recall_max_prompt_chars e
+  // recall_timeout: mai null.
+  recall_max_tokens: entry<number>('number', 2048),
+  recall_max_results: count(3, 1),
   recall_max_results_multibank: num(5),
   recall_per_bank_candidates: num(6),
   recall_min_rerank_score: num(0.6),
-  recall_min_semantic: num(null),
-  recall_min_keyword: num(null),
-  recall_min_reranker: num(0.45),
-  recall_min_final: num(null),
+  recall_min_semantic: floor(null),
+  recall_min_keyword: floor(null),
+  recall_min_reranker: floor(0.45),
+  recall_min_final: floor(null),
   recall_types: list(['observation', 'world', 'experience'], {
     valid: (v: readonly string[]) => v.every(t => ['world', 'experience', 'observation'].includes(t)),
   }),
   recall_include_entities: bool(false),
-  recall_min_prompt_chars: num(24),
-  recall_max_prompt_chars: num(1500),
+  recall_min_prompt_chars: count(24, 0),
+  recall_max_prompt_chars: count(1500, 1),
   recall_tags: list(['claude-code']),
   recall_tags_match: oneOf('any', ['any', 'all', 'any_strict', 'all_strict', 'exact']),
   recall_result_filter_enabled: bool(true),
   recall_result_filter_model: str('claude-haiku-5-5', { valid: filled }),
   recall_result_filter_timeout: num(10, positive),
   recall_result_filter_threshold: num(0.8, unit),
-  recall_timeout: num(10, positive),
+  recall_timeout: entry<number>('number', 10, { valid: positive }),
   recall_rerank_timeout: num(6, positive),
   retain_overlap_turns: num(1),
   retain_tool_calls: bool(false),
@@ -123,6 +131,13 @@ const hasKind = (kind: Kind, v: unknown) =>
 // /config non mostra i campi multiple (prova di ICH-235): una lista arriva come stringa con valori separati da virgola.
 const splitList = (v: string) => v.split(',').map(x => x.trim()).filter(x => x !== '')
 
+// Testo di una soglia: vuoto → null (nessuna soglia), un numero decimale → il numero, altro testo resta e non è valido.
+const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/
+const fromText = (v: string) => {
+  const t = v.trim()
+  return t === '' ? null : NUMBER.test(t) ? Number(t) : v
+}
+
 // Precedenza del §3: ogni fonte parte dal valore sotto.
 export function resolveConfig(options: Readonly<Record<string, unknown>>, project: Readonly<Record<string, unknown>> | undefined): Resolved {
   const config: Record<string, Value> = Object.fromEntries(Object.entries(CATALOG).map(([k, e]) => [k, e.def]))
@@ -137,10 +152,12 @@ export function resolveConfig(options: Readonly<Record<string, unknown>>, projec
       const e: Entry<Value> = CATALOG[key as ConfigKey]
       // null lascia il valore sotto, ma una chiave sconosciuta o bloccata resta tra le ignorate.
       if ((raw === null || raw === undefined) && !(source === 'project' && e.project === 'blocked')) continue
-      const v = source === 'config' && e.kind === 'list' && typeof raw === 'string' ? splitList(raw) : raw
+      const v = source === 'config' && e.kind === 'list' && typeof raw === 'string' ? splitList(raw)
+        : e.text && typeof raw === 'string' ? fromText(raw)
+        : raw
       const reason: Reason | undefined =
         source === 'project' && e.project === 'blocked' ? 'blocked'
-        : !hasKind(e.kind, v) || !e.valid(v as never) ? 'invalid'
+        : !(e.text && v === null) && (!hasKind(e.kind, v) || !e.valid(v as never)) ? 'invalid'
         : source === 'project' && e.project === 'down' && MODES.indexOf(v as Mode) > MODES.indexOf(config[key] as Mode) ? 'raise_not_allowed'
         : undefined
       if (reason) {
