@@ -393,13 +393,11 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
 
 // Recall staccato (spec/recall/spec.md §15): fino a ICH-249 solo shadow, anche con live. Ogni prompt.submit conta, di
 // qualsiasi origine; un recall per prompt, senza code e senza stato; il gestore non lo aspetta. La config è quella del
-// prompt, letta prima delle attese. Non lancia mai.
+// prompt, letta prima delle attese; con off il core non fa niente. Non lancia mai.
 async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort) {
-  const config = cur.config
-  if (config.recall_mode === 'off') return
   try {
     const { http, clock } = ports($)
-    const r = await recall({ http, clock, session }, config, e.text)
+    const r = await recall({ http, clock, session }, cur.config, e.text)
     if (!r) return
     // Come il failcheck: niente righe dopo session_end, controllo e scrittura in coda.
     await serial(async () => {

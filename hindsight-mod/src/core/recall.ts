@@ -86,16 +86,15 @@ export async function recall({ http, clock, session }: RecallPorts, cfg: Config,
     const redacted = cp(redact(prompt))
     if (redacted.length > cfg.recall_max_prompt_chars)
       events.push({ name: 'recall_truncate', fields: { orig_len: redacted.length, max_chars: cfg.recall_max_prompt_chars } })
-    const q = redacted.slice(0, cfg.recall_max_prompt_chars).join('')
-    query = q
+    query = redacted.slice(0, cfg.recall_max_prompt_chars).join('')
 
     // Un bank (§6).
     const r = await callHindsight(http, clock, {
-      bankUrl: bankUrl(cfg.api_base, bank), method: 'post', path: '/memories/recall', body: payload(cfg, q, await clock.now()), timeoutMs: cfg.recall_timeout * 1000,
+      bankUrl: bankUrl(cfg.api_base, bank), method: 'post', path: '/memories/recall', body: payload(cfg, query, await clock.now()), timeoutMs: cfg.recall_timeout * 1000,
     })
     const found = memories(r)
     if (typeof found === 'string') {
-      events.push({ name: 'recall_error', fields: { query: q, error: found } })
+      events.push({ name: 'recall_error', fields: { query, error: found } })
       return { block: null, events }
     }
 
@@ -108,7 +107,7 @@ export async function recall({ http, clock, session }: RecallPorts, cfg: Config,
       name: 'recall',
       fields: {
         mode: 'shadow',
-        query: q,
+        query,
         source: 'fresh',
         banks: bankEvent(banks).recall_banks,
         n_results: results.length,
