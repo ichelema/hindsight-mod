@@ -207,7 +207,7 @@ file.
   riprovato con lo stesso confronto.
 - Limite noto, di prima di ICH-526: un tratto di S3 trovato per primo può consumare la chiave
   dopo e lasciarne il valore in chiaro (`pwd:abcdefgh-pwd: 12345678` → `[REDACTED] 12345678`). È la
-  semantica di `replace` con i pattern del §11: cambiarla chiede un'ADR.
+  semantica di `replace` con i pattern del §11: cambiarla chiede un'ADR (ICH-599).
 
 ## Test della mod
 
