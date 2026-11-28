@@ -1198,6 +1198,13 @@ describe('più bank: rerank di Voyage', () => {
     expect(got(r)).toEqual(['b', 'a'])
   })
 
+  test('un index ripetuto vale solo la prima volta, col punteggio più alto; min_score_filtered lo conta', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c'), [VOYAGE]: ranked([0, 0.7], [1, 0.8], [0, 0.9]) })
+    const r = await w.run()
+    expect(got(r)).toEqual(['a', 'b'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', min_score: 0.6, min_score_filtered: 1, n_results: 2 })
+  })
+
   test('soglia 0,6: sotto si salta, 0,6 esatto resta; min_score_filtered conta soglia e indici', async () => {
     const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c', 'd'), [VOYAGE]: ranked([0, 0.9], [1, 0.6], [2, 0.59], [5, 0.99]) })
     const r = await w.run()

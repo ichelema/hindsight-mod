@@ -222,6 +222,8 @@ Quando i bank di lettura sono più di uno (oggi negli altri repo: progetto e cor
    booleano non vale né come intero né come numero. Con una risposta valida:
    - la mod ordina `data` per `relevance_score` decrescente, in modo stabile;
    - salta una voce con `index` fuori dai candidati (minore di 0, o maggiore o uguale al loro numero), come oggi;
+   - salta una voce con un `index` già preso da una voce prima, nell'ordine di `data` ordinata: vale il punteggio più
+     alto (ADR 0018, estensione del 2026-11-28);
    - con la soglia attiva salta una voce con `relevance_score` sotto `recall_min_rerank_score`;
    - i risultati sono i candidati nell'ordine di `data`, poi i primi `max_n`; `merge` `voyage`, e con la soglia
      `min_score_filtered` = candidati meno risultati prima del taglio a `max_n` (voci saltate per la soglia o per

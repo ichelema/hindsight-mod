@@ -198,7 +198,7 @@ file.
   doppioni con la chiave di `" ".join(text.lower().split())` (`PY_SPACE` di `knowledge-page.ts`), poi `merge` `none`,
   `single-source`, `voyage`, `rerank-failed-min-score` o `interleave-fallback`. L'alternanza usa le liste senza
   doppioni. Voyage con `fetchWithin`, chiave solo nell'header; ogni voce di `data` va controllata, una sola fuori
-  formato vale `json`. I campi dell'evento (`merge`, `rerank_error`, `min_score`, `min_score_filtered`,
+  formato vale `json`; un `index` ripetuto vale solo la prima volta (ADR 0018 estesa). I campi dell'evento (`merge`, `rerank_error`, `min_score`, `min_score_filtered`,
   `per_bank_counts`) arrivano già pronti e vanno nell'evento `recall` dopo `banks`. I nomi di `per_bank_counts` sono
   quelli di `bankEvent`. Letture della spec: `project_decisioni-prese.md`, 2026-11-28.
 - Reranker degradato (§8): `recall()` calcola i messaggi anche con un bank (risultati prima del taglio del §9) e li

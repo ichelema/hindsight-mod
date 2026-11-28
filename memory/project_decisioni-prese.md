@@ -342,3 +342,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   del taglio a `max_n`. Reranker degradato: il core chiama una porta di `RecallPorts` e non lo store, così l'hook
   potrà registrare un errore dello store; fino a ICH-249 la porta non fa niente. Motivo: il legacy non si legge (clean
   room) e le registrazioni golden non hanno questi campi; le letture seguono l'ordine dei passi del §7.
+- **2026-11-28 (ICH-248, ADR 0018 estesa, spec recall §7):** un `index` ripetuto nella risposta di Voyage si salta:
+  vale la prima voce dopo l'ordinamento, col punteggio più alto, e le altre memorie restano. Motivo: la mod tratta già
+  così un `index` fuori intervallo, e le memorie buone non si perdono. Scartati: il rerank fallito per tutta la risposta
+  e il doppione lasciato entrare. Nella stessa review: con `merge` `none` e la soglia attiva l'evento `recall` ha
+  `min_score` (§15).

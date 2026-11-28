@@ -88,12 +88,16 @@ export async function multiRecall<M extends Hit>(http: HttpPort, clock: ClockPor
     return min === null
       ? { results: interleave(unique, maxN), event: { merge: 'interleave-fallback', rerank_error: ranked, per_bank_counts } }
       : { results: [], event: { merge: 'rerank-failed-min-score', rerank_error: ranked, min_score: min, per_bank_counts } }
-  // sort è stabile: a parità di punteggio resta l'ordine di data. Un index fuori dai candidati non trova niente.
+  // sort è stabile: a parità di punteggio resta l'ordine di data. Un index fuori dai candidati non trova niente; un index
+  // ripetuto vale solo la prima volta (ADR 0018, estensione del 2026-11-28).
+  const used = new Set<number>()
   const results = ranked
     .sort((a, b) => b.relevance_score - a.relevance_score)
     .flatMap(d => {
       const m = candidates[d.index]
-      return m === undefined || (min !== null && d.relevance_score < min) ? [] : [m]
+      if (m === undefined || used.has(d.index) || (min !== null && d.relevance_score < min)) return []
+      used.add(d.index)
+      return [m]
     })
   return {
     results: results.slice(0, maxN),

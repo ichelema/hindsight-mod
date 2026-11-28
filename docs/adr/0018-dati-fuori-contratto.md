@@ -70,3 +70,17 @@ caso ha un comportamento prevedibile, scritto nella spec e provato da un test.
     per scelta (terzo caso della regola);
   - `input.command` o `input.file_path` non stringa in una chiamata a tool della finestra: nessun comando e nessun file.
     Oggi il worker si fermava.
+
+## Estensione del 2026-11-28: un `index` ripetuto nella risposta di Voyage (ICH-248)
+
+Il formato di Voyage dà ogni candidato una volta sola in `data`. Una risposta che ripete un `index` è fuori contratto,
+e la spec del recall non diceva cosa fare: la stessa memoria entrava due volte nel blocco e `min_score_filtered`
+diventava negativo (review indipendente di ICH-248, finding 2).
+
+**Decisione dell'utente del 2026-11-28** (ICH-248): la voce ripetuta si salta, come una voce con `index` fuori dai
+candidati (secondo caso della regola). Dopo l'ordinamento per `relevance_score` decrescente vale la prima voce di ogni
+`index`, cioè quella col punteggio più alto; le altre memorie restano. `min_score_filtered` conta anche le voci saltate
+così.
+
+Scartati: il rerank fallito per tutta la risposta, che con la soglia attiva toglie anche le memorie buone; il doppione
+lasciato entrare, che inietta due volte la stessa memoria.
