@@ -74,7 +74,7 @@ riscriverli.
 25. Come sviluppatore, voglio i tipi Hindsight generati dal contratto 1.2.1, così un campo inesistente come `limit` nel recall è un errore di compilazione.
 26. Come utente, voglio che i prompt e il dialogo vengano redatti con l'insieme stretto prima di uscire dalla macchina (ADR 0013).
 27. Come utente, voglio che una chiave privata PEM incollata in un prompt sparisca tutta, non solo la riga `BEGIN`.
-28. Come area retain, voglio sapere se una riga di esito di un comando contiene un segreto secondo l'insieme largo di oggi, così la scarto come oggi.
+28. Tolta dall'ADR 0031: il retain non calcola gli esiti dei comandi, quindi l'insieme largo non serve.
 29. Come utente, voglio un log di debug JSONL con un evento per riga, così lo leggo con Nushell come oggi.
 30. Come utente, voglio che il log di debug non entri mai nel contesto del modello (ADR 0009).
 31. Come utente, voglio che il log di debug contenga solo testi già redatti (ADR 0013).
@@ -539,16 +539,9 @@ S4  \b(?:gh[pousr]_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-
 S5  \beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b
 ```
 
-**Insieme largo** (`OUTCOME_SECRET_PATTERNS`) = S1–S5 più:
-
-```text
-W6   (?:api[_-]?key|(?<!: cache)(?<!duplicate primary)[_-]key|secret|passw(?:or)?d|(?<!unexpected )token)["']?\s*[:=]\s*["']?[^\s"']{12,}   flag i
-W7   [A-Za-z0-9_-](?:secret|passw(?:or)?d|token)["']?\s*[:=]\s*["']?[^\s"']{8,}   flag i
-W8   ://[^\s/:@]*:[^\s/@]+@
-W9   -passw(?:or)?d(?:\s+|=)\S                                                    flag i
-W10  \bsk-[A-Za-z0-9_-]{20,}
-W11  ^(?=[A-Za-z0-9+/]*[G-Zg-z+/])[A-Za-z0-9+/]{40,}={0,2}$
-```
+**Insieme largo** (`OUTCOME_SECRET_PATTERNS`, S1–S5 più W6–W11): tolto dall'ADR 0031 (decisione
+dell'utente del 2026-11-28). Il legacy lo usava solo sulle righe degli esiti dei comandi, che la mod
+non calcola.
 
 **Operazioni:**
 
@@ -558,16 +551,13 @@ W11  ^(?=[A-Za-z0-9+/]*[G-Zg-z+/])[A-Za-z0-9+/]{40,}={0,2}$
   nell'ADR 0013: il legacy non redigeva il dialogo, e «il testo trovato» per S1 sarebbe solo la
   riga `BEGIN`, con il corpo della chiave lasciato in chiaro.
 - `redact` è idempotente: `redact(redact(x)) = redact(x)`.
-- `hasOutcomeSecret(riga)`: vero se uno dei pattern dell'insieme largo trova qualcosa nella riga
-  (semantica di `re.search`). Serve alla spec del retain, che scarta la riga come oggi; il
-  segnaposto del comando e le altre regole degli esiti li dà la spec del retain.
 - **Differenza nota:** in JavaScript `\b` considera parola solo `A-Z a-z 0-9 _`, in Python anche le
   lettere accentate. Davanti a una lettera accentata (`èpassword=…`) JavaScript redige e Python no.
   La differenza va solo verso più redazione ed è ammessa.
 - **Differenza nota, verso meno redazione:** senza il flag `u`, il flag `i` di JavaScript non piega
   la s lunga `ſ` (U+017F) in `s` né il segno Kelvin (U+212A) in `k`. Il `\s` di JavaScript non
   contiene `\x1c`–`\x1f` e `\x85`, e contiene U+FEFF; quello di Python fa il contrario. Con questi
-  caratteri `redact` e `hasOutcomeSecret` trovano meno del legacy: per esempio
+  caratteri `redact` trova meno del legacy: per esempio
   `paſſword=hunter2hunter2`, `Authorization:\x1cBearer\x1cabcdef` e `password=` seguito da U+FEFF e
   `abcdefg`. **Decisione dell'utente del 2026-11-19 (ICH-527):** la differenza è ammessa, perché
   questi caratteri sono rari in un testo reale, e i pattern restano copiati alla lettera, senza `u`.
@@ -613,12 +603,7 @@ W11  ^(?=[A-Za-z0-9+/]*[G-Zg-z+/])[A-Za-z0-9+/]{40,}={0,2}$
     `(x)` → `%28x%29`);
   - porta HTTP e client Hindsight: risposta 2xx, stato non 2xx, rete che rifiuta, corpo non JSON,
     timeout vinto dallo sleep;
-  - redazione: per ogni pattern un caso che redige e uno che passa. Casi che devono passare con
-    l'insieme largo: `unexpected token: X`, `Error: cache_key=…`, `duplicate primary_key: …`,
-    `--password-stdin`, `TOKENIZERS_PARALLELISM=false`, `KeyError`, `--keyword=…`, uno SHA git di
-    40 caratteri esadecimali. Casi che devono essere redatti: `REDIS_CACHE_KEY=…` e
-    `COSMOS_PRIMARY_KEY=…` con un valore lungo, una stringa di connessione `redis://:password@host`,
-    un PEM intero; idempotenza;
+  - redazione: per ogni pattern un caso che redige e uno che passa; un PEM intero; idempotenza;
   - log di debug: forma della riga, redazione dei campi, chiavi `sensitive` come `set` e `unset`,
     buffer e scrittura dopo 1 s, cambio di file oltre 3 MiB, errore di `write` ignorato, log spento
     senza chiamate a `$.fs`;
@@ -669,7 +654,7 @@ W11  ^(?=[A-Za-z0-9+/]*[G-Zg-z+/])[A-Za-z0-9+/]{40,}={0,2}$
   multi-bank. La chiave Anthropic sta oggi nella shell come `HINDSIGHT_ANTHROPIC_API_KEY`: la mod non
   legge l'ambiente, quindi va copiata in `/config` o con `claude plugin configure hindsight-mod`.
 - **Da provare nella prima issue:** campi `multiple` per le liste e campi numerici svuotabili in
-  `/config` (§3); motore delle espressioni regolari con il lookbehind (W6).
+  `/config` (§3); motore delle espressioni regolari con il lookbehind (W6, poi tolto dall'ADR 0031).
 - **Limiti noti:** la richiesta che perde la gara con il timeout resta in volo fino a 30 s, anche
   all'uscita di `claude -p`; lo store è di 4 MiB per tutte le sessioni; i file di log non si
   cancellano; l'API delle mod è in EARLY ACCESS.

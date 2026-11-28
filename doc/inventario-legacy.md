@@ -170,6 +170,7 @@ Le ADR di ICH-192 (`docs/adr/`) ammettono tre cambiamenti di logica.
   - **Con la mod:** la domanda di salvataggio e di ritiro resta aperta finché l'utente risponde; a fine sessione si scarta, con gli avvisi. La domanda del recall trattiene il prompt fino al clic, al massimo 60 s (decisione del 2026-10-23, che sostituisce «fino al prompt dopo»).
 - **Valori non di default del config del consenso (ADR 0006):** cambiano la logica quando l'utente li sceglie.
 - **Redazione dei segreti (ADR 0013):** riga `lib/hindsight_secrets.py`; la redazione si estende al dialogo del retain, al prompt del recall e al debug.
+- **Esiti dei comandi fuori dal retain (ADR 0031, 2026-11-28):** righe `_first_operand`, `_command_name`, `_command_names`, `command_outcome` e gli usi di `_clip` negli esiti; il contenuto non ha la sezione `## Command outcomes` e l'insieme largo di `lib/hindsight_secrets.py` non serve.
 - **Test che fissano il comportamento di oggi:** `test_hindsight_retain_gate.py`: `ConsentTests.test_negative_and_new_prompt_discard`, `ConsentTests.test_discard_returns_preview`, `WorkerGateTests.test_retain_at_prompt_new_prompt_sets_notice`, `InvalidationTests.test_deferred_invalidation_expires_after_ttl`.
 
 ### Incertezze rimaste
@@ -249,7 +250,7 @@ HJ non ha hook Hindsight su Stop, SessionEnd, PreToolUse o PostToolUse (VERIFIED
 | `lib/hindsight_recall_filter.py` | 452 | REC, W, G; benchmark del filtro | nella mod | PRESERVE per prompt e schema del classificatore; REDESIGN per pending e consenso | REC:47; W:63; G:51,63; `benchmark/hindsight_recall_result_filter_bench.py:28` | VERIFIED |
 | `lib/hindsight_recall_lib.py` | 122 | REC, W, G | nella mod | PRESERVE | REC:55; W:64; G:59,71 | VERIFIED |
 | `lib/hindsight_retain_gate.py` | 916 | W; benchmark del gate e di Jev | nella mod | PRESERVE per prompt, schema, Jev e soglie; REDESIGN per pending e consenso | W:65; `benchmark/hindsight_retain_gate_bench.py:73`; `benchmark/retain_gate_jev_bench.py:50` | VERIFIED |
-| `lib/hindsight_secrets.py` | 59 | W, RCD; benchmark del gate | nella mod | PRESERVE: pattern di oggi; la redazione si estende a dialogo, prompt del recall e debug (INTENTIONAL CHANGE, ADR 0013) | W:75; RCD:39,42; `benchmark/hindsight_retain_gate_bench.py:74` | VERIFIED |
+| `lib/hindsight_secrets.py` | 59 | W, RCD; benchmark del gate | nella mod | PRESERVE: pattern di oggi dell'insieme stretto; la redazione si estende a dialogo, prompt del recall e debug (INTENTIONAL CHANGE, ADR 0013); l'insieme largo `OUTCOME_SECRET_PATTERNS` è REMOVE (ADR 0031) | W:75; RCD:39,42; `benchmark/hindsight_retain_gate_bench.py:74` | VERIFIED |
 | `lib/hindsight_recorder.py` | 454 | REC, FC, MM, solo con `HINDSIGHT_RECORD=1` | resta fuori, in Python, finché gira il legacy (punto 2); la mod avrà una sua registrazione | PRESERVE | REC:35-36; FC:47-48; MM:28-29 | VERIFIED |
 | `lib/hs-python.sh` | 107 | REC, FC, MM; fuori dagli hook: shim MCP, `ops/` (mental-models, reflect, set-mission), `tools/hindsight-check.sh`, `hooks/dream/dream-report-lint.sh`, `scripts/bin/run-python.sh` | resta in Trinity: lo usano anche script fuori da Hindsight (`hooks/dream/dream-report-lint.sh`, `scripts/bin/run-python.sh`) | PRESERVE | REC:20; FC:30; MM:20; `mcp/hindsight-mcp-shim.sh:61`; `ops/hindsight-mental-models.sh:19`; `ops/hindsight-reflect.sh:13`; `ops/hindsight-set-mission.sh:23`; `tools/hindsight-check.sh:236`; `hooks/dream/dream-report-lint.sh:12`; `scripts/bin/run-python.sh:14` | VERIFIED |
 
@@ -378,11 +379,11 @@ metodi delle classi. S non definisce funzioni: contiene solo pattern.
 | `slice_last_turns_by_user_boundary` | 495-511 | W:624 (`summarize_window`) | nella mod | PRESERVE | VERIFIED |
 | `head_tail` | 514-522 | W:747 (`build_content_chunk`) | nella mod | PRESERVE | VERIFIED |
 | `_tool_result_text` | 525-530 | W:642 (`summarize_window`) | nella mod | PRESERVE | VERIFIED |
-| `_first_operand` | 533-538 | W:546, W:551 (`_command_name`) | nella mod | PRESERVE | VERIFIED |
-| `_command_name` | 541-553 | W:552 (ricorsione), W:572 (`_command_names`) | nella mod | PRESERVE | VERIFIED |
-| `_command_names` | 556-572 | W:581 (`command_outcome`) | nella mod | PRESERVE | VERIFIED |
-| `command_outcome` | 575-613 | W:642 (`summarize_window`) | nella mod | PRESERVE | VERIFIED |
-| `_clip` | 616-617 | W:599, W:611, W:612 (`command_outcome`), W:858 (`_with_invalidation_question`), W:1635, W:1669 (`_invalidate_output`) | nella mod | PRESERVE | VERIFIED |
+| `_first_operand` | 533-538 | W:546, W:551 (`_command_name`) | nella mod | REMOVE: solo per gli esiti dei comandi (INTENTIONAL CHANGE, ADR 0031) | VERIFIED |
+| `_command_name` | 541-553 | W:552 (ricorsione), W:572 (`_command_names`) | nella mod | REMOVE: solo per gli esiti dei comandi (INTENTIONAL CHANGE, ADR 0031) | VERIFIED |
+| `_command_names` | 556-572 | W:581 (`command_outcome`) | nella mod | REMOVE: solo per gli esiti dei comandi (INTENTIONAL CHANGE, ADR 0031) | VERIFIED |
+| `command_outcome` | 575-613 | W:642 (`summarize_window`) | nella mod | REMOVE: solo per gli esiti dei comandi (INTENTIONAL CHANGE, ADR 0031) | VERIFIED |
+| `_clip` | 616-617 | W:599, W:611, W:612 (`command_outcome`), W:858 (`_with_invalidation_question`), W:1635, W:1669 (`_invalidate_output`) | nella mod | PRESERVE per il ritiro; gli usi in `command_outcome` cadono (ADR 0031) | VERIFIED |
 | `summarize_window` | 620-697 | W:1010 (`evaluate`); fuori dagli hook, solo benchmark: `hindsight_retain_gate_bench.py:138`, `retain_gate_jev_dataset.py:100,163` | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `build_content_chunk` | 700-757 | W:1011 (`evaluate`); fuori dagli hook, solo benchmark: `hindsight_retain_gate_bench.py:139`, `retain_gate_jev_dataset.py:101,164` | nella mod e resta fuori | PRESERVE | VERIFIED |
 | `avail` | 728-729 | W:734, W:736, W:738 (dentro `build_content_chunk`) | nella mod | PRESERVE | VERIFIED |

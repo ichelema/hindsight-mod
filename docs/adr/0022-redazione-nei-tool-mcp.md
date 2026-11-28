@@ -26,7 +26,7 @@ la mod ha coperto, così il modello sa che la memoria salvata è diversa dal tes
 **Decisione dell'utente del 2026-11-14** (spec dei tool MCP, ICH-193). L'insieme è lo stretto, come per il dialogo
 nell'ADR 0013: trova solo forme esplicite (PEM, `Authorization`, `password=` e simili, token GitHub e Slack, chiavi
 `sk-ant-`, JWT) e quindi cambia di rado un testo normale. Un nome come `COSMOS_PRIMARY_KEY=…` lo troverebbe solo
-l'insieme largo, che resta per gli esiti dei comandi del retain.
+l'insieme largo, che la mod non ha più (ADR 0031: era solo per gli esiti dei comandi del retain).
 
 **Perché:** un segreto in memoria esce a ogni recall, anche in un altro progetto quando la memoria è nel core. La
 redazione esiste già nella fondamenta e costa una chiamata per campo.

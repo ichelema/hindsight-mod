@@ -356,3 +356,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   legge il vecchio file (ADR 0005 invariata). Motivo: l'ADR 0005 contava zero progetti con il file (solo la VPS, il
   2026-10-23), ma sulla macchina Linux locale ce ne sono quattro con mission e knowledge page. Scartati: il ripiego sul
   vecchio file nella mod (nuova ADR, legacy e mod sullo stesso file) e un ticket separato.
+- **2026-11-28 (ICH-598, ADR 0031):** l'utente ha accettato l'ADR 0031 con il prompt del gate intatto: la mod non
+  calcola gli esiti dei comandi Bash e non legge i risultati dei tool, il contenuto non ha la sezione
+  `## Command outcomes`, `GATE_PROMPT` resta uguale al legacy col paragrafo sulla sezione («may open»). Via il §5
+  della spec del retain, l'insieme largo (`hasOutcomeSecret`, W6–W11) dalla fondamenta e dal codice, ICH-251
+  annullata. Motivo: il benchmark sulla VPS (`doc/benchmark-esiti.md`) dà con luna + Jev 0,49 31 memorie corrette e
+  10 falsi retain con gli esiti e senza; l'output dei comandi è testo non fidato ed effimero che resta in memoria.
+  Scartati: lasciare gli esiti (stessi numeri, tutto il porting del §5); metterli sotto `retain_tool_calls`; togliere
+  anche il paragrafo del prompt (34 e 13 a 0,49, gate più permissivo anche senza esiti, servirebbe una nuova soglia
+  di Jev).
