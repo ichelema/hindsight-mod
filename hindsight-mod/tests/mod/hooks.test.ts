@@ -2467,6 +2467,14 @@ const recallPane = { plugin: 'hindsight-mod', surface: 'terminal', component: 'P
 const consentOf = (files: Map<string, string>) => recallLog(files).filter(e => e.event === 'recall_consent')
 // Le chiusure del pannello fatte dalla mod.
 const modCloses = (closed: unknown[]) => closed.filter(e => (e as { origin: { kind: string } }).origin.kind === 'plugin')
+// Sole medium con il pannello collocato: il log in files, l'evento che arriva a next in seen, ui.open e ui.close in opened
+// e closed. opts cambia le risposte finte di fakeRecall.
+function mediumWorld(on: On, opts: Parameters<typeof fakeRecall>[2] = {}) {
+  const w = { seen: [] as unknown[], opened: [] as unknown[], closed: [] as unknown[], files: new Map<string, string>() }
+  fakeFs(on, w.files)
+  fakeRecall(on, [], { seen: w.seen, opened: w.opened, closed: w.closed, placed: true, replies: MEDIUM, ...opts })
+  return w
+}
 
 test('live con memorie high: next riceve il blocco in fondo a context, senza domanda', { options: { recall_mode: 'live', recall_banks: 'core', recall_result_filter_enabled: false } }, async ($, on) => {
   const seen: unknown[] = []
@@ -2542,12 +2550,7 @@ for (const [name, answer, act, opts] of [
   } }],
 ] as const)
 test(`sole medium e ${name}: nessun blocco, recall_consent ${answer}, pannello chiuso`, { options: LIVE_MEDIUM }, async ($, on) => {
-  const seen: unknown[] = []
-  const opened: unknown[] = []
-  const closed: unknown[] = []
-  const files = new Map<string, string>()
-  fakeFs(on, files)
-  fakeRecall(on, [], { seen, opened, closed, placed: true, replies: MEDIUM, ...opts })
+  const { seen, opened, closed, files } = mediumWorld(on, opts)
 
   const submitted = $.prompt.submit(recallPrompt as never)
   await until(() => opened.length > 0)
@@ -2561,15 +2564,10 @@ test(`sole medium e ${name}: nessun blocco, recall_consent ${answer}, pannello c
 })
 
 test('sole medium e 60 s senza risposta sull orologio finto: nessun blocco, timeout, pannello chiuso', { options: LIVE_MEDIUM }, async ($, on) => {
-  const seen: unknown[] = []
-  const opened: unknown[] = []
-  const closed: unknown[] = []
-  const files = new Map<string, string>()
-  fakeFs(on, files)
   // Ogni sonno della domanda fa passare 15 s: la scadenza arriva al quinto controllo, senza aspettare davvero.
   let now = Date.UTC(2026, 10, 24, 8)
   const sleeps: number[] = []
-  fakeRecall(on, [], { seen, opened, closed, placed: true, replies: MEDIUM, now: () => now, run: async () => {
+  const { seen, opened, closed, files } = mediumWorld(on, { now: () => now, run: async () => {
     sleeps.push(now)
     now += 15_000
   } })
@@ -2584,12 +2582,7 @@ test('sole medium e 60 s senza risposta sull orologio finto: nessun blocco, time
 })
 
 test('sole medium con un prompt che non viene dal composer: nessun pannello, nessun blocco, no_ui', { options: LIVE_MEDIUM }, async ($, on) => {
-  const seen: unknown[] = []
-  const opened: unknown[] = []
-  const closed: unknown[] = []
-  const files = new Map<string, string>()
-  fakeFs(on, files)
-  fakeRecall(on, [], { seen, opened, closed, placed: true, replies: MEDIUM })
+  const { seen, opened, closed, files } = mediumWorld(on)
   const submit = { ...recallPrompt, origin: { kind: 'plugin', name: 'altra' } }
 
   await $.prompt.submit(submit as never)
@@ -2601,12 +2594,7 @@ test('sole medium con un prompt che non viene dal composer: nessun pannello, nes
 })
 
 test('sole medium con il pannello non collocato: nessun blocco, no_ui, e la mod chiude il pannello', { options: LIVE_MEDIUM }, async ($, on) => {
-  const seen: unknown[] = []
-  const opened: unknown[] = []
-  const closed: unknown[] = []
-  const files = new Map<string, string>()
-  fakeFs(on, files)
-  fakeRecall(on, [], { seen, opened, closed, placed: false, replies: MEDIUM })
+  const { seen, opened, closed, files } = mediumWorld(on, { placed: false })
 
   await $.prompt.submit(recallPrompt as never)
   await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
