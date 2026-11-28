@@ -335,3 +335,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   l'adapter della porta su `$` risponde sempre `no_ui`: a runtime nessuna domanda. Motivo: i test provano le risposte
   della porta sul percorso vero, e ICH-249 toglie solo la forzatura e collega il pannello. Scartato: una funzione di
   scelta a parte, che `recall()` non chiama fino a ICH-249 (codice che a runtime nessuno usa).
+- **2026-11-28 (ICH-248, spec recall §7, §8, §15):** l'utente ha approvato con il piano quattro letture dove la spec
+  non definisce i termini. `per_bank_counts`: per ogni bank i risultati della sua lista dopo il taglio a
+  `recall_per_bank_candidates`, prima dei doppioni, 0 per un bank in errore. «Bank con risultati» della sola fonte: la
+  stessa lista non vuota. `min_score_filtered`: candidati scartati dalla soglia e dagli indici fuori intervallo, prima
+  del taglio a `max_n`. Reranker degradato: il core chiama una porta di `RecallPorts` e non lo store, così l'hook
+  potrà registrare un errore dello store; fino a ICH-249 la porta non fa niente. Motivo: il legacy non si legge (clean
+  room) e le registrazioni golden non hanno questi campi; le letture seguono l'ordine dei passi del §7.

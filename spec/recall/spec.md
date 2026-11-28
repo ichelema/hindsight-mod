@@ -212,7 +212,8 @@ Quando i bank di lettura sono più di uno (oggi negli altri repo: progetto e cor
 2. **Doppioni:** chiave = testo in minuscolo, diviso sugli spazi del §4 e riunito con uno spazio solo (in Python
    `" ".join(text.lower().split())`). Vince il primo bank che porta la chiave; un risultato con chiave vuota si scarta.
 3. **Candidati:** le liste unite, nell'ordine dei bank. Nessun candidato: nessun risultato, `merge` `none`.
-4. **Serve il rerank?** «Una sola fonte» vuol dire al massimo un candidato, oppure al massimo un bank con risultati. Il
+4. **Serve il rerank?** «Una sola fonte» vuol dire al massimo un candidato, oppure al massimo un bank con risultati (la
+   lista del punto 1 dopo il taglio, prima dei doppioni, non è vuota; ICH-248). Il
    rerank serve se non c'è una sola fonte, oppure se `recall_min_rerank_score` non è vuoto. Senza rerank: i primi
    `max_n` candidati, `merge` `single-source`.
 5. **Rerank:** POST Voyage con `{"model": "rerank-2.5", "query": <query>, "documents": [<testo di ogni candidato>]}`,
@@ -223,7 +224,8 @@ Quando i bank di lettura sono più di uno (oggi negli altri repo: progetto e cor
    - salta una voce con `index` fuori dai candidati (minore di 0, o maggiore o uguale al loro numero), come oggi;
    - con la soglia attiva salta una voce con `relevance_score` sotto `recall_min_rerank_score`;
    - i risultati sono i candidati nell'ordine di `data`, poi i primi `max_n`; `merge` `voyage`, e con la soglia
-     `min_score_filtered` = candidati meno risultati.
+     `min_score_filtered` = candidati meno risultati prima del taglio a `max_n` (voci saltate per la soglia o per
+     l'indice; ICH-248).
 6. **Rerank fallito** (chiave vuota, rete, timeout, stato non 2xx, JSON non valido, risposta fuori formato secondo il
    punto 5, ADR 0018): `rerank_error` con il tipo di errore, poi:
    - con la soglia attiva: nessun risultato, `merge` `rerank-failed-min-score`. Senza punteggi la mod non può garantire
@@ -413,7 +415,10 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
   l'attesa non lo perde. Ha i campi di oggi (REC:361-386), più `mode`, `to_ask` e `outcome`:
   - `mode`: `live` o `shadow`;
   - `query` (redatta), `source` `fresh`, `banks` (gli id dei bank);
-  - con più bank: `merge`, `rerank_error`, `min_score`, `min_score_filtered`, `per_bank_counts`, se presenti e non vuoti;
+  - con più bank: `merge`, `rerank_error`, `min_score`, `min_score_filtered`, `per_bank_counts`, se presenti e non vuoti.
+    `min_score` è `recall_min_rerank_score` quando la soglia è attiva; `per_bank_counts` dà per ogni bank, con il nome
+    di `banks`, i risultati della lista del §7 punto 1 dopo il taglio, prima dei doppioni (0 per un bank in errore;
+    ICH-248);
   - `n_results` (dopo il taglio del §9), `routing` con i conteggi di oggi `bypass`, `high`, `medium`, `low`, `fail_open`;
   - `classifier_model`, `classifier_latency_ms`, `classifier_error`: tutti `null` quando la chiamata al filtro non parte
     (filtro spento, nessun risultato, nessun candidato); con la chiave vuota `classifier_model` è il modello,
