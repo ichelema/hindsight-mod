@@ -360,7 +360,8 @@ di salvataggio e di ritiro e lo stile comune.
   memorie.`; i bottoni `Sì` (tasto `s`) e `No` (tasto `n`). Con `focus: true` i tasti valgono subito.
 - **Attesa:** un ciclo su `$.process.run(['sleep', '0.25'])` finché arriva una risposta o passano 60 s, misurati con
   `$.clock.now`. Una chiamata `$` in volo non consuma il budget dell'hook (spike: 26,3 s di attesa, budget da 10000 a
-  9956 ms). Se `$.process.run` rifiuta, la mod smette di aspettare e la domanda vale `timeout`.
+  9956 ms). Se `$.process.run` rifiuta, o se `sleep` esce con un codice diverso da 0, la mod smette di aspettare e la
+  domanda vale `timeout` (review di ICH-249: senza pausa il ciclo girerebbe a vuoto fino ai 60 s).
 - **Risposte:**
   - `ui.press` su `Sì` → `yes`; su `No` → `no`; 60 s senza risposta → `timeout`;
   - `ui.close` del pannello con origine `person` (la crocetta, oppure Esc grazie a `closeOnEscape`) → `no`;

@@ -413,10 +413,17 @@ async function askRecall($: EngineInterface, e: PromptSubmitInput, memories: rea
     const opened = await $.ui.open({ id: RECALL_PANE, title: 'Hindsight', focus: true, closeOnEscape: true })
     if (!opened.isPlaced) cur.answer = 'no_ui'
     const t0 = await $.clock.now()
+    // Un sleep che esce con un errore (per esempio senza i decimali) vale come un rifiuto: senza pausa il ciclo girerebbe
+    // a vuoto fino ai 60 s.
     while (!cur.answer && (await $.clock.now()) - t0 < ASK_WAIT_MS)
-      await $.process.run(['sleep', '0.25']).catch(() => {
-        cur.answer ??= 'timeout'
-      })
+      await $.process.run(['sleep', '0.25']).then(
+        r => {
+          if (r.exitCode !== 0) cur.answer ??= 'timeout'
+        },
+        () => {
+          cur.answer ??= 'timeout'
+        },
+      )
     return (cur.answer ??= 'timeout')
   } finally {
     if (asking === cur) asking = undefined
