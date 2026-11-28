@@ -48,6 +48,22 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 - Sulla mod valgono le regole di `memory/feedback_regole-porting.md`: stessa logica del legacy, un'ADR approvata dall'utente per ogni scostamento (anche per un bug evidente, ADR 0001), clean room.
 - Lingue: commit, documenti, issue e spec in italiano; prompt dei modelli in inglese.
 
+### Passi del ciclo di una issue
+
+Alla fine di ogni passo proponi il comando del passo dopo, con i suoi argomenti, in un blocco di codice e fermati.
+La regola vale anche quando il command dice di non proporlo, per esempio dopo i fix della review.
+
+| Passo | Comando | Cosa fa |
+|---|---|---|
+| 1 | `/trinity:workflow:1_create-worktree master ICH-NNN opus` | Crea worktree e branch |
+| 2 | `/trinity:workflow:2_work-issue ICH-NNN opus` | Piano, implementazione e PR, senza merge |
+| 3 | `/trinity:workflow:2_work-simplify ICH-NNN opus` | Semplifica il codice della PR |
+| 4 | `/trinity:workflow:2_work-verify ICH-NNN opus` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
+| 5 | `/trinity:workflow:3_independent-review ICH-NNN opus soft` | Review con Sonnet. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
+| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN opus` | Al posto della review mirata, se l'utente lo sceglie |
+| 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, dopo aver unito `master` nel branch e senza finding BLOCKER o HIGH aperti |
+| 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-opus` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
+
 ## Chiusura dopo il merge
 
 Vale nelle sessioni interattive: il loop non fa merge e su `master` committa solo `handoff.md` (`LOOP.md` §4). La esegue `/trinity:workflow:5_remove-worktree` dopo aver rimosso worktree e branch, per intero e in ordine. Senza il comando la esegui tu quando l'utente la chiede, dopo `git pull` su `master`.
