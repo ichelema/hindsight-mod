@@ -2347,7 +2347,7 @@ type FakeReply = { status: number; text: string }
 // (le altre sono RECALL_REPLY). La scadenza finta di fetchWithin è di 2 s. Fuori da git il bank di lettura è uno solo
 // (il core). opened e storeOps raccolgono ui.open e le chiamate allo store, closed ogni ui.close; placed è isPlaced
 // di ui.open e atOpen gira quando ui.open arriva. run risponde a process.run (il sonno della domanda), now a clock.now.
-function fakeRecall(on: On, fetched: { url: string; body: string }[], opts: { gate?: () => Promise<void>; fail?: boolean; replies?: Record<string, FakeReply>; seen?: unknown[]; opened?: unknown[]; closed?: unknown[]; placed?: boolean; atOpen?: () => void; run?: () => Promise<void>; now?: () => number; surfaces?: string[]; store?: Map<string, unknown>; storeOps?: string[] } = {}) {
+function fakeRecall(on: On, fetched: { url: string; body: string }[], opts: { gate?: () => Promise<void>; fail?: boolean; replies?: Record<string, FakeReply>; seen?: unknown[]; opened?: unknown[]; closed?: unknown[]; placed?: boolean; atOpen?: () => void; run?: () => Promise<void>; exitCode?: number; now?: () => number; surfaces?: string[]; store?: Map<string, unknown>; storeOps?: string[] } = {}) {
   fakeStore(on, opts.store ?? new Map(), opts.storeOps)
   on('http.fetch', async (_, e) => {
     fetched.push({ url: e.url, body: typeof e.init?.body === 'string' ? e.init.body : '' })
@@ -2364,7 +2364,7 @@ function fakeRecall(on: On, fetched: { url: string; body: string }[], opts: { ga
   on('ui.close', (_, e) => (opts.closed?.push(e), { value: undefined }) as never)
   on('process.run', async () => {
     await (opts.run ?? (() => wait(5)))()
-    return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+    return { value: { exitCode: opts.exitCode ?? 0, stdout: '', stderr: '' } } as never
   })
   on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal'] }) as never)
   on('session.id', () => ({ value: RECALL_ID }) as never)
@@ -2545,6 +2545,8 @@ for (const [name, answer, act, opts] of [
     await ui.press({ key: 'recall-no' })
     await ui.unmount()
   }, {}],
+  // Con l'orologio fermo, un sleep che esce subito senza essere preso come errore farebbe girare il ciclo per sempre.
+  ['sleep che esce con 1', 'timeout', async () => {}, { exitCode: 1 }],
   ['process.run che rifiuta (reload)', 'timeout', async () => {}, { run: async () => {
     throw new Error('reload')
   } }],
@@ -2590,6 +2592,17 @@ test('sole medium con un prompt che non viene dal composer: nessun pannello, nes
   expect(opened).toEqual([])
   expect(closed).toEqual([])
   expect(seen).toEqual([submit])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
+})
+
+test('sole medium senza superfici (claude -p): nessun pannello, nessun blocco, no_ui', { options: LIVE_MEDIUM }, async ($, on) => {
+  const { seen, opened, closed, files } = mediumWorld(on, { surfaces: [] })
+
+  await $.prompt.submit(recallPrompt as never)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(opened).toEqual([])
+  expect(closed).toEqual([])
+  expect(seen).toEqual([recallPrompt])
   expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
 })
 
