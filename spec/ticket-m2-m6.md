@@ -45,7 +45,7 @@ fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-
 | # | Titolo | Bloccato da | Cosa consegna | Sezioni |
 |---|---|---|---|---|
 | 1 | Caricare la mod con `--plugin-dir` e scrivere il log di debug della sessione (pilota) | — | scheletro, porte, manifest 0.1.0 con tutti i campi dell'area «fondamenta» del catalogo, log JSONL per sessione con `session_start`/`session_end`, buffer 1 s, file oltre 3 MiB, regola `deny`, `.gitignore` di `logs`, `mise run test-mod` verde, ciclo §10 fino al merge | F §1, §2, §10, §12 |
-| 2 | Redigere i segreti nel core e in ogni evento del log | 1 | `redact` (S1 dal BEGIN all'END), idempotenza, `hasOutcomeSecret`, redazione centrale nel buffer del log | F §11, §10 |
+| 2 | Redigere i segreti nel core e in ogni evento del log | 1 | `redact` (S1 dal BEGIN all'END), idempotenza, `hasOutcomeSecret` (poi tolto dall'ADR 0031), redazione centrale nel buffer del log | F §11, §10 |
 | 3 | Leggere la config effettiva da `/config` e da `hindsight-mod.json`, con chiavi bloccate e flag | 2 | catalogo con default e validità, precedenza, chiavi bloccate, flag solo verso il basso, tipo dei valori, rilettura su `mtimeMs`/`size`/radice, evento `config` con `set`/`unset` per le chiavi `sensitive` | F §3, §4, §5, §6, §10, §2 |
 | 4 | Risolvere i bank di scrittura e di lettura come il legacy | 3 | identità del remote, slug, guardia `core_repo`, codifica dei nomi, bank di lettura senza doppioni, `/cd`, evento `bank` | F §7, §10, §2 |
 | 5 | Chiamare Hindsight con una porta HTTP a scadenza e i tipi generati | 1 | gara con `$.clock.sleep`, esiti `timeout`/`network`/`http`/`json`, nessuna eccezione, tipi 1.2.1 copiati uguali, `limit` che non compila | F §8 |
@@ -122,7 +122,7 @@ un'osservazione minima prima del passaggio dopo (`PLAYBOOK.md` §12, ADR 0002).
 | Ticket | Prova |
 |---|---|
 | 1 | campi `multiple` per le liste in `/config` |
-| 2 | lookbehind di W6 nel motore delle espressioni regolari |
+| 2 | lookbehind di W6 nel motore delle espressioni regolari (W6 poi tolto dall'ADR 0031) |
 | 8 | `classic.SessionStart` con `clear` e `compact`; tempo proprio fermo nelle pause mentre `next(e)` è in volo; Claude Code aspetta `SessionStart` prima del primo prompt |
 | 10 | avviso nella fascia accanto a blast-radius, grassetto, a capo dentro `bodyColumns` |
 | 12 | campi numerici svuotabili in `/config` |

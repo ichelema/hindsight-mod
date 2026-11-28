@@ -78,8 +78,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **Soglia di Jev:** scelta su metà di `jev2`, controllata sull'altra; massima precisione con
   copertura non inferiore a oggi; anche se resta luna (ADR 0015).
 - **Ultimi turni della sessione:** si perdono come oggi, niente coda di fine sessione (ADR 0012).
-- **Redazione:** dialogo del retain (insieme stretto), prompt del recall e debug, oltre agli esiti
-  dei comandi (ADR 0013).
+- **Redazione:** dialogo del retain (insieme stretto), prompt del recall e debug (ADR 0013). Gli esiti dei
+  comandi, con l'insieme largo, non ci sono più dal 2026-11-28 (ADR 0031).
 - **File di config del progetto:** alla radice git, fuori da git in `$.session.root()` (segue
   anche `/cd`); vince su
   `/config` tranne le chiavi bloccate (ADR 0005).
