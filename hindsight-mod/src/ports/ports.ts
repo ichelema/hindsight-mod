@@ -35,6 +35,10 @@ export type ClockPort = {
 // Forma di $.session.repo(): root è la radice del working tree principale anche in un worktree; null fuori da git.
 export type SessionRepo = { root: string; remote: string | null }
 
+// Una riga di $.session.messages() (spec/retain/spec.md §4): il retain usa solo ruolo, testo e tool chiamati. Una riga
+// di solo pensiero ha text vuoto; input viene dal modello e può non avere la forma attesa.
+export type SessionRow = { role: string; text: string; toolUses: readonly { tool: string; input: unknown }[] }
+
 // surfaces: dove la sessione disegna (terminal, desktop, mobile…); vuoto in claude -p e nell'SDK.
 export type SessionPort = {
   root: () => Promise<string>

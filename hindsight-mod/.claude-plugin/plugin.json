@@ -244,6 +244,86 @@
       "description": "Una memoria con punteggio del reranker da questo valore in su entra senza passare dal filtro. Un numero tra 0 e 1.",
       "default": 0.8
     },
+    "retain_tool_calls": {
+      "type": "boolean",
+      "title": "File e comandi nel retain",
+      "description": "Mette nella finestra valutata i file modificati e i comandi notevoli, redatti.",
+      "default": false
+    },
+    "retain_every_n_turns": {
+      "type": "number",
+      "title": "Turni tra le valutazioni",
+      "description": "Ogni quanti turni con contenuto la mod valuta la conversazione. Un intero maggiore o uguale a 1.",
+      "default": 3
+    },
+    "retain_overlap_turns": {
+      "type": "number",
+      "title": "Turni in comune",
+      "description": "Turni della valutazione prima che entrano anche nella valutazione dopo. Un intero maggiore o uguale a 0.",
+      "default": 1
+    },
+    "retain_max_files": {
+      "type": "number",
+      "title": "File nella finestra",
+      "description": "File modificati massimi nella finestra valutata: valgono gli ultimi. Un intero maggiore o uguale a 1.",
+      "default": 15
+    },
+    "retain_max_cmds": {
+      "type": "number",
+      "title": "Comandi nella finestra",
+      "description": "Comandi notevoli massimi nella finestra valutata: valgono gli ultimi. Un intero maggiore o uguale a 1.",
+      "default": 10
+    },
+    "retain_window_max_chars": {
+      "type": "number",
+      "title": "Caratteri della finestra",
+      "description": "Caratteri massimi della finestra valutata. Un intero maggiore o uguale a 30.",
+      "default": 10000
+    },
+    "retain_gate_model": {
+      "type": "string",
+      "title": "Modello del gate",
+      "description": "Modello OpenAI che decide se salvare la finestra.",
+      "default": "gpt-5.6-luna"
+    },
+    "retain_gate_timeout": {
+      "type": "number",
+      "title": "Timeout del gate",
+      "description": "Secondi di attesa per la risposta del gate. Un numero maggiore di 0.",
+      "default": 20
+    },
+    "retain_jev_enabled": {
+      "type": "boolean",
+      "title": "Jev",
+      "description": "Jev di TypeSafe controlla ogni salvataggio deciso dal gate.",
+      "default": true
+    },
+    "retain_jev_threshold": {
+      "type": "number",
+      "title": "Soglia di Jev",
+      "description": "Soglia del punteggio di Jev per confermare un salvataggio. Un numero tra 0 e 1.",
+      "default": 0.49
+    },
+    "retain_jev_timeout": {
+      "type": "number",
+      "title": "Timeout di Jev",
+      "description": "Secondi di attesa per la risposta di Jev. Un numero maggiore di 0.",
+      "default": 5
+    },
+    "openai_api_key": {
+      "type": "string",
+      "title": "Chiave API di OpenAI",
+      "description": "Chiave del gate del retain. Vuota: ogni valutazione finisce con l'errore del gate.",
+      "sensitive": true,
+      "default": ""
+    },
+    "typesafe_api_key": {
+      "type": "string",
+      "title": "Chiave API di TypeSafe",
+      "description": "Chiave di Jev. Vuota: ogni salvataggio deciso dal gate finisce con l'errore di Jev.",
+      "sensitive": true,
+      "default": ""
+    },
     "anthropic_api_key": {
       "type": "string",
       "title": "Chiave API di Anthropic",
@@ -270,6 +350,27 @@
       "title": "Memorie incerte del recall",
       "description": "Cosa fa la mod quando trova solo memorie incerte. ask: chiede prima; use: le usa; drop: le scarta.",
       "options": ["ask", "use", "drop"],
+      "default": "ask"
+    },
+    "consent_retain_sure": {
+      "type": "string",
+      "title": "Memorie sicure del retain",
+      "description": "Cosa fa la mod con le memorie che il gate giudica sicure. save: le salva; ask: chiede prima.",
+      "options": ["save", "ask"],
+      "default": "save"
+    },
+    "consent_retain_uncertain": {
+      "type": "string",
+      "title": "Memorie incerte del retain",
+      "description": "Cosa fa la mod con le memorie che il gate giudica incerte. ask: chiede prima; drop: le scarta.",
+      "options": ["ask", "drop"],
+      "default": "ask"
+    },
+    "consent_invalidate_contradicted": {
+      "type": "string",
+      "title": "Memorie smentite",
+      "description": "Cosa fa la mod con le memorie che la conversazione smentisce. ask: chiede se ritirarle; keep: le tiene.",
+      "options": ["ask", "keep"],
       "default": "ask"
     }
   }

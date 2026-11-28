@@ -18,7 +18,7 @@ file.
 
 | File | Contenuto |
 |---|---|
-| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn` |
+| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn` |
 | `src/core/config.ts` | config effettiva (ICH-237): `dotSegment`, `projectFileReader` |
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
@@ -27,6 +27,8 @@ file.
 | `src/core/recall.ts` | recall (ICH-246, ICH-247, ICH-248, ICH-249): `recall`, un bank o più bank, reranker degradato, scelta e consenso, porta `log`; `line` per il blocco e il pannello |
 | `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
+| `src/core/retain-window.ts` | finestra del retain (ICH-252): `retainWindow`, passi 1–9 del §4 |
+| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -76,8 +78,10 @@ file.
   prima.
 - `bornState` (core, `SessionPort.surfaces`) crea lo stato solo con superfici e fuori dai turni dei
   subagenti, che leggono soltanto la scheda. `claude -p` non tocca lo store.
-- `SessionState` ha `set`, `delete` e `close`, con una coda per chiave in cui la `set` entra prima di
-  aspettare la scheda. Niente `get` né aggiornamento atomico: lo aggiungerà chi conta (ICH-252).
+- `SessionState` ha `set`, `delete`, `update` e `close`, con una coda per chiave in cui la `set` entra prima di
+  aspettare la scheda. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
+  rifiutata vale come chiave assente e la chiave non si riscrive (review), e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda
+  o dopo `seal()`, insieme agli errori.
 - `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo. Un
   `turn.complete` dopo `session.end` non riapre (`ended`). Gli errori dello store vanno nel log come
   `store_error`.
@@ -236,6 +240,25 @@ file.
   o il messaggio di un'eccezione. `banks` dell'evento passa da `bankEvent`. Memorie tutte con testo vuoto: `injected`
   vuota e `outcome` `dropped`.
 - Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
+
+## Retain (ICH-252)
+
+- `turn.complete`: `ensure` in coda, poi `retainOn` fuori coda e prima di `next(e)`: solo senza `agentId`, con
+  `retain_mode` diverso da `off` e `surfaces()` non vuoto. Con `off` nessun evento. Fino a ICH-256 `live` vale `shadow`,
+  anche nel campo `mode` degli eventi. Gli eventi vanno nel log in coda senza attesa, solo se la sessione è ancora aperta.
+- `retainTurn` (core): `isAborted` → `retain_skip turn_incomplete` senza leggere le righe; `$.session.messages()` (porta
+  `messages` di `RetainPorts`, non in `SessionPort`); `retainWindow`; contatore `s:<id>:retain` con `state.update`.
+  Restituisce la finestra quando il gate partirebbe, altrimenti null; il gate e il lavoro staccato arrivano con ICH-254.
+  Non lancia mai: un errore dà `retain_error` con `where` (`turn`, `counter`).
+- Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
+  dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
+- `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code
+  point, senza strip; prefissi con `startsWith` alla lettera; `input` valido solo se oggetto non array. `no_content` solo
+  senza turni e senza file.
+- `retain_window_max_chars` vale almeno 30 (ADR 0032): sotto, la formula del §4 passo 9 darebbe l'intestazione da sola
+  (30 code point), oltre il budget.
+- Test: `tests/unit/retain-window.spec.ts` (26 casi del vettore `finestra`, token `ghp_` al taglio, tetto),
+  `tests/unit/retain.spec.ts` (contatore), `tests/mod/hooks.test.ts` (collegamenti).
 
 ## Evento `config`
 

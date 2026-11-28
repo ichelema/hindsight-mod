@@ -2713,3 +2713,88 @@ test('session.end durante il recall: nessuna riga recall dopo session_end', { op
   await wait(100)
   expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
 })
+
+// Retain a fine turno (spec/retain/spec.md §3 e «Decisioni sui test», punto di bordo; ICH-252).
+const RETAIN_ID = 'abcdef1234567890'
+const RETAIN_KEY = `s:${RETAIN_ID}:retain`
+const TURN = { answer: 'risposta', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' }
+const ROWS = [
+  { role: 'user', text: 'domanda', toolUses: [] },
+  { role: 'assistant', text: 'risposta', toolUses: [] },
+]
+// order: "messages" a ogni lettura delle righe, "next" quando il gestore sotto la mod riceve il turno.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; surfaces?: string[] }) {
+  fakeFs(on, o.files)
+  fakeStore(on, o.store, o.ops)
+  on('http.fetch', (_, e) => (o.fetched.push(e.url), { value: { status: 200, ok: true, text: '{}' } }) as never)
+  on('session.surfaces', () => ({ value: o.surfaces ?? ['terminal'] }) as never)
+  on('session.messages', () => (o.order.push('messages'), { value: ROWS }) as never)
+  on('session.id', () => ({ value: RETAIN_ID }) as never)
+  on('session.repo', () => ({ value: null }) as never)
+  on('session.root', () => ({ value: '/w' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 28, 8) }) as never)
+  on('clock.sleep', () => ({ value: undefined }) as never)
+  on('turn.complete', (_, e) => (o.order.push('next'), { text: e.answer, reason: 'answer' }) as never)
+  on('session.end', (_, e) => e as never)
+}
+const retainWorld = (surfaces?: string[]) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], surfaces })
+const retainEvents = (files: Map<string, string>) => events(files).filter(e => String(e.event).startsWith('retain'))
+
+test('turn.complete in live: righe lette prima di next(e), contatore scritto, eventi in shadow, nessuna richiesta', { options: { retain_mode: 'live' } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, w)
+  expect(await $.turn.complete(TURN as never)).toMatchObject({ text: 'risposta' })
+  expect(w.order).toEqual(['messages', 'next'])
+  expect(w.store.get(RETAIN_KEY)).toEqual({ count: 1, gateErrorNotified: false })
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  expect(retainEvents(w.files)).toEqual([expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode: 'shadow', reason: 'throttling' })])
+  expect(w.fetched).toEqual([])
+})
+
+test('isAborted vero: nessuna lettura delle righe e contatore invariato', { options: { retain_mode: 'shadow' } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, w)
+  w.store.set(RETAIN_KEY, { count: 1, gateErrorNotified: false })
+  await $.turn.complete({ ...TURN, isAborted: true, reason: 'aborted' } as never)
+  expect(w.order).toEqual(['next'])
+  expect(w.store.get(RETAIN_KEY)).toEqual({ count: 1, gateErrorNotified: false })
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  expect(retainEvents(w.files).map(e => e.reason)).toEqual(['turn_incomplete'])
+})
+
+for (const [name, surfaces, agentId] of [
+  ['agentId presente', ['terminal'], 'agente-1'],
+  ['surfaces() vuoto', [], undefined],
+] as const)
+  test(`${name}: niente righe, nessuna scrittura nello store né http.fetch`, { options: { retain_mode: 'shadow' } }, async ($, on) => {
+    const w = retainWorld([...surfaces])
+    fakeRetain(on, w)
+    await $.turn.complete({ ...TURN, agentId } as never)
+    expect(w.order).toEqual(['next'])
+    expect(w.ops.filter(op => !op.startsWith('get') && op !== 'keys')).toEqual([])
+    expect(w.fetched).toEqual([])
+  })
+
+test('off: nessuna lettura delle righe, nessuna http.fetch, nessuna chiave del retain, nessun evento del retain', async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, w)
+  await $.turn.complete(TURN as never)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  expect(w.order).toEqual(['next'])
+  expect(w.fetched).toEqual([])
+  expect(w.ops.filter(op => op.endsWith(RETAIN_KEY))).toEqual([])
+  expect(retainEvents(w.files)).toEqual([])
+})
+
+for (const turns of [1, 2])
+  test(`session.end con ${turns} turni dopo l ultima valutazione: nessuna http.fetch e nessuna scrittura del retain (ADR 0012)`, { options: { retain_mode: 'shadow' } }, async ($, on) => {
+    const w = retainWorld()
+    fakeRetain(on, w)
+    for (let i = 0; i < turns; i++) await $.turn.complete(TURN as never)
+    const before = w.ops.length
+    await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+    expect(w.ops.slice(before).filter(op => op.startsWith('set') || op.startsWith('get'))).toEqual([])
+    expect(w.ops.slice(before)).toContain(`delete ${RETAIN_KEY}`)
+    expect(w.fetched).toEqual([])
+    expect(retainEvents(w.files).map(e => e.reason)).toEqual(Array(turns).fill('throttling'))
+  })

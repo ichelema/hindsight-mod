@@ -1,7 +1,7 @@
 # Spec — Retain della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
-ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031
+ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
@@ -144,7 +144,7 @@ Chiavi del catalogo della fondamenta (§5), con le regole di validità che quest
 | `retain_max_files` | `15` | intero maggiore o uguale a 1 |
 | `retain_max_cmds` | `10` | intero maggiore o uguale a 1 |
 | `retain_tool_calls` | `false` | — |
-| `retain_window_max_chars` | `10000` | come la fondamenta |
+| `retain_window_max_chars` | `10000` | intero maggiore o uguale a 30 (ADR 0032) |
 | `retain_gate_model` (`gpt-5.6-luna`), `retain_gate_timeout` (20) | come la fondamenta | — |
 | `retain_jev_enabled` (`true`), `retain_jev_threshold` (0.49), `retain_jev_timeout` (5) | come la fondamenta | — |
 | `openai_api_key`, `typesafe_api_key` | vuote, `sensitive`, bloccate per i progetti | — |
@@ -273,7 +273,8 @@ ultime 200 righe del file, dove molte righe sono record tecnici: il 26% delle fi
   (§4): U+0085 e U+001C si tolgono, U+FEFF e U+200B restano (vettore `spazi_ai_bordi`).
 - **Testo unito:** i tipi dicono che `text` è l'unione dei blocchi di testo della voce. Il legacy univa con `\n` i blocchi
   senza spazi ai bordi. Una voce con più blocchi di testo è rara: da provare nella prima issue.
-- Il contenuto non supera mai `B` (vettori `sezioni_e_budget_*`, `huge_turn_head_tail`, `storia_contigua`).
+- Il contenuto non supera mai `B` (vettori `sezioni_e_budget_*`, `huge_turn_head_tail`, `storia_contigua`): l'intestazione
+  ha 30 code point, e per questo `B` vale almeno 30 (ADR 0032).
 
 ### 5. Esiti dei comandi
 

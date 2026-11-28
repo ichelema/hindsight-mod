@@ -120,9 +120,12 @@ describe('validità del §5', () => {
     expect(project({ failcheck_page_limit: 100.9 }).config.failcheck_page_limit).toBe(100.9)
   })
 
-  test('retain_window_max_chars: intero maggiore di 0', () => {
+  test('retain_window_max_chars: intero maggiore o uguale a 30 (ADR 0032)', () => {
     expect(invalid({ retain_window_max_chars: 10.5 })).toEqual(['retain_window_max_chars'])
     expect(invalid({ retain_window_max_chars: 0 })).toEqual(['retain_window_max_chars'])
+    expect(invalid({ retain_window_max_chars: 29 })).toEqual(['retain_window_max_chars'])
+    expect(project({ retain_window_max_chars: 29 }).config.retain_window_max_chars).toBe(10000)
+    expect(project({ retain_window_max_chars: 30 }).config.retain_window_max_chars).toBe(30)
     expect(project({ retain_window_max_chars: 5000 }).config.retain_window_max_chars).toBe(5000)
   })
 
@@ -189,12 +192,16 @@ describe('validità del §5', () => {
   })
 })
 
-describe('conteggi del recall (ADR 0018)', () => {
+describe('conteggi (ADR 0018)', () => {
   const COUNTS = [
     ['recall_min_prompt_chars', 24, 0],
     ['recall_max_prompt_chars', 1500, 1],
     ['recall_max_results', 3, 1],
     ['recall_per_bank_candidates', 6, 1],
+    ['retain_every_n_turns', 3, 1],
+    ['retain_overlap_turns', 1, 0],
+    ['retain_max_files', 15, 1],
+    ['retain_max_cmds', 10, 1],
   ] as const
   const via = {
     config: (key: string, v: unknown) => resolveConfig({ [key]: v }, undefined),
