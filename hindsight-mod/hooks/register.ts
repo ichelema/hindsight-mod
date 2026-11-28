@@ -400,7 +400,8 @@ async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, 
     // Fino a ICH-249 live arriva al core come shadow e la domanda non ha un pannello: ICH-249 porta il blocco nel
     // context e l'adapter della domanda su $.
     const cfg = cur.config.recall_mode === 'live' ? { ...cur.config, recall_mode: 'shadow' as const } : cur.config
-    const r = await recall({ http, clock, session, consent: { ask: async () => 'no_ui' } }, cfg, e.text)
+    // ICH-249 collega degraded a recordRerankDegraded con la sessione cur.id; in shadow il core non la chiama.
+    const r = await recall({ http, clock, session, consent: { ask: async () => 'no_ui' }, degraded: async () => {} }, cfg, e.text)
     if (!r) return
     // Come il failcheck: niente righe dopo session_end, controllo e scrittura in coda.
     await serial(async () => {

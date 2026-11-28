@@ -190,11 +190,35 @@
       "description": "Memorie massime per prompt con un bank di lettura. Un intero maggiore di 0.",
       "default": 3
     },
+    "recall_max_results_multibank": {
+      "type": "string",
+      "title": "Memorie del recall con più bank",
+      "description": "Memorie massime per prompt con più bank di lettura. Un intero maggiore di 0. Vuoto: vale «Memorie del recall».",
+      "default": "5"
+    },
+    "recall_per_bank_candidates": {
+      "type": "number",
+      "title": "Candidati per bank del recall",
+      "description": "Memorie di ogni bank che passano al rerank di Voyage quando i bank di lettura sono più di uno. Un intero maggiore di 0.",
+      "default": 6
+    },
+    "recall_min_rerank_score": {
+      "type": "string",
+      "title": "Soglia del rerank di Voyage",
+      "description": "Punteggio minimo di Voyage per una memoria con più bank di lettura, per esempio 0.6. Senza chiave di Voyage e con la soglia il recall con più bank non dà risultati. Vuoto: nessuna soglia.",
+      "default": "0.6"
+    },
     "recall_timeout": {
       "type": "number",
       "title": "Timeout del recall",
       "description": "Secondi di attesa per la ricerca delle memorie in un bank. Un numero maggiore di 0.",
       "default": 10
+    },
+    "recall_rerank_timeout": {
+      "type": "number",
+      "title": "Timeout del rerank di Voyage",
+      "description": "Secondi di attesa per la risposta di Voyage con più bank di lettura. Un numero maggiore di 0.",
+      "default": 6
     },
     "recall_result_filter_enabled": {
       "type": "boolean",
@@ -224,6 +248,13 @@
       "type": "string",
       "title": "Chiave API di Anthropic",
       "description": "Chiave del filtro del recall. Vuota: le memorie trovate entrano senza filtro.",
+      "sensitive": true,
+      "default": ""
+    },
+    "voyage_api_key": {
+      "type": "string",
+      "title": "Chiave API di Voyage",
+      "description": "Chiave del rerank del recall con più bank di lettura. Vuota: con la soglia del rerank il recall con più bank non dà risultati.",
       "sensitive": true,
       "default": ""
     },

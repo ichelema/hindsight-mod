@@ -23,7 +23,7 @@ export const injectsOn = (source: string) => ['startup', 'clear', 'compact'].inc
 // Lunghezze, tagli e trim come Python: code point Unicode e gli spazi di str.isspace (JS \s ha anche U+FEFF, non ha
 // U+001C–U+001F e U+0085).
 export const cp = (s: string) => Array.from(s)
-const PY_SPACE = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]'
+export const PY_SPACE = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]'
 const STRIP = new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, 'g')
 const RSTRIP = new RegExp(`${PY_SPACE}+$`)
 export const strip = (s: string) => s.replace(STRIP, '')
