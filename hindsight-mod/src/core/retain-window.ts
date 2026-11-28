@@ -1,6 +1,7 @@
 import type { SessionRow } from '../ports/ports'
 import type { Config } from './config'
 import { cp, strip } from './knowledge-page'
+import { isObject } from './recall-filter'
 import { redact } from './redact'
 
 // Finestra del retain (spec/retain/spec.md §4): dalle righe di $.session.messages() al contenuto per il gate, senza gli
@@ -26,7 +27,6 @@ const HEADER = '## Conversation (recent turns)'
 // Passi 3 e 4: bordi, blocchi di memoria, di nuovo bordi, poi redact prima di ogni conteggio.
 const clean = (text: string) => redact(strip(strip(text).replace(MEMORY_BLOCK, '')))
 
-const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null && !Array.isArray(v)
 const addOnce = (list: string[], v: string) => {
   if (!list.includes(v)) list.push(v)
 }
@@ -66,8 +66,8 @@ export function retainWindow(rows: readonly SessionRow[], cfg: WindowConfig): Wi
     for (const { tool, input } of row.toolUses) {
       if (!isObject(input)) continue
       if (FILE_TOOLS.includes(tool)) {
-        if ('file_path' in input && typeof input.file_path === 'string' && input.file_path !== '') addOnce(files, redact(input.file_path))
-      } else if (tool === 'Bash' && 'command' in input && typeof input.command === 'string') {
+        if (typeof input.file_path === 'string' && input.file_path !== '') addOnce(files, redact(input.file_path))
+      } else if (tool === 'Bash' && typeof input.command === 'string') {
         const line = cp(input.command.split('\n')[0] ?? '').slice(0, 200).join('')
         if (!PLAIN_CMDS.some(p => line.startsWith(p)) && NOTABLE.some(w => line.includes(w))) addOnce(cmds, redact(line))
       }

@@ -1,5 +1,6 @@
 import type { SessionRow } from '../ports/ports'
 import type { Config } from './config'
+import { isObject } from './recall-filter'
 import { retainWindow, type Window } from './retain-window'
 import type { SessionState, StoreFailure } from './session-state'
 
@@ -21,8 +22,8 @@ export const COUNTER = 'retain'
 
 // Un valore assente o non valido vale zero, come il file avvelenato di oggi (§6).
 export function counterOf(v: unknown): Counter {
-  if (typeof v !== 'object' || v === null) return { count: 0, gateErrorNotified: false }
-  const { count, gateErrorNotified } = v as Partial<Record<keyof Counter, unknown>>
+  if (!isObject(v)) return { count: 0, gateErrorNotified: false }
+  const { count, gateErrorNotified } = v
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return { count: 0, gateErrorNotified: false }
   return { count, gateErrorNotified: gateErrorNotified === true }
 }
