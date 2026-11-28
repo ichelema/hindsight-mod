@@ -434,8 +434,8 @@ async function askRecall($: EngineInterface, e: PromptSubmitInput, memories: rea
 
 // Recall (spec/recall/spec.md §3, §15). Ogni prompt.submit conta, di qualsiasi origine; un recall per prompt, senza code
 // e senza stato. cfg è la config del prompt, letta prima delle attese; con off il core non fa niente. Gli eventi vanno nel
-// log in coda, solo se la sessione è ancora aperta; in live, dopo l'evento recall, il buffer va subito nel file, così un
-// reload durante la domanda non lo perde. Restituisce il blocco, o null. Non lancia mai.
+// log in coda, solo se la sessione è ancora aperta; dopo l'evento recall con una domanda (asked, solo in live) il buffer
+// va subito nel file, così un reload durante la domanda non lo perde. Restituisce il blocco, o null. Non lancia mai.
 async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort, cfg: Config): Promise<string | null> {
   try {
     const { http, clock, store } = ports($)
@@ -443,7 +443,7 @@ async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, 
       await serial(async () => {
         if (current !== cur) return
         await cur.log.event(ev.name, ev.fields)
-        if (ev.name === 'recall' && cfg.recall_mode === 'live') await cur.log.flush()
+        if (ev.name === 'recall' && ev.fields.outcome === 'asked') await cur.log.flush()
       })
     }
     // Reranker degradato (§8): il prompt non aspetta lo store; un rifiuto va nel log, come per il failcheck.

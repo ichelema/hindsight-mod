@@ -2480,10 +2480,12 @@ test('live con memorie high: next riceve il blocco in fondo a context, senza dom
   const seen: unknown[] = []
   const opened: unknown[] = []
   const files = new Map<string, string>()
-  fakeFs(on, files)
+  // fs senza clock.after: senza domanda il prompt non aspetta la scrittura del log, che va nel file a session.end.
+  readsFs(on, files)
   fakeRecall(on, [], { seen, opened, placed: true })
 
   expect(await $.prompt.submit(recallPrompt as never)).toMatchObject({ text: 'dal-core' })
+  expect(recallLog(files)).toEqual([])
   await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
   expect(seen).toEqual([{ ...recallPrompt, context: ['preesistente', RECALL_BLOCK] }])
   expect(opened).toEqual([])
