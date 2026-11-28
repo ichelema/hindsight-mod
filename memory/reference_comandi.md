@@ -46,7 +46,7 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 | `control-plane` | Trinity, sulla VPS | Control Plane web su `localhost:9999` |
 | `embed-bench` | Trinity | bench degli embedding |
 | `install-memory-mod` | questo repo (`mise.toml`, ICH-193) | link `~/.claude/mods/hindsight-mod` (simbolico sulla VPS, junction sul PC); se il percorso esiste e non è quel link si ferma; da usare solo dallo shadow in poi |
-| `test-mod` | questo repo (`mise.toml`, ICH-193) | copia i tipi dalla mod installata più recente, poi `bun test tests/unit`, `claude plugin test .`, `tsc` e `claude plugin validate` nella cartella `hindsight-mod/` |
+| `test-mod` | questo repo (`mise.toml`, ICH-193) | copia i tipi dalla mod installata più recente, poi `bun test tests/unit`, `claude plugin test .`, `tsc` e `claude plugin validate` nella cartella `hindsight-mod/`. `validate` controlla i tipi anche dei file di `tests/unit` (che `tsc` esclude) e stampa avvisi TS senza fallire: quelli su `bun:test`, `node:fs` e `import.meta.url` ci sono sempre; un campo obbligatorio nuovo in una porta (per esempio `SessionPort`) ne aggiunge uno per ogni porta finta scritta a mano nei test (ICH-252) |
 
 - `claude plugin test <dir>` vuole la radice della mod (con `hooks/hooks.json`), esegue ogni `*.test.ts` e `*.test.tsx`
   sotto la cartella e rifiuta l'import di `bun:test`. Per questo i test di `bun` in `tests/unit` si chiamano `*.spec.ts`
