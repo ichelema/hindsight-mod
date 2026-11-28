@@ -79,7 +79,7 @@ type Candidate = { text: string; type?: string | null; scores?: unknown }
 
 type Classification = { index: number; confidence: Confidence; reason: Reason }
 
-const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+export const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 // Tutte le proprietà richieste e nessuna in più.
 const exactKeys = (o: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k))

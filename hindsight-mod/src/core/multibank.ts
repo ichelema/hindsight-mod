@@ -2,6 +2,7 @@ import type { ClockPort, HttpPort } from '../ports/ports'
 import type { Config } from './config'
 import { fetchWithin } from './http'
 import { PY_SPACE, strip } from './knowledge-page'
+import { isObject } from './recall-filter'
 
 // Più bank di lettura (spec/recall/spec.md §7): logica di multi_recall, con il rerank di Voyage.
 
@@ -22,7 +23,6 @@ export type MergeEvent = {
 export type Merged<M> = { results: M[]; event: MergeEvent }
 type Ranked = { index: number; relevance_score: number }
 
-const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 // Number.isInteger esclude booleani e decimali; typeof esclude i booleani dai numeri.
 const isRanked = (v: unknown): v is Ranked => isObject(v) && Number.isInteger(v.index) && typeof v.relevance_score === 'number'
 

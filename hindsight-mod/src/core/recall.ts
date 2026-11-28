@@ -4,7 +4,7 @@ import type { Config } from './config'
 import { type BodyOf, callHindsight, type HindsightEsito } from './hindsight'
 import { cp, strip, TRAILER } from './knowledge-page'
 import { multiRecall } from './multibank'
-import { filterResults, type Routed } from './recall-filter'
+import { filterResults, isObject, type Routed } from './recall-filter'
 import { redact } from './redact'
 
 // Recall (spec/recall/spec.md): un bank di lettura (ICH-246), filtro, scelta e consenso (ICH-247), più bank di lettura
@@ -77,10 +77,7 @@ function line(m: Memory) {
 const block = (list: Routed<Memory>[]) => (list.length > 0 ? HEADER + list.map(m => line(m.memory)).join('\n') + TRAILER : null)
 
 // Un punteggio del reranker del server non nullo (§8).
-const reranked = (m: Memory) => {
-  const r = m.scores !== null && typeof m.scores === 'object' ? (m.scores as { reranker?: unknown }).reranker : undefined
-  return r !== null && r !== undefined
-}
+const reranked = (m: Memory) => isObject(m.scores) && (m.scores.reranker ?? null) !== null
 
 // Voce di injected e to_ask nell'evento recall (§15), con confidence e reason se li ha dati il filtro.
 const logged = ({ memory: m, route, confidence, reason }: Routed<Memory>) => ({
