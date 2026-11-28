@@ -58,7 +58,8 @@ const comandi: Record<string, (args: string[]) => void> = {
     for (let g = 1; g <= Number(giri); g++) for (const v of VARIANTI) {
       const testo = (w: Finestra) => (v === 'con' ? w.content : senzaEsiti(w.content))
       const gate = (s: string) => (v === 'nudo' ? senzaParagrafo(httpGateLuna(s)) : httpGateLuna(s))
-      const tipi: [string, (s: string) => Http][] = [['gate-luna', gate], ...(v === 'nudo' ? [] : [['jev', httpJev] as [string, (s: string) => Http]])]
+      const tipi: [string, (s: string) => Http][] = [['gate-luna', gate]]
+      if (v !== 'nudo') tipi.push(['jev', httpJev])
       blocchi(finestre).forEach((b, p) => {
         for (const [tipo, http] of tipi) {
           const nome = `${tipo}-${v}-g${g}-p${p + 1}`
@@ -163,10 +164,9 @@ const comandi: Record<string, (args: string[]) => void> = {
 
     // Jev sulle finestre con gli esiti: quanto cambia il punteggio senza la sezione.
     const f1 = (v: Variante, id: string) => mediana(perGiro[v].map(r => r.find(x => x.id === id)!.jev?.f1 ?? null))
-    const delta = [...insiemi.con_esiti].map(id => {
-      const [a, b] = [f1('con', id), f1('senza', id)]
-      return a === null || b === null ? null : b - a
-    }).filter((x): x is number => x !== null)
+    const coppie = [...insiemi.con_esiti].map(id => [f1('con', id), f1('senza', id)])
+      .filter((p): p is [number, number] => p[0] !== null && p[1] !== null)
+    const delta = coppie.map(([a, b]) => b - a)
     const lat = (v: Variante) => {
       const xs = perGiro[v].flat().map(r => r.latenza_ms)
       return { p50_ms: percentile(xs, 50), p95_ms: percentile(xs, 95) }
@@ -183,10 +183,7 @@ const comandi: Record<string, (args: string[]) => void> = {
       finestre_che_cambiano_rispetto_a_con: { 'luna da solo': cambianoTutte(null), [`luna + Jev ${SOGLIA_MOD}`]: cambianoTutte(SOGLIA_MOD) },
       jev_sulle_finestre_con_esiti: {
         delta_f1_mediana: mediana(delta), delta_f1_min: delta.length ? Math.min(...delta) : null, delta_f1_max: delta.length ? Math.max(...delta) : null,
-        attraversano_la_soglia: [...insiemi.con_esiti].filter(id => {
-          const [a, b] = [f1('con', id), f1('senza', id)]
-          return a !== null && b !== null && (a >= SOGLIA_MOD) !== (b >= SOGLIA_MOD)
-        }).length,
+        attraversano_la_soglia: coppie.filter(([a, b]) => (a >= SOGLIA_MOD) !== (b >= SOGLIA_MOD)).length,
       },
       latenza_gate: Object.fromEntries(VARIANTI.map(v => [v, lat(v)])),
       stesso_verdetto_nei_giri: Object.fromEntries(VARIANTI.map(v => [v, stabili(v)])),
