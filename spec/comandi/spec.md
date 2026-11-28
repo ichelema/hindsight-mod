@@ -740,6 +740,11 @@ Un ticket interattivo, dopo il ticket dei tool MCP che porta il modulo dei perme
    `observations_mission`, `mental_models` e `knowledge_pages` presi da `hindsight.config.json` di Trinity. Nel repo di
    questa mod, `hindsight-mod.json` con le stesse chiavi di `hindsight.config.json` (`edb00a4`). Il legacy continua a
    leggere i suoi file.
+   - **Altri progetti** (decisione dell'utente del 2026-11-28): su ogni macchina (VPS, Linux locale, PC) il ticket
+     cerca i `hindsight.config.json` alla radice dei progetti e, per ognuno, scrive `hindsight-mod.json` alla radice
+     git con le chiavi del catalogo della mod che il file contiene. Il 2026-11-28 sulla macchina Linux locale erano
+     quattro: `zj_radar`, `ethereal`, `notcursesruby`, `ratacharm` (con mission, `mental_models` e `knowledge_pages`).
+     Senza questo passo i comandi della mod riscriverebbero mission e pagine di quei bank con i default.
 2. **`/config`:** sul PC `dream_daily_dir` = `e:/obsidian/sinapsi/🌅Daily`; sulla VPS vuota, salvo una copia del vault.
 3. **Permessi** nel template chezmoi di `~/.claude/settings.json` (repo `ichelema/dotfiles`): cinque regole `allow`
    `mcp__hindsight-mod__<nome>` per `promote_candidates`, `promote_reject`, `promote_curated_retain`, `dream_lint`,

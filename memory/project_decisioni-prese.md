@@ -351,3 +351,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   subito il pannello `hindsight-recall`, come dopo `yes`, `no` e `timeout`. Motivo: il pannello non collocato resta
   aperto senza disegno, e Claude Code lo mostrerebbe più tardi (terminale più largo, superficie nuova) vuoto o con una
   domanda scaduta. Scartata la lettura letterale del §12, che chiudeva solo dopo le tre risposte.
+- **2026-11-28 (config dei progetti, spec comandi §14):** i `hindsight.config.json` dei progetti diversi da Trinity e
+  da questo repo diventano `hindsight-mod.json` con un passo del ticket del passaggio, su ogni macchina. La mod non
+  legge il vecchio file (ADR 0005 invariata). Motivo: l'ADR 0005 contava zero progetti con il file (solo la VPS, il
+  2026-10-23), ma sulla macchina Linux locale ce ne sono quattro con mission e knowledge page. Scartati: il ripiego sul
+  vecchio file nella mod (nuova ADR, legacy e mod sullo stesso file) e un ticket separato.
