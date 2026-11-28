@@ -18,7 +18,7 @@ export type Counter = { count: number; gateErrorNotified: boolean }
 // La finestra che va al gate.
 export type RetainGate = Extract<Window, { content: string }>
 
-export const COUNTER = 'retain'
+const COUNTER = 'retain'
 
 // Un valore assente o non valido vale zero, come il file avvelenato di oggi (§6).
 export function counterOf(v: unknown): Counter {
