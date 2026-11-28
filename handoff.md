@@ -3,7 +3,7 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-11-28 · Sessione: interattiva-20261128-ich248 · Milestone corrente: **M2 — Foundation**
+Ultimo aggiornamento: 2026-11-28 · Sessione: interattiva-20261128-ich248 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
@@ -29,8 +29,6 @@ Ultimo aggiornamento: 2026-11-28 · Sessione: interattiva-20261128-ich248 · Mil
 
 ## In attesa dell'utente
 
-- **Milestone:** su Linear M2 non ha più issue aperte e il lavoro è in M3 — Memory Engine. Decidere se
-  cambiare la riga della milestone corrente.
 - **Clean room:** decidere se rafforzare i deny su `Trinity/hooks/hindsight` perché valgano anche
   per i subagenti sulla macchina Linux locale (nella review di ICH-247 il reviewer ha letto il legacy).
 - **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare
