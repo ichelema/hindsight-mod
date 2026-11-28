@@ -218,7 +218,7 @@ file.
 - Domanda (ICH-249, `askRecall` in `hooks/register.ts`): `no_ui` senza pannello se `origin.kind` non è `composer`, se
   `$.session.surfaces()` è vuoto o se un'altra domanda aspetta (variabile di modulo `asking`, azzerata da `register`).
   Altrimenti `$.ui.open` di `hindsight-recall` con `focus` e `closeOnEscape`; `isPlaced` falso dà `no_ui`. Attesa con
-  `$.process.run(['sleep', '0.25'])` fino a 60 s su `$.clock.now`; un rifiuto dà `timeout`. Le risposte arrivano dai
+  `$.process.run(['sleep', '0.25'])` fino a 60 s su `$.clock.now`; un rifiuto o un exit code diverso da 0 dà `timeout`. Le risposte arrivano dai
   `onPress` dei bottoni `recall-yes` e `recall-no` e dall'hook `ui.close` con origine `person` (`no`); vale la prima.
   Nel `finally` la mod chiude sempre il pannello, anche con `no_ui` (decisione dell'utente del 2026-11-28). Il pannello
   si disegna con `ui.render` di `Pane` e `requestId` `hindsight-recall`, solo mentre la domanda aspetta.
