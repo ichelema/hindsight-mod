@@ -2,10 +2,10 @@
 // Uso dalla radice del repo: bun spike/ich-598/esiti.ts <comando> ...
 //   prepara <dir> [giri] [n]  lavori gate-luna-{con,senza,nudo}-gN-pM e jev-{con,senza}-gN-pM in <dir>/lavori
 //                             (default 3 giri; con [n] solo le prime n finestre con gli esiti, per la prova)
-// Varianti: con = finestra com'è; senza = finestra senza la sezione; nudo = finestra senza la sezione e
-// prompt del gate senza il paragrafo che la descrive. Jev non riceve il prompt: nudo usa il Jev di senza.
 //   analizza <dir>            metriche; con tutte le 200 finestre scrive doc/benchmark-esiti/ (solo id,
 //                             numeri ed etichette)
+// Varianti: con = finestra com'è; senza = finestra senza la sezione; nudo = finestra senza la sezione e
+// prompt del gate senza il paragrafo che la descrive. Jev non riceve il prompt: nudo usa il Jev di senza.
 // I lavori girano nella mod di ICH-194: bun spike/ich-194/bench.ts esegui <dir>
 // <dir> sta fuori dal repo (es. ~/.claude/tmp/ich598/giro): le risposte grezze contengono testo.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -25,12 +25,12 @@ const jevDi = (v: Variante) => (v === 'nudo' ? 'senza' : v)
 
 // La sezione sta sempre in testa e finisce con la riga vuota prima del titolo dopo (controllato sulle 55).
 const ESITI = /^## Command outcomes\n[\s\S]*?\n\n(?=## )/
-export const senzaEsiti = (s: string) => s.replace(ESITI, '')
-export const conEsiti = (s: string) => ESITI.test(s)
+const senzaEsiti = (s: string) => s.replace(ESITI, '')
+const conEsiti = (s: string) => ESITI.test(s)
 
 // Il paragrafo di GATE_PROMPT che descrive la sezione è una riga sola tra due righe vuote.
 const PARAGRAFO = /\n\nThe window may open with a "## Command outcomes" section:[^\n]*(?=\n\n)/
-export function senzaParagrafo(h: Http): Http {
+function senzaParagrafo(h: Http): Http {
   const corpo = JSON.parse(h.body) as { messages: { role: string; content: string }[] }
   const sistema = corpo.messages[0]!
   const nuovo = sistema.content.replace(PARAGRAFO, '')
@@ -210,12 +210,10 @@ const comandi: Record<string, (args: string[]) => void> = {
   },
 }
 
-if (import.meta.main) {
-  const [nome, ...args] = process.argv.slice(2)
-  const comando = nome ? comandi[nome] : undefined
-  if (!comando) {
-    console.error(`uso: bun spike/ich-598/esiti.ts <${Object.keys(comandi).join('|')}>`)
-    process.exit(2)
-  }
-  comando(args)
+const [nome, ...args] = process.argv.slice(2)
+const comando = nome ? comandi[nome] : undefined
+if (!comando) {
+  console.error(`uso: bun spike/ich-598/esiti.ts <${Object.keys(comandi).join('|')}>`)
+  process.exit(2)
 }
+comando(args)
