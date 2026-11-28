@@ -9,13 +9,17 @@ Ultimo aggiornamento: 2026-11-28 · Sessione: interattiva-20261128-ich250 · Mil
 
 1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
-2. **Prove dal vivo del recall `live`** (ICH-249, unita senza prova dal vivo): pannello, Esc, reload
+2. **ICH-598, consigliata come prossima issue** (benchmark del gate con e senza gli esiti dei comandi,
+   poi decisione dell'utente sull'ADR 0031). Solo sulla VPS (`PLAYBOOK.md` §1) e con l'utente presente.
+   Sblocca la catena ICH-251 … ICH-256, da cui dipende anche la verifica del recall (ICH-255 → ICH-496 →
+   ICH-497 e ICH-498 → ICH-503), e il ticket sul costo di `hasOutcomeSecret`. L'utente avvia
+   `/trinity:workflow:1_create-worktree master ICH-598 opus`. Prima leggi `memory/reference_benchmark-ich194.md`
+   e controlla che le chiavi del benchmark di ICH-194 funzionino (circa 1200 chiamate al gate più Jev).
+3. **Prove dal vivo del recall `live`** (ICH-249, unita senza prova dal vivo): pannello, Esc, reload
    durante l'attesa, 60 s, reranker degradato; elenco in `memory/project_prove-dal-vivo.md`, ricetta in
    `memory/reference_verifica-dal-vivo.md`. Solo VPS o Linux locale; `sleep` sul PC solo con l'utente.
-3. **Sulla VPS** (`PLAYBOOK.md` §1): **ICH-598** (benchmark del gate con e senza gli esiti dei comandi,
-   poi decisione dell'utente sull'ADR 0031) e **ICH-500** (failcheck in shadow, con le prove dal vivo
-   aperte: `memory/project_prove-dal-vivo.md`). ICH-598 sblocca la catena ICH-251 … ICH-256, da cui
-   dipende anche la verifica del recall (ICH-255 → ICH-496 → ICH-497 e ICH-498 → ICH-503).
+   **ICH-500** (failcheck in shadow sulla VPS) non sblocca altre issue: può girare in `shadow` mentre
+   l'utente lavora ad altro.
 4. Ticket liberi fuori dalla VPS: ICH-599 (seconda chiave S3 in chiaro, serve un'ADR), ICH-572,
    ICH-265, ICH-266, ICH-499, ICH-504; bug ICH-545, ICH-546, ICH-547 (basso). Per una issue l'utente
    avvia `/trinity:workflow:1_create-worktree master ICH-NNN opus`. Altri bloccati: ICH-262 da ICH-260;
@@ -26,8 +30,6 @@ Ultimo aggiornamento: 2026-11-28 · Sessione: interattiva-20261128-ich250 · Mil
 
 ## In attesa dell'utente
 
-- **Prossima issue:** scegliere tra le prove dal vivo del recall, i ticket della VPS e i ticket liberi
-  del punto 4.
 - **Clean room:** decidere se rafforzare i deny su `Trinity/hooks/hindsight` perché valgano anche
   per i subagenti sulla macchina Linux locale (nella review di ICH-247 il reviewer ha letto il legacy).
 - **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare
