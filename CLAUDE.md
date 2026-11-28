@@ -45,6 +45,9 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 - Dopo il merge l'utente avvia `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-<modello>`, che la review propone insieme al merge: il comando rimuove worktree e branch, poi esegue la «Chiusura dopo il merge».
 - Una issue si chiude solo con il merge di una PR con `Fixes`; a mano solo su decisione dell'utente, con un commento (`docs/agents/issue-tracker.md`).
 - Chiedi le decisioni all'utente con `AskUserQuestion`: comportamenti e non funzioni, una domanda per dialogo, la scelta consigliata per prima (`memory/feedback_decisioni-utente.md`). Nel loop la domanda va in `handoff.md` e sulla issue.
+- **Prima di una domanda all'utente** cerca la risposta in `memory/project_decisioni-prese.md`, nella pagina «Decisions» del bank e con un recall sul tema. Se una decisione dell'utente o un'ADR risponde già per questo caso, applicala e dillo all'utente in una riga, con la fonte. Se la memoria non risponde, o il caso è diverso da quello deciso, chiedi e scrivi nella domanda cosa hai trovato, oppure «niente in memoria». Uno scostamento dal legacy richiede comunque un'ADR approvata dall'utente (`memory/feedback_regole-porting.md`).
+- **Memoria nel piano:** il piano di `2_work-issue` ha una sezione «Memoria consultata» con la query del recall e i fatti utili trovati, con la data (vale il recall fatto all'inizio della issue nella stessa sessione), i file di `memory/` aperti secondo l'indice e cosa dicono per la issue, e le pagine del bank lette. Copia questi fatti nel prompt dei subagenti, che non leggono Hindsight: solo comportamenti, decisioni e insidie, mai dettagli del codice Python del legacy (clean room, regola 3 di `memory/feedback_regole-porting.md`), e scrivi che il Python del legacy non si legge.
+- **Fallimento inatteso:** quando `mise run test-mod`, un comando o una prova dal vivo falliscono per un motivo che il diff non spiega, prima del debug apri `memory/reference_comandi.md` e `memory/feedback_insidie-ambiente.md` (per una prova dal vivo anche `memory/reference_verifica-dal-vivo.md`) e fai un recall sul sintomo: comando, messaggio d'errore, macchina. Se il problema è già noto, segui quello che dice la memoria.
 - Sulla mod valgono le regole di `memory/feedback_regole-porting.md`: stessa logica del legacy, un'ADR approvata dall'utente per ogni scostamento (anche per un bug evidente, ADR 0001), clean room.
 - Lingue: commit, documenti, issue e spec in italiano; prompt dei modelli in inglese.
 
@@ -101,13 +104,15 @@ Prima di scrivere controlla che il checkout principale sia su `master`, in pari 
 
 La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più. Usa i tool `mcp__hindsight__*` come dice la skill `trinity:hindsight`; il bank lo risolve lo shim MCP. Tag sempre e solo `["claude-code", "repo:hindsight-mod"]`.
 
-- **Recall** (`budget: "high"`, `tags_match: "any"`): all'inizio della sessione, dopo `/clear` o una compattazione, all'inizio di ogni issue (query sul tema della issue) e prima di una decisione architetturale. Ogni fatto mutabile richiamato si controlla nel repo.
+- **Recall** (`budget: "high"`, `tags_match: "any"`): all'inizio della sessione, dopo `/clear` o una compattazione, all'inizio di ogni issue (query sul tema della issue), prima di una decisione architetturale, prima di una domanda all'utente e davanti a un fallimento inatteso (regole in «Workflow delle issue»). Ogni fatto mutabile richiamato si controlla nel repo.
+- **Pagine:** all'avvio l'hook mostra solo «Apprendimenti ricorrenti e criticità». Le altre pagine del bank («Decisions», «Conventions», «Components», «Concepts», «Feature Work») si leggono con `mcp__hindsight__search_pages`, con una query sul tema, e poi con `mcp__hindsight__get_page` sull'id trovato. È testo già sintetizzato, senza chiamate LLM; come il recall, vale meno di `memory/` e del repo.
+- **Reflect** (`mcp__hindsight__reflect`): solo nelle sessioni interattive, prima di proporre un'ADR o una decisione architetturale, per mettere insieme decisioni, ADR, misure dei benchmark e approcci scartati. Costa una decina di chiamate LLM: per un fatto singolo bastano recall, pagine e `memory/`.
 - **Retain subito, non a fine sessione,** quando succede una di queste cose: una decisione dell'utente o un'ADR; una scelta architetturale o un cambio di convenzione; una causa radice non ovvia, un workaround, un'incompatibilità o un requisito di versione; un comportamento di Claude Code, del server o degli strumenti provato dal vivo; un vincolo o una preferenza dell'utente; lavoro aperto che una sessione futura deve conoscere.
 - **Forma:** `content` ricco e crudo, con il perché e i riferimenti (issue, PR, commit, file); azioni in forma attiva con soggetto `Claude Code`; `context` di una riga che comincia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio. Nessun tag oltre ai due.
 - **Mai:** segreti, dati personali, log e stack trace interi, ciò che sta già nel codice o nella git history, lo stato effimero della sessione.
 - **Non sostituisce `memory/`:** un fatto durevole va anche nel suo file di `memory/`.
 - **Fine sessione:** il passo 6 di «Fine della sessione» salva ciò che manca.
-- **Loop autonomo:** solo recall; il retain resta vietato (`LOOP.md` §1 e §5).
+- **Loop autonomo:** solo recall e pagine; il retain resta vietato (`LOOP.md` §1 e §5) e `reflect` non si usa.
 
 ## Agent skills
 
