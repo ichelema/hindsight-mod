@@ -188,6 +188,78 @@ describe('scritture', () => {
   })
 })
 
+// Il contatore del retain (spec/retain/spec.md §6): lettura e scrittura nella coda della chiave (ICH-252).
+describe('aggiornamento (update)', () => {
+  const KEY = `s:${ID}:retain`
+  const inc = (prev: unknown) => (typeof prev === 'number' ? prev : 0) + 1
+
+  test('legge, calcola e scrive la chiave con il prefisso, e restituisce il valore', async () => {
+    const f = fakeStore(new Map([[KEY, 4]]))
+    const s = await open(f.store)
+    expect(await s.state.update('retain', inc)).toEqual({ value: 5, errors: [] })
+    expect(f.ops.slice(-2)).toEqual([`get ${KEY}`, `set ${KEY}`])
+    expect(f.data.get(KEY)).toBe(5)
+  })
+
+  test('due aggiornamenti insieme non si perdono: il secondo legge quando il primo ha scritto', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    f.hold.add(`set ${KEY}`)
+    const first = s.state.update('retain', inc)
+    const second = s.state.update('retain', inc)
+    await tick()
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`get ${KEY}`, `set ${KEY}`])
+    f.release(`set ${KEY}`)
+    expect((await Promise.all([first, second])).map(r => r.value)).toEqual([1, 2])
+    expect(f.data.get(KEY)).toBe(2)
+  })
+
+  test('un aggiornamento aspetta una set della stessa chiave già in coda', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    f.hold.add(`set ${KEY}`)
+    const set = s.state.set('retain', 10)
+    const up = s.state.update('retain', inc)
+    await tick()
+    f.release(`set ${KEY}`)
+    await set
+    expect((await up).value).toBe(11)
+  })
+
+  test('una lettura che rifiuta vale come chiave assente: valore calcolato, scritto, e l errore', async () => {
+    const f = fakeStore(new Map([[KEY, 4]]))
+    const s = await open(f.store)
+    f.fail.set(`get ${KEY}`, 1)
+    expect(await s.state.update('retain', inc)).toEqual({ value: 1, errors: [{ op: 'get', key: KEY, error: 'no get' }] })
+    expect(f.data.get(KEY)).toBe(1)
+  })
+
+  test('una scrittura che rifiuta restituisce lo stesso il valore calcolato, con l errore; la coda va avanti', async () => {
+    const f = fakeStore(new Map([[KEY, 4]]))
+    const s = await open(f.store)
+    f.fail.set(`set ${KEY}`, 1)
+    expect(await s.state.update('retain', inc)).toEqual({ value: 5, errors: [{ op: 'set', key: KEY, error: 'no set' }] })
+    expect(f.data.get(KEY)).toBe(4)
+    expect(await s.state.update('retain', inc)).toEqual({ value: 5, errors: [] })
+  })
+
+  test('senza scheda nello store la chiave non si scrive: valore calcolato e l errore della scheda', async () => {
+    const f = fakeStore()
+    f.fail.set(`set ${META}`, 2)
+    const s = await open(f.store)
+    expect(await s.state.update('retain', inc)).toEqual({ value: 1, errors: [{ op: 'set', key: META, error: 'no set' }] })
+    expect(f.data.has(KEY)).toBe(false)
+  })
+
+  test('dopo seal niente letture né scritture: valore da una chiave assente e l errore', async () => {
+    const f = fakeStore(new Map([[KEY, 4]]))
+    const s = await open(f.store)
+    await s.state.seal()
+    expect(await s.state.update('retain', inc)).toEqual({ value: 1, errors: [{ op: 'set', key: KEY, error: 'session closed' }] })
+    expect(f.ops).not.toContain(`get ${KEY}`)
+  })
+})
+
 describe('nascita (bornState)', () => {
   const session = (surfaces: string[] | Error) => ({
     surfaces: async () => {

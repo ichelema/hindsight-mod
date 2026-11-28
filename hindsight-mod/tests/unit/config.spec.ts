@@ -189,12 +189,16 @@ describe('validità del §5', () => {
   })
 })
 
-describe('conteggi del recall (ADR 0018)', () => {
+describe('conteggi (ADR 0018)', () => {
   const COUNTS = [
     ['recall_min_prompt_chars', 24, 0],
     ['recall_max_prompt_chars', 1500, 1],
     ['recall_max_results', 3, 1],
     ['recall_per_bank_candidates', 6, 1],
+    ['retain_every_n_turns', 3, 1],
+    ['retain_overlap_turns', 1, 0],
+    ['retain_max_files', 15, 1],
+    ['retain_max_cmds', 10, 1],
   ] as const
   const via = {
     config: (key: string, v: unknown) => resolveConfig({ [key]: v }, undefined),

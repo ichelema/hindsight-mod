@@ -1,10 +1,11 @@
-import type { EngineInterface, PluginOptions, PromptSubmitInput, Register } from 'claude-code'
+import type { EngineInterface, PluginOptions, PromptSubmitInput, Register, TurnCompleteInput } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
 import { bandRows, failcheck, OPEN, openBand, openKey, recordRerankDegraded } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
+import { type RetainEvent, retainTurn } from '../src/core/retain'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -461,6 +462,21 @@ async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, 
   }
 }
 
+// Retain a fine turno (spec/retain/spec.md §3): la parte veloce gira prima di next(e), fuori dalla coda, così la
+// finestra è quella di questo turno anche se la persona manda subito un altro prompt. Solo nel loop principale di una
+// sessione interattiva; con off niente, nemmeno il log. Fino a ICH-256 live vale shadow. Gli eventi vanno nel log in
+// coda, senza attesa, solo se la sessione è ancora aperta. Non lancia mai.
+async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current) {
+  try {
+    const cfg = cur.config
+    if (cfg.retain_mode === 'off' || e.agentId !== undefined || (await $.session.surfaces()).length === 0) return
+    const log = (ev: RetainEvent) => void serial(async () => current === cur && (await cur.log.event(ev.name, ev.fields)))
+    await retainTurn({ messages: () => $.session.messages(), state: cur.state, log }, { ...cfg, retain_mode: 'shadow' }, cur.id, e)
+  } catch {
+    // il retain non rompe mai il turno
+  }
+}
+
 // Fascia del failcheck (§8). Un nuovo disegno non lancia mai: senza superficie non c'è niente da disegnare.
 function invalidateBand($: EngineInterface) {
   try {
@@ -540,7 +556,9 @@ export const register: Register = (on, opts) => {
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
-    await serial(() => ensure($, undefined, e))
+    // La sessione aperta da questo evento, letta in coda: un turno dopo session.end non la riapre (undefined).
+    const cur = await serial(async () => (await ensure($, undefined, e), current))
+    if (cur) await retainOn($, e, cur)
     return next(e)
   })
   // next(e) parte subito: gli hook sotto (ensure-up, che sul PC apre il tunnel) girano mentre la mod aspetta il server.

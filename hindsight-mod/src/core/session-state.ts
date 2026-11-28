@@ -191,6 +191,30 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       const key = prefix(id) + name
       return refused('delete', name) ?? run('delete', key, () => store.delete(key))
     },
+    // Lettura, calcolo e scrittura nella coda della chiave (il contatore del retain, spec/retain/spec.md §6): due
+    // aggiornamenti della stessa chiave non si perdono a vicenda. Una lettura rifiutata vale come chiave assente; il
+    // valore calcolato torna sempre, anche con la scrittura rifiutata o la sessione chiusa, insieme agli errori.
+    update: async <T>(name: string, next: (prev: unknown) => T): Promise<{ value: T; errors: StoreFailure[] }> => {
+      const key = prefix(id) + name
+      const errors: StoreFailure[] = []
+      let out: { value: T } | undefined
+      const r =
+        refused('set', name) ??
+        (await run('set', key, async () => {
+          let prev: unknown
+          try {
+            prev = await store.get(key)
+          } catch (e) {
+            errors.push(failure('get', key, e))
+          }
+          out = { value: next(prev) }
+          const m = await ensureMeta()
+          if (!m.ok) return m
+          await store.set(key, out.value)
+        }))
+      if (!r.ok) errors.push({ op: r.op, key: r.key, error: r.error })
+      return { value: (out ??= { value: next(undefined) }).value, errors }
+    },
     // Il battito (§9): seenAt all'ora now, nella coda della scheda. Riscrive la scheda intera, quindi la rimette anche
     // dopo un rifiuto o dopo una pulizia sbagliata di un'altra sessione (sessione ferma, PC sospeso).
     // ifStale (il battito di un evento, ICH-578): niente scrittura se lo store ha un battito di BEAT_MS o meno, anche
