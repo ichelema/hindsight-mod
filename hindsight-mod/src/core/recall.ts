@@ -13,16 +13,18 @@ import { redact } from './redact'
 const HEADER = '## Hindsight persistent memory (advisory, source: fresh)\n\n'
 const LOG_TEXT_CHARS = 300
 
-// degraded riceve i messaggi del reranker degradato (§8), solo in live.
+// degraded riceve i messaggi del reranker degradato (§8), solo in live. log riceve ogni evento appena è pronto, così
+// in live l'evento recall arriva prima della domanda (§15).
 export type RecallPorts = {
   http: HttpPort
   clock: ClockPort
   session: SessionPort
   consent: RecallConsentPort
   degraded: (messages: readonly string[]) => Promise<void>
+  log: (event: RecallEvent) => Promise<void>
 }
 export type RecallEvent = { name: 'recall' | 'recall_skip' | 'recall_truncate' | 'recall_error' | 'recall_consent'; fields: Record<string, unknown> }
-export type RecallResult = { block: string | null; events: RecallEvent[] }
+export type RecallResult = { block: string | null }
 
 // Memoria valida del §6; scores lo legge il filtro (§10), che non lo pretende.
 type Memory = RecallMemory & { scores?: unknown }
@@ -67,8 +69,9 @@ function memories(r: HindsightEsito): Memory[] | string {
   return Array.isArray(results) && results.every(isMemory) ? results : 'json'
 }
 
-// Riga del blocco (§13): type com'è, con None per null come il Python di oggi; il suffisso solo con entità non vuote.
-function line(m: Memory) {
+// Riga del blocco (§13), anche nel pannello della domanda (§12): type com'è, con None per null come il Python di oggi;
+// il suffisso solo con entità non vuote.
+export function line(m: RecallMemory) {
   const type = m.type === undefined ? '?' : m.type === null ? 'None' : m.type
   const entities = (m.entities ?? []).join(', ')
   return `- (${type}) ${strip(m.text)}${entities === '' ? '' : `  [entities: ${entities}]`}`
@@ -91,9 +94,10 @@ const logged = ({ memory: m, route, confidence, reason }: Routed<Memory>) => ({
 // In shadow nessuna domanda: l'evento dice cosa farebbe la mod e il blocco è quello degli injected. In live l'evento
 // recall precede la domanda, recall_consent la segue.
 // Non lancia mai: ogni errore, anche fuori dalle porte, diventa recall_error, con la query se è già pronta.
-export async function recall({ http, clock, session, consent, degraded }: RecallPorts, cfg: Config, text: string): Promise<RecallResult | null> {
+export async function recall({ http, clock, session, consent, degraded, log }: RecallPorts, cfg: Config, text: string): Promise<RecallResult | null> {
   if (cfg.recall_mode === 'off') return null
-  const events: RecallEvent[] = []
+  // Una porta del log che rifiuta o lancia perde solo quell'evento: anche quello del catch qui sotto.
+  const emit = (event: RecallEvent) => Promise.resolve().then(() => log(event)).catch(() => undefined)
   let query: string | undefined
   try {
     const banks = await resolveBanks(cfg, session)
@@ -104,12 +108,12 @@ export async function recall({ http, clock, session, consent, degraded }: Recall
     const prompt = strip(text)
     const len = cp(prompt).length
     if (len < cfg.recall_min_prompt_chars) {
-      events.push({ name: 'recall_skip', fields: { reason: 'prompt_too_short', prompt_len: len } })
-      return { block: null, events }
+      await emit({ name: 'recall_skip', fields: { reason: 'prompt_too_short', prompt_len: len } })
+      return { block: null }
     }
     const redacted = cp(redact(prompt))
     if (redacted.length > cfg.recall_max_prompt_chars)
-      events.push({ name: 'recall_truncate', fields: { orig_len: redacted.length, max_chars: cfg.recall_max_prompt_chars } })
+      await emit({ name: 'recall_truncate', fields: { orig_len: redacted.length, max_chars: cfg.recall_max_prompt_chars } })
     query = redacted.slice(0, cfg.recall_max_prompt_chars).join('')
 
     // Un bank (§6) o più bank (§7), con lo stesso payload.
@@ -122,8 +126,8 @@ export async function recall({ http, clock, session, consent, degraded }: Recall
       : undefined
     const found = merged?.results ?? (await search(bank))
     if (typeof found === 'string') {
-      events.push({ name: 'recall_error', fields: { query, error: found } })
-      return { block: null, events }
+      await emit({ name: 'recall_error', fields: { query, error: found } })
+      return { block: null }
     }
 
     // Reranker degradato (§8), sui risultati prima del taglio. Una porta che rifiuta non cambia il recall.
@@ -150,7 +154,7 @@ export async function recall({ http, clock, session, consent, degraded }: Recall
     const shown = pool.filter(m => strip(m.memory.text) !== '')
     const injected = choice === 'use' ? shown : []
     const toAsk = choice === 'ask' ? shown : []
-    events.push({
+    await emit({
       name: 'recall',
       fields: {
         mode: cfg.recall_mode,
@@ -172,15 +176,15 @@ export async function recall({ http, clock, session, consent, degraded }: Recall
           : 'none',
       },
     })
-    if (!live || toAsk.length === 0) return { block: block(injected), events }
+    if (!live || toAsk.length === 0) return { block: block(injected) }
 
     // Domanda (§12): solo con yes le memorie chieste entrano. Una porta che rifiuta finisce in recall_error.
     const t0 = await clock.now()
     const answer = await consent.ask(toAsk.map(m => m.memory))
-    events.push({ name: 'recall_consent', fields: { n: toAsk.length, answer, wait_ms: (await clock.now()) - t0 } })
-    return { block: answer === 'yes' ? block(toAsk) : null, events }
+    await emit({ name: 'recall_consent', fields: { n: toAsk.length, answer, wait_ms: (await clock.now()) - t0 } })
+    return { block: answer === 'yes' ? block(toAsk) : null }
   } catch (e) {
-    events.push({ name: 'recall_error', fields: { ...(query === undefined ? {} : { query }), error: e instanceof Error ? e.message : String(e) } })
-    return { block: null, events }
+    await emit({ name: 'recall_error', fields: { ...(query === undefined ? {} : { query }), error: e instanceof Error ? e.message : String(e) } })
+    return { block: null }
   }
 }

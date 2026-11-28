@@ -2,14 +2,15 @@ import type { EngineInterface, PluginOptions, PromptSubmitInput, Register } from
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
-import { bandRows, failcheck, OPEN, openBand, openKey } from '../src/core/failcheck'
+import { bandRows, failcheck, OPEN, openBand, openKey, recordRerankDegraded } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
-import { recall } from '../src/core/recall'
+import { line, recall, type RecallEvent } from '../src/core/recall'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
-import type { ClockPort, FsPort, HttpPort, SessionPort, StorePort, Timer } from '../src/ports/ports'
+import type { ClockPort, ConsentAnswer, FsPort, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
-// Unico modulo che conosce $ (spec/fondamenta/spec.md §1). In M2, con le funzioni off, i gestori scrivono solo il log
-// di debug e lo stato di sessione, e chiamano sempre next(e) senza cambiare l'evento, anche quando log o store falliscono.
+// Unico modulo che conosce $ (spec/fondamenta/spec.md §1). Con le funzioni off i gestori scrivono solo il log di debug e
+// lo stato di sessione, e chiamano sempre next(e) senza cambiare l'evento, anche quando log o store falliscono. Lo
+// cambiano solo le funzioni accese: il blocco del recall in live, quello della knowledge page.
 // Il caricatore accetta $ solo come argomento di funzioni dichiarate qui al livello alto.
 
 let options: PluginOptions = {}
@@ -391,25 +392,65 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
   }
 }
 
-// Recall staccato (spec/recall/spec.md §15): fino a ICH-249 solo shadow, anche con live. Ogni prompt.submit conta, di
-// qualsiasi origine; un recall per prompt, senza code e senza stato; il gestore non lo aspetta. La config è quella del
-// prompt, letta prima delle attese; con off il core non fa niente. Non lancia mai.
-async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort) {
+// Domanda del recall (spec/recall/spec.md §12, ADR 0006–0008): il pannello hindsight-recall, con un id suo e senza coda,
+// vive solo durante l'attesa in prompt.submit, mai nello store. Una domanda alla volta: il pannello ha un solo id, e una
+// seconda domanda mentre la prima aspetta vale no_ui. Conta solo la prima risposta (??=).
+const RECALL_PANE = 'hindsight-recall'
+const ASK_WAIT_MS = 60_000
+type Asking = { memories: readonly RecallMemory[]; answer?: ConsentAnswer }
+let asking: Asking | undefined
+
+// Adapter di RecallConsentPort. La domanda solo con la persona davanti al prompt (§3): sessione interattiva, prompt
+// del composer, pannello collocato. Un pannello non collocato resta aperto senza disegno e Claude Code lo mostrerebbe
+// più tardi: la mod lo chiude anche con no_ui (decisione dell'utente del 2026-11-28). Il tempo dentro $.process.run
+// non consuma il budget di prompt.submit (spike ICH-191 §7). Con un reload le chiamate $ rifiutano: timeout.
+async function askRecall($: EngineInterface, e: PromptSubmitInput, memories: readonly RecallMemory[]): Promise<ConsentAnswer> {
+  // asking si controlla dopo l'ultima attesa: controllo e assegnazione senza una domanda in mezzo.
+  if (e.origin?.kind !== 'composer' || (await $.session.surfaces()).length === 0 || asking) return 'no_ui'
+  const cur: Asking = { memories }
+  asking = cur
   try {
-    const { http, clock } = ports($)
-    // Fino a ICH-249 live arriva al core come shadow e la domanda non ha un pannello: ICH-249 porta il blocco nel
-    // context e l'adapter della domanda su $.
-    const cfg = cur.config.recall_mode === 'live' ? { ...cur.config, recall_mode: 'shadow' as const } : cur.config
-    // ICH-249 collega degraded a recordRerankDegraded con la sessione cur.id; in shadow il core non la chiama.
-    const r = await recall({ http, clock, session, consent: { ask: async () => 'no_ui' }, degraded: async () => {} }, cfg, e.text)
-    if (!r) return
-    // Come il failcheck: niente righe dopo session_end, controllo e scrittura in coda.
-    await serial(async () => {
-      if (current !== cur) return
-      for (const ev of r.events) await cur.log.event(ev.name, ev.fields)
-    })
+    const opened = await $.ui.open({ id: RECALL_PANE, title: 'Hindsight', focus: true, closeOnEscape: true })
+    if (!opened.isPlaced) cur.answer = 'no_ui'
+    const t0 = await $.clock.now()
+    while (!cur.answer && (await $.clock.now()) - t0 < ASK_WAIT_MS)
+      await $.process.run(['sleep', '0.25']).catch(() => {
+        cur.answer ??= 'timeout'
+      })
+    return (cur.answer ??= 'timeout')
+  } finally {
+    if (asking === cur) asking = undefined
+    // Dopo ogni risposta, e dopo un errore, il pannello va via: chiudere un pannello già chiuso non fa niente.
+    await $.ui.close({ id: RECALL_PANE }).catch(() => undefined)
+  }
+}
+
+// Recall (spec/recall/spec.md §3, §15). Ogni prompt.submit conta, di qualsiasi origine; un recall per prompt, senza code
+// e senza stato. cfg è la config del prompt, letta prima delle attese; con off il core non fa niente. Gli eventi vanno nel
+// log in coda, solo se la sessione è ancora aperta; in live, dopo l'evento recall, il buffer va subito nel file, così un
+// reload durante la domanda non lo perde. Restituisce il blocco, o null. Non lancia mai.
+async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, session: SessionPort, cfg: Config): Promise<string | null> {
+  try {
+    const { http, clock, store } = ports($)
+    const log = async (ev: RecallEvent) => {
+      await serial(async () => {
+        if (current !== cur) return
+        await cur.log.event(ev.name, ev.fields)
+        if (ev.name === 'recall' && cfg.recall_mode === 'live') await cur.log.flush()
+      })
+    }
+    // Reranker degradato (§8): il prompt non aspetta lo store; un rifiuto va nel log, come per il failcheck.
+    const degraded = async (messages: readonly string[]) => {
+      void recordRerankDegraded({ store, clock, session }, cfg, cur.id, messages).then(
+        f => f && serial(async () => current === cur && (await logStore(cur, [f]))),
+        () => undefined,
+      )
+    }
+    const r = await recall({ http, clock, session, consent: { ask: m => askRecall($, e, m) }, degraded, log }, cfg, e.text)
+    return r?.block ?? null
   } catch {
     // il recall non rompe mai un prompt
+    return null
   }
 }
 
@@ -468,6 +509,7 @@ export const register: Register = (on, opts) => {
   queue = Promise.resolve()
   sweepDead = sweeper()
   band = openBand()
+  asking = undefined
 
   on('session.start', async ($, e, next) => {
     void sweep($, await serial(async () => (await ensure($), current)))
@@ -480,7 +522,13 @@ export const register: Register = (on, opts) => {
     void sweep($, cur)
     if (cur) {
       void failcheckOn($, e, cur, session)
-      void recallOn($, e, cur, session)
+      // In live il prompt aspetta il recall e il blocco va in fondo al context (§3, §13); in shadow next(e) parte subito.
+      const cfg = cur.config
+      if (cfg.recall_mode === 'live') {
+        const block = await recallOn($, e, cur, session, cfg)
+        return next(block === null ? e : { ...e, context: [...(e.context ?? []), block] })
+      }
+      void recallOn($, e, cur, session, cfg)
     }
     return next(e)
   })
@@ -514,6 +562,35 @@ export const register: Register = (on, opts) => {
     const rows = bandRows(texts).map(row => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold ? Text({ bold: true, children: p.text }) : p.text)) }))
     const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
     return Box({ flexDirection: 'column', children: [below, Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] })] })
+  })
+  // Pannello della domanda del recall (§12). Fuori dall'attesa, o dopo la risposta, il disegno è quello di next(e).
+  on('ui.render', { component: 'Pane', requestId: RECALL_PANE }, ($, e, next) => {
+    const cur = asking
+    if (!cur || cur.answer) return next(e)
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const answer = (a: ConsentAnswer) => () => void (cur.answer ??= a)
+    return Box({
+      flexDirection: 'column',
+      children: [
+        Text({ bold: true, children: 'Hindsight' }),
+        Text({ wrap: 'wrap', children: 'Ho delle memorie che potrebbero essere utili, le vuoi usare?' }),
+        ...cur.memories.map(m => Text({ wrap: 'wrap', children: line(m) })),
+        Text({ wrap: 'wrap', children: 'Senza risposta entro 60 s il prompt parte senza memorie.' }),
+        Box({
+          flexDirection: 'row',
+          children: [
+            Button({ key: 'recall-yes', label: 'Sì', hotkey: 's', onPress: answer('yes') }),
+            Button({ key: 'recall-no', label: 'No', hotkey: 'n', onPress: answer('no') }),
+          ],
+        }),
+      ],
+    })
+  })
+  // La crocetta o Esc (closeOnEscape) valgono No; la chiusura della mod (plugin) non cambia niente. Con unload gli hook
+  // della mod non girano: l'attesa finisce perché le chiamate $ rifiutano.
+  on('ui.close', { id: RECALL_PANE }, (_, e, next) => {
+    if (e.origin.kind === 'person' && asking) asking.answer ??= 'no'
+    return next(e)
   })
   // La riga della mod va in fondo alla fascia (decisione dell'utente del 2026-11-23, review di ICH-244): un avviso alto
   // scorre sotto blast-radius e le altre mod, che restano in vista. L'ordine delle altre righe non cambia.
