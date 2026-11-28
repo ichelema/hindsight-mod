@@ -85,6 +85,11 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   Guardali prima con `git -C <worktree> status --porcelain --ignored` (2026-10-22, ICH-186).
   Mai `git worktree prune`, anche nelle sessioni interattive (al loop lo vietano già `LOOP.md` e
   `loop/prompt.md`).
+- **Sessione entrata con `EnterWorktree`:** Claude Code rifiuta un comando Bash che nomina git in una forma che non
+  sa controllare (variabili nei percorsi, catene con `&&` e sottocomandi): usa comandi git semplici, uno per
+  chiamata, con percorsi letterali (2026-11-28, ICH-598).
+- **`git rm` mette subito la cancellazione in staging:** il primo `git commit` dopo la prende, anche se aggiungi
+  altri file per nome. Fai `git rm` subito prima del commit che deve contenerla (2026-11-28, ICH-598).
 - Con `/trinity:issue-cycle` in modalità `loop` il report dei reviewer arriva come messaggio del subagente.
 - **Push e merge:** dopo il merge GitHub cancella il branch della PR; un push sul branch arrivato dopo il
   merge lo ricrea (risposta `pull/new/...`). Non fare push sul branch di una PR mentre l'utente può unirla;

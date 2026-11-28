@@ -266,6 +266,8 @@ file.
 - Limite noto, di prima di ICH-526: un tratto di S3 trovato per primo può consumare la chiave
   dopo e lasciarne il valore in chiaro (`pwd:abcdefgh-pwd: 12345678` → `[REDACTED] 12345678`). È la
   semantica di `replace` con i pattern del §11: cambiarla chiede un'ADR (ICH-599).
+- L'insieme largo (`hasOutcomeSecret`, W6–W11) non c'è più dal 2026-11-28 (ADR 0031, ICH-598): serviva solo agli
+  esiti dei comandi del retain. `redact.ts` esporta solo `redact`.
 
 ## Test della mod
 
