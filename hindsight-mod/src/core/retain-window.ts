@@ -40,8 +40,14 @@ export function retainWindow(rows: readonly SessionRow[], cfg: WindowConfig): Wi
   if (answer.toolUses.length > 0 || rows.slice(last + 1).some(r => INTERRUPTED.some(p => strip(r.text).startsWith(p))))
     return { skip: 'turn_incomplete' }
   const kept = rows.slice(0, last + 1)
-  const texts = kept.map(r => (r.role === 'user' || r.role === 'assistant' ? clean(r.text) : ''))
-  const human = (i: number) => kept[i]?.role === 'user' && texts[i] !== '' && !texts[i]?.startsWith('<')
+  // Il testo pulito e redatto si calcola solo per le righe che la ricerca dei confini e la raccolta guardano: con 4096
+  // righe la finestra ne usa poche in fondo.
+  const texts: string[] = []
+  const textOf = (i: number) => {
+    const r = kept[i]
+    return (texts[i] ??= r?.role === 'user' || r?.role === 'assistant' ? clean(r.text) : '')
+  }
+  const human = (i: number) => kept[i]?.role === 'user' && textOf(i) !== '' && !textOf(i).startsWith('<')
 
   // Passo 6: la finestra parte dal K-esimo turno umano contando dalla fine, o dalla prima riga.
   const k = cfg.retain_every_n_turns + cfg.retain_overlap_turns
@@ -58,7 +64,7 @@ export function retainWindow(rows: readonly SessionRow[], cfg: WindowConfig): Wi
   const cmds: string[] = []
   for (let i = start; i < kept.length; i++) {
     const row = kept[i]
-    const text = texts[i] ?? ''
+    const text = textOf(i)
     if (human(i)) turns.push(['user', text])
     if (row?.role !== 'assistant') continue
     if (text !== '') turns.push(['assistant', text])
