@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { bankUrl } from '../../src/core/banks'
-import { resolveConfig } from '../../src/core/config'
-import { recall } from '../../src/core/recall'
+import { type Config, resolveConfig } from '../../src/core/config'
+import { recall, type RecallEvent, type RecallPorts } from '../../src/core/recall'
 import { filterResults } from '../../src/core/recall-filter'
 import type { ClockPort, ConsentAnswer, HttpInit, RecallMemory, SessionPort } from '../../src/ports/ports'
 
@@ -44,15 +44,22 @@ function world(reply: Reply = found(), repo: SessionPort['repo'] = async () => (
   }
   const session: SessionPort = { root: async () => '/w', repo, surfaces: async () => [] }
   const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
-  const run = (text: string, extra: Record<string, unknown> = {}) => recall({ http, clock, session, consent, degraded: async () => {} }, cfgOf(extra), text)
+  const run = (text: string, extra: Record<string, unknown> = {}) => logged({ http, clock, session, consent, degraded: async () => {} }, cfgOf(extra), text)
   const body = () => JSON.parse(calls[0]?.init?.body ?? 'null')
   return { calls, run, body }
 }
 
 const cfgOf = (extra: Record<string, unknown> = {}) =>
   resolveConfig({ recall_mode: 'shadow', recall_banks: 'core', recall_result_filter_enabled: false, ...extra }, undefined).config
-const names = (r: Awaited<ReturnType<typeof recall>>) => r?.events.map(e => e.name)
-const event = (r: Awaited<ReturnType<typeof recall>>, name: string) => r?.events.find(e => e.name === name)?.fields
+// recall() con la porta del log: gli eventi nell'ordine di consegna, accanto al blocco.
+type Logged = { block: string | null; events: RecallEvent[] } | null
+async function logged(ports: Omit<RecallPorts, 'log'>, cfg: Config, text: string): Promise<Logged> {
+  const events: RecallEvent[] = []
+  const r = await recall({ ...ports, log: async e => void events.push(e) }, cfg, text)
+  return r && { ...r, events }
+}
+const names = (r: Logged) => r?.events.map(e => e.name)
+const event = (r: Logged, name: string) => r?.events.find(e => e.name === name)?.fields
 
 describe('prompt', () => {
   test('23 code point: nessuna richiesta e recall_skip con la lunghezza', async () => {
@@ -529,14 +536,14 @@ function fworld(hindsight: Reply, anthropic: Reply = classified([]), answer: Ans
     },
   }
   const run = (extra: Record<string, unknown> = {}, text = PROMPT) =>
-    recall({ http, clock, session, consent, degraded: async () => {} }, cfgOf({ recall_result_filter_enabled: true, anthropic_api_key: KEY, recall_max_results: 10, ...extra }), text)
+    logged({ http, clock, session, consent, degraded: async () => {} }, cfgOf({ recall_result_filter_enabled: true, anthropic_api_key: KEY, recall_max_results: 10, ...extra }), text)
   const claude = () => calls.filter(x => x.url === ANTHROPIC)
   const claudeBody = () => JSON.parse(claude()[0]?.init?.body ?? 'null')
   const hindsightBody = () => JSON.parse(calls.find(x => x.url === URL)?.init?.body ?? 'null')
   return { calls, sleeps, asked, run, claude, claudeBody, hindsightBody }
 }
 
-const routes = (r: Awaited<ReturnType<typeof recall>>, field: 'injected' | 'to_ask') =>
+const routes = (r: Logged, field: 'injected' | 'to_ask') =>
   (event(r, 'recall')?.[field] as { route: string; text: string }[]).map(m => [m.route, m.text])
 const lines = (...texts: string[]) => `${HEADER}${texts.map(x => `- (world) ${x}`).join('\n')}${TRAILER}`
 
@@ -978,6 +985,33 @@ describe('log', () => {
     expect(r?.block).toBeNull()
   })
 
+  // §15: un reload durante l'attesa non perde l'evento recall, perché la porta del log lo riceve prima della domanda.
+  const liveWorld = (log: RecallPorts['log'], answer: ConsentAnswer = 'yes') => {
+    const seen: string[] = []
+    const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
+    const http = { fetch: async () => ({ status: 200, ok: true, text: JSON.stringify({ results: [{ text: 'a', type: 'world' }] }) }) }
+    const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [] }
+    const consent = { ask: async () => (seen.push('ask'), answer) }
+    const ports: RecallPorts = { http, clock, session, consent, degraded: async () => {}, log: e => (seen.push(e.name), log(e)) }
+    return { seen, run: () => recall(ports, cfgOf({ recall_mode: 'live', consent_recall_high: 'ask' }), PROMPT) }
+  }
+
+  test('live, asked: la porta del log riceve recall prima della domanda e recall_consent dopo', async () => {
+    const w = liveWorld(async () => {})
+    expect(await w.run()).toEqual({ block: lines('a') })
+    expect(w.seen).toEqual(['recall', 'ask', 'recall_consent'])
+  })
+
+  test('live, una porta del log che rifiuta o lancia perde solo l\'evento: la domanda e il blocco restano', async () => {
+    const rejects = liveWorld(() => Promise.reject(new Error('log rotto')))
+    expect(await rejects.run()).toEqual({ block: lines('a') })
+    expect(rejects.seen).toEqual(['recall', 'ask', 'recall_consent'])
+    const throws = liveWorld(() => {
+      throw new Error('log rotto')
+    })
+    expect(await throws.run()).toEqual({ block: lines('a') })
+  })
+
   test('live, la porta della domanda che rifiuta: recall_error con la query e nessun blocco', async () => {
     const w = fworld(found(mem('m', 0.1)), classified([c(0, 'medium')]), new Error('pannello rotto'))
     const r = await w.run({ recall_mode: 'live' })
@@ -1040,14 +1074,14 @@ function mworld(replies: Record<string, Reply>, degraded: (messages: readonly st
   const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
   const port = (messages: readonly string[]) => (warned.push(messages), degraded(messages))
   const run = (extra: Record<string, unknown> = {}, text = PROMPT) =>
-    recall({ http, clock, session, consent, degraded: port }, cfgOf({ recall_banks: 'core,altro', voyage_api_key: VKEY, ...extra }), text)
+    logged({ http, clock, session, consent, degraded: port }, cfgOf({ recall_banks: 'core,altro', voyage_api_key: VKEY, ...extra }), text)
   const voyage = () => calls.filter(x => x.url === VOYAGE)
   const documents = () => JSON.parse(voyage()[0]?.init?.body ?? 'null')?.documents
   return { calls, sleeps, warned, run, voyage, documents }
 }
 
 // I risultati del recall: con il filtro spento entrano tutti, nell'ordine.
-const got = (r: Awaited<ReturnType<typeof recall>>) => (event(r, 'recall')?.injected as { text: string }[]).map(m => m.text)
+const got = (r: Logged) => (event(r, 'recall')?.injected as { text: string }[]).map(m => m.text)
 
 describe('più bank: ricerche', () => {
   test('una ricerca per bank, nell\'ordine della config, con lo stesso payload', async () => {
@@ -1095,7 +1129,7 @@ describe('più bank: ricerche', () => {
     const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
     const http = { fetch: async (url: string) => ({ status: 200, ok: true, text: JSON.stringify({ results: [{ text: url === mine ? 'a' : 'b' }] }) }) }
     const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
-    const r = await recall({ http, clock, session, consent, degraded: async () => {} }, cfgOf({ recall_banks: 'auto,core', recall_min_rerank_score: '' }), PROMPT)
+    const r = await logged({ http, clock, session, consent, degraded: async () => {} }, cfgOf({ recall_banks: 'auto,core', recall_min_rerank_score: '' }), PROMPT)
     expect(got(r)).toEqual(['a', 'b'])
     expect(event(r, 'recall')).toMatchObject({ banks: ['[REDACTED]', 'trinity-project'], per_bank_counts: { '[REDACTED]': 1, 'trinity-project': 1 } })
     expect(JSON.stringify(r)).not.toContain('token=abc')

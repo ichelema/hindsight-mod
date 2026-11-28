@@ -24,7 +24,7 @@ file.
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
 | `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565), live con la fascia (ICH-244) e marker locali (ICH-245): `failcheck`, `bandRows`, `openBand`, `recordRetainNotArrived`, `recordRerankDegraded` |
-| `src/core/recall.ts` | recall (ICH-246, ICH-247, ICH-248): `recall`, un bank o più bank, reranker degradato, scelta e consenso; `live` arriva come shadow fino a ICH-249 |
+| `src/core/recall.ts` | recall (ICH-246, ICH-247, ICH-248, ICH-249): `recall`, un bank o più bank, reranker degradato, scelta e consenso, porta `log`; `line` per il blocco e il pannello |
 | `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
@@ -166,7 +166,8 @@ file.
 - `recordRetainNotArrived` e `recordRerankDegraded` (core, porte `MarkerPorts` + config, id della sessione
   per il reranker) scrivono solo con `live` e `surfaces()` non vuoto e restituiscono il rifiuto
   (`StoreFailure`) senza lanciare. Il reranker ha una coda per processo (`rrQueue`): un processo ha una
-  sessione alla volta. Nessun chiamante fino a ICH-249 (recall, porta `degraded`) e ICH-256 (retain).
+  sessione alla volta. `recordRerankDegraded` lo chiama il recall in `live` (porta `degraded`, ICH-249);
+  `recordRetainNotArrived` non ha chiamanti fino a ICH-256 (retain).
 - Passo 1 (`deliver` in `failcheckOn`): `openBand().add` aggiunge l'avviso alla lista
   `s:<id>:fc:open` con `state.set`, poi `$.ui.invalidate`. `openBand` tiene in memoria l'ultima lista
   accettata dallo store, mette in serie aggiunte, letture e «Chiudi», e dopo un reload rilegge la
@@ -186,13 +187,18 @@ file.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
   Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 
-## Recall (ICH-246, ICH-247, ICH-248)
+## Recall (ICH-246, ICH-247, ICH-248, ICH-249)
 
-- `prompt.submit` lancia `recallOn` senza `await`, dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt
-  dei plugin). Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese. Gli eventi
-  vanno nel log in coda `serial`, solo se la sessione è ancora aperta.
-- `recall()` (core, `src/core/recall.ts`) restituisce il blocco e gli eventi; null con `off` o senza bank di lettura.
-  Non lancia mai: ogni errore diventa `recall_error`.
+- `prompt.submit` chiama `recallOn` dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt dei plugin). In
+  `live` lo aspetta e chiama `next` con il blocco in fondo a `context`; in `shadow` lo lancia senza `await` e chiama
+  subito `next(e)`. Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese.
+- `recall()` (core, `src/core/recall.ts`) restituisce il blocco; null con `off` o senza bank di lettura. Ogni evento va
+  alla porta `log` di `RecallPorts` appena è pronto (ICH-249): così in `live` l'evento `recall` arriva prima della
+  domanda. Una porta del log che rifiuta o lancia perde solo quell'evento. Non lancia mai: ogni errore diventa
+  `recall_error`.
+- La porta `log` dell'hook scrive in coda `serial`, solo se la sessione è ancora aperta; dopo l'evento `recall` con
+  `outcome` `asked` (solo `live`) fa il `flush` del log (buffer di 1 s), così un reload durante la domanda non perde la
+  riga. Senza domanda basta il timer del buffer: il prompt non paga la riscrittura del file.
 - Più bank (ICH-248, `src/core/multibank.ts`, `multiRecall`): un solo payload, una `callHindsight` per bank con
   `Promise.all`; un bank in errore dà una lista vuota senza eventi. Liste tagliate a `recall_per_bank_candidates`,
   doppioni con la chiave di `" ".join(text.lower().split())` (`PY_SPACE` di `knowledge-page.ts`), poi `merge` `none`,
@@ -202,16 +208,22 @@ file.
   `per_bank_counts`) arrivano già pronti e vanno nell'evento `recall` dopo `banks`. I nomi di `per_bank_counts` sono
   quelli di `bankEvent`. Letture della spec: `project_decisioni-prese.md`, 2026-11-28.
 - Reranker degradato (§8): `recall()` calcola i messaggi anche con un bank (risultati prima del taglio del §9) e li
-  passa alla porta `degraded` di `RecallPorts` solo in `live`; una porta che rifiuta non cambia il recall. Fino a
-  ICH-249 `recallOn` passa una porta che non fa niente.
+  passa alla porta `degraded` di `RecallPorts` solo in `live`; una porta che rifiuta non cambia il recall. L'hook
+  chiama `recordRerankDegraded` con `cur.id` senza `await` (il prompt non aspetta lo store) e scrive un
+  `StoreFailure` in `store_error`, in coda.
 - `recall_max_results_multibank` e `recall_min_rerank_score` sono soglie testo (`floor`, la prima con la regola
   dell'intero > 0); `recall_per_bank_candidates` e `recall_rerank_timeout` non valgono mai `null`.
 - Il core ha il ramo `live` completo (decisione A di ICH-247): l'evento `recall` dice `injected`/`asked`, poi
   `RecallConsentPort.ask` riceve le memorie da chiedere e l'evento `recall_consent` (`n`, `answer`, `wait_ms`) segue;
   con `yes` le memorie chieste vanno nel blocco. Una porta che rifiuta dà `recall_error` e nessun blocco. In `shadow` la
   porta non si chiama mai.
-- Fino a ICH-249 `recallOn` passa al core `recall_mode: shadow` anche con `live` e l'adapter della porta risponde
-  `no_ui`: il blocco si prepara ma non entra nel `context`.
+- Domanda (ICH-249, `askRecall` in `hooks/register.ts`): `no_ui` senza pannello se `origin.kind` non è `composer`, se
+  `$.session.surfaces()` è vuoto o se un'altra domanda aspetta (variabile di modulo `asking`, azzerata da `register`).
+  Altrimenti `$.ui.open` di `hindsight-recall` con `focus` e `closeOnEscape`; `isPlaced` falso dà `no_ui`. Attesa con
+  `$.process.run(['sleep', '0.25'])` fino a 60 s su `$.clock.now`; un rifiuto o un exit code diverso da 0 dà `timeout`. Le risposte arrivano dai
+  `onPress` dei bottoni `recall-yes` e `recall-no` e dall'hook `ui.close` con origine `person` (`no`); vale la prima.
+  Nel `finally` la mod chiude sempre il pannello, anche con `no_ui` (decisione dell'utente del 2026-11-28). Il pannello
+  si disegna con `ui.render` di `Pane` e `requestId` `hindsight-recall`, solo mentre la domanda aspetta.
 - Filtro (`src/core/recall-filter.ts`, `filterResults`): gira anche in `shadow`, sui risultati già tagliati e con la
   query del payload. Bypass con `scores.reranker` ≥ soglia; i candidati vanno ad Anthropic con `fetchWithin`.
   `classifier_*` sono `null` se la chiamata non parte; con chiave vuota `classifier_model` c'è e `classifier_latency_ms`
@@ -220,11 +232,6 @@ file.
 - Scelta (§11) in `recall.ts`: con automatici vale `consent_recall_high`, senza vale `consent_recall_medium`. Il testo
   vuoto si toglie dopo la scelta: automatici tutti vuoti fanno cadere le medium (`dropped`).
 - `recall_result_filter_timeout` e `recall_result_filter_threshold` sono `number`, mai `null`.
-- **Limite noto, da risolvere in ICH-249:** `recall()` restituisce gli eventi solo alla fine e `recallOn` li scrive dopo,
-  quindi in `live` l'evento `recall` arriverebbe nel log dopo l'attesa della domanda, non prima come vuole il §15 (un
-  reload durante l'attesa lo perderebbe). Oggi non ha effetti: la porta risponde subito `no_ui` e `live` arriva al core
-  come `shadow`. Opzione vista: una funzione di log nelle porte, chiamata prima di `ask`.
-- Il pannello del §12 mostra le memorie nella forma del blocco: `line()` di `recall.ts` non è esportata (ICH-249).
 - `error` di `recall_error`: `timeout`, `network`, `http <stato>`, `json` (anche risposta fuori formato), `invalid`,
   o il messaggio di un'eccezione. `banks` dell'evento passa da `bankEvent`. Memorie tutte con testo vuoto: `injected`
   vuota e `outcome` `dropped`.

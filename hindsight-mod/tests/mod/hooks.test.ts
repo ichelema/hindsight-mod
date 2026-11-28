@@ -1,5 +1,5 @@
 import type { On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { type Engine, expect, test } from 'claude-code/testing'
 
 // $ finto: file in memoria, nessun fs, rete o store veri. refuseRead: la prima lettura di quel file rifiuta.
 function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRead?: string) {
@@ -2336,27 +2336,41 @@ test('il turno di un subagente non vale come battito', async ($, on) => {
   expect(store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW, seenAt: NOW, root: '/w' })
 })
 
-// Recall (spec/recall/spec.md §15 e «Decisioni sui test», punto di bordo): per ora solo shadow, anche con live.
+// Recall (spec/recall/spec.md §3, §12, §15 e «Decisioni sui test», punto di bordo).
 const RECALL_ID = 'abcdef1234567890'
 const RECALL_REPLY = JSON.stringify({ results: [{ text: 'una memoria', type: 'world' }] })
+const CORE_RECALL = 'http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall'
 const recallPrompt = { ...composer, text: 'che cosa abbiamo deciso sul recall?', context: ['preesistente'] }
 const recallLog = (files: Map<string, string>) => events(files).filter(e => e.event.startsWith('recall'))
-// Server finto del recall; gate trattiene la risposta, fail fa lanciare http.fetch. La scadenza finta di fetchWithin è di 2 s.
-// Fuori da git il bank di lettura è uno solo (il core). opened e storeOps raccolgono ui.open e le chiamate allo store.
-function fakeRecall(on: On, fetched: { url: string; body: string }[], opts: { gate?: () => Promise<void>; fail?: boolean; seen?: unknown[]; opened?: unknown[]; storeOps?: string[] } = {}) {
-  fakeStore(on, new Map(), opts.storeOps)
+type FakeReply = { status: number; text: string }
+// Server finto del recall; gate trattiene la risposta, fail fa lanciare http.fetch, replies dà la risposta di un URL
+// (le altre sono RECALL_REPLY). La scadenza finta di fetchWithin è di 2 s. Fuori da git il bank di lettura è uno solo
+// (il core). opened e storeOps raccolgono ui.open e le chiamate allo store, closed ogni ui.close; placed è isPlaced
+// di ui.open e atOpen gira quando ui.open arriva. run risponde a process.run (il sonno della domanda), now a clock.now.
+function fakeRecall(on: On, fetched: { url: string; body: string }[], opts: { gate?: () => Promise<void>; fail?: boolean; replies?: Record<string, FakeReply>; seen?: unknown[]; opened?: unknown[]; closed?: unknown[]; placed?: boolean; atOpen?: () => void; run?: () => Promise<void>; exitCode?: number; now?: () => number; surfaces?: string[]; store?: Map<string, unknown>; storeOps?: string[] } = {}) {
+  fakeStore(on, opts.store ?? new Map(), opts.storeOps)
   on('http.fetch', async (_, e) => {
     fetched.push({ url: e.url, body: typeof e.init?.body === 'string' ? e.init.body : '' })
     if (opts.fail) throw new Error('rete giù')
     await opts.gate?.()
-    return { value: { status: 200, ok: true, text: RECALL_REPLY } } as never
+    const r = opts.replies?.[e.url] ?? { status: 200, text: RECALL_REPLY }
+    return { value: { status: r.status, ok: r.status >= 200 && r.status < 300, text: r.text } } as never
   })
-  on('ui.open', (_, e) => (opts.opened?.push(e), { value: { isPlaced: false, reason: 'no' } }) as never)
-  on('session.surfaces', () => ({ value: ['terminal'] }) as never)
+  on('ui.open', (_, e) => {
+    opts.opened?.push(e)
+    opts.atOpen?.()
+    return { value: opts.placed ? { isPlaced: true } : { isPlaced: false, reason: 'no' } } as never
+  })
+  on('ui.close', (_, e) => (opts.closed?.push(e), { value: undefined }) as never)
+  on('process.run', async () => {
+    await (opts.run ?? (() => wait(5)))()
+    return { value: { exitCode: opts.exitCode ?? 0, stdout: '', stderr: '' } } as never
+  })
+  on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal'] }) as never)
   on('session.id', () => ({ value: RECALL_ID }) as never)
   on('session.repo', () => ({ value: null }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
-  on('clock.now', () => ({ value: Date.UTC(2026, 10, 24, 8) }) as never)
+  on('clock.now', () => ({ value: opts.now?.() ?? Date.UTC(2026, 10, 24, 8) }) as never)
   on('clock.sleep', async () => (await wait(2000), { value: undefined }) as never)
   on('prompt.submit', (_, e) => (opts.seen?.push(e), { text: 'dal-core' }) as never)
   on('session.end', (_, e) => e as never)
@@ -2430,20 +2444,231 @@ test('http.fetch che lancia: recall_error nel log, nessun rifiuto e next chiamat
   expect(log[0]).toMatchObject({ query: recallPrompt.text, error: 'network' })
 })
 
-test('live vale come shadow: mode shadow e context invariato', { options: { recall_mode: 'live', recall_banks: 'core' } }, async ($, on) => {
-  const fetched: { url: string; body: string }[] = []
+// Live (§3, §12, §13): il blocco della memoria di RECALL_REPLY, scritto qui alla lettera.
+const RECALL_BLOCK = '## Hindsight persistent memory (advisory, source: fresh)\n\n- (world) una memoria\n\nUse as consultative context. Verify mutable facts against the repo.'
+const RECALL_PANE = 'hindsight-recall'
+const ANTHROPIC = 'https://api.anthropic.com/v1/messages'
+// Anthropic finto che classifica medium l'unica memoria: con il filtro acceso resta solo la domanda.
+const MEDIUM = {
+  [ANTHROPIC]: {
+    status: 200,
+    text: JSON.stringify({
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      content: [{ type: 'text', text: JSON.stringify({ classifications: [{ index: 0, confidence: 'medium', reason: 'plausible_but_uncertain' }] }) }],
+      stop_reason: 'end_turn',
+    }),
+  },
+}
+const LIVE_MEDIUM = { recall_mode: 'live', recall_banks: 'core', recall_result_filter_enabled: true, anthropic_api_key: 'sk-ant-prova' }
+const PANE_PROPS = { title: 'Hindsight', isFocused: true, bodyColumns: 60, placement: 'inline', scroll: { offset: 0, bodyRows: 20 }, view: {} }
+const recallPane = { plugin: 'hindsight-mod', surface: 'terminal', component: 'Pane', requestId: RECALL_PANE, props: PANE_PROPS as never } as const
+const consentOf = (files: Map<string, string>) => recallLog(files).filter(e => e.event === 'recall_consent')
+// Le chiusure del pannello fatte dalla mod.
+const modCloses = (closed: unknown[]) => closed.filter(e => (e as { origin: { kind: string } }).origin.kind === 'plugin')
+// Sole medium con il pannello collocato: il log in files, l'evento che arriva a next in seen, ui.open e ui.close in opened
+// e closed. opts cambia le risposte finte di fakeRecall.
+function mediumWorld(on: On, opts: Parameters<typeof fakeRecall>[2] = {}) {
+  const w = { seen: [] as unknown[], opened: [] as unknown[], closed: [] as unknown[], files: new Map<string, string>() }
+  fakeFs(on, w.files)
+  fakeRecall(on, [], { seen: w.seen, opened: w.opened, closed: w.closed, placed: true, replies: MEDIUM, ...opts })
+  return w
+}
+
+test('live con memorie high: next riceve il blocco in fondo a context, senza domanda', { options: { recall_mode: 'live', recall_banks: 'core', recall_result_filter_enabled: false } }, async ($, on) => {
   const seen: unknown[] = []
   const opened: unknown[] = []
   const files = new Map<string, string>()
+  // fs senza clock.after: senza domanda il prompt non aspetta la scrittura del log, che va nel file a session.end.
+  readsFs(on, files)
+  fakeRecall(on, [], { seen, opened, placed: true })
+
+  expect(await $.prompt.submit(recallPrompt as never)).toMatchObject({ text: 'dal-core' })
+  expect(recallLog(files)).toEqual([])
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(seen).toEqual([{ ...recallPrompt, context: ['preesistente', RECALL_BLOCK] }])
+  expect(opened).toEqual([])
+  expect(recallLog(files)).toMatchObject([{ event: 'recall', mode: 'live', outcome: 'injected' }])
+  expect(consentOf(files)).toEqual([])
+})
+
+test('live senza memorie: next riceve l evento invariato', { options: { recall_mode: 'live', recall_banks: 'core', recall_result_filter_enabled: false } }, async ($, on) => {
+  const seen: unknown[] = []
+  const files = new Map<string, string>()
   fakeFs(on, files)
-  fakeRecall(on, fetched, { seen, opened })
+  fakeRecall(on, [], { seen, replies: { [CORE_RECALL]: { status: 200, text: JSON.stringify({ results: [] }) } } })
 
   await $.prompt.submit(recallPrompt as never)
-  await recallDone(files)
   await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
   expect(seen).toEqual([recallPrompt])
+  expect(recallLog(files)).toMatchObject([{ event: 'recall', mode: 'live', outcome: 'none', n_results: 0 }])
+})
+
+test('sole medium e «Sì»: pannello con le memorie, evento recall già nel file, blocco in fondo a context, pannello chiuso', { options: LIVE_MEDIUM }, async ($, on) => {
+  const seen: unknown[] = []
+  const opened: unknown[] = []
+  const closed: unknown[] = []
+  const files = new Map<string, string>()
+  // fs senza clock.after: il buffer del log va nel file solo con un flush, come prima della domanda.
+  readsFs(on, files)
+  let atOpen: Record<string, unknown>[] = []
+  fakeRecall(on, [], { seen, opened, closed, placed: true, replies: MEDIUM, atOpen: () => void (atOpen = recallLog(files)) })
+
+  const submitted = $.prompt.submit(recallPrompt as never)
+  await until(() => opened.length > 0)
+  expect(opened).toEqual([{ id: RECALL_PANE, title: 'Hindsight', focus: true, closeOnEscape: true }])
+  expect(atOpen).toMatchObject([{ event: 'recall', mode: 'live', outcome: 'asked', to_ask: [{ route: 'classifier_medium', text: 'una memoria' }] }])
+
+  const ui = await $.ui.mount(recallPane)
+  const text = async (t: string) => (await ui.find({ type: 'Text', text: t }))?.props
+  expect(await text('Hindsight')).toMatchObject({ bold: true })
+  expect(await text('Ho delle memorie che potrebbero essere utili, le vuoi usare?')).toBeDefined()
+  expect(await text('- (world) una memoria')).toBeDefined()
+  expect(await text('Senza risposta entro 60 s il prompt parte senza memorie.')).toBeDefined()
+  expect((await ui.find({ key: 'recall-yes' }))?.props).toMatchObject({ label: 'Sì', hotkey: 's' })
+  expect((await ui.find({ key: 'recall-no' }))?.props).toMatchObject({ label: 'No', hotkey: 'n' })
+  await ui.press({ key: 'recall-yes' })
+  await submitted
+  await ui.unmount()
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+
+  expect(seen).toEqual([{ ...recallPrompt, context: ['preesistente', RECALL_BLOCK] }])
+  expect(modCloses(closed)).toEqual([{ id: RECALL_PANE, origin: { kind: 'plugin' } }])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'yes' }])
+})
+
+// Le altre risposte della domanda: il pannello collocato si apre, la risposta arriva con act, il prompt parte senza blocco.
+// La chiusura della persona (ui.close con origine person) qui manca: il $ del kit non solleva ui.close e gli hook del
+// test non possono chiamare $.ui.close.
+for (const [name, answer, act, opts] of [
+  ['«No»', 'no', async ($: Engine) => {
+    const ui = await $.ui.mount(recallPane)
+    await ui.press({ key: 'recall-no' })
+    await ui.unmount()
+  }, {}],
+  // Con l'orologio fermo, un sleep che esce subito senza essere preso come errore farebbe girare il ciclo per sempre.
+  ['sleep che esce con 1', 'timeout', async () => {}, { exitCode: 1 }],
+  ['process.run che rifiuta (reload)', 'timeout', async () => {}, { run: async () => {
+    throw new Error('reload')
+  } }],
+] as const)
+test(`sole medium e ${name}: nessun blocco, recall_consent ${answer}, pannello chiuso`, { options: LIVE_MEDIUM }, async ($, on) => {
+  const { seen, opened, closed, files } = mediumWorld(on, opts)
+
+  const submitted = $.prompt.submit(recallPrompt as never)
+  await until(() => opened.length > 0)
+  await act($)
+  await submitted
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(opened.length).toBe(1)
+  expect(seen).toEqual([recallPrompt])
+  expect(modCloses(closed)).toEqual([{ id: RECALL_PANE, origin: { kind: 'plugin' } }])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer }])
+})
+
+test('sole medium e 60 s senza risposta sull orologio finto: nessun blocco, timeout, pannello chiuso', { options: LIVE_MEDIUM }, async ($, on) => {
+  // Ogni sonno della domanda fa passare 15 s: la scadenza arriva al quinto controllo, senza aspettare davvero.
+  let now = Date.UTC(2026, 10, 24, 8)
+  const sleeps: number[] = []
+  const { seen, opened, closed, files } = mediumWorld(on, { now: () => now, run: async () => {
+    sleeps.push(now)
+    now += 15_000
+  } })
+
+  await $.prompt.submit(recallPrompt as never)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(opened.length).toBe(1)
+  expect(sleeps.length).toBe(4)
+  expect(seen).toEqual([recallPrompt])
+  expect(modCloses(closed)).toEqual([{ id: RECALL_PANE, origin: { kind: 'plugin' } }])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'timeout', wait_ms: 60_000 }])
+})
+
+test('sole medium con un prompt che non viene dal composer: nessun pannello, nessun blocco, no_ui', { options: LIVE_MEDIUM }, async ($, on) => {
+  const { seen, opened, closed, files } = mediumWorld(on)
+  const submit = { ...recallPrompt, origin: { kind: 'plugin', name: 'altra' } }
+
+  await $.prompt.submit(submit as never)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
   expect(opened).toEqual([])
-  expect(recallLog(files)).toMatchObject([{ event: 'recall', mode: 'shadow', outcome: 'would_inject' }])
+  expect(closed).toEqual([])
+  expect(seen).toEqual([submit])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
+})
+
+test('sole medium senza superfici (claude -p): nessun pannello, nessun blocco, no_ui', { options: LIVE_MEDIUM }, async ($, on) => {
+  const { seen, opened, closed, files } = mediumWorld(on, { surfaces: [] })
+
+  await $.prompt.submit(recallPrompt as never)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(opened).toEqual([])
+  expect(closed).toEqual([])
+  expect(seen).toEqual([recallPrompt])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
+})
+
+test('sole medium con il pannello non collocato: nessun blocco, no_ui, e la mod chiude il pannello', { options: LIVE_MEDIUM }, async ($, on) => {
+  const { seen, opened, closed, files } = mediumWorld(on, { placed: false })
+
+  await $.prompt.submit(recallPrompt as never)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(opened.length).toBe(1)
+  expect(seen).toEqual([recallPrompt])
+  expect(modCloses(closed)).toEqual([{ id: RECALL_PANE, origin: { kind: 'plugin' } }])
+  expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
+})
+
+// Reranker degradato (§8). Il prompt viene da un'altra mod: il failcheck non gira e non tocca le chiavi fc:rr:. Due bank
+// con memorie diverse e punteggi del reranker: l'unico messaggio è quello di Voyage.
+const RR_KEY = `fc:rr:${RECALL_ID}`
+const fromPlugin = { ...recallPrompt, origin: { kind: 'plugin', name: 'altra' } }
+const hits = (text: string) => ({ status: 200, text: JSON.stringify({ results: [{ text, type: 'world', scores: { reranker: 0.5 } }] }) })
+const VOYAGE_500 = {
+  [CORE_RECALL]: hits('una memoria'),
+  'http://127.0.0.1:8888/v1/default/banks/altro/memories/recall': hits('un altra memoria'),
+  'https://api.voyageai.com/v1/rerank': { status: 500, text: 'boom' },
+}
+const RR_OPTS = { recall_mode: 'live', failcheck_mode: 'live', recall_banks: 'core, altro', voyage_api_key: 'pa-prova', recall_result_filter_enabled: false }
+
+test('reranker degradato in live: Voyage risponde 500 e lo store riceve fc:rr: della sessione', { options: RR_OPTS }, async ($, on) => {
+  const fetched: { url: string; body: string }[] = []
+  const store = new Map<string, unknown>()
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, fetched, { store, replies: VOYAGE_500 })
+
+  await $.prompt.submit(fromPlugin as never)
+  await until(() => store.has(RR_KEY))
+  expect(fetched.map(f => f.url)).toContain('https://api.voyageai.com/v1/rerank')
+  expect(store.get(RR_KEY)).toEqual({ ts: ['2026-11-24T08:00:00Z'], msg: 'rerank globale multi-bank fallito (http 500)' })
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(recallLog(files)).toMatchObject([{ event: 'recall', mode: 'live', merge: 'rerank-failed-min-score', rerank_error: 'http 500' }])
+})
+
+test('reranker degradato in live con un bank: risultati senza scores.reranker e fc:rr: della sessione', { options: { recall_mode: 'live', failcheck_mode: 'live', recall_banks: 'core', recall_result_filter_enabled: false } }, async ($, on) => {
+  const store = new Map<string, unknown>()
+  fakeFs(on, new Map())
+  fakeRecall(on, [], { store })
+
+  await $.prompt.submit(fromPlugin as never)
+  await until(() => store.has(RR_KEY))
+  expect(store.get(RR_KEY)).toEqual({ ts: ['2026-11-24T08:00:00Z'], msg: 'risultati senza scores.reranker: reranker del server in fallback RRF' })
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+})
+
+test('reranker degradato in live senza superfici: nessuna scrittura fc:rr:', { options: RR_OPTS }, async ($, on) => {
+  const storeOps: string[] = []
+  const files = new Map<string, string>()
+  fakeFs(on, files)
+  fakeRecall(on, [], { storeOps, surfaces: [], replies: VOYAGE_500 })
+
+  await $.prompt.submit(fromPlugin as never)
+  await recallDone(files)
+  await wait(50)
+  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
+  expect(recallLog(files)).toMatchObject([{ event: 'recall', rerank_error: 'http 500' }])
+  expect(storeOps.filter(op => op.includes('fc:rr:'))).toEqual([])
 })
 
 test('live con http.fetch che lancia: recall_error e next chiamato', { options: { recall_mode: 'live', recall_banks: 'core' } }, async ($, on) => {
