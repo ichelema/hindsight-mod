@@ -81,6 +81,9 @@ Per ogni numero massimo di falsi, le memorie corrette migliori sulla curva della
 
 - `jev2` ha 55 finestre con esiti, di cui 19 da salvare: una differenza di una memoria vale 5 punti di copertura su
   quel sottoinsieme.
+- Le finestre «senza» sono quelle di `jev2` con la sezione tolta, non ricostruite dalla conversazione: dove il legacy
+  aveva tagliato turni per fare spazio agli esiti, la mod terrebbe un po' più di storia. L'effetto non è misurato ed è
+  probabilmente piccolo: il budget è di 10.000 caratteri e la sezione arriva al massimo a 1805.
 - Il benchmark misura il gate, non il contenuto delle memorie salvate: non dice quanto testo dei comandi arriva in
   memoria con gli esiti.
 - I numeri valgono per `gpt-5.6-luna` e `jev-1.14.0` del 2026-11-28 (`jev-latest` cambia nel tempo).
