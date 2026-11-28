@@ -230,7 +230,7 @@ aggiunge la issue che porta l'area. Nomi uguali al legacy dove la chiave esiste 
 | `retain_every_n_turns` | `3` | numero | sì | retain |
 | `retain_max_files` | `15` | numero | sì | retain |
 | `retain_max_cmds` | `10` | numero | sì | retain |
-| `retain_window_max_chars` | `10000` | intero > 0 | sì | retain |
+| `retain_window_max_chars` | `10000` | intero ≥ 30 (ADR 0032) | sì | retain |
 | `retain_gate_model` | `gpt-5.6-luna` | stringa non vuota | sì | retain |
 | `retain_gate_timeout` | `20` | numero > 0 | sì | retain |
 | `retain_jev_enabled` | `true` | booleano | sì | retain |
@@ -246,7 +246,7 @@ aggiunge la issue che porta l'area. Nomi uguali al legacy dove la chiave esiste 
 
 - timeout (`recall_result_filter_timeout`, `recall_timeout`, `recall_rerank_timeout`,
   `retain_gate_timeout`, `retain_jev_timeout`): numero finito, non booleano, maggiore di 0;
-- `retain_window_max_chars`: intero maggiore di 0;
+- `retain_window_max_chars`: intero maggiore o uguale a 30 (ADR 0032, più stretto del legacy);
 - soglie (`recall_result_filter_threshold`, `retain_jev_threshold`): numero tra 0 e 1, estremi
   compresi;
 - modelli (`recall_result_filter_model`, `retain_gate_model`): stringa non vuota dopo il trim;

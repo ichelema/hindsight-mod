@@ -101,7 +101,8 @@ export const CATALOG = {
   retain_every_n_turns: count(3, 1),
   retain_max_files: count(15, 1),
   retain_max_cmds: count(10, 1),
-  retain_window_max_chars: count(10000, 1),
+  // ADR 0032: sotto 30 l'intestazione del contenuto da sola supera il budget.
+  retain_window_max_chars: count(10000, 30),
   retain_gate_model: str('gpt-5.6-luna', { valid: filled }),
   retain_gate_timeout: num(20, positive),
   retain_jev_enabled: bool(true),

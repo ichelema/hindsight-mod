@@ -277,7 +277,7 @@
     "retain_window_max_chars": {
       "type": "number",
       "title": "Caratteri della finestra",
-      "description": "Caratteri massimi della finestra valutata. Un intero maggiore di 0.",
+      "description": "Caratteri massimi della finestra valutata. Un intero maggiore o uguale a 30.",
       "default": 10000
     },
     "retain_gate_model": {

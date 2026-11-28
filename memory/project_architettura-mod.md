@@ -255,8 +255,8 @@ file.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code
   point, senza strip; prefissi con `startsWith` alla lettera; `input` valido solo se oggetto non array. `no_content` solo
   senza turni e senza file.
-- Limite noto: con `retain_window_max_chars` sotto 30 la formula del §4 passo 9 dà l'intestazione da sola (30 code
-  point), oltre il budget, come il legacy.
+- `retain_window_max_chars` vale almeno 30 (ADR 0032): sotto, la formula del §4 passo 9 darebbe l'intestazione da sola
+  (30 code point), oltre il budget.
 - Test: `tests/unit/retain-window.spec.ts` (26 casi del vettore `finestra`, token `ghp_` al taglio, tetto),
   `tests/unit/retain.spec.ts` (contatore), `tests/mod/hooks.test.ts` (collegamenti).
 

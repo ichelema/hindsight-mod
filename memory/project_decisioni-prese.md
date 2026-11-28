@@ -365,3 +365,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Scartati: lasciare gli esiti (stessi numeri, tutto il porting del §5); metterli sotto `retain_tool_calls`; togliere
   anche il paragrafo del prompt (34 e 13 a 0,49, gate più permissivo anche senza esiti, servirebbe una nuova soglia
   di Jev).
+- **2026-11-29 (ICH-252, ADR 0032):** l'utente ha scelto `retain_window_max_chars` valido solo come intero maggiore o
+  uguale a 30; da 1 a 29 il valore è `invalid` e resta quello sotto. Motivo: l'intestazione del contenuto ha 30 code
+  point, quindi sotto 30 il contenuto supera il budget senza dialogo (finding della review di ICH-252); da 30 in su il
+  tetto vale sempre. Scartati: la regola del legacy (intero > 0) e un taglio in più nel core.
