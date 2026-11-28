@@ -1120,12 +1120,14 @@ describe('più bank: doppioni', () => {
 })
 
 describe('più bank: una sola fonte', () => {
-  test('nessun candidato: merge none, nessun risultato e nessuna chiamata a Voyage', async () => {
+  test('nessun candidato: merge none, nessun risultato e nessuna chiamata a Voyage; min_score solo con la soglia', async () => {
     const w = mworld({ [URL]: hits(' '), [ALTRO]: found(), [VOYAGE]: ranked() })
     const r = await w.run()
     expect(w.voyage()).toEqual([])
     expect(r?.block).toBeNull()
-    expect(event(r, 'recall')).toMatchObject({ merge: 'none', per_bank_counts: { 'trinity-project': 1, altro: 0 }, n_results: 0, outcome: 'none' })
+    expect(event(r, 'recall')).toMatchObject({ merge: 'none', min_score: 0.6, per_bank_counts: { 'trinity-project': 1, altro: 0 }, n_results: 0, outcome: 'none' })
+    expect(event(r, 'recall')).not.toHaveProperty('min_score_filtered')
+    expect(event(await w.run({ recall_min_rerank_score: '' }), 'recall')).not.toHaveProperty('min_score')
   })
 
   test('un solo bank con risultati e soglia spenta: single-source con i primi max_n, senza Voyage', async () => {

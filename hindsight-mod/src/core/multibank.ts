@@ -77,7 +77,7 @@ export async function multiRecall<M extends Hit>(http: HttpPort, clock: ClockPor
   const candidates = unique.flat()
   const maxN = cfg.recall_max_results_multibank ?? cfg.recall_max_results
   const min = cfg.recall_min_rerank_score
-  if (candidates.length === 0) return { results: [], event: { merge: 'none', per_bank_counts } }
+  if (candidates.length === 0) return { results: [], event: { merge: 'none', ...(min === null ? {} : { min_score: min }), per_bank_counts } }
 
   // Una sola fonte: al massimo un candidato, o al massimo un bank con risultati prima dei doppioni (ICH-248).
   const single = candidates.length <= 1 || lists.filter(l => l.length > 0).length <= 1
