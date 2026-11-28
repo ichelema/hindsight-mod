@@ -1,7 +1,7 @@
 # Spec — Retain della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
-ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020
+ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
@@ -281,6 +281,9 @@ Tolti dall'ADR 0031 (decisione dell'utente del 2026-11-28): la mod non calcola g
 (`command_outcome`, W:533-617) e non legge i risultati dei tool. Il contenuto non ha mai la sezione
 `## Command outcomes`, e l'insieme largo della redazione non serve più (fondamenta §11). I vettori `nomi_comandi` (31)
 ed `esiti_comandi` (60) non si usano.
+
+`clip(testo, limite)` (`_clip`, W:616-617) resta per il ritiro (§12, §14): se il testo ha più di `limite` code point,
+i primi `limite − 1` più `…`; altrimenti il testo com'è.
 
 `GATE_PROMPT` resta uguale al legacy, compreso il paragrafo che descrive la sezione (`The window may open with a
 "## Command outcomes" section: …`): dice «may open», quindi resta corretto, e tiene il gate prudente anche sulle finestre
