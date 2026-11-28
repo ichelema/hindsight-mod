@@ -19,6 +19,7 @@ Fatto che cambia → aggiorna il file esistente.
 - [Baseline del legacy](reference_baseline-legacy.md) — misure del legacy (ICH-186): gate, recall, registrazioni, con le insidie: riferimento per i confronti
 - [Benchmark ICH-170](reference_benchmark-ich170.md) — primo benchmark di Haiku contro luna sul gate, con le lezioni: storico
 - [Benchmark ICH-194](reference_benchmark-ich194.md) — benchmark di Haiku e luna su gate e filtro, soglie Jev e costi: leggi per la scelta dei modelli
+- [Benchmark ICH-598](reference_benchmark-ich598.md) — gate con e senza gli esiti dei comandi e senza il paragrafo del prompt: leggi prima di cambiare contenuto o prompt del gate
 - [Insidie dell'ambiente](feedback_insidie-ambiente.md) — trappole ovunque e per macchina (Blast Radius, git e worktree, legacy congelato, zsh, Linear, PC, VPS): leggi prima di comandi insoliti
 - [Come chiedere le decisioni all'utente](feedback_decisioni-utente.md) — come portare una decisione all'utente con `AskUserQuestion`: leggi prima di fargli una domanda
 - [Regole di lavoro sulla mod](feedback_regole-porting.md) — regole e divieti sulla mod (opzione B, ADR, clean room, core puro, tipi generati): leggi prima di scrivere codice

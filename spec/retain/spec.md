@@ -1,7 +1,7 @@
 # Spec — Retain della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
-ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020
+ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
@@ -35,10 +35,11 @@ Oggi il retain del legacy è spento (`retain_enabled: false` dal 2026-10-16), e 
 ## Soluzione
 
 La mod porta il retain con la stessa logica: finestra di 4 turni ogni 3 prompt valutati, budget di 10.000 caratteri con
-priorità all'ultimo prompt e all'ultima risposta, esiti dei comandi, candidati con il completamento per documento, gate
+priorità all'ultimo prompt e all'ultima risposta, candidati con il completamento per documento, gate
 `gpt-5.6-luna` con schema strict, Jev con soglia 0,49, contraddizioni, POST con il contenuto guidato e il `document_id`
 stabile, ritiro con PATCH reversibile. Cambiano i meccanismi coperti dalle ADR:
 
+- la mod non calcola gli esiti dei comandi: il contenuto non ha la sezione `## Command outcomes` (ADR 0031);
 - il gate parte a fine turno, staccato, senza processi né outbox (ADR 0010); lo stato sta in `$.store` (ADR 0011);
 - il consenso passa dai bottoni Sì / No, con i casi nel config (ADR 0006); le domande restano aperte finché la persona
   risponde, in fila, e si scartano a fine sessione (ADR 0007); pannello, fascia e tasti li porta la spec della UI
@@ -63,8 +64,8 @@ stesse chiamate a OpenAI e TypeSafe e scrive nel log cosa farebbe, senza scriver
 4. Come utente, voglio che un turno interrotto o fermo su una chiamata a tool non conti, così entra intero nella valutazione dopo, come oggi.
 5. Come utente, voglio che un turno senza contenuto utile non faccia avanzare il conto dei 3 prompt, come oggi.
 6. Come utente, voglio che la finestra stia in 10.000 caratteri con l'ultimo prompt e l'ultima risposta sempre dentro, come oggi.
-7. Come utente, voglio che i comandi falliti e le righe di esito dei test entrino nella finestra come prova, così il gate distingue un fatto verificato da un'ipotesi.
-8. Come utente, voglio che una riga di output con un segreto si scarti e che un comando con un segreto diventi un segnaposto, come oggi.
+7. Tolta dall'ADR 0031: gli esiti dei comandi non entrano nella finestra.
+8. Tolta dall'ADR 0031: la mod non legge l'output dei comandi.
 9. Come utente, voglio che i miei prompt e le risposte di Claude, e con `retain_tool_calls` acceso anche i percorsi dei file e i comandi notevoli, passino dall'insieme stretto della redazione prima di OpenAI, TypeSafe e Hindsight (ADR 0013).
 10. Come utente, voglio che il blocco del recall e la knowledge page non entrino nella finestra, così una memoria iniettata non torna come memoria nuova.
 11. Come utente, voglio che il gate veda le memorie già salvate più vicine alla finestra, così una conoscenza già presente non si salva di nuovo.
@@ -101,15 +102,15 @@ stesse chiamate a OpenAI e TypeSafe e scrive nel log cosa farebbe, senza scriver
 42. Come area UI, voglio leggere le domande aperte della sessione in ordine e mandare la risposta della persona al retain, così disegno pannello e fascia senza conoscere la logica.
 43. Come area failcheck, voglio che il retain chiami `recordRetainNotArrived` con il testo di oggi.
 44. Come sviluppatore, voglio i moduli del retain nel core, senza `$`, così li provo con `bun test`.
-45. Come sviluppatore, voglio i vettori generati dal legacy al tag, così so che finestra, esiti, candidati, richieste e corpo della POST sono uguali a oggi.
+45. Come sviluppatore, voglio i vettori generati dal legacy al tag, così so che finestra, candidati, richieste e corpo della POST sono uguali a oggi.
 46. Come revisore, voglio che nessun test usi la rete, il server Hindsight, OpenAI, TypeSafe, lo store vero o il log vero.
 
 ## Decisioni di implementazione
 
 ### 1. Moduli
 
-- Moduli nuovi nel core, sopra la fondamenta (config, bank, client Hindsight, redazione, log, stato): finestra, esiti dei
-  comandi, contatore, candidati, gate, Jev, decisione, item della POST, domande, risposte, ritiro. Nessun import di
+- Moduli nuovi nel core, sopra la fondamenta (config, bank, client Hindsight, redazione, log, stato): finestra,
+  contatore, candidati, gate, Jev, decisione, item della POST, domande, risposte, ritiro. Nessun import di
   `claude-code`: i moduli ricevono le porte.
 - Due client nuovi sopra `HttpPort`, con la chiave da `/config` e nessun'altra fonte:
   - **OpenAI:** POST `https://api.openai.com/v1/chat/completions`, chiave `openai_api_key` (ADR 0014), per il gate e
@@ -223,35 +224,31 @@ ultime 200 righe del file, dove molte righe sono record tecnici: il 26% delle fi
 6. **Confini:** `K` = `retain_every_n_turns` + `retain_overlap_turns` (4 con i default). La mod cerca all'indietro il
    K-esimo turno umano: la finestra parte da quella riga. Con meno di K turni umani la finestra parte dalla prima riga.
 7. **Raccolta**, riga per riga nella finestra:
-   - riga `user`: per ogni voce di `toolResults` con un `tool_use_id` in attesa (sotto), la mod toglie il comando
-     dall'attesa e calcola l'esito (§5) con il comando, `text` e `isError`; un esito non nullo va negli esiti. Poi, se la
-     riga è un turno umano, va nei turni come `("user", testo)`;
-   - riga `assistant`: se il testo non è vuoto va nei turni come `("assistant", testo)`. Per ogni voce di `toolUses`:
-     - con `tool` `Bash`, `input.command` stringa non vuota senza spazi ai bordi e `tool_use_id` non vuoto: il comando
-       intero va in attesa con quel `tool_use_id`;
-     - solo con `retain_tool_calls` vero: con `tool` `Write`, `Edit` o `MultiEdit`, `input.file_path` stringa non vuota,
-       dopo `redact`, va nei file se non c'è già; con `tool` `Bash`, la prima riga del comando (primi 200 caratteri) va nei
-       comandi notevoli se non comincia con uno di `ls`, `cat`, `head`, `tail`, `echo`, `pwd`, `which`, `type `, se
-       contiene uno di `git `, `npm `, `pnpm `, `ruby `, `python `, `mise `, `curl `, `pip `, `gem `, `cargo `, `go ` e se,
-       dopo `redact`, non c'è già. I due controlli guardano la riga prima di `redact`. La redazione dei percorsi e dei
-       comandi notevoli è una decisione dell'utente del 2026-10-26 (ADR 0013): il legacy li mandava in chiaro (vettore
-       `tool_calls_con_segreti`, con `esito_mod`);
+   - riga `user`: se la riga è un turno umano, va nei turni come `("user", testo)`. La mod non legge `toolResults`
+     (ADR 0031, §5);
+   - riga `assistant`: se il testo non è vuoto va nei turni come `("assistant", testo)`. Per ogni voce di `toolUses`,
+     solo con `retain_tool_calls` vero: con `tool` `Write`, `Edit` o `MultiEdit`, `input.file_path` stringa non vuota,
+     dopo `redact`, va nei file se non c'è già; con `tool` `Bash`, la prima riga del comando (primi 200 caratteri) va nei
+     comandi notevoli se non comincia con uno di `ls`, `cat`, `head`, `tail`, `echo`, `pwd`, `which`, `type `, se
+     contiene uno di `git `, `npm `, `pnpm `, `ruby `, `python `, `mise `, `curl `, `pip `, `gem `, `cargo `, `go ` e se,
+     dopo `redact`, non c'è già. I due controlli guardano la riga prima di `redact`. La redazione dei percorsi e dei
+     comandi notevoli è una decisione dell'utente del 2026-10-26 (ADR 0013): il legacy li mandava in chiaro (vettore
+     `tool_calls_con_segreti`, con `esito_mod`);
    - le righe con un altro ruolo non contano.
-8. **Tetti:** esiti dal più recente all'indietro finché la somma di (lunghezza + 1) resta entro 2000, fermandosi al primo
-   che non entra; ultimi `retain_max_files` file; ultimi `retain_max_cmds` comandi.
+8. **Tetti:** ultimi `retain_max_files` file; ultimi `retain_max_cmds` comandi.
 9. **Contenuto** (`build_content_chunk`, budget `B` = `retain_window_max_chars`). Nessun turno e nessun file →
-   `no_content`. Altrimenti, con le liste del punto 7 e le lunghezze in code point:
+   `no_content`. Altrimenti, con le liste del punto 7 e le lunghezze in code point. Il calcolo è quello del legacy su una
+   finestra senza esiti (ADR 0031):
 
    ```text
-   head   = ["## Command outcomes", ...esiti, ""]                       solo se ci sono esiti
    tail   = ["## Files modified", ...("- " + file), ""]                  solo se ci sono file
           + ["## Notable commands", ...("- " + comando), ""]             solo se ci sono comandi
    header = "## Conversation (recent turns)"
    righe[i] = "[" + ruolo + "] " + testo + "\n"                          una per turno
    protetti = indici dell'ultimo turno user e dell'ultimo turno assistant, in ordine crescente
-   avail() = B - len(join("\n", head + [header] + tail))
+   avail() = B - len(join("\n", [header] + tail))
    need = somma su j in protetti di min(len(righe[j]) + 1, floor(B / 4))
-   se avail() < need: tail = []; se ancora avail() < need: head = []
+   se avail() < need: tail = []
    budget = max(0, avail())
    costo[j] = len(righe[j]) + 1 per j in protetti
    se ci sono protetti e somma(costo) > budget:
@@ -263,7 +260,7 @@ ultime 200 righe del file, dove molte righe sono record tecnici: il 26% delle fi
    per i dall'ultimo turno al primo, saltando i tenuti:
        se len(righe[i]) + 1 > budget: stop        (la storia resta contigua)
        tenuti[i] = righe[i]; budget = budget - (len(righe[i]) + 1)
-   contenuto = strip(join("\n", head + [header] + tenuti in ordine di indice + tail))
+   contenuto = strip(join("\n", [header] + tenuti in ordine di indice + tail))
 
    testa_coda(t, m): se len(t) <= m: t
                      se m <= 5: gli ultimi m caratteri di t ("" se m <= 0)
@@ -280,50 +277,18 @@ ultime 200 righe del file, dove molte righe sono record tecnici: il 26% delle fi
 
 ### 5. Esiti dei comandi
 
-Logica di `command_outcome` (W:533-617). Vettori: `nomi_comandi` (31) ed `esiti_comandi` (60), con i nomi calcolati.
+Tolti dall'ADR 0031 (decisione dell'utente del 2026-11-28): la mod non calcola gli esiti dei comandi Bash
+(`command_outcome`, W:533-617) e non legge i risultati dei tool. Il contenuto non ha mai la sezione
+`## Command outcomes`, e l'insieme largo della redazione non serve più (fondamenta §11). I vettori `nomi_comandi` (31)
+ed `esiti_comandi` (60) non si usano.
 
-1. **Righe:** il risultato si divide in righe (`str.splitlines()` di Python: separatori `\n`, `\r\n`, `\r`, `\v`, `\f`,
-   U+001C–U+001E, U+0085, U+2028, U+2029); ogni riga senza spazi ai bordi; via le righe vuote e quelle per cui
-   `hasOutcomeSecret` è vero (insieme largo, fondamenta §11).
-2. **Nomi dei comandi:** la mod tokenizza il comando come `shlex.shlex(cmd.replace("\n", ";"), posix=True,
-   punctuation_chars=True)` con `whitespace_split = True`. È la libreria standard di Python, non il legacy: chi sviluppa
-   può leggerne documentazione e sorgente. Comportamenti da rifare:
-   - le virgolette `'…'` e `"…"` si tolgono; `\` fuori dalle virgolette protegge il carattere dopo; dentro `"…"` protegge
-     solo `"` e `\`;
-   - una sequenza di caratteri tra `();<>|&` è un token a sé (`&&`, `||`, `|&`, `;;`, `>>`, `>&`);
-   - `#` comincia un commento fino alla fine del testo, anche dentro una parola, e dopo la sostituzione di `\n` con `;`
-     il testo è una riga sola: un commento nasconde le righe dopo (vettore `cd lib # commento\npytest -q`);
-   - una virgoletta non chiusa → nessun nome (lista vuota).
+`clip(testo, limite)` (`_clip`, W:616-617) resta per il ritiro (§12, §14): se il testo ha più di `limite` code point,
+i primi `limite − 1` più `…`; altrimenti il testo com'è.
 
-   I token `|`, `||`, `&&`, `;`, `&`, `(`, `)` separano i segmenti, anche quando venivano da virgolette (`echo '|' grep x`
-   dà `echo` e `grep`); ogni altro token resta nel segmento. Il nome di un
-   segmento è il nome base (dopo l'ultimo `/`) del primo token; per `git` è `git ` più il primo argomento dopo le opzioni
-   (le opzioni `-C` e `-c` prendono anche il token dopo), anche vuoto (`git` da solo dà `git `); per `gh` è `gh` più i
-   due token dopo; per `xargs` è il nome del comando che lancia, saltando le opzioni (`-a`, `-d`, `-E`, `-I`, `-L`, `-n`,
-   `-P`, `-s` prendono il token dopo), o `xargs` se non lancia niente.
-3. **Sola lettura:** i nomi non sono vuoti e sono tutti tra `cd`, `cat`, `head`, `tail`, `less`, `grep`, `egrep`,
-   `fgrep`, `rg`, `sed`, `awk`, `sort`, `uniq`, `wc`, `cut`, `git grep`, `git diff`, `git log`, `git show`, `echo`,
-   `gh pr view`, `gh issue view`.
-4. **Prove:** se il comando non è di sola lettura, le righe che corrispondono a `OUTCOME_TEST_LINE` (`costanti` dei
-   vettori; semantica di `re.search`, con il lookbehind):
-
-   ```text
-   \b(?:PASS(?:ED)?|FAIL(?:ED|URE)?)\b|\b\d+\s+(?:passed|failed|passing|failing)\b|(?<!Found )\b\d+\s+errors?\b|^(?:OK|FAILED)\b|^ok\s+\S+\s+(?:\d+(?:\.\d+)?s|\(cached\))
-   ```
-
-5. **Comando fallito:** con `isError` vero, righe non vuote, la prima riga che non comincia con uno dei due prefissi del
-   §4 passo 2, nessuna riga uguale a `<error>Command was aborted before completion</error>`, e non una ricerca senza
-   risultati (ultimo nome tra `grep`, `egrep`, `fgrep`, `rg`, `git grep` e righe esattamente `["Exit code 1"]`): prove =
-   prima riga + prove del punto 4 + ultima riga (se ci sono almeno due righe).
-6. **Nessuna prova** → nessun esito.
-7. **Comando mostrato:** la prima riga del comando (taglio solo su `\n`), primi 200 caratteri. Se `hasOutcomeSecret` è
-   vero su questa riga → `[comando omesso: contiene un segreto]`; altrimenti la riga tagliata a 80 caratteri
-   (`clip`: oltre il limite, i primi 79 più `…`). I nomi del punto 2 guardano invece il comando intero.
-8. **Riga dell'esito:** `- <comando> → ` seguito dalle prove senza doppioni, unite con ` | `; l'ultima prova resta in
-   coda anche se ripete una prova prima. Finché ci sono più di due parti e la riga supera 300 caratteri, cade la seconda
-   parte. Con due parti che non entrano: spazio = 300 − lunghezza della testa; l'ultima parte si taglia con `clip` a
-   max(floor(spazio / 3), spazio − len(prima) − 3), poi la prima a spazio − len(ultima) − 3. La riga finale si taglia a
-   300 caratteri.
+`GATE_PROMPT` resta uguale al legacy, compreso il paragrafo che descrive la sezione (`The window may open with a
+"## Command outcomes" section: …`): dice «may open», quindi resta corretto, e tiene il gate prudente anche sulle finestre
+senza esiti. Il benchmark del 2026-11-28 (`doc/benchmark-esiti.md`) misura con luna + Jev 0,49 31 memorie corrette e
+10 falsi retain con gli esiti e senza; senza esiti e senza il paragrafo, 34 e 13.
 
 ### 6. Contatore
 
@@ -686,8 +651,13 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
   store vero, niente attese vere: l'orologio è finto.
   - **finestra:** i 26 casi del vettore `finestra` (righe → contenuto o motivo del salto), uguali carattere per carattere
     all'`esito_mod` dove c'è, altrimenti all'`esito`;
-    un token `ghp_` dentro un turno lungo, vicino al punto di taglio di `testa_coda`, resta redatto;
-  - **esiti:** i 31 casi di `nomi_comandi` e i 60 di `esiti_comandi`;
+    un token `ghp_` dentro un turno lungo, vicino al punto di taglio di `testa_coda`, resta redatto. Negli 8 casi in cui
+    l'`esito` ha `outcomes` non vuoto la mod non ha esiti (ADR 0031): il valore atteso è l'`esito` con `outcomes` vuoto,
+    `content` senza la sezione in testa (dalla riga `## Command outcomes` alla riga vuota prima di `## Conversation`) e
+    le lunghezze ricalcolate. Il budget non cambia il risultato: in `esiti_comandi`, `esiti_tetto_2000`,
+    `assistant_testo_e_tool_stessa_voce`, `comando_con_segreto` e `lista_troncata` il legacy tiene tutti i turni; nei
+    tre `sezioni_e_budget_*` il legacy ha già tolto la sezione, e file e comandi non entrano neanche senza (controllato
+    il 2026-11-28 con la formula del §4 passo 9);
   - **contatore:** con `N` = 3, i turni con contenuto 1 e 2 danno `throttling` e il 3 fa partire il gate; turni senza
     contenuto, incompleti o interrotti non contano; dopo un errore del gate il turno con contenuto dopo fa ripartire il
     gate; l'avviso compare una volta per sessione; con `N` = 1 il gate parte sempre; un valore non valido nello store vale

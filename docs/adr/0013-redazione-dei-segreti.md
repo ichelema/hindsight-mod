@@ -18,8 +18,8 @@ INTENTIONAL CHANGE.
 
 **Con la mod,** prima di ogni uscita dalla macchina e di ogni scrittura di debug:
 
-1. **Retain.** Gli esiti dei comandi tengono la regola di oggi (insieme largo, riga scartata). Il
-   dialogo, cioè i prompt dell'utente e il testo di Claude, passa dall'insieme stretto
+1. **Retain.** Gli esiti dei comandi non ci sono più (ADR 0031, 2026-11-28): prima tenevano la
+   regola di oggi (insieme largo, riga scartata). Il dialogo, cioè i prompt dell'utente e il testo di Claude, passa dall'insieme stretto
    `SECRET_PATTERNS`: il testo trovato si sostituisce con un segnaposto (`[REDACTED]`). Vale per gate,
    Jev, recall dei candidati e POST a Hindsight.
 2. **Recall.** Il prompt passa dall'insieme stretto prima di Hindsight, Voyage e filtro.

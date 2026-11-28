@@ -45,7 +45,7 @@ fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-
 | # | Titolo | Bloccato da | Cosa consegna | Sezioni |
 |---|---|---|---|---|
 | 1 | Caricare la mod con `--plugin-dir` e scrivere il log di debug della sessione (pilota) | — | scheletro, porte, manifest 0.1.0 con tutti i campi dell'area «fondamenta» del catalogo, log JSONL per sessione con `session_start`/`session_end`, buffer 1 s, file oltre 3 MiB, regola `deny`, `.gitignore` di `logs`, `mise run test-mod` verde, ciclo §10 fino al merge | F §1, §2, §10, §12 |
-| 2 | Redigere i segreti nel core e in ogni evento del log | 1 | `redact` (S1 dal BEGIN all'END), idempotenza, `hasOutcomeSecret`, redazione centrale nel buffer del log | F §11, §10 |
+| 2 | Redigere i segreti nel core e in ogni evento del log | 1 | `redact` (S1 dal BEGIN all'END), idempotenza, `hasOutcomeSecret` (poi tolto dall'ADR 0031), redazione centrale nel buffer del log | F §11, §10 |
 | 3 | Leggere la config effettiva da `/config` e da `hindsight-mod.json`, con chiavi bloccate e flag | 2 | catalogo con default e validità, precedenza, chiavi bloccate, flag solo verso il basso, tipo dei valori, rilettura su `mtimeMs`/`size`/radice, evento `config` con `set`/`unset` per le chiavi `sensitive` | F §3, §4, §5, §6, §10, §2 |
 | 4 | Risolvere i bank di scrittura e di lettura come il legacy | 3 | identità del remote, slug, guardia `core_repo`, codifica dei nomi, bank di lettura senza doppioni, `/cd`, evento `bank` | F §7, §10, §2 |
 | 5 | Chiamare Hindsight con una porta HTTP a scadenza e i tipi generati | 1 | gara con `$.clock.sleep`, esiti `timeout`/`network`/`http`/`json`, nessuna eccezione, tipi 1.2.1 copiati uguali, `limit` che non compila | F §8 |
@@ -65,8 +65,8 @@ fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-
 | 14 | Unire più bank con il rerank di Voyage e segnalare il reranker degradato | 11, 12 | ricerche in parallelo, taglio per bank, doppioni, una sola fonte, client Voyage, ordine, soglia 0,6, rerank fallito, `rerank_error`, `max_n` 5, `recordRerankDegraded` con i due messaggi | R §1, §7, §8, §9 |
 | 15 | Chiedere le memorie medium nel pannello `hindsight-recall` e accendere il recall | 13, 14 | accende `live`: `$.ui.open` con `focus` e `closeOnEscape`, attesa con `$.process.run(['sleep','0.25'])` fino a 60 s, Sì/No/`s`/`n`, chiusura della persona = No, `unload`, chiusura dopo la risposta, evento `recall_consent` | R §12, §15 |
 | 16 | Provare il recall sulle 96 registrazioni golden del legacy | 13, 14 | corpi delle POST a Hindsight e Voyage, scelta, blocco uguale all'`additionalContext`, 3 casi `asked` | R «Decisioni sui test» |
-| 17 | Calcolare gli esiti dei comandi come il legacy | 2 | `splitlines`, tokenizer stile `shlex`, nomi dei comandi, sola lettura, `OUTCOME_TEST_LINE`, comando fallito, comando mostrato, riga dell'esito; 31 + 60 vettori | T §5 |
-| 18 | Costruire la finestra del retain a fine turno e contare i prompt, in shadow | 3, 6, 17 | `turn.complete` del main loop interattivo, parte veloce prima di `next(e)`, `isAborted`, `$.session.messages()`, passi 1–9 (26 vettori), contatore in `s:<id>:retain`, eventi `retain_skip`, chiavi nel manifest | T §1, §2, §3, §4, §6 |
+| 17 | ~~Calcolare gli esiti dei comandi come il legacy~~ (tolto dall'ADR 0031: ICH-251 annullata) | 2 | — | T §5 |
+| 18 | Costruire la finestra del retain a fine turno e contare i prompt, in shadow | 3, 6 | `turn.complete` del main loop interattivo, parte veloce prima di `next(e)`, `isAborted`, `$.session.messages()`, passi 1–9 (26 vettori), contatore in `s:<id>:retain`, eventi `retain_skip`, chiavi nel manifest | T §1, §2, §3, §4, §6 |
 | 19 | Trovare i candidati del gate con il completamento per documento | 4, 5, 18 | query (9 vettori), recall sui bank di lettura, risposta valida, doppioni e tetto 8, completamento per documento con scadenza comune (9 vettori) | T §7 |
 | 20 | Valutare la finestra con il gate `gpt-5.6-luna`, in shadow | 19 | client OpenAI, richiesta e USER, validazione (37 vettori), normalizzazione, sha256 del messaggio user sulle 200 finestre `jev2`, evento `retain_gate` | T §8, §16 |
 | 21 | Confermare i `retain` con Jev e gestire gli errori del gate | 20 | client TypeSafe, Jev (12 vettori), F1 e soglia 0,49, sha256 della finestra di Jev, errore → contatore − 1, avviso una volta con `RetainUiPort.log`, decisione punti 1–2, lavoro staccato senza promesse non gestite | T §9, §6, §10, §14, §3 |
@@ -122,7 +122,7 @@ un'osservazione minima prima del passaggio dopo (`PLAYBOOK.md` §12, ADR 0002).
 | Ticket | Prova |
 |---|---|
 | 1 | campi `multiple` per le liste in `/config` |
-| 2 | lookbehind di W6 nel motore delle espressioni regolari |
+| 2 | lookbehind di W6 nel motore delle espressioni regolari (W6 poi tolto dall'ADR 0031) |
 | 8 | `classic.SessionStart` con `clear` e `compact`; tempo proprio fermo nelle pause mentre `next(e)` è in volo; Claude Code aspetta `SessionStart` prima del primo prompt |
 | 10 | avviso nella fascia accanto a blast-radius, grassetto, a capo dentro `bodyColumns` |
 | 12 | campi numerici svuotabili in `/config` |

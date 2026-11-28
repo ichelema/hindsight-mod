@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { hasOutcomeSecret, redact } from '../../src/core/redact'
+import { redact } from '../../src/core/redact'
 
 // Valori finti, costruiti a pezzi: nessun segreto vero e niente che uno scanner di segreti scambi per vero.
 const R = '[REDACTED]'
-const a20 = 'a'.repeat(20)
 const GH = `gh${'p_'}${'Ab1_'.repeat(9)}`
 const ANT = `sk-${'ant-'}${'Ab12'.repeat(6)}`
 const SLACK = `xo${'xb-'}${'12ab'.repeat(6)}`
@@ -11,7 +10,6 @@ const JWT = `ey${'J'}hbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4`
 const BEGIN = '-----BEGIN RSA PRIVATE KEY-----'
 const END = '-----END RSA PRIVATE KEY-----'
 const BODY = 'MIIEowIBAAKCAQEAfinto\nQUJDREVGR0hJSktMfinto'
-const B64 = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xt'
 const SHA = '0123456789abcdef0123456789abcdef01234567'
 
 describe('redact: insieme stretto', () => {
@@ -108,54 +106,5 @@ describe('redact: catene e tempo lineare', () => {
     const { out, ms } = timed(input)
     expect(out).toBe(input)
     expect(ms).toBeLessThan(200)
-  })
-})
-
-describe('hasOutcomeSecret: insieme largo', () => {
-  test.each([
-    ['S1', BEGIN],
-    ['S2', 'Authorization: Bearer x'],
-    ['S3', 'pwd=12345678'],
-    ['S4', GH],
-    ['S5', JWT],
-    ['W6 REDIS_CACHE_KEY', `REDIS_CACHE_KEY=${a20}`],
-    ['W6 COSMOS_PRIMARY_KEY', `export COSMOS_PRIMARY_KEY="${a20}"`],
-    ['W6 secret con valore lungo', `secret: ${a20}`],
-    ['W7 parola attaccata e valore di 8 caratteri', 'mysecret=abcdefgh'],
-    ['W7 in maiuscole', 'MYSECRET=abcdefgh'],
-    ['W8 redis://:password@host', 'redis://:password@host:6379'],
-    ['W9 -passwd=', 'cmd -passwd=x'],
-    ['W9 -password e spazio', 'mysql -password hunter'],
-    ['W9 in maiuscole', 'mysql -PASSWORD hunter'],
-    ['W10 sk-', `chiave sk-${a20}`],
-    ['W11 riga base64', B64],
-    ['un punto qualsiasi della riga', `ok ok ok REDIS_CACHE_KEY=${a20} ok`],
-  ])('%s: trovato', (_: string, line: string) => expect(hasOutcomeSecret(line)).toBe(true))
-
-  test.each([
-    ['W6 unexpected token', `unexpected token: ${a20}`],
-    ['W6 cache_key dopo Error:', `Error: cache_key=${a20}`],
-    ['W6 duplicate primary_key', `duplicate primary_key: ${a20}`],
-    ['W6 valore di 11 caratteri', 'REDIS_CACHE_KEY=abcdefghijk'],
-    ['W7 valore di 7 caratteri', 'mysecret=abcdefg'],
-    ['W8 URL senza credenziali', 'https://example.com/path@x'],
-    ['W9 --password-stdin', 'docker login --password-stdin'],
-    ['W10 parola attaccata davanti', `task-${a20}`],
-    ['W11 SHA git di 40 caratteri esadecimali', SHA],
-    ['W11 base64 dentro una riga più lunga', `valore ${B64}`],
-    ['TOKENIZERS_PARALLELISM', 'TOKENIZERS_PARALLELISM=false'],
-    ['KeyError', "KeyError: 'name'"],
-    ['--keyword', `--keyword=${a20}`],
-  ])('%s: passa', (_: string, line: string) => expect(hasOutcomeSecret(line)).toBe(false))
-
-  test('W11 con il \\n finale: trovato, come il $ di Python', () => {
-    expect(hasOutcomeSecret(`${B64}\n`)).toBe(true)
-    expect(hasOutcomeSecret(`${SHA}\n`)).toBe(false)
-  })
-
-  test('PEM intero trovato', () => expect(hasOutcomeSecret(`${BEGIN}\n${BODY}\n${END}`)).toBe(true))
-
-  test('stesso risultato a chiamate ripetute (nessuno stato nelle espressioni)', () => {
-    expect([hasOutcomeSecret(GH), hasOutcomeSecret(GH), hasOutcomeSecret('ok')]).toEqual([true, true, false])
   })
 })

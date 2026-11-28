@@ -233,7 +233,7 @@ Motivo: <reason>
 Le domande senza risposta si scartano a fine sessione.          dim
 ```
 
-- `clip` è quello della spec del retain (§5, punto 7): oltre il limite i primi 299 caratteri più `…`.
+- `clip` è quello della spec del retain (§5): oltre il limite i primi 299 caratteri più `…`.
 - La UI conta, mette in fila e disegna solo le domande di `openQuestions`: pannello, fascia, «1 di N», riga di stato,
   guardia di `/exit` e domande perse usano la stessa lista. Una chiave con una forma non valida non arriva alla UI: la
   toglie `openQuestions` (spec del retain §12).
