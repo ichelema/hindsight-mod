@@ -32,7 +32,7 @@ const count = (def: number, min: number) => entry<number>('number', def, { valid
 // /config non svuota un campo numerico già impostato (provato dal vivo con 2.1.331, ICH-246): una soglia «numero o vuoto»
 // ha un campo stringa, con la stringa vuota per «nessuna soglia» (fondamenta §3). La stessa regola vale nel file del
 // progetto (decisione dell'utente del 2026-11-24).
-const floor = (def: number | null) => entry<number | null>('number', def, { text: true })
+const floor = (def: number | null, valid: (v: number) => boolean = any) => entry<number | null>('number', def, { text: true, valid })
 const blocked = { project: 'blocked' } as const
 const secret = () => str('', { project: 'blocked', sensitive: true })
 // ADR 0029: un parser URL toglie i segmenti . e .., anche scritti %2E: quel nome non indirizza né un bank né una pagina.
@@ -69,13 +69,14 @@ export const CATALOG = {
   // ADR 0030: /operations vuole limit al massimo 100; il failcheck usa max(1, parte intera).
   failcheck_page_limit: entry<number>('number', 100, { valid: (v: number) => Math.trunc(v) <= 100 }),
   recall_budget: oneOf('mid', ['low', 'mid', 'high']),
-  // Il recall fa i conti con recall_max_tokens, recall_max_results, recall_min_prompt_chars, recall_max_prompt_chars e
-  // recall_timeout: mai null.
+  // Il recall fa i conti con recall_max_tokens, recall_max_results, recall_per_bank_candidates, recall_min_prompt_chars,
+  // recall_max_prompt_chars, recall_timeout e recall_rerank_timeout: mai null.
   recall_max_tokens: entry<number>('number', 2048),
   recall_max_results: count(3, 1),
-  recall_max_results_multibank: num(5),
-  recall_per_bank_candidates: num(6),
-  recall_min_rerank_score: num(0.6),
+  // Vuoto: vale recall_max_results (spec recall §7).
+  recall_max_results_multibank: floor(5, v => Number.isInteger(v) && v > 0),
+  recall_per_bank_candidates: count(6, 1),
+  recall_min_rerank_score: floor(0.6),
   recall_min_semantic: floor(null),
   recall_min_keyword: floor(null),
   recall_min_reranker: floor(0.45),
@@ -94,7 +95,7 @@ export const CATALOG = {
   recall_result_filter_timeout: entry<number>('number', 10, { valid: positive }),
   recall_result_filter_threshold: entry<number>('number', 0.8, { valid: unit }),
   recall_timeout: entry<number>('number', 10, { valid: positive }),
-  recall_rerank_timeout: num(6, positive),
+  recall_rerank_timeout: entry<number>('number', 6, { valid: positive }),
   retain_overlap_turns: num(1),
   retain_tool_calls: bool(false),
   retain_every_n_turns: num(3),

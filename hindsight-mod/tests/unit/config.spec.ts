@@ -194,6 +194,7 @@ describe('conteggi del recall (ADR 0018)', () => {
     ['recall_min_prompt_chars', 24, 0],
     ['recall_max_prompt_chars', 1500, 1],
     ['recall_max_results', 3, 1],
+    ['recall_per_bank_candidates', 6, 1],
   ] as const
   const via = {
     config: (key: string, v: unknown) => resolveConfig({ [key]: v }, undefined),
@@ -311,6 +312,45 @@ describe('soglie del recall: numero o testo', () => {
       { source: 'project', key: 'recall_min_reranker', reason: 'invalid' },
       { source: 'project', key: 'recall_min_final', reason: 'invalid' },
     ])
+  })
+})
+
+describe('più bank del recall (spec recall §2): numero o vuoto', () => {
+  const via = {
+    config: (key: string, v: unknown) => resolveConfig({ [key]: v }, undefined),
+    project: (key: string, v: unknown) => resolveConfig({}, { [key]: v }),
+  }
+
+  for (const source of ['config', 'project'] as const) {
+    test(`recall_max_results_multibank da ${source}: negativo, decimali, booleano e 0 lasciano il valore sotto, anche come testo`, () => {
+      for (const bad of [-1, 1.5, true, false, 0, '-1', '1.5', '0', 'abc']) {
+        const { config, ignored } = via[source]('recall_max_results_multibank', bad)
+        expect([bad, config.recall_max_results_multibank]).toEqual([bad, 5])
+        expect(ignored).toEqual([{ source, key: 'recall_max_results_multibank', reason: 'invalid' }])
+      }
+    })
+
+    test(`recall_max_results_multibank da ${source}: vuoto vale null, "7" e 7 valgono 7`, () => {
+      expect(via[source]('recall_max_results_multibank', '').config.recall_max_results_multibank).toBeNull()
+      for (const v of ['7', 7]) {
+        const { config, ignored } = via[source]('recall_max_results_multibank', v)
+        expect(config.recall_max_results_multibank).toBe(7)
+        expect(ignored).toEqual([])
+      }
+    })
+
+    test(`recall_min_rerank_score da ${source}: vuoto vale null, un numero vale, un testo non numerico no`, () => {
+      expect(via[source]('recall_min_rerank_score', '').config.recall_min_rerank_score).toBeNull()
+      expect(via[source]('recall_min_rerank_score', '0.3').config.recall_min_rerank_score).toBe(0.3)
+      expect(via[source]('recall_min_rerank_score', 0).config.recall_min_rerank_score).toBe(0)
+      expect(via[source]('recall_min_rerank_score', 'abc').ignored).toEqual([{ source, key: 'recall_min_rerank_score', reason: 'invalid' }])
+    })
+  }
+
+  test('recall_rerank_timeout: numero maggiore di 0, come recall_timeout', () => {
+    expect(resolveConfig({}, { recall_rerank_timeout: 0 }).config.recall_rerank_timeout).toBe(6)
+    expect(resolveConfig({}, { recall_rerank_timeout: true }).config.recall_rerank_timeout).toBe(6)
+    expect(resolveConfig({}, { recall_rerank_timeout: 2.5 }).config.recall_rerank_timeout).toBe(2.5)
   })
 })
 

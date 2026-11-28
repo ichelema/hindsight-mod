@@ -24,8 +24,9 @@ file.
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
 | `src/core/knowledge-page.ts` | knowledge page (ICH-242) |
 | `src/core/failcheck.ts` | failcheck (ICH-243, ICH-564, ICH-565), live con la fascia (ICH-244) e marker locali (ICH-245): `failcheck`, `bandRows`, `openBand`, `recordRetainNotArrived`, `recordRerankDegraded` |
-| `src/core/recall.ts` | recall (ICH-246, ICH-247): `recall`, un bank, scelta e consenso; `live` arriva come shadow fino a ICH-249 |
+| `src/core/recall.ts` | recall (ICH-246, ICH-247, ICH-248): `recall`, un bank o più bank, reranker degradato, scelta e consenso; `live` arriva come shadow fino a ICH-249 |
 | `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
+| `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -165,7 +166,7 @@ file.
 - `recordRetainNotArrived` e `recordRerankDegraded` (core, porte `MarkerPorts` + config, id della sessione
   per il reranker) scrivono solo con `live` e `surfaces()` non vuoto e restituiscono il rifiuto
   (`StoreFailure`) senza lanciare. Il reranker ha una coda per processo (`rrQueue`): un processo ha una
-  sessione alla volta. Nessun chiamante fino a ICH-248 (recall) e ICH-256 (retain).
+  sessione alla volta. Nessun chiamante fino a ICH-249 (recall, porta `degraded`) e ICH-256 (retain).
 - Passo 1 (`deliver` in `failcheckOn`): `openBand().add` aggiunge l'avviso alla lista
   `s:<id>:fc:open` con `state.set`, poi `$.ui.invalidate`. `openBand` tiene in memoria l'ultima lista
   accettata dallo store, mette in serie aggiunte, letture e «Chiudi», e dopo un reload rilegge la
@@ -185,13 +186,26 @@ file.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
   Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 
-## Recall (ICH-246, ICH-247)
+## Recall (ICH-246, ICH-247, ICH-248)
 
 - `prompt.submit` lancia `recallOn` senza `await`, dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt
   dei plugin). Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese. Gli eventi
   vanno nel log in coda `serial`, solo se la sessione è ancora aperta.
-- `recall()` (core, `src/core/recall.ts`) restituisce il blocco e gli eventi; null con `off` o con più bank di lettura
-  (arrivano con ICH-248, oggi nessuna riga di log). Non lancia mai: ogni errore diventa `recall_error`.
+- `recall()` (core, `src/core/recall.ts`) restituisce il blocco e gli eventi; null con `off` o senza bank di lettura.
+  Non lancia mai: ogni errore diventa `recall_error`.
+- Più bank (ICH-248, `src/core/multibank.ts`, `multiRecall`): un solo payload, una `callHindsight` per bank con
+  `Promise.all`; un bank in errore dà una lista vuota senza eventi. Liste tagliate a `recall_per_bank_candidates`,
+  doppioni con la chiave di `" ".join(text.lower().split())` (`PY_SPACE` di `knowledge-page.ts`), poi `merge` `none`,
+  `single-source`, `voyage`, `rerank-failed-min-score` o `interleave-fallback`. L'alternanza usa le liste senza
+  doppioni. Voyage con `fetchWithin`, chiave solo nell'header; ogni voce di `data` va controllata, una sola fuori
+  formato vale `json`; un `index` ripetuto vale solo la prima volta (ADR 0018 estesa). I campi dell'evento (`merge`, `rerank_error`, `min_score`, `min_score_filtered`,
+  `per_bank_counts`) arrivano già pronti e vanno nell'evento `recall` dopo `banks`. I nomi di `per_bank_counts` sono
+  quelli di `bankEvent`. Letture della spec: `project_decisioni-prese.md`, 2026-11-28.
+- Reranker degradato (§8): `recall()` calcola i messaggi anche con un bank (risultati prima del taglio del §9) e li
+  passa alla porta `degraded` di `RecallPorts` solo in `live`; una porta che rifiuta non cambia il recall. Fino a
+  ICH-249 `recallOn` passa una porta che non fa niente.
+- `recall_max_results_multibank` e `recall_min_rerank_score` sono soglie testo (`floor`, la prima con la regola
+  dell'intero > 0); `recall_per_bank_candidates` e `recall_rerank_timeout` non valgono mai `null`.
 - Il core ha il ramo `live` completo (decisione A di ICH-247): l'evento `recall` dice `injected`/`asked`, poi
   `RecallConsentPort.ask` riceve le memorie da chiedere e l'evento `recall_consent` (`n`, `answer`, `wait_ms`) segue;
   con `yes` le memorie chieste vanno nel blocco. Una porta che rifiuta dà `recall_error` e nessun blocco. In `shadow` la

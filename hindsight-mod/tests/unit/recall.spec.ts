@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test'
+import { bankUrl } from '../../src/core/banks'
 import { resolveConfig } from '../../src/core/config'
 import { recall } from '../../src/core/recall'
 import { filterResults } from '../../src/core/recall-filter'
 import type { ClockPort, ConsentAnswer, HttpInit, RecallMemory, SessionPort } from '../../src/ports/ports'
 
-// Spec recall §2–§6, §9–§11, §13, §15 e «Decisioni sui test», punto principale (un bank di lettura). I test prima del
-// filtro lo spengono: il filtro, la scelta e il consenso hanno i loro gruppi in fondo.
+// Spec recall §2–§13, §15 e «Decisioni sui test», punto principale. I test prima del filtro lo spengono: il filtro, la
+// scelta e il consenso hanno i loro gruppi dopo, più bank e reranker degradato in fondo.
 
 const URL = 'http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall'
+const ALTRO = 'http://127.0.0.1:8888/v1/default/banks/altro/memories/recall'
 const HEADER = '## Hindsight persistent memory (advisory, source: fresh)\n\n'
 const TRAILER = '\n\nUse as consultative context. Verify mutable facts against the repo.'
 const NOW = Date.UTC(2026, 10, 24, 9, 30, 15, 123)
@@ -42,7 +44,7 @@ function world(reply: Reply = found(), repo: SessionPort['repo'] = async () => (
   }
   const session: SessionPort = { root: async () => '/w', repo, surfaces: async () => [] }
   const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
-  const run = (text: string, extra: Record<string, unknown> = {}) => recall({ http, clock, session, consent }, cfgOf(extra), text)
+  const run = (text: string, extra: Record<string, unknown> = {}) => recall({ http, clock, session, consent, degraded: async () => {} }, cfgOf(extra), text)
   const body = () => JSON.parse(calls[0]?.init?.body ?? 'null')
   return { calls, run, body }
 }
@@ -430,21 +432,25 @@ describe('quando non lavora', () => {
     expect(w.calls).toEqual([])
   })
 
-  test('due bank di lettura: null, nessuna richiesta e nessun evento', async () => {
+  test('due bank di lettura: il recall lavora, una ricerca per bank', async () => {
     const w = world()
-    expect(await w.run(PROMPT, { recall_banks: 'core,altro' })).toBeNull()
+    const r = await w.run(PROMPT, { recall_banks: 'core,altro' })
+    expect(w.calls.map(c => c.url)).toEqual([URL, ALTRO])
+    expect(names(r)).toEqual(['recall'])
+  })
+
+  test('due bank di lettura con un prompt corto: recall_skip e nessuna richiesta', async () => {
+    const w = world()
+    const r = await w.run('a', { recall_banks: 'core,altro' })
     expect(w.calls).toEqual([])
+    expect(r).toEqual({ block: null, events: [{ name: 'recall_skip', fields: { reason: 'prompt_too_short', prompt_len: 1 } }] })
   })
 
-  test('due bank di lettura con un prompt corto: null, senza recall_skip', async () => {
-    const w = world()
-    expect(await w.run('a', { recall_banks: 'core,altro' })).toBeNull()
-  })
-
-  test('con i bank di default e un repo diverso dal core i bank sono due: null', async () => {
+  test('con i bank di default e un repo diverso dal core i bank sono due: una ricerca per bank', async () => {
     const w = world(found(), async () => ({ root: '/altro', remote: 'git@github.com:x/altro.git' }))
-    expect(await w.run(PROMPT, { recall_banks: 'auto,core' })).toBeNull()
-    expect(w.calls).toEqual([])
+    const r = await w.run(PROMPT, { recall_banks: 'auto,core' })
+    expect(w.calls.map(c => c.url)).toEqual([ALTRO, URL])
+    expect(event(r, 'recall')?.banks).toEqual(['altro', 'trinity-project'])
   })
 
   test('auto e core sullo stesso bank valgono un bank solo', async () => {
@@ -523,7 +529,7 @@ function fworld(hindsight: Reply, anthropic: Reply = classified([]), answer: Ans
     },
   }
   const run = (extra: Record<string, unknown> = {}, text = PROMPT) =>
-    recall({ http, clock, session, consent }, cfgOf({ recall_result_filter_enabled: true, anthropic_api_key: KEY, recall_max_results: 10, ...extra }), text)
+    recall({ http, clock, session, consent, degraded: async () => {} }, cfgOf({ recall_result_filter_enabled: true, anthropic_api_key: KEY, recall_max_results: 10, ...extra }), text)
   const claude = () => calls.filter(x => x.url === ANTHROPIC)
   const claudeBody = () => JSON.parse(claude()[0]?.init?.body ?? 'null')
   const hindsightBody = () => JSON.parse(calls.find(x => x.url === URL)?.init?.body ?? 'null')
@@ -985,5 +991,401 @@ describe('log', () => {
     const r = await w.run({ recall_mode: 'shadow' })
     expect(names(r)).toEqual(['recall'])
     expect(w.asked).toEqual([])
+  })
+})
+
+// Più bank (§7), reranker degradato (§8) ed evento recall con più bank (§15). Il server finto risponde per URL. Una
+// richiesta 'timeout' non risponde mai e il suo sleep finisce solo quando tutte le ricerche dei bank sono partite: con le
+// ricerche in fila un bank lento terrebbe fermo il recall.
+
+const VOYAGE = 'https://api.voyageai.com/v1/rerank'
+const VKEY = 'pa-prova'
+const TERZO = 'http://127.0.0.1:8888/v1/default/banks/terzo/memories/recall'
+const hits = (...texts: string[]) => found(...texts.map(text => ({ text, type: 'world' })))
+const ranked = (...pairs: [unknown, unknown][]) => ok({ object: 'list', data: pairs.map(([index, relevance_score]) => ({ relevance_score, index })) })
+
+function mworld(replies: Record<string, Reply>, degraded: (messages: readonly string[]) => Promise<void> = async () => {}) {
+  const calls: { url: string; init: HttpInit | undefined }[] = []
+  const sleeps: number[] = []
+  const warned: (readonly string[])[] = []
+  const banks = Object.keys(replies).filter(u => u !== VOYAGE && u !== ANTHROPIC)
+  const started = () => banks.every(u => calls.some(x => x.url === u))
+  const waiting: (() => void)[] = []
+  let hang = false
+  const clock: ClockPort = {
+    now: async () => NOW,
+    sleep: ms => {
+      sleeps.push(ms)
+      if (!hang) return new Promise(() => {})
+      hang = false
+      return started() ? Promise.resolve() : new Promise(resolve => waiting.push(resolve))
+    },
+    after: () => ({ cancel() {} }),
+    every: () => ({ cancel() {} }),
+  }
+  const http = {
+    fetch: async (url: string, init?: HttpInit) => {
+      calls.push({ url, init })
+      if (started()) for (const resolve of waiting.splice(0)) resolve()
+      const reply = replies[url]
+      if (reply === undefined || reply === 'network') throw new Error('ECONNREFUSED')
+      if (reply === 'timeout') {
+        hang = true
+        return new Promise<never>(() => {})
+      }
+      return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, text: reply.text }
+    },
+  }
+  const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [] }
+  const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
+  const port = (messages: readonly string[]) => (warned.push(messages), degraded(messages))
+  const run = (extra: Record<string, unknown> = {}, text = PROMPT) =>
+    recall({ http, clock, session, consent, degraded: port }, cfgOf({ recall_banks: 'core,altro', voyage_api_key: VKEY, ...extra }), text)
+  const voyage = () => calls.filter(x => x.url === VOYAGE)
+  const documents = () => JSON.parse(voyage()[0]?.init?.body ?? 'null')?.documents
+  return { calls, sleeps, warned, run, voyage, documents }
+}
+
+// I risultati del recall: con il filtro spento entrano tutti, nell'ordine.
+const got = (r: Awaited<ReturnType<typeof recall>>) => (event(r, 'recall')?.injected as { text: string }[]).map(m => m.text)
+
+describe('più bank: ricerche', () => {
+  test('una ricerca per bank, nell\'ordine della config, con lo stesso payload', async () => {
+    const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b') })
+    const r = await w.run({ recall_min_rerank_score: '' })
+    const searches = w.calls.filter(x => x.url !== VOYAGE)
+    expect(searches.map(x => x.url)).toEqual([URL, ALTRO])
+    expect(searches[0]?.init).toEqual(searches[1]?.init)
+    expect(JSON.parse(searches[0]?.init?.body ?? 'null')).toMatchObject({ query: PROMPT, budget: 'mid', min_scores: { reranker: 0.45 } })
+    expect(event(r, 'recall')?.banks).toEqual(['trinity-project', 'altro'])
+  })
+
+  test('un bank lento va in timeout con recall_timeout e non tiene fermo l\'altro', async () => {
+    const w = mworld({ [URL]: 'timeout', [ALTRO]: hits('a', 'b') })
+    const r = await w.run({ recall_min_rerank_score: '', recall_timeout: 4 })
+    expect(w.sleeps).toEqual([4000, 4000])
+    expect(got(r)).toEqual(['a', 'b'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'single-source', per_bank_counts: { 'trinity-project': 0, altro: 2 } })
+    expect(names(r)).toEqual(['recall'])
+  })
+
+  test('un bank giù e uno fuori formato danno una lista vuota, senza eventi', async () => {
+    const w = mworld({ [URL]: 'network', [ALTRO]: ok({ results: 'x' }), [TERZO]: hits('a') })
+    const r = await w.run({ recall_banks: 'core,altro,terzo', recall_min_rerank_score: '' })
+    expect(names(r)).toEqual(['recall'])
+    expect(got(r)).toEqual(['a'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'single-source', per_bank_counts: { 'trinity-project': 0, altro: 0, terzo: 1 } })
+  })
+
+  test('ogni lista si taglia a recall_per_bank_candidates; per_bank_counts conta dopo il taglio', async () => {
+    const w = mworld({ [URL]: hits('c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'), [ALTRO]: hits('a0', 'a1'), [VOYAGE]: ranked() })
+    const r = await w.run()
+    expect(w.documents()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'a0', 'a1'])
+    expect(event(r, 'recall')?.per_bank_counts).toEqual({ 'trinity-project': 6, altro: 2 })
+    const two = mworld({ [URL]: hits('c0', 'c1', 'c2'), [ALTRO]: hits('a0', 'a1', 'a2'), [VOYAGE]: ranked() })
+    await two.run({ recall_per_bank_candidates: 2 })
+    expect(two.documents()).toEqual(['c0', 'c1', 'a0', 'a1'])
+  })
+
+  test('un nome di bank nascosto nell\'evento bank resta nascosto in per_bank_counts', async () => {
+    const remote = 'https://github.com/x/mio.git?token=abc'
+    const slug = 'mio.git?token=abc'
+    const mine = `${bankUrl('http://127.0.0.1:8888/v1/default', slug)}/memories/recall`
+    const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote }), surfaces: async () => [] }
+    const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
+    const http = { fetch: async (url: string) => ({ status: 200, ok: true, text: JSON.stringify({ results: [{ text: url === mine ? 'a' : 'b' }] }) }) }
+    const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
+    const r = await recall({ http, clock, session, consent, degraded: async () => {} }, cfgOf({ recall_banks: 'auto,core', recall_min_rerank_score: '' }), PROMPT)
+    expect(got(r)).toEqual(['a', 'b'])
+    expect(event(r, 'recall')).toMatchObject({ banks: ['[REDACTED]', 'trinity-project'], per_bank_counts: { '[REDACTED]': 1, 'trinity-project': 1 } })
+    expect(JSON.stringify(r)).not.toContain('token=abc')
+  })
+})
+
+describe('più bank: doppioni', () => {
+  test('maiuscole e spazi Python diversi valgono lo stesso testo: vince il primo bank', async () => {
+    const w = mworld({ [URL]: hits('Una  Memoria', 'x'), [ALTRO]: hits('una memoria\u0085', ' UNA\tmemoria\x1c', 'una﻿memoria', 'y'), [VOYAGE]: ranked() })
+    const r = await w.run()
+    // U+FEFF non è uno spazio per Python: quel testo è diverso.
+    expect(w.documents()).toEqual(['Una  Memoria', 'x', 'una﻿memoria', 'y'])
+    expect(event(r, 'recall')?.per_bank_counts).toEqual({ 'trinity-project': 2, altro: 4 })
+  })
+
+  test('un testo vuoto o di soli spazi Python si scarta', async () => {
+    const w = mworld({ [URL]: hits('', '\x1c\x85 ', 'a'), [ALTRO]: hits('b'), [VOYAGE]: ranked() })
+    const r = await w.run()
+    expect(w.documents()).toEqual(['a', 'b'])
+    expect(event(r, 'recall')?.per_bank_counts).toEqual({ 'trinity-project': 3, altro: 1 })
+  })
+})
+
+describe('più bank: una sola fonte', () => {
+  test('nessun candidato: merge none, nessun risultato e nessuna chiamata a Voyage; min_score solo con la soglia', async () => {
+    const w = mworld({ [URL]: hits(' '), [ALTRO]: found(), [VOYAGE]: ranked() })
+    const r = await w.run()
+    expect(w.voyage()).toEqual([])
+    expect(r?.block).toBeNull()
+    expect(event(r, 'recall')).toMatchObject({ merge: 'none', min_score: 0.6, per_bank_counts: { 'trinity-project': 1, altro: 0 }, n_results: 0, outcome: 'none' })
+    expect(event(r, 'recall')).not.toHaveProperty('min_score_filtered')
+    expect(event(await w.run({ recall_min_rerank_score: '' }), 'recall')).not.toHaveProperty('min_score')
+  })
+
+  test('un solo bank con risultati e soglia spenta: single-source con i primi max_n, senza Voyage', async () => {
+    const w = mworld({ [URL]: hits('a', 'b', 'c', 'd', 'e', 'f', 'g'), [ALTRO]: found(), [VOYAGE]: ranked() })
+    const r = await w.run({ recall_min_rerank_score: '', recall_per_bank_candidates: 10 })
+    expect(w.voyage()).toEqual([])
+    expect(got(r)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'single-source', n_results: 5 })
+  })
+
+  test('un solo candidato da due bank (un doppione) e soglia spenta: single-source', async () => {
+    const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('A'), [VOYAGE]: ranked() })
+    const r = await w.run({ recall_min_rerank_score: '' })
+    expect(w.voyage()).toEqual([])
+    expect(got(r)).toEqual(['a'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'single-source', per_bank_counts: { 'trinity-project': 1, altro: 1 } })
+  })
+
+  test('due bank con risultati prima dei doppioni, uno solo dopo: non è una sola fonte e il rerank parte senza soglia', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('A'), [VOYAGE]: ranked([1, 0.9], [0, 0.5]) })
+    const r = await w.run({ recall_min_rerank_score: '' })
+    expect(w.documents()).toEqual(['a', 'b'])
+    expect(got(r)).toEqual(['b', 'a'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', per_bank_counts: { 'trinity-project': 2, altro: 1 } })
+  })
+
+  test('una sola fonte con la soglia: il rerank parte e la soglia vale', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: found(), [VOYAGE]: ranked([1, 0.9], [0, 0.5]) })
+    const r = await w.run()
+    expect(w.voyage().length).toBe(1)
+    expect(got(r)).toEqual(['b'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', min_score: 0.6, min_score_filtered: 1 })
+  })
+
+  test('un solo candidato con la soglia: il rerank parte', async () => {
+    const w = mworld({ [URL]: hits('a'), [ALTRO]: found(), [VOYAGE]: ranked([0, 0.7]) })
+    const r = await w.run()
+    expect(w.documents()).toEqual(['a'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', min_score: 0.6, min_score_filtered: 0 })
+  })
+})
+
+describe('più bank: rerank di Voyage', () => {
+  test('URL, metodo, header e corpo esatti, con la query del payload di Hindsight e la chiave senza spazi', async () => {
+    const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: ranked([0, 0.9]) })
+    await w.run({ voyage_api_key: `  ${VKEY}\n`, recall_rerank_timeout: 2.5 }, `${'a'.repeat(1484)} ghp_${'A1b2'.repeat(9)} ${'b'.repeat(20)}`)
+    const query = JSON.parse(w.calls[0]?.init?.body ?? 'null').query
+    expect(query).toContain('[REDACTED]')
+    expect(w.voyage().length).toBe(1)
+    const call = w.voyage()[0]
+    expect(call?.init?.method).toBe('POST')
+    expect(call?.init?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: `Bearer ${VKEY}` })
+    expect(call?.init?.body).toBe(`{"model":"rerank-2.5","query":${JSON.stringify(query)},"documents":["a","b"]}`)
+    expect(w.sleeps).toEqual([10000, 10000, 2500])
+  })
+
+  test('ordine per relevance_score decrescente; a parità resta l\'ordine di data', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c', 'd'), [VOYAGE]: ranked([2, 0.7], [1, 0.9], [0, 0.7], [3, 0.95]) })
+    const r = await w.run({ recall_min_rerank_score: '' })
+    expect(got(r)).toEqual(['d', 'b', 'c', 'a'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', n_results: 4 })
+    expect(Object.keys(event(r, 'recall') ?? {}).filter(k => k.startsWith('min_score') || k === 'rerank_error')).toEqual([])
+  })
+
+  test('un index minore di 0 o non minore dei candidati si salta', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c'), [VOYAGE]: ranked([-1, 0.99], [3, 0.98], [1, 0.9], [0, 0.5]) })
+    const r = await w.run({ recall_min_rerank_score: '' })
+    expect(got(r)).toEqual(['b', 'a'])
+  })
+
+  test('un index ripetuto vale solo la prima volta, col punteggio più alto; min_score_filtered lo conta', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c'), [VOYAGE]: ranked([0, 0.7], [1, 0.8], [0, 0.9]) })
+    const r = await w.run()
+    expect(got(r)).toEqual(['a', 'b'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', min_score: 0.6, min_score_filtered: 1, n_results: 2 })
+  })
+
+  test('soglia 0,6: sotto si salta, 0,6 esatto resta; min_score_filtered conta soglia e indici', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c', 'd'), [VOYAGE]: ranked([0, 0.9], [1, 0.6], [2, 0.59], [5, 0.99]) })
+    const r = await w.run()
+    expect(got(r)).toEqual(['a', 'b'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'voyage', min_score: 0.6, min_score_filtered: 2, n_results: 2 })
+  })
+
+  test('taglio a max_n dopo il rerank, che min_score_filtered non conta; max_n vuoto vale recall_max_results', async () => {
+    const texts = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    const replies = { [URL]: hits(...texts.slice(0, 4)), [ALTRO]: hits(...texts.slice(4)), [VOYAGE]: ranked(...texts.map((_, i): [number, number] => [i, 0.9 - i / 100])) }
+    const five = await mworld(replies).run()
+    expect(got(five)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(event(five, 'recall')).toMatchObject({ n_results: 5, min_score: 0.6, min_score_filtered: 0 })
+    expect(got(await mworld(replies).run({ recall_max_results_multibank: '2' }))).toEqual(['a', 'b'])
+    expect(got(await mworld(replies).run({ recall_max_results_multibank: '', recall_max_results: 3 }))).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('più bank: rerank fallito', () => {
+  test('con la soglia: nessun risultato, rerank-failed-min-score, e l\'errore senza il corpo', async () => {
+    const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: { status: 500, text: 'dettaglio segreto del server' } })
+    const r = await w.run()
+    expect(r?.block).toBeNull()
+    expect(event(r, 'recall')).toMatchObject({ merge: 'rerank-failed-min-score', rerank_error: 'http 500', min_score: 0.6, n_results: 0, outcome: 'none' })
+    expect('min_score_filtered' in (event(r, 'recall') ?? {})).toBe(false)
+    expect(JSON.stringify(r)).not.toContain('segreto')
+    expect(JSON.stringify(r)).not.toContain(VKEY)
+  })
+
+  test('senza soglia: alternanza dei bank, dopo i doppioni, fino a max_n', async () => {
+    const replies = { [URL]: hits('a1', 'a2', 'a3'), [ALTRO]: hits('A1', 'b1'), [TERZO]: hits('c1', 'c2'), [VOYAGE]: 'network' as const }
+    const r = await mworld(replies).run({ recall_banks: 'core,altro,terzo', recall_min_rerank_score: '' })
+    expect(got(r)).toEqual(['a1', 'b1', 'c1', 'a2', 'c2'])
+    expect(event(r, 'recall')).toMatchObject({ merge: 'interleave-fallback', rerank_error: 'network', n_results: 5 })
+    expect(Object.keys(event(r, 'recall') ?? {}).filter(k => k.startsWith('min_score'))).toEqual([])
+    const four = await mworld(replies).run({ recall_banks: 'core,altro,terzo', recall_min_rerank_score: '', recall_max_results_multibank: '4' })
+    expect(got(four)).toEqual(['a1', 'b1', 'c1', 'a2'])
+    const all = await mworld(replies).run({ recall_banks: 'core,altro,terzo', recall_min_rerank_score: '', recall_max_results_multibank: '9' })
+    expect(got(all)).toEqual(['a1', 'b1', 'c1', 'a2', 'c2', 'a3'])
+  })
+
+  for (const key of ['', '   '])
+    test(`chiave ${JSON.stringify(key)}: missing_key senza chiamata a Voyage`, async () => {
+      const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: ranked([0, 0.9]) })
+      const r = await w.run({ voyage_api_key: key })
+      expect(w.voyage()).toEqual([])
+      expect(event(r, 'recall')).toMatchObject({ merge: 'rerank-failed-min-score', rerank_error: 'missing_key', n_results: 0 })
+    })
+
+  const bad: [string, Reply, string][] = [
+    ['data assente', ok({ object: 'list' }), 'json'],
+    ['data non lista', ok({ data: {} }), 'json'],
+    ['corpo non oggetto', ok([]), 'json'],
+    ['voce non oggetto', ok({ data: [1] }), 'json'],
+    ['voce null', ok({ data: [null] }), 'json'],
+    ['index booleano', ranked([true, 0.9]), 'json'],
+    ['index decimale', ranked([0.5, 0.9]), 'json'],
+    ['index testo', ranked(['0', 0.9]), 'json'],
+    ['relevance_score assente', ok({ data: [{ index: 0 }] }), 'json'],
+    ['relevance_score stringa', ranked([0, '0.9']), 'json'],
+    ['relevance_score booleano', ranked([0, true]), 'json'],
+    ['una voce buona e una fuori formato', ranked([0, 0.9], [1, '0.8']), 'json'],
+    ['JSON non valido', { status: 200, text: '<html>' }, 'json'],
+    ['stato 500', { status: 500, text: '{"detail":"boom"}' }, 'http 500'],
+    ['stato 429', { status: 429, text: '{}' }, 'http 429'],
+    ['timeout', 'timeout', 'timeout'],
+    ['rete', 'network', 'network'],
+  ]
+  for (const [name, reply, error] of bad)
+    test(`${name}: rerank fallito con rerank_error ${error}`, async () => {
+      const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: reply })
+      const r = await w.run()
+      expect(w.voyage().length).toBe(1)
+      expect(event(r, 'recall')).toMatchObject({ merge: 'rerank-failed-min-score', rerank_error: error, n_results: 0 })
+      const off = await mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: reply }).run({ recall_min_rerank_score: '' })
+      expect(event(off, 'recall')).toMatchObject({ merge: 'interleave-fallback', rerank_error: error })
+      expect(got(off)).toEqual(['a', 'b'])
+    })
+})
+
+describe('reranker degradato', () => {
+  const FAILED = 'rerank globale multi-bank fallito (http 500)'
+  const RRF = 'risultati senza scores.reranker: reranker del server in fallback RRF'
+  const plain = { [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: { status: 500, text: '' } }
+
+  test('live, rerank fallito con risultati senza scores.reranker: i due messaggi in ordine, in una chiamata', async () => {
+    const w = mworld(plain)
+    await w.run({ recall_mode: 'live', recall_min_rerank_score: '' })
+    expect(w.warned).toEqual([[FAILED, RRF]])
+  })
+
+  test('live, rerank fallito con la soglia: nessun risultato, solo il primo messaggio', async () => {
+    const w = mworld(plain)
+    await w.run({ recall_mode: 'live' })
+    expect(w.warned).toEqual([[FAILED]])
+  })
+
+  test('live, un bank: solo il secondo messaggio, sulle memorie prima del taglio', async () => {
+    const none = mworld({ [URL]: found({ text: 'a' }, { text: 'b', scores: { reranker: null } }, { text: 'c', scores: {} }, { text: 'd', scores: 0.9 }) })
+    await none.run({ recall_mode: 'live', recall_banks: 'core' })
+    expect(none.warned).toEqual([[RRF]])
+    // La quarta memoria ha il punteggio e cade nel taglio a 3: nessun messaggio.
+    const late = mworld({ [URL]: found({ text: 'a' }, { text: 'b' }, { text: 'c' }, { text: 'd', scores: { reranker: 0 } }) })
+    await late.run({ recall_mode: 'live', recall_banks: 'core' })
+    expect(late.warned).toEqual([])
+  })
+
+  test('nessun messaggio: nessuna chiamata', async () => {
+    const empty = mworld({ [URL]: found() })
+    await empty.run({ recall_mode: 'live', recall_banks: 'core' })
+    expect(empty.warned).toEqual([])
+    const scored = mworld({ [URL]: found({ text: 'a', scores: { reranker: 0.5 } }), [ALTRO]: hits('b'), [VOYAGE]: ranked([0, 0.9], [1, 0.8]) })
+    await scored.run({ recall_mode: 'live' })
+    expect(scored.warned).toEqual([])
+  })
+
+  test('shadow: nessuna chiamata', async () => {
+    const w = mworld(plain)
+    await w.run({ recall_min_rerank_score: '' })
+    expect(w.warned).toEqual([])
+  })
+
+  test('una porta che rifiuta non cambia risultati ed eventi e non dà recall_error', async () => {
+    const good = await mworld(plain).run({ recall_mode: 'live', recall_min_rerank_score: '' })
+    const w = mworld(plain, () => Promise.reject(new Error('store giù')))
+    const r = await w.run({ recall_mode: 'live', recall_min_rerank_score: '' })
+    expect(w.warned).toEqual([[FAILED, RRF]])
+    expect(r).toEqual(good)
+    expect(names(r)).toEqual(['recall'])
+    expect(r?.block).toBe(`${HEADER}- (world) a\n- (world) b${TRAILER}`)
+  })
+})
+
+describe('evento recall con più bank', () => {
+  const routing = { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }
+  const idle = { classifier_model: null, classifier_latency_ms: null, classifier_error: null }
+
+  test('rerank con la soglia: merge, min_score, min_score_filtered e per_bank_counts', async () => {
+    const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: ranked([1, 0.9], [0, 0.1]) })
+    const r = await w.run()
+    expect(r?.events).toEqual([
+      {
+        name: 'recall',
+        fields: {
+          mode: 'shadow',
+          query: PROMPT,
+          source: 'fresh',
+          banks: ['trinity-project', 'altro'],
+          merge: 'voyage',
+          min_score: 0.6,
+          min_score_filtered: 1,
+          per_bank_counts: { 'trinity-project': 1, altro: 1 },
+          n_results: 1,
+          routing,
+          ...idle,
+          injected: [{ route: 'filter_disabled', type: 'world', text: 'b' }],
+          to_ask: [],
+          outcome: 'would_inject',
+        },
+      },
+    ])
+  })
+
+  test('single-source: né rerank_error né min_score né min_score_filtered', async () => {
+    const r = await mworld({ [URL]: hits('a'), [ALTRO]: found() }).run({ recall_min_rerank_score: '' })
+    const fields = event(r, 'recall') ?? {}
+    expect(fields).toMatchObject({ merge: 'single-source', per_bank_counts: { 'trinity-project': 1, altro: 0 } })
+    expect(['rerank_error', 'min_score', 'min_score_filtered'].filter(k => k in fields)).toEqual([])
+  })
+
+  test('un bank: nessun campo del §7', async () => {
+    const r = await mworld({ [URL]: hits('a') }).run({ recall_banks: 'core' })
+    const fields = event(r, 'recall') ?? {}
+    expect(['merge', 'per_bank_counts', 'rerank_error', 'min_score', 'min_score_filtered'].filter(k => k in fields)).toEqual([])
+  })
+
+  test('il filtro, la scelta e il blocco lavorano sui risultati del §7', async () => {
+    const w = mworld({ [URL]: hits('a', 'b'), [ALTRO]: hits('c'), [VOYAGE]: ranked([2, 0.9], [0, 0.8], [1, 0.7]), [ANTHROPIC]: classified([c(0, 'low'), c(1, 'high')]) })
+    const r = await w.run({ recall_result_filter_enabled: true, anthropic_api_key: KEY, recall_max_results_multibank: '2' })
+    expect(JSON.parse(w.calls.find(x => x.url === ANTHROPIC)?.init?.body ?? 'null').messages[0].content).toEndWith('[0] (world) c\n[1] (world) a')
+    expect(event(r, 'recall')).toMatchObject({ n_results: 2, routing: { high: 1, low: 1 }, injected: [{ route: 'classifier_high', text: 'a' }] })
+    expect(r?.block).toBe(`${HEADER}- (world) a${TRAILER}`)
   })
 })
