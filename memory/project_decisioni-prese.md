@@ -347,3 +347,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   così un `index` fuori intervallo, e le memorie buone non si perdono. Scartati: il rerank fallito per tutta la risposta
   e il doppione lasciato entrare. Nella stessa review: con `merge` `none` e la soglia attiva l'evento `recall` ha
   `min_score` (§15).
+- **2026-11-28 (ICH-249, spec recall §12):** con `isPlaced` falso la domanda del recall vale `no_ui` e la mod chiude
+  subito il pannello `hindsight-recall`, come dopo `yes`, `no` e `timeout`. Motivo: il pannello non collocato resta
+  aperto senza disegno, e Claude Code lo mostrerebbe più tardi (terminale più largo, superficie nuova) vuoto o con una
+  domanda scaduta. Scartata la lettura letterale del §12, che chiudeva solo dopo le tre risposte.

@@ -371,6 +371,9 @@ di salvataggio e di ritiro e lo stile comune.
   - conta solo la prima risposta.
 - **Chiusura:** dopo una risposta `yes`, `no` o `timeout` la mod chiude il pannello con `$.ui.close`. Così la persona non
   lo chiude a mano, e Claude Code non dimentica la soglia di 110 colonne di quell'id (ADR 0008).
+  - Anche con `no_ui` per `isPlaced` falso (decisione dell'utente del 2026-11-28, ICH-249). Il pannello non collocato
+    resta aperto senza disegno, e Claude Code lo mostrerebbe più tardi, con il terminale più largo o una superficie
+    nuova, vuoto o con una domanda scaduta.
 - **Contesto:** la domanda, le memorie mostrate e la risposta non entrano nel contesto. Con `yes` entra solo il blocco
   del §13.
 - **Da provare nella prima issue:** `sleep` nel `PATH` del PC (MSYS2); Esc durante l'attesa, che deve chiudere il

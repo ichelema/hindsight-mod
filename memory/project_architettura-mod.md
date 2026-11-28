@@ -186,13 +186,17 @@ file.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
   Desktop lo avvia (2026-11-23, `reference_api-mod-verificate.md`).
 
-## Recall (ICH-246, ICH-247, ICH-248)
+## Recall (ICH-246, ICH-247, ICH-248, ICH-249)
 
-- `prompt.submit` lancia `recallOn` senza `await`, dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt
-  dei plugin). Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese. Gli eventi
-  vanno nel log in coda `serial`, solo se la sessione è ancora aperta.
-- `recall()` (core, `src/core/recall.ts`) restituisce il blocco e gli eventi; null con `off` o senza bank di lettura.
-  Non lancia mai: ogni errore diventa `recall_error`.
+- `prompt.submit` chiama `recallOn` dopo `ensure`, per ogni prompt (anche `isMeta`, comandi e prompt dei plugin). In
+  `live` lo aspetta e chiama `next` con il blocco in fondo a `context`; in `shadow` lo lancia senza `await` e chiama
+  subito `next(e)`. Un recall per prompt, senza code e senza stato; config del prompt presa prima delle attese.
+- `recall()` (core, `src/core/recall.ts`) restituisce il blocco; null con `off` o senza bank di lettura. Ogni evento va
+  alla porta `log` di `RecallPorts` appena è pronto (ICH-249): così in `live` l'evento `recall` arriva prima della
+  domanda. Una porta del log che rifiuta o lancia perde solo quell'evento. Non lancia mai: ogni errore diventa
+  `recall_error`.
+- La porta `log` dell'hook scrive in coda `serial`, solo se la sessione è ancora aperta; in `live`, dopo l'evento
+  `recall`, fa il `flush` del log (buffer di 1 s), così un reload durante la domanda non perde la riga.
 - Più bank (ICH-248, `src/core/multibank.ts`, `multiRecall`): un solo payload, una `callHindsight` per bank con
   `Promise.all`; un bank in errore dà una lista vuota senza eventi. Liste tagliate a `recall_per_bank_candidates`,
   doppioni con la chiave di `" ".join(text.lower().split())` (`PY_SPACE` di `knowledge-page.ts`), poi `merge` `none`,
@@ -202,16 +206,22 @@ file.
   `per_bank_counts`) arrivano già pronti e vanno nell'evento `recall` dopo `banks`. I nomi di `per_bank_counts` sono
   quelli di `bankEvent`. Letture della spec: `project_decisioni-prese.md`, 2026-11-28.
 - Reranker degradato (§8): `recall()` calcola i messaggi anche con un bank (risultati prima del taglio del §9) e li
-  passa alla porta `degraded` di `RecallPorts` solo in `live`; una porta che rifiuta non cambia il recall. Fino a
-  ICH-249 `recallOn` passa una porta che non fa niente.
+  passa alla porta `degraded` di `RecallPorts` solo in `live`; una porta che rifiuta non cambia il recall. L'hook
+  chiama `recordRerankDegraded` con `cur.id` senza `await` (il prompt non aspetta lo store) e scrive un
+  `StoreFailure` in `store_error`, in coda.
 - `recall_max_results_multibank` e `recall_min_rerank_score` sono soglie testo (`floor`, la prima con la regola
   dell'intero > 0); `recall_per_bank_candidates` e `recall_rerank_timeout` non valgono mai `null`.
 - Il core ha il ramo `live` completo (decisione A di ICH-247): l'evento `recall` dice `injected`/`asked`, poi
   `RecallConsentPort.ask` riceve le memorie da chiedere e l'evento `recall_consent` (`n`, `answer`, `wait_ms`) segue;
   con `yes` le memorie chieste vanno nel blocco. Una porta che rifiuta dà `recall_error` e nessun blocco. In `shadow` la
   porta non si chiama mai.
-- Fino a ICH-249 `recallOn` passa al core `recall_mode: shadow` anche con `live` e l'adapter della porta risponde
-  `no_ui`: il blocco si prepara ma non entra nel `context`.
+- Domanda (ICH-249, `askRecall` in `hooks/register.ts`): `no_ui` senza pannello se `origin.kind` non è `composer`, se
+  `$.session.surfaces()` è vuoto o se un'altra domanda aspetta (variabile di modulo `asking`, azzerata da `register`).
+  Altrimenti `$.ui.open` di `hindsight-recall` con `focus` e `closeOnEscape`; `isPlaced` falso dà `no_ui`. Attesa con
+  `$.process.run(['sleep', '0.25'])` fino a 60 s su `$.clock.now`; un rifiuto dà `timeout`. Le risposte arrivano dai
+  `onPress` dei bottoni `recall-yes` e `recall-no` e dall'hook `ui.close` con origine `person` (`no`); vale la prima.
+  Nel `finally` la mod chiude sempre il pannello, anche con `no_ui` (decisione dell'utente del 2026-11-28). Il pannello
+  si disegna con `ui.render` di `Pane` e `requestId` `hindsight-recall`, solo mentre la domanda aspetta.
 - Filtro (`src/core/recall-filter.ts`, `filterResults`): gira anche in `shadow`, sui risultati già tagliati e con la
   query del payload. Bypass con `scores.reranker` ≥ soglia; i candidati vanno ad Anthropic con `fetchWithin`.
   `classifier_*` sono `null` se la chiamata non parte; con chiave vuota `classifier_model` c'è e `classifier_latency_ms`
