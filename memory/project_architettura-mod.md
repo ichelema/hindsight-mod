@@ -279,3 +279,10 @@ file.
   la vede.
 - Insidie del kit di test (`clock.sleep` da fingere, `on()` doppio, reload dentro un test):
   `reference_api-mod-verificate.md`.
+- Vettori di contratto del recall (ICH-250): `tests/unit/recall-golden.spec.ts` esegue `recall()` in
+  `live` sulle 96 registrazioni di `fixtures/hs-golden/hindsight-recall/`. Il filtro finto risponde
+  alle URL di Anthropic con le classificazioni registrate: candidati diversi dal legacy danno
+  `fail_open` e il test fallisce. La config del legacy passa da `resolveConfig`: lì `null` lascia il
+  default, quindi una soglia `null` del legacy diventa `''`. Il remote viene dalla cache
+  `hs-repo-cache` (`https://<identità con lo slug in fondo>`). Limite: nelle 18 registrazioni
+  multibank il bank `hindsight-mod` dà 0 risultati, quindi l'ordine dei bank non è provato.
