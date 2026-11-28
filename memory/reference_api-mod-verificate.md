@@ -133,6 +133,12 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `fakeStore` non ha `hold` e un secondo `on('store.set')` fa fallire il caricamento. Un test che passa da
   `session.end` con una sessione lasciata deve fingere `clock.sleep`: senza hook finto l'attesa di 1 s finisce subito.
   Senza hook finto `$.session.usage()` rifiuta: la mod usa l'ora dell'evento (ICH-573).
+- **Kit di test e pannelli (2026-11-28, ICH-249, tipi 2.1.332):** `$.ui.mount({ plugin, surface, component: 'Pane',
+  requestId, props })` disegna il pannello con l'hook vero della mod, anche mentre un `prompt.submit` lanciato senza
+  `await` aspetta la risposta; `ui.press({ key })` esegue l'`onPress` del bottone. Il kit non sa sollevare `ui.close`
+  con origine `person`: il `$` del test non ha `ui.close`, e un hook del test che chiama `$.ui.close` viene rifiutato
+  («its hooks module does not call it»). Il ramo Esc o crocetta si prova solo dal vivo. Gli hook finti di `ui.open`,
+  `ui.close` e `process.run` rispondono sotto la mod (`fakeRecall` in `tests/mod/hooks.test.ts`).
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,
