@@ -226,12 +226,14 @@ describe('aggiornamento (update)', () => {
     expect((await up).value).toBe(11)
   })
 
-  test('una lettura che rifiuta vale come chiave assente: valore calcolato, scritto, e l errore', async () => {
+  test('una lettura che rifiuta vale come chiave assente: valore calcolato e l errore, la chiave nello store non cambia', async () => {
     const f = fakeStore(new Map([[KEY, 4]]))
     const s = await open(f.store)
     f.fail.set(`get ${KEY}`, 1)
     expect(await s.state.update('retain', inc)).toEqual({ value: 1, errors: [{ op: 'get', key: KEY, error: 'no get' }] })
-    expect(f.data.get(KEY)).toBe(1)
+    expect(f.ops).not.toContain(`set ${KEY}`)
+    expect(f.data.get(KEY)).toBe(4)
+    expect(await s.state.update('retain', inc)).toEqual({ value: 5, errors: [] })
   })
 
   test('una scrittura che rifiuta restituisce lo stesso il valore calcolato, con l errore; la coda va avanti', async () => {

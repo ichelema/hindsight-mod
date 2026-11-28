@@ -80,7 +80,7 @@ file.
   subagenti, che leggono soltanto la scheda. `claude -p` non tocca lo store.
 - `SessionState` ha `set`, `delete`, `update` e `close`, con una coda per chiave in cui la `set` entra prima di
   aspettare la scheda. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
-  rifiutata vale come chiave assente, e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda
+  rifiutata vale come chiave assente e la chiave non si riscrive (review), e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda
   o dopo `seal()`, insieme agli errori.
 - `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo. Un
   `turn.complete` dopo `session.end` non riapre (`ended`). Gli errori dello store vanno nel log come

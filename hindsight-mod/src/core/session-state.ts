@@ -192,8 +192,9 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       return refused('delete', name) ?? run('delete', key, () => store.delete(key))
     },
     // Lettura, calcolo e scrittura nella coda della chiave (il contatore del retain, spec/retain/spec.md §6): due
-    // aggiornamenti della stessa chiave non si perdono a vicenda. Una lettura rifiutata vale come chiave assente; il
-    // valore calcolato torna sempre, anche con la scrittura rifiutata o la sessione chiusa, insieme agli errori.
+    // aggiornamenti della stessa chiave non si perdono a vicenda. Una lettura rifiutata vale come chiave assente, e la
+    // chiave non si riscrive: un errore passeggero non azzera il valore nello store. Il valore calcolato torna sempre,
+    // anche con la lettura o la scrittura rifiutate o la sessione chiusa, insieme agli errori.
     update: async <T>(name: string, next: (prev: unknown) => T): Promise<{ value: T; errors: StoreFailure[] }> => {
       const key = prefix(id) + name
       const errors: StoreFailure[] = []
@@ -206,6 +207,8 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
             prev = await store.get(key)
           } catch (e) {
             errors.push(failure('get', key, e))
+            out = { value: next(undefined) }
+            return
           }
           out = { value: next(prev) }
           const m = await ensureMeta()
