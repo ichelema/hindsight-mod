@@ -1,0 +1,47 @@
+---
+status: accepted
+date: 2026-11-30
+---
+
+# Risposta di `recall` ridotta nei tool MCP
+
+INTENTIONAL CHANGE.
+
+**Al tag `legacy-baseline`:** lo shim MCP (`mcp/hindsight-mcp-shim.sh`) passa la risposta di `recall` così com'è. Ogni
+risultato porta `id`, `text`, `fact_type`, `entities`, `context`, `occurred_start`, `occurred_end`, `mentioned_at`,
+`document_id`, `metadata`, `chunk_id`, `tags`, `source_fact_ids` e `scores`; in coda all'oggetto ci sono `trace`,
+`entities`, `chunks`, `source_facts`, `source_facts_truncated` e `documents`, di solito `null`. Il server ripete lo
+stesso oggetto nel testo e in `structuredContent`. `max_tokens` limita solo i `text` dei risultati: nelle 4 recall della
+sessione di notcursesruby del 2026-11-30 (lotto ICH-611) i metadati erano il 57–67% della risposta, circa 25k token su
+42k, e il modello non li ha usati.
+
+**In Trinity dal 2026-11-30** (commit `e7d3a1a`): lo shim avvia `mcp-remote` dietro
+`hooks/hindsight/mcp/hindsight-mcp-filter.mjs`, che riduce testo e `structuredContent` di ogni risposta di `recall`
+riuscita. Sul server locale una recall è passata da 5.791 a 2.653 caratteri, con gli stessi risultati nello stesso
+ordine.
+
+**Con la mod:** stessa riduzione nel gestore di `tool.call` del solo `recall`, sul testo che arriva al modello
+(`spec/tool-mcp/spec.md` §5). Ogni risultato tiene, in quest'ordine:
+
+- `id`;
+- `fact_type`;
+- `date`: i primi 10 caratteri di `occurred_start`, altrimenti di `mentioned_at`; manca se mancano tutti e due;
+- `text`;
+- `source_fact_ids`, solo se non è `null`.
+
+Le altre chiavi dell'oggetto restano solo se non sono `null`: così `chunks`, `entities` e `source_facts` chiesti con
+`include_*` arrivano ancora al modello. Un testo che non è JSON, o non ha l'array `results`, e una risposta con `isError`
+passano come oggi. Gli altri 15 tool non cambiano.
+
+**Decisione dell'utente del 2026-11-30**, dopo l'analisi del contesto della sessione di ICH-611. Scartate:
+
+- `max_tokens` più basso (1500): a parità di metadati taglia i fatti, e nella recall del piano di ICH-611 2 dei 5 fatti
+  citati stavano oltre i primi 1500 token di testo;
+- `document_id` nel formato ridotto: serve solo a `get_document`, che la sessione non ha usato. I metadati completi di un
+  fatto si leggono con `get_memory`.
+
+Questa ADR fa un'eccezione all'ADR 0004 («fino al loro passaggio gli strumenti di oggi restano in Trinity come sono»):
+lo shim cambia prima del passaggio, e la mod lo segue per non perdere il risparmio dopo.
+
+**Perché:** ogni recall entra nel contesto della sessione principale e ci resta. A parità di fatti, la risposta ridotta
+pesa circa la metà.

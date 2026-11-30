@@ -383,3 +383,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `skip`, `gate_error`, preview vuota e `duplicates` 0. A4: con la chiave vuota i candidati si chiedono lo stesso
   (ordine §7 → §8). A5: un errore imprevisto nel lavoro staccato si perde in silenzio fino a ICH-255 (`retain_error`
   con `where`). Commento su ICH-254.
+- **2026-11-30 (ADR 0033, spec tool MCP §5):** l'utente ha scelto di ridurre la risposta di `recall` a `id`,
+  `fact_type`, `date` e `text` per risultato, prima nello shim di Trinity (commit `e7d3a1a`,
+  `hooks/hindsight/mcp/hindsight-mcp-filter.mjs`) e poi nella mod, per non perdere il risparmio al passaggio. Motivo:
+  nelle recall della sessione di notcursesruby del lotto ICH-611 i metadati erano il 57–67% della risposta, e il
+  modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
+  fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).

@@ -1,9 +1,10 @@
 # Spec — Tool MCP della mod `hindsight-mod`
 
 Milestone: M6 — Release · Area: strumenti, tool MCP (2 di 4) · Stato: approvata (2026-11-14) · Issue: ICH-193, spec su Linear ICH-467 ·
-ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022, 0023
+ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022, 0023, 0033
 
-Fonti: `docs/adr/0004` (perimetro), `0022` (redazione nei tool); `spec/fondamenta/spec.md` (§5 catalogo, §6 flag, §7
+Fonti: `docs/adr/0004` (perimetro), `0022` (redazione nei tool), `0033` (risposta di `recall` ridotta);
+`spec/fondamenta/spec.md` (§5 catalogo, §6 flag, §7
 bank, §8 porta HTTP, §10 log, §11 redazione); `doc/api/hindsight-mcp-tools-1.2.1.json` (i 16 tool del server) e
 `doc/api/endpoints.md`; `doc/inventario-legacy.md` (riga dello shim, `resolve_bank`); `PLAYBOOK.md` B.I (`$.tool.register`);
 tipi di Claude Code 2.1.325 (`ToolSpec`, `ToolCallResult`, `session.start`); legacy al tag `legacy-baseline` (Trinity
@@ -88,6 +89,7 @@ registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nom
 34. Come utente, voglio che il server MCP vecchio e i suoi tool spariscano dalla config delle macchine dopo il passaggio, così non restano registrazioni orfane.
 35. Come utente, voglio che la mod rispetti le mie regole `allow`, `deny` e `ask` anche per i suoi tool, così i permessi restano in un posto solo.
 36. Come utente, voglio che in una sessione senza interfaccia un tool che chiederebbe il permesso non parta, così nessuno cancella memorie senza di me.
+37. Come utente, voglio che `recall` restituisca di ogni fatto solo id, tipo, data e testo, così una recall occupa circa metà del contesto con gli stessi fatti (ADR 0033).
 
 ## Decisioni di implementazione
 
@@ -231,6 +233,12 @@ Chiave nuova nel catalogo della fondamenta (§5):
   diventa la riga `[<type> content omitted]`. `structuredContent` non passa: ripete il testo. Un errore del tool che il
   server manda come testo (per esempio `{"error":"Invalid memory_id: 'x' is not a valid UUID"}` con `isError` falso)
   arriva al modello così com'è.
+- **`recall` riuscito** (ADR 0033): prima di rispondere, la mod riduce il testo. Se il testo è un oggetto JSON con l'array
+  `results`, ogni risultato diventa un oggetto con le chiavi, in quest'ordine: `id`, `fact_type`, `date` (i primi 10
+  caratteri di `occurred_start`, altrimenti di `mentioned_at`; la chiave manca se mancano tutti e due), `text`, e
+  `source_fact_ids` solo se non è `null`. Le altre chiavi dell'oggetto restano, nel loro ordine, solo se non sono `null`.
+  Il risultato si serializza senza spazi (`JSON.stringify`). Un testo che non è JSON, o senza `results`, passa com'è.
+  Esempio: `{"results":[{"id":"a1","fact_type":"world","date":"2026-11-28","text":"…"}]}`.
 - **Errore del tool** (`isError` vero): risposta di errore con lo stesso testo.
 - **Errore JSON-RPC** (`error` al posto di `result`): risposta di errore `Hindsight MCP error <code>: <message>`.
 - **Errori di trasporto** (risposta di errore, testi in inglese come i prompt):
@@ -273,7 +281,9 @@ Con l'ADR:
 
 - redazione dei tre tool che scrivono (ADR 0022);
 - permessi chiesti dalla mod con le regole e il dialogo di Claude Code, senza il classificatore della modalità auto, e
-  12 regole `allow` al posto di 4 (ADR 0023).
+  12 regole `allow` al posto di 4 (ADR 0023);
+- risposta di `recall` ridotta a `id`, `fact_type`, `date` e `text` per risultato (ADR 0033). Lo shim fa lo stesso dal
+  2026-11-30, quindi al passaggio la sessione non vede differenze.
 
 Senza ADR, perché sono meccanismi e non logica:
 
@@ -335,6 +345,10 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
     `mio%20progetto`); bank cambiato tra due chiamate dopo un cambio di cartella; `repo()` che rifiuta → core;
   - **risposta:** blocchi `text` uniti; blocco non testo; `isError` vero; errore JSON-RPC; testo di errore del tool con
     `isError` falso passato com'è;
+  - **`recall` ridotto:** risultato completo → quattro chiavi nell'ordine giusto; `date` da `occurred_start`, da
+    `mentioned_at` quando `occurred_start` è `null`, assente senza nessuno dei due; `source_fact_ids` tenuto se non è
+    `null`; chiavi in coda `null` tolte e `chunks` non `null` tenuto; testo non JSON e `isError` vero invariati; risposta
+    di `get_memory` invariata;
   - **trasporto:** `network`; `timeout` di `recall` e di `sync_retain` (testo con il consiglio di controllare); `http 500`
     con corpo lungo tagliato a 300 caratteri;
   - **redazione:** `content` con `password=…` e con un blocco PEM, `context`, valore di `metadata`, `text` di
