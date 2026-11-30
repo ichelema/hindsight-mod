@@ -27,6 +27,9 @@ export const PY_SPACE = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2
 const STRIP = new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, 'g')
 const RSTRIP = new RegExp(`${PY_SPACE}+$`)
 export const strip = (s: string) => s.replace(STRIP, '')
+const SPACES = new RegExp(`${PY_SPACE}+`, 'g')
+// In Python " ".join(s.split()).
+export const squeeze = (s: string) => strip(s).replace(SPACES, ' ')
 const rstrip = (s: string) => s.replace(RSTRIP, '')
 
 // Taglio proporzionale del §4, punto 8, alla lettera. Il trailer non si taglia mai: il retain lo usa come ancora.

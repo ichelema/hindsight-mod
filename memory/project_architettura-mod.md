@@ -18,7 +18,7 @@ file.
 
 | File | Contenuto |
 |---|---|
-| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn` |
+| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn`, `retainGateOn` |
 | `src/core/config.ts` | config effettiva (ICH-237): `dotSegment`, `projectFileReader` |
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
@@ -28,8 +28,9 @@ file.
 | `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/retain-window.ts` | finestra del retain (ICH-252): `retainWindow`, passi 1–9 del §4 |
-| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf` |
+| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254): `retainGate` |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
+| `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -242,15 +243,30 @@ file.
   vuota e `outcome` `dropped`.
 - Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
 
-## Retain (ICH-252, ICH-253)
+## Retain (ICH-252, ICH-253, ICH-254)
 
 - `turn.complete`: `ensure` in coda, poi `retainOn` fuori coda e prima di `next(e)`: solo senza `agentId`, con
   `retain_mode` diverso da `off` e `surfaces()` non vuoto. Con `off` nessun evento. Fino a ICH-256 `live` vale `shadow`,
-  anche nel campo `mode` degli eventi. Gli eventi vanno nel log in coda senza attesa, solo se la sessione è ancora aperta.
+  anche nel campo `mode` degli eventi. Gli eventi vanno nel log in coda senza attesa, solo se la sessione è ancora aperta
+  (`retainLog`).
 - `retainTurn` (core): `isAborted` → `retain_skip turn_incomplete` senza leggere le righe; `$.session.messages()` (porta
   `messages` di `RetainPorts`, non in `SessionPort`); `retainWindow`; contatore `s:<id>:retain` con `state.update`.
-  Restituisce la finestra quando il gate partirebbe, altrimenti null; il gate e il lavoro staccato arrivano con ICH-254.
-  Non lancia mai: un errore dà `retain_error` con `where` (`turn`, `counter`).
+  Restituisce la finestra quando il gate parte, altrimenti null. Non lancia mai: un errore dà `retain_error` con `where`
+  (`turn`, `counter`).
+- Lavoro staccato (ICH-254, ADR 0010): il gestore aspetta `next(e)`, poi lancia `retainGateOn` con `void`, fuori dalla
+  coda, con la config del turno. `retainGate` (core): `resolveBanks` → `findCandidates` sui bank di lettura → `askGate`
+  → evento `retain_gate` (`action`, `reason`, `duplicates`, `latency_ms`, `error`, `preview` 300 code point,
+  `candidates`). Gate sovrapposti ammessi; un reload o `/clear` perdono l'evento (la guardia `current === cur`). Un
+  errore imprevisto si cattura in silenzio fino a ICH-255 (`retain_error` con `where`). Nessuna POST né scrittura nello
+  store dal lavoro staccato fino a ICH-255/256.
+- Gate (§8): chiave `openai_api_key` con trim, vuota → `missing_key` senza richiesta ma dopo i candidati (decisione A1–A5
+  dell'utente su ICH-254, 2026-11-30). I testi dei candidati non si redigono di nuovo. Busta della risposta sbagliata o
+  `content` JSON non oggetto → `json`; validazione delle 10 regole → `format: <campo>`. `GATE_PROMPT` e `GATE_SCHEMA`
+  (con `maxItems` 5, mandato a OpenAI) sono copiati in sorgente; i test li confrontano con `costanti` dei vettori.
+- Test del gate: `tests/unit/retain-gate.spec.ts` (costanti, corpo della richiesta, `gate_input`, sha256 delle 200
+  finestre di `jev2` lette da `fixtures/jev2/windows.jsonl`, 37 casi di `gate_validazione` con l'errore esatto della
+  mod), `tests/unit/retain.spec.ts` (`retainGate`), `tests/mod/hooks.test.ts` (fetch e sleep che non rispondono mai:
+  `next(e)` risponde; `shadow` con tre turni: contatore, richiesta al gate, evento `retain_gate`).
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code
@@ -267,7 +283,7 @@ file.
 - Completamento: una lettura di `now()` dà la scadenza comune (`retain_gate_timeout`); una lettura per documento, GET
   `/memories/list` con timeout min(rimasto, 5 s). Orologio che rifiuta = scadenza passata. Stesso `document_id` da più
   bank = un gruppo, GET sul bank del primo. I fatti entrano solo se il totale resta entro 40, con `document_id` del fatto
-  (o null) e il bank del gruppo. Non lancia mai. Il gestore lo userà con ICH-254.
+  (o null) e il bank del gruppo. Non lancia mai. Lo chiama `retainGate` (ICH-254).
 - Test: `tests/unit/retain-candidates.spec.ts` (vettori `query_candidati` e `candidati`, risposte fuori formato).
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.

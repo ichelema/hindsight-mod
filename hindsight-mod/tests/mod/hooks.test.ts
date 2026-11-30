@@ -2722,22 +2722,30 @@ const ROWS = [
   { role: 'user', text: 'domanda', toolUses: [] },
   { role: 'assistant', text: 'risposta', toolUses: [] },
 ]
-// order: "messages" a ogni lettura delle righe, "next" quando il gestore sotto la mod riceve il turno.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; surfaces?: string[] }) {
+// order: "messages" a ogni lettura delle righe, "next" quando il gestore sotto la mod riceve il turno, "fetch" a ogni
+// richiesta. fetched: "<metodo> <url>". hang: http.fetch e clock.sleep non rispondono mai.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; surfaces?: string[]; hang?: boolean }) {
   fakeFs(on, o.files)
   fakeStore(on, o.store, o.ops)
-  on('http.fetch', (_, e) => (o.fetched.push(e.url), { value: { status: 200, ok: true, text: '{}' } }) as never)
+  const never = new Promise<never>(() => undefined)
+  on('http.fetch', async (_, e) => {
+    o.order.push('fetch')
+    o.fetched.push(`${e.init?.method ?? 'GET'} ${e.url}`)
+    if (o.hang) await never
+    return { value: { status: 200, ok: true, text: '{}' } } as never
+  })
   on('session.surfaces', () => ({ value: o.surfaces ?? ['terminal'] }) as never)
   on('session.messages', () => (o.order.push('messages'), { value: ROWS }) as never)
   on('session.id', () => ({ value: RETAIN_ID }) as never)
   on('session.repo', () => ({ value: null }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
   on('clock.now', () => ({ value: Date.UTC(2026, 10, 28, 8) }) as never)
-  on('clock.sleep', () => ({ value: undefined }) as never)
+  on('clock.sleep', async () => (o.hang && (await never), { value: undefined }) as never)
   on('turn.complete', (_, e) => (o.order.push('next'), { text: e.answer, reason: 'answer' }) as never)
   on('session.end', (_, e) => e as never)
 }
-const retainWorld = (surfaces?: string[]) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], surfaces })
+const retainWorld = (surfaces?: string[], hang?: boolean) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], surfaces, hang })
+const GATE_URL = 'POST https://api.openai.com/v1/chat/completions'
 const retainEvents = (files: Map<string, string>) => events(files).filter(e => String(e.event).startsWith('retain'))
 
 test('turn.complete in live: righe lette prima di next(e), contatore scritto, eventi in shadow, nessuna richiesta', { options: { retain_mode: 'live' } }, async ($, on) => {
@@ -2749,6 +2757,29 @@ test('turn.complete in live: righe lette prima di next(e), contatore scritto, ev
   await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
   expect(retainEvents(w.files)).toEqual([expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode: 'shadow', reason: 'throttling' })])
   expect(w.fetched).toEqual([])
+})
+
+test('turn.complete in live con una http.fetch che non risponde mai: next(e) risponde, il lavoro staccato parte dopo', { options: { retain_mode: 'live', retain_every_n_turns: 1, openai_api_key: 'sk-prova' } }, async ($, on) => {
+  const w = retainWorld(undefined, true)
+  fakeRetain(on, w)
+  expect(await $.turn.complete(TURN as never)).toMatchObject({ text: 'risposta' })
+  await until(() => w.fetched.length > 0)
+  expect(w.order).toEqual(['messages', 'next', 'fetch'])
+  // Il recall dei candidati sul primo bank non risponde: il gate resta in attesa.
+  expect(w.fetched).toEqual([expect.stringMatching(/^POST .*\/banks\/[^/]+\/memories\/recall$/)])
+  // Un turno dopo, con il primo gate ancora in volo: anche lui risponde.
+  expect(await $.turn.complete(TURN as never)).toMatchObject({ text: 'risposta' })
+})
+
+test('shadow: contatore scritto, richiesta al gate fatta, nessuna POST a /memories, evento retain_gate', { options: { retain_mode: 'shadow', openai_api_key: 'sk-prova' } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, w)
+  for (let i = 0; i < 3; i++) await $.turn.complete(TURN as never)
+  expect(w.store.get(RETAIN_KEY)).toEqual({ count: 3, gateErrorNotified: false })
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_gate'))
+  expect(w.fetched).toContain(GATE_URL)
+  expect(w.fetched.filter(f => f.startsWith('POST') && f.endsWith('/memories'))).toEqual([])
+  expect(retainEvents(w.files).at(-1)).toEqual(expect.objectContaining({ event: 'retain_gate', session: 'abcdef12', mode: 'shadow', action: 'skip', reason: 'gate_error', error: 'json', candidates: 0 }))
 })
 
 test('isAborted vero: nessuna lettura delle righe e contatore invariato', { options: { retain_mode: 'shadow' } }, async ($, on) => {

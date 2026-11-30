@@ -1,13 +1,12 @@
 import type { ClockPort, HttpPort } from '../ports/ports'
 import type { Config } from './config'
 import { fetchWithin } from './http'
-import { PY_SPACE, strip } from './knowledge-page'
+import { squeeze } from './knowledge-page'
 import { isObject } from './recall-filter'
 
 // Più bank di lettura (spec/recall/spec.md §7): logica di multi_recall, con il rerank di Voyage.
 
 const URL = 'https://api.voyageai.com/v1/rerank'
-const SPACES = new RegExp(`${PY_SPACE}+`, 'g')
 
 type Hit = { text: string }
 // Un bank: il nome per per_bank_counts e la sua ricerca, che dà le memorie o il tipo di errore.
@@ -27,7 +26,7 @@ type Ranked = { index: number; relevance_score: number }
 const isRanked = (v: unknown): v is Ranked => isObject(v) && Number.isInteger(v.index) && typeof v.relevance_score === 'number'
 
 // Chiave dei doppioni: in Python " ".join(text.lower().split()), con gli spazi di str.split (§4).
-export const dedupKey = (text: string) => strip(text.toLowerCase()).replace(SPACES, ' ')
+export const dedupKey = (text: string) => squeeze(text.toLowerCase())
 
 // Le voci di una risposta valida di Voyage, oppure il tipo di errore. Il testo dell'errore non porta mai il corpo né la
 // chiave.
