@@ -29,6 +29,7 @@ file.
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/retain-window.ts` | finestra del retain (ICH-252): `retainWindow`, passi 1–9 del §4 |
 | `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf` |
+| `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -241,7 +242,7 @@ file.
   vuota e `outcome` `dropped`.
 - Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
 
-## Retain (ICH-252)
+## Retain (ICH-252, ICH-253)
 
 - `turn.complete`: `ensure` in coda, poi `retainOn` fuori coda e prima di `next(e)`: solo senza `agentId`, con
   `retain_mode` diverso da `off` e `surfaces()` non vuoto. Con `off` nessun evento. Fino a ICH-256 `live` vale `shadow`,
@@ -259,6 +260,17 @@ file.
   (30 code point), oltre il budget.
 - Test: `tests/unit/retain-window.spec.ts` (26 casi del vettore `finestra`, token `ghp_` al taglio, tetto),
   `tests/unit/retain.spec.ts` (contatore), `tests/mod/hooks.test.ts` (collegamenti).
+- Candidati (§7, ICH-253): `candidateQuery` prende inizio del primo turno user e fine dell'ultimo assistant, in code
+  point (budget 1498 più `\n\n`). `findCandidates` riceve la query (vuota → nessuna richiesta) e fa il recall sui bank
+  di lettura uno alla volta, senza `limit`. Risposta fuori formato → lista vuota per il bank; memoria fuori formato
+  saltata (ADR 0018). Doppioni con `dedupKey`, esportata da `multibank.ts`; al massimo 8, poi nessun altro bank.
+- Completamento: una lettura di `now()` dà la scadenza comune (`retain_gate_timeout`); una lettura per documento, GET
+  `/memories/list` con timeout min(rimasto, 5 s). Orologio che rifiuta = scadenza passata. Stesso `document_id` da più
+  bank = un gruppo, GET sul bank del primo. I fatti entrano solo se il totale resta entro 40, con `document_id` del fatto
+  (o null) e il bank del gruppo. Non lancia mai. Il gestore lo userà con ICH-254.
+- Test: `tests/unit/retain-candidates.spec.ts` (vettori `query_candidati` e `candidati`, risposte fuori formato).
+  L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
+  richiesta e quella dopo non avanza.
 
 ## Evento `config`
 
