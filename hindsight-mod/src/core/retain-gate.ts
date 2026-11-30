@@ -1,7 +1,7 @@
 import type { ClockPort, HttpPort } from '../ports/ports'
 import type { Config } from './config'
 import { fetchWithin } from './http'
-import { cp, PY_SPACE, strip } from './knowledge-page'
+import { cp, squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
 
 // Gate del retain (spec/retain/spec.md §8): richiesta e validazione di evaluate_retain, client OpenAI dell'ADR 0014.
@@ -9,7 +9,6 @@ import { isObject, oneOf } from './recall-filter'
 const URL = 'https://api.openai.com/v1/chat/completions'
 const SCHEMA_NAME = 'retain_gate_decision'
 const MEMORY_CHARS = 1500
-const SPACES = new RegExp(`${PY_SPACE}+`, 'g')
 
 const ACTIONS = ['retain', 'skip', 'uncertain'] as const
 // Gli 11 motivi di GATE_REASONS_BY_ACTION, nell'ordine dell'enum dello schema.
@@ -88,8 +87,6 @@ export type GateVerdict = {
 export type GateOutcome = GateVerdict & { error: string | null; latency_ms: number | null }
 export type GateConfig = Pick<Config, 'openai_api_key' | 'retain_gate_model' | 'retain_gate_timeout' | 'retain_window_max_chars'>
 
-// In Python " ".join(s.split()).
-const squeeze = (s: string) => strip(s).replace(SPACES, ' ')
 // Number.isInteger esclude i booleani e accetta 1.0, che JSON.parse non distingue da 1 (§8, Numeri).
 const isIndices = (v: unknown, n: number): v is number[] =>
   Array.isArray(v) && v.every(i => Number.isInteger(i) && i >= 0 && i < n) && new Set(v).size === v.length
