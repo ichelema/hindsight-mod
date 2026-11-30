@@ -5,7 +5,7 @@ import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/
 import { bandRows, failcheck, OPEN, openBand, openKey, recordRerankDegraded } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
-import { type RetainEvent, retainTurn } from '../src/core/retain'
+import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -462,18 +462,35 @@ async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, 
   }
 }
 
+// Gli eventi del retain vanno nel log in coda, senza attesa, solo se la sessione è ancora aperta.
+function retainLog(cur: Current) {
+  return (ev: RetainEvent) => void serial(async () => current === cur && (await cur.log.event(ev.name, ev.fields)))
+}
+
 // Retain a fine turno (spec/retain/spec.md §3): la parte veloce gira prima di next(e), fuori dalla coda, così la
 // finestra è quella di questo turno anche se la persona manda subito un altro prompt. Solo nel loop principale di una
-// sessione interattiva; con off niente, nemmeno il log. Fino a ICH-256 live vale shadow. Gli eventi vanno nel log in
-// coda, senza attesa, solo se la sessione è ancora aperta. Non lancia mai.
-async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current) {
+// sessione interattiva; con off niente, nemmeno il log. Fino a ICH-256 live vale shadow. Restituisce la finestra con la
+// config del turno quando il gate parte, altrimenti null. Non lancia mai.
+async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current): Promise<{ cfg: Config; window: RetainGate } | null> {
   try {
-    const cfg = cur.config
-    if (cfg.retain_mode === 'off' || e.agentId !== undefined || (await $.session.surfaces()).length === 0) return
-    const log = (ev: RetainEvent) => void serial(async () => current === cur && (await cur.log.event(ev.name, ev.fields)))
-    await retainTurn({ messages: () => $.session.messages(), state: cur.state, log }, { ...cfg, retain_mode: 'shadow' }, cur.id, e)
+    if (cur.config.retain_mode === 'off' || e.agentId !== undefined || (await $.session.surfaces()).length === 0) return null
+    const cfg: Config = { ...cur.config, retain_mode: 'shadow' }
+    const window = await retainTurn({ messages: () => $.session.messages(), state: cur.state, log: retainLog(cur) }, cfg, cur.id, e)
+    return window && { cfg, window }
   } catch {
     // il retain non rompe mai il turno
+    return null
+  }
+}
+
+// Lavoro staccato del retain (§3), dopo next(e) e senza await: candidati e gate. Un gate in volo non si ferma per un
+// turno nuovo (ADR 0010); fuori dalla coda, così una richiesta lenta non ferma gli eventi dopo. Non lancia mai.
+async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, window: RetainGate) {
+  try {
+    const { http, clock, session } = ports($)
+    await retainGate({ http, clock, session, log: retainLog(cur) }, cfg, cur.id, window)
+  } catch {
+    // il lavoro staccato non lascia promesse rifiutate
   }
 }
 
@@ -558,8 +575,10 @@ export const register: Register = (on, opts) => {
   on('turn.complete', async ($, e, next) => {
     // La sessione aperta da questo evento, letta in coda: un turno dopo session.end non la riapre (undefined).
     const cur = await serial(async () => (await ensure($, undefined, e), current))
-    if (cur) await retainOn($, e, cur)
-    return next(e)
+    const gate = cur ? await retainOn($, e, cur) : null
+    const out = await next(e)
+    if (cur && gate) void retainGateOn($, cur, gate.cfg, gate.window)
+    return out
   })
   // next(e) parte subito: gli hook sotto (ensure-up, che sul PC apre il tunnel) girano mentre la mod aspetta il server.
   // Con off in /config niente lavoro: il file del progetto può solo abbassare il flag.

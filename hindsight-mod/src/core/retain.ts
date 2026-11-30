@@ -1,19 +1,24 @@
-import type { SessionRow } from '../ports/ports'
+import type { ClockPort, HttpPort, SessionPort, SessionRow } from '../ports/ports'
+import { resolveBanks } from './banks'
 import type { Config } from './config'
+import { cp } from './knowledge-page'
 import { isObject } from './recall-filter'
+import { candidateQuery, findCandidates } from './retain-candidates'
+import { askGate } from './retain-gate'
 import { retainWindow, type Window } from './retain-window'
 import type { SessionState, StoreFailure } from './session-state'
 
-// Parte veloce del retain a fine turno (spec/retain/spec.md §3, §6, §16): salto dei turni interrotti, finestra,
-// contatore. Gira prima di next(e); il lavoro staccato (candidati, gate) arriva con ICH-254.
+// Retain a fine turno (spec/retain/spec.md §3, §6, §16): la parte veloce (salto dei turni interrotti, finestra,
+// contatore) gira prima di next(e); il lavoro staccato (candidati e gate, §7 e §8) dopo, senza attesa.
 
-export type RetainEvent = { name: 'retain_skip' | 'retain_error'; fields: Record<string, unknown> }
+export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate'; fields: Record<string, unknown> }
 // state: lo stato della sessione, assente se la scheda non è nello store; log: una porta che non lancia, in ordine.
 export type RetainPorts = {
   messages: () => Promise<readonly SessionRow[]>
   state: Pick<SessionState, 'update'> | undefined
   log: (ev: RetainEvent) => void
 }
+export type GatePorts = { http: HttpPort; clock: ClockPort; session: SessionPort; log: (ev: RetainEvent) => void }
 export type Counter = { count: number; gateErrorNotified: boolean }
 // La finestra che va al gate.
 export type RetainGate = Extract<Window, { content: string }>
@@ -59,4 +64,33 @@ export async function retainTurn(ports: RetainPorts, cfg: Config, sessionId: str
 function count(state: RetainPorts['state'], sessionId: string, next: (prev: unknown) => Counter): Promise<{ value: Counter; errors: StoreFailure[] }> {
   if (state) return state.update(COUNTER, next)
   return Promise.resolve({ value: next(undefined), errors: [{ op: 'set', key: `s:${sessionId}:${COUNTER}`, error: 'no session state' }] })
+}
+
+// Lavoro staccato (§3, dopo next(e)): bank di lettura, candidati (§7), gate (§8), evento retain_gate (§16). Con la
+// chiave vuota i candidati si chiedono lo stesso (decisione A4). Non lancia mai.
+export async function retainGate(ports: GatePorts, cfg: Config, sessionId: string, window: RetainGate): Promise<void> {
+  const mode = cfg.retain_mode
+  if (mode === 'off') return
+  const { http, clock } = ports
+  try {
+    const banks = await resolveBanks(cfg, ports.session)
+    const candidates = await findCandidates({ http, clock }, cfg, banks.recall_banks, candidateQuery(window.turns))
+    const g = await askGate({ http, clock }, cfg, window.content, candidates.map(c => c.text))
+    ports.log({
+      name: 'retain_gate',
+      fields: {
+        session: sessionId.slice(0, 8),
+        mode,
+        action: g.action,
+        reason: g.reason,
+        duplicates: g.duplicate_of.length,
+        latency_ms: g.latency_ms,
+        error: g.error,
+        preview: cp(g.preview).slice(0, 300).join(''),
+        candidates: candidates.length,
+      },
+    })
+  } catch {
+    // Decisione A5: un errore fuori dalle porte si perde in silenzio; retain_error con where arriva con ICH-255.
+  }
 }

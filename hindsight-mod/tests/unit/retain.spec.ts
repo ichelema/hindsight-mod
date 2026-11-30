@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { type Config, resolveConfig } from '../../src/core/config'
-import { counterOf, type RetainEvent, type RetainPorts, retainTurn } from '../../src/core/retain'
+import { counterOf, type GatePorts, type RetainEvent, type RetainGate, type RetainPorts, retainGate, retainTurn } from '../../src/core/retain'
 import type { StoreFailure } from '../../src/core/session-state'
-import type { SessionRow } from '../../src/ports/ports'
+import type { HttpInit, SessionRow } from '../../src/ports/ports'
 
-// Parte veloce del retain (spec/retain/spec.md §3, §6, §16, «Decisioni sui test», contatore): porte finte, niente store vero.
+// Retain (spec/retain/spec.md §3, §6, §16, «Decisioni sui test», contatore e log): parte veloce e lavoro staccato, con
+// porte finte, niente store vero né rete.
 
 const ID = 'abcdef1234567890'
 const cfg = (more: Record<string, unknown> = {}): Config => resolveConfig({ retain_mode: 'shadow', ...more }, undefined).config
@@ -128,5 +129,121 @@ describe('parte veloce', () => {
     const w = world({ rows: EMPTY })
     await retainTurn(w.ports, cfg({ retain_mode: 'live' }), ID, { isAborted: false })
     expect(w.events).toEqual([{ name: 'retain_skip', fields: { session: 'abcdef12', mode: 'live', reason: 'no_content' } }])
+  })
+})
+
+const OPENAI = 'https://api.openai.com/v1/chat/completions'
+const WINDOW: RetainGate = {
+  content: '## Conversation (recent turns)\n[user] domanda\n\n[assistant] risposta',
+  turns: [
+    ['user', 'domanda'],
+    ['assistant', 'risposta'],
+  ],
+  files: [],
+  cmds: [],
+}
+const MEMORIES = [
+  { id: 'm1', text: 'Fatto uno' },
+  { id: 'm2', text: 'Fatto due' },
+]
+const verdict = (o: Record<string, unknown>) =>
+  JSON.stringify({
+    choices: [
+      {
+        message: {
+          content: JSON.stringify({ durable_claims: [], covered_by: [], contradicted: [], contradiction_reason: '', action: 'retain', reason: 'durable_decision', preview: 'p', context: 'c', ...o }),
+        },
+      },
+    ],
+  })
+
+// Fuori dal repo: i bank auto e core valgono tutti e due il core. Il recall dà MEMORIES, OpenAI la risposta `gate`.
+function gateWorld(gate: string, more: Partial<GatePorts> = {}) {
+  const events: RetainEvent[] = []
+  const calls: { url: string; init: HttpInit | undefined }[] = []
+  const ports: GatePorts = {
+    http: {
+      fetch: async (url, init) => {
+        calls.push({ url, init })
+        if (url === OPENAI) return { status: 200, ok: true, text: gate }
+        if (url.endsWith('/memories/recall')) return { status: 200, ok: true, text: JSON.stringify({ results: MEMORIES }) }
+        return { status: 404, ok: false, text: '' }
+      },
+    },
+    clock: { now: async () => 0, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) },
+    session: { root: async () => '/x', repo: async () => null, surfaces: async () => ['terminal'] },
+    log: ev => void events.push(ev),
+    ...more,
+  }
+  return { ports, events, calls }
+}
+
+describe('lavoro staccato', () => {
+  test('evento retain_gate con tutti i campi, preview tagliata a 300 code point, nessuna POST a /memories', async () => {
+    const w = gateWorld(verdict({ preview: '😀'.repeat(400) }))
+    await retainGate(w.ports, cfg({ openai_api_key: 'sk' }), ID, WINDOW)
+    expect(w.events).toEqual([
+      {
+        name: 'retain_gate',
+        fields: {
+          session: 'abcdef12',
+          mode: 'shadow',
+          action: 'retain',
+          reason: 'durable_decision',
+          duplicates: 0,
+          latency_ms: 0,
+          error: null,
+          preview: '😀'.repeat(300),
+          candidates: 2,
+        },
+      },
+    ])
+    expect(w.calls.map(c => c.url)).toEqual(['http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall', OPENAI])
+    const user = JSON.parse(w.calls[1]?.init?.body ?? '').messages[1].content
+    expect(user).toEndWith('## Existing memories (duplicate check)\n[0] Fatto uno\n[1] Fatto due')
+  })
+
+  test('duplicates conta duplicate_of', async () => {
+    const w = gateWorld(verdict({ action: 'skip', reason: 'repo_recoverable', preview: '', covered_by: [1, 0] }))
+    await retainGate(w.ports, cfg({ openai_api_key: 'sk', retain_mode: 'live' }), ID, WINDOW)
+    expect(w.events[0]?.fields).toMatchObject({ mode: 'live', action: 'skip', reason: 'duplicate', duplicates: 2, error: null })
+  })
+
+  test('chiave vuota: recall ai bank fatto, nessuna richiesta a OpenAI, missing_key', async () => {
+    const w = gateWorld(verdict({}))
+    await retainGate(w.ports, cfg(), ID, WINDOW)
+    expect(w.calls.map(c => c.url)).toEqual(['http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall'])
+    expect(w.events).toEqual([
+      {
+        name: 'retain_gate',
+        fields: { session: 'abcdef12', mode: 'shadow', action: 'skip', reason: 'gate_error', duplicates: 0, latency_ms: null, error: 'missing_key', preview: '', candidates: 2 },
+      },
+    ])
+  })
+
+  test('con off niente: nessuna richiesta, nessun evento', async () => {
+    const w = gateWorld(verdict({}))
+    await retainGate(w.ports, cfg({ openai_api_key: 'sk', retain_mode: 'off' }), ID, WINDOW)
+    expect([w.calls.length, w.events.length]).toEqual([0, 0])
+  })
+
+  test('un log o una porta che lanciano non fanno rifiutare la promessa e non danno eventi', async () => {
+    const throwing = gateWorld(verdict({}), {
+      log: () => {
+        throw new Error('log rotto')
+      },
+    })
+    expect(await retainGate(throwing.ports, cfg({ openai_api_key: 'sk' }), ID, WINDOW)).toBeUndefined()
+    const w = gateWorld(verdict({}), {
+      session: {
+        root: async () => '/x',
+        repo: () => {
+          throw new Error('repo rotto')
+        },
+        surfaces: async () => [],
+      },
+    })
+    expect(await retainGate(w.ports, cfg({ openai_api_key: 'sk' }), ID, WINDOW)).toBeUndefined()
+    expect([w.calls.length, w.events.length]).toEqual([0, 0])
   })
 })
