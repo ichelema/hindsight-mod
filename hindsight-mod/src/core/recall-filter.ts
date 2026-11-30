@@ -83,7 +83,7 @@ export const isObject = (v: unknown): v is Record<string, unknown> => v !== null
 // Tutte le proprietà richieste e nessuna in più.
 const exactKeys = (o: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k))
-const oneOf = <T extends string>(values: readonly T[], v: unknown): v is T => values.some(x => x === v)
+export const oneOf = <T extends string>(values: readonly T[], v: unknown): v is T => values.some(x => x === v)
 
 // Un booleano non è un numero: typeof lo esclude.
 function bypass(m: Candidate, threshold: number) {

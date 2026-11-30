@@ -2,7 +2,7 @@ import type { ClockPort, HttpPort } from '../ports/ports'
 import type { Config } from './config'
 import { fetchWithin } from './http'
 import { cp, PY_SPACE, strip } from './knowledge-page'
-import { isObject } from './recall-filter'
+import { isObject, oneOf } from './recall-filter'
 
 // Gate del retain (spec/retain/spec.md §8): richiesta e validazione di evaluate_retain, client OpenAI dell'ADR 0014.
 
@@ -88,7 +88,6 @@ export type GateVerdict = {
 export type GateOutcome = GateVerdict & { error: string | null; latency_ms: number | null }
 export type GateConfig = Pick<Config, 'openai_api_key' | 'retain_gate_model' | 'retain_gate_timeout' | 'retain_window_max_chars'>
 
-const oneOf = <T extends string>(values: readonly T[], v: unknown): v is T => values.some(x => x === v)
 // In Python " ".join(s.split()).
 const squeeze = (s: string) => strip(s).replace(SPACES, ' ')
 // Number.isInteger esclude i booleani e accetta 1.0, che JSON.parse non distingue da 1 (§8, Numeri).
