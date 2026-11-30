@@ -104,7 +104,8 @@ export const CATALOG = {
   // ADR 0032: sotto 30 l'intestazione del contenuto da sola supera il budget.
   retain_window_max_chars: count(10000, 30),
   retain_gate_model: str('gpt-5.6-luna', { valid: filled }),
-  retain_gate_timeout: num(20, positive),
+  // I candidati del retain fanno i conti con retain_gate_timeout: mai null.
+  retain_gate_timeout: entry<number>('number', 20, { valid: positive }),
   retain_jev_enabled: bool(true),
   retain_jev_threshold: num(0.49, unit),
   retain_jev_timeout: num(5, positive),

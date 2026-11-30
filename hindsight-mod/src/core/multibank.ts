@@ -27,7 +27,7 @@ type Ranked = { index: number; relevance_score: number }
 const isRanked = (v: unknown): v is Ranked => isObject(v) && Number.isInteger(v.index) && typeof v.relevance_score === 'number'
 
 // Chiave dei doppioni: in Python " ".join(text.lower().split()), con gli spazi di str.split (§4).
-const dedupKey = (text: string) => strip(text.toLowerCase()).replace(SPACES, ' ')
+export const dedupKey = (text: string) => strip(text.toLowerCase()).replace(SPACES, ' ')
 
 // Le voci di una risposta valida di Voyage, oppure il tipo di errore. Il testo dell'errore non porta mai il corpo né la
 // chiave.
