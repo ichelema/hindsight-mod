@@ -375,3 +375,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   GET sul bank del primo. Un orologio che rifiuta vale come scadenza passata: nessuna GET, documenti com'erano. Motivo:
   i vettori `completamento_documenti` e `fatto_senza_text` danno `null` ai fatti aggiunti, e `clearSession` tratta
   già così un orologio che rifiuta. Commento su ICH-253.
+- **2026-11-30 (ICH-254, spec retain §8 e §16):** l'utente ha approvato con il piano cinque letture dove la issue e la
+  spec non dicono niente. A1: i testi dei candidati vanno a OpenAI come li dà Hindsight, senza un'altra redazione
+  (l'ADR 0013 redige il dialogo, cioè finestra e query dei candidati). A2: una busta della risposta fuori forma
+  (`choices` vuoto, `content` non stringa, `content` JSON non oggetto) dà l'errore `json`, come il filtro del recall.
+  A3: in `retain_gate` `latency_ms` è il tempo della richiesta a OpenAI, `null` con `missing_key`; dopo un errore
+  `skip`, `gate_error`, preview vuota e `duplicates` 0. A4: con la chiave vuota i candidati si chiedono lo stesso
+  (ordine §7 → §8). A5: un errore imprevisto nel lavoro staccato si perde in silenzio fino a ICH-255 (`retain_error`
+  con `where`). Commento su ICH-254.
