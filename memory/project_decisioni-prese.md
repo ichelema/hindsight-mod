@@ -369,3 +369,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   uguale a 30; da 1 a 29 il valore è `invalid` e resta quello sotto. Motivo: l'intestazione del contenuto ha 30 code
   point, quindi sotto 30 il contenuto supera il budget senza dialogo (finding della review di ICH-252); da 30 in su il
   tetto vale sempre. Scartati: la regola del legacy (intero > 0) e un taglio in più nel core.
+- **2026-11-30 (ICH-253, spec retain §7):** l'utente ha approvato con il piano tre letture dove la issue e la spec non
+  dicono niente. Un fatto aggiunto dal completamento ha il `document_id` del fatto stesso se è una stringa, altrimenti
+  `null`, e il bank del documento. Candidati con lo stesso `document_id` da bank diversi formano un solo gruppo, con la
+  GET sul bank del primo. Un orologio che rifiuta vale come scadenza passata: nessuna GET, documenti com'erano. Motivo:
+  i vettori `completamento_documenti` e `fatto_senza_text` danno `null` ai fatti aggiunti, e `clearSession` tratta
+  già così un orologio che rifiuta. Commento su ICH-253.
