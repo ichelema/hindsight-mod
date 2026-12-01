@@ -80,8 +80,8 @@ type AskConfig = ProposeConfig & Pick<Config, 'api_base' | 'core_bank'>
 // lo stato assente o un orologio che rifiuta danno retain_skip no_pending con l'errore. banks: quelli del gate.
 // Un'eccezione delle porte la cattura retainGate.
 export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: string, window: RetainGate, v: Judged, banks: Banks, log: Log): Promise<void> {
-  const draft = await draftItem(cfg, sessionId, window, v, banks)
-  const [metadata, at] = await Promise.all([
+  const [draft, metadata, at] = await Promise.all([
+    draftItem(cfg, sessionId, window, v, banks),
     metadataOf(ports.session, sessionId, banks.slug),
     ports.clock
       .now()
