@@ -648,6 +648,21 @@ describe('POST del salvataggio', () => {
     expect(w.events[2]?.fields.response).toBe('{"success":true,"bank_id":"[REDACTED]","items_count":1}')
     expect(JSON.stringify(w.events)).not.toContain('FAKE_DEMO_3619')
   })
+
+  // Finding 1 della review: l'escape JSON di " e \ cambiava la forma dello slug, e il corpo non JSON può avere lo slug
+  // codificato come nell'URL.
+  for (const [label, slug, text] of [
+    ['con " nel token', 'repo?token=FAKE_DEMO_7341"X', (s: string) => JSON.stringify({ success: true, bank_id: s })],
+    ['con \\ nel token', 'repo?token=FAKE_DEMO_7341\\X', (s: string) => JSON.stringify({ success: true, bank_id: s })],
+    ['corpo non JSON con lo slug codificato', 'repo?token=FAKE_DEMO_7341', () => 'ok /banks/repo%3Ftoken%3DFAKE_DEMO_7341'],
+  ] as const)
+    test(`slug nascosto ${label}: nessuna traccia nel log`, async () => {
+      const w = gateWorld(verdict({}), { repo: { root: '/w/r', remote: `https://host/o/${slug}` }, post: { status: 200, text: text(slug) } })
+      await retainGate(w.ports, LIVE, ID, WINDOW)
+      expect(names(w.events).at(-1)).toBe('retain_result')
+      expect(w.events.at(-1)?.fields.response).toContain('[REDACTED]')
+      expect(JSON.stringify(w.events)).not.toContain('FAKE_DEMO_7341')
+    })
 })
 
 describe('evento retain', () => {

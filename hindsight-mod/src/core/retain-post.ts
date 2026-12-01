@@ -1,4 +1,4 @@
-import { type Banks, bankEvent, bankUrl, REDACTED } from './banks'
+import { type Banks, bankEvent, bankUrl, encodeBank, REDACTED } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
@@ -71,10 +71,13 @@ export async function saveMemory(
     async: true,
   }
   const r = await callHindsight(ports.http, ports.clock, { bankUrl: bankUrl(cfg.api_base, banks.retain_bank), method: 'post', path: '/memories', timeoutMs: TIMEOUT_MS, body })
-  // Un 2xx con un corpo non JSON vale come salvato: il corpo della risposta non conta (§11). Il server ripete bank_id.
+  // Un 2xx con un corpo non JSON vale come salvato: il corpo della risposta non conta (§11). Il server ripete bank_id:
+  // lo slug nascosto si toglie dalle stringhe prima di serializzare, perché l'escape JSON ne cambierebbe la forma, e nel
+  // corpo non JSON anche nella forma codificata dell'URL.
+  const mask = (s: string) => (hidden && slug ? s.replaceAll(slug, REDACTED).replaceAll(encodeBank(slug), REDACTED) : s)
   if (r.ok || r.kind === 'json') {
-    const response = r.ok ? JSON.stringify(r.data) : (r.text ?? '')
-    log('retain_result', { doc_id, status: r.status, response: clip(hidden && slug ? response.replaceAll(slug, REDACTED) : response) })
+    const response = r.ok ? JSON.stringify(r.data, (_key, value: unknown) => (typeof value === 'string' ? mask(value) : value)) : mask(r.text ?? '')
+    log('retain_result', { doc_id, status: r.status, response: clip(response) })
     return
   }
   const error = r.kind === 'http' ? `http ${r.status}` : r.kind
