@@ -260,7 +260,8 @@ file.
   `retain_gate` (`action`, `reason`, `duplicates`, `latency_ms`, `jev_score` e `jev_probs` a 2 decimali,
   `jev_latency_ms`, `error`, `preview` 300 code point, `candidates`, `decision`: `error`, `skip`, `null` per `retain` e
   `uncertain` fino a ICH-256). Poi: `skip` → `retain_skip` con `gate_<reason>`; errore → `gateError`. Gate sovrapposti
-  ammessi; un reload o `/clear` perdono l'evento (la guardia `current === cur`) e lo stato chiuso rifiuta il decremento.
+  ammessi; un reload o `/clear` perdono l'evento e l'avviso (la guardia `current === cur`, anche nell'adapter di
+  `$.ui.log`) e lo stato chiuso rifiuta il decremento.
   Un errore imprevisto dà `retain_error` con `where: gate`, anche nel `catch` di `retainGateOn`; un log che lancia non
   fa rifiutare la promessa. Nessuna POST dal lavoro staccato fino a ICH-256.
 - Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con

@@ -2724,7 +2724,8 @@ const ROWS = [
 ]
 // order: "messages" a ogni lettura delle righe, "next" quando il gestore sotto la mod riceve il turno, "fetch" a ogni
 // richiesta. fetched: "<metodo> <url>". lines: le righe di $.ui.log. hang: http.fetch e clock.sleep non rispondono mai.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean }) {
+// hold: http.fetch risponde quando hold() finisce, e clock.sleep non risponde mai (nessun timeout prima).
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void> }) {
   fakeFs(on, o.files)
   fakeStore(on, o.store, o.ops)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
@@ -2733,6 +2734,7 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
     o.order.push('fetch')
     o.fetched.push(`${e.init?.method ?? 'GET'} ${e.url}`)
     if (o.hang) await never
+    await o.hold?.()
     return { value: { status: 200, ok: true, text: '{}' } } as never
   })
   on('session.surfaces', () => ({ value: o.surfaces ?? ['terminal'] }) as never)
@@ -2741,7 +2743,7 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
   on('session.repo', () => ({ value: null }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
   on('clock.now', () => ({ value: Date.UTC(2026, 10, 28, 8) }) as never)
-  on('clock.sleep', async () => (o.hang && (await never), { value: undefined }) as never)
+  on('clock.sleep', async () => ((o.hang || o.hold) && (await never), { value: undefined }) as never)
   on('turn.complete', (_, e) => (o.order.push('next'), { text: e.answer, reason: 'answer' }) as never)
   on('session.end', (_, e) => e as never)
 }
@@ -2788,6 +2790,27 @@ for (const mode of ['shadow', 'live'])
       expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode: 'shadow', reason: 'gate_error', error: 'json', notified: true }),
     ])
   })
+
+// Finding 1 della review di ICH-255: con il gate in volo la sessione si chiude; l'errore del gate che arriva dopo non dà
+// righe, come gli eventi del log. Fino a ICH-256 live vale shadow, quindi qui la riga non può uscire comunque.
+test('live: un errore del gate dopo session.end non scrive righe nella conversazione', { options: { retain_mode: 'live', retain_every_n_turns: 1, openai_api_key: 'sk-prova' } }, async ($, on) => {
+  let release = false
+  const w = {
+    ...retainWorld(),
+    hold: async () => {
+      while (!release) await wait(2)
+    },
+  }
+  fakeRetain(on, w)
+  await $.turn.complete(TURN as never)
+  await until(() => w.fetched.length > 0)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  release = true
+  await until(() => w.fetched.includes(GATE_URL))
+  await wait(50)
+  expect(w.lines).toEqual([])
+  expect(w.store.has(RETAIN_KEY)).toBe(false)
+})
 
 test('isAborted vero: nessuna lettura delle righe e contatore invariato', { options: { retain_mode: 'shadow' } }, async ($, on) => {
   const w = retainWorld()
