@@ -511,7 +511,7 @@ async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current):
 // gli eventi dopo. Lo stato chiuso da /clear o session.end rifiuta il decremento, e l'avviso, come gli eventi, esce solo
 // se la sessione è ancora aperta: mai una riga nella sessione nuova. La POST invece parte anche a sessione chiusa, e il
 // marker di una POST fallita si scrive lo stesso: è di tutti i progetti (decisione dell'utente su ICH-256). Fino alla UI
-// (ICH-260) nessuna domanda. Non lancia mai.
+// (ICH-260) available() è falso, quindi nessuna domanda. Non lancia mai.
 async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, window: RetainGate) {
   const log = retainLog(cur)
   const ui = {
@@ -519,11 +519,13 @@ async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, windo
     log: (line: string) => {
       if (current === cur) $.ui.log(line)
     },
+    // la UI arriva con ICH-260
+    changed: () => {},
   }
   try {
     const { http, clock, session, store } = ports($)
     const notArrived = (msg: string) => logMarker(cur, recordRetainNotArrived({ store, clock, session }, cfg, msg))
-    await retainGate({ http, clock, session, state: cur.state, ui, log, notArrived }, cfg, cur.id, window)
+    await retainGate({ http, clock, session, state: cur.state, ui, log, notArrived, id: () => crypto.randomUUID() }, cfg, cur.id, window)
   } catch (e) {
     // il lavoro staccato non lascia promesse rifiutate (§3)
     log({ name: 'retain_error', fields: { session: cur.id.slice(0, 8), mode: cfg.retain_mode, error: e instanceof Error ? e.message : String(e), where: 'gate' } })

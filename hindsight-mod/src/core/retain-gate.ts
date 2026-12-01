@@ -144,14 +144,29 @@ function verdict(o: Record<string, unknown>, n: number): GateVerdict | string {
 
 // La busta di OpenAI e il content: json per un corpo o un content non JSON, per una busta fuori forma e per un content
 // che non è un oggetto (decisione A2).
-function decode(text: string, n: number): GateVerdict | string {
+function decode(text: string): Record<string, unknown> | undefined {
   const d = parseJson(text)
   const choice: unknown = isObject(d) && Array.isArray(d.choices) ? d.choices[0] : undefined
   const message = isObject(choice) ? choice.message : undefined
   const content = isObject(message) ? message.content : undefined
-  if (typeof content !== 'string') return 'json'
+  if (typeof content !== 'string') return undefined
   const o = parseJson(content)
-  return isObject(o) ? verdict(o, n) : 'json'
+  return isObject(o) ? o : undefined
+}
+
+export type OpenAiReply = { ok: true; value: Record<string, unknown>; ms: number } | { ok: false; error: string; ms: number | null }
+
+// Una richiesta al client OpenAI, per il gate e per la proposta del context (§12): chiave vuota → missing_key senza
+// richiesta; poi il tipo di errore di fetchWithin o json per la busta. Il content torna come oggetto, da controllare.
+// ms è quello di fetchWithin, null senza richiesta. Non lancia mai.
+export async function askOpenAi(ports: { http: HttpPort; clock: ClockPort }, cfg: Pick<Config, 'openai_api_key' | 'retain_gate_timeout'>, body: object): Promise<OpenAiReply> {
+  const key = cfg.openai_api_key.trim()
+  if (key === '') return { ok: false, error: 'missing_key', ms: null }
+  const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
+  const r = await fetchWithin(ports.http, ports.clock, URL, { method: 'POST', headers, body: JSON.stringify(body) }, cfg.retain_gate_timeout * 1000)
+  if (!r.ok) return { ok: false, error: r.kind === 'http' ? `http ${r.status}` : r.kind, ms: r.ms }
+  const value = decode(r.text)
+  return value ? { ok: true, value, ms: r.ms } : { ok: false, error: 'json', ms: r.ms }
 }
 
 const failed = (error: string, latency_ms: number | null): GateOutcome => ({
@@ -170,8 +185,6 @@ const failed = (error: string, latency_ms: number | null): GateOutcome => ({
 
 // Il verdetto del gate sui testi dei candidati. Non lancia mai: ogni errore è un esito con error.
 export async function askGate(ports: { http: HttpPort; clock: ClockPort }, cfg: GateConfig, content: string, candidates: readonly string[]): Promise<GateOutcome> {
-  const key = cfg.openai_api_key.trim()
-  if (key === '') return failed('missing_key', null)
   const body = {
     model: cfg.retain_gate_model,
     messages: [
@@ -180,9 +193,8 @@ export async function askGate(ports: { http: HttpPort; clock: ClockPort }, cfg: 
     ],
     response_format: { type: 'json_schema', json_schema: { name: SCHEMA_NAME, schema: GATE_SCHEMA, strict: true } },
   }
-  const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-  const r = await fetchWithin(ports.http, ports.clock, URL, { method: 'POST', headers, body: JSON.stringify(body) }, cfg.retain_gate_timeout * 1000)
-  if (!r.ok) return failed(r.kind === 'http' ? `http ${r.status}` : r.kind, r.ms)
-  const v = decode(r.text, candidates.length)
+  const r = await askOpenAi(ports, cfg, body)
+  if (!r.ok) return failed(r.error, r.ms)
+  const v = verdict(r.value, candidates.length)
   return typeof v === 'string' ? failed(v, r.ms) : { ...v, error: null, latency_ms: r.ms }
 }

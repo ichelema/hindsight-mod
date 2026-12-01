@@ -1,3 +1,4 @@
+import type { SessionPort } from '../ports/ports'
 import { type Banks, bankEvent, bankUrl, encodeBank, REDACTED } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight } from './hindsight'
@@ -20,6 +21,44 @@ async function documentId(sessionId: string, content: string) {
   return `${sessionId}-${Array.from(digest.slice(0, 6), b => b.toString(16).padStart(2, '0')).join('')}`
 }
 
+// Item del §11 (MemoryItem), con le chiavi in quest'ordine; lo stesso per la POST e per una domanda (§12).
+export type ReadyItem = {
+  content: string
+  context: string
+  tags: string[]
+  observation_scopes: string[][]
+  timestamp: string
+  metadata: Record<string, string>
+  document_id: string
+}
+// La parte dell'item che non chiede niente alla sessione.
+export type Draft = Pick<ReadyItem, 'content' | 'tags' | 'observation_scopes' | 'document_id'>
+
+export async function draftItem(cfg: Pick<Config, 'core_bank'>, sessionId: string, window: RetainGate, v: Judged, banks: Banks): Promise<Draft> {
+  const claims = v.durable_claims
+  const content = claims.length === 0 ? window.content : `${strip([v.preview, '', ...claims.map(c => `- ${c}`)].join('\n'))}\n\n${window.content}`
+  const tags = banks.slug ? ['claude-code', `repo:${banks.slug}`] : ['claude-code']
+  const observation_scopes = banks.retain_bank === cfg.core_bank ? [['claude-code']] : [tags]
+  return { content, tags, observation_scopes, document_id: await documentId(sessionId, window.content) }
+}
+
+// metadata con git() e cwd() in parallelo, solo i valori non vuoti. Un cwd che rifiuta toglie solo metadata.cwd.
+export async function metadataOf(session: SessionPort, sessionId: string, slug: string | null): Promise<Record<string, string>> {
+  const [git, cwd] = await Promise.all([session.git(), session.cwd().catch(() => '')])
+  const fields = { source: 'claude-code-hook', cwd, session_id: sessionId, repo: slug ?? '', branch: git.branch, commit: git.commit }
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== ''))
+}
+
+export const readyItem = (d: Draft, context: string, timestamp: string, metadata: Record<string, string>): ReadyItem => ({
+  content: d.content,
+  context,
+  tags: d.tags,
+  observation_scopes: d.observation_scopes,
+  timestamp,
+  metadata,
+  document_id: d.document_id,
+})
+
 // banks: risolti al gate, una volta sola: il bank di scrittura è quello del momento del gate. Non lancia sulle risposte
 // di Hindsight; un'eccezione delle porte la cattura retainGate.
 export async function saveMemory(
@@ -31,12 +70,9 @@ export async function saveMemory(
   banks: Banks,
   log: Log,
 ): Promise<void> {
-  const claims = v.durable_claims
-  const content = claims.length === 0 ? window.content : `${strip([v.preview, '', ...claims.map(c => `- ${c}`)].join('\n'))}\n\n${window.content}`
-  const doc_id = await documentId(sessionId, window.content)
+  const draft = await draftItem(cfg, sessionId, window, v, banks)
+  const { content, tags, document_id: doc_id } = draft
   const slug = banks.slug
-  const tags = slug ? ['claude-code', `repo:${slug}`] : ['claude-code']
-  const observation_scopes = banks.retain_bank === cfg.core_bank ? [['claude-code']] : [tags]
 
   // Uno slug che bankEvent nasconde può portare credenziali: nel log diventa il segnaposto, nella POST resta vero.
   const shown = bankEvent(banks)
@@ -55,8 +91,7 @@ export async function saveMemory(
   })
   if (cfg.retain_mode !== 'live') return
 
-  // Un cwd che rifiuta toglie solo metadata.cwd.
-  const [git, cwd] = await Promise.all([ports.session.git(), ports.session.cwd().catch(() => '')])
+  const metadata = await metadataOf(ports.session, sessionId, slug)
   let timestamp: string
   try {
     timestamp = new Date(await ports.clock.now()).toISOString()
@@ -64,12 +99,7 @@ export async function saveMemory(
     log('retain_error', { doc_id, error: e instanceof Error ? e.message : String(e), where: 'post' })
     return
   }
-  const fields = { source: 'claude-code-hook', cwd, session_id: sessionId, repo: slug ?? '', branch: git.branch, commit: git.commit }
-  const metadata = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== ''))
-  const body: BodyOf<'/memories', 'post'> = {
-    items: [{ content, context: v.context, tags, observation_scopes, timestamp, metadata, document_id: doc_id }],
-    async: true,
-  }
+  const body: BodyOf<'/memories', 'post'> = { items: [readyItem(draft, v.context, timestamp, metadata)], async: true }
   const r = await callHindsight(ports.http, ports.clock, { bankUrl: bankUrl(cfg.api_base, banks.retain_bank), method: 'post', path: '/memories', timeoutMs: TIMEOUT_MS, body })
   // Un 2xx con un corpo non JSON vale come salvato: il corpo della risposta non conta (§11). Il server ripete bank_id:
   // lo slug nascosto si toglie dalle stringhe prima di serializzare, perché l'escape JSON ne cambierebbe la forma, e nel

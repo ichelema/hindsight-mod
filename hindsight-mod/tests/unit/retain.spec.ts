@@ -20,26 +20,30 @@ const EMPTY = [row('user', '<command-name>/cost</command-name>'), row('assistant
 const PENDING = [row('user', 'domanda'), { role: 'assistant', text: '', toolUses: [{ tool: 'Bash', input: { command: 'ls' } }] }]
 
 // Stato finto con una chiave in memoria; fail: errori che update restituisce (la decisione usa lo stesso il valore).
+// set (le domande, §12) tiene i valori in sets.
 function world(opts: { rows?: readonly SessionRow[] | (() => Promise<readonly SessionRow[]>); stored?: unknown; fail?: StoreFailure[]; noState?: boolean } = {}) {
   const events: RetainEvent[] = []
+  const sets = new Map<string, unknown>()
   let value = opts.stored
   let reads = 0
   let updates = 0
+  const state: GatePorts['state'] = opts.noState
+    ? undefined
+    : {
+        update: async <T>(_name: string, next: (prev: unknown) => T) => {
+          updates++
+          const v = next(value)
+          if (!opts.fail) value = v
+          return { value: v, errors: opts.fail ?? [] }
+        },
+        set: async (name: string, v: unknown) => (sets.set(name, v), { ok: true }),
+      }
   const ports: RetainPorts = {
     messages: async () => (reads++, typeof opts.rows === 'function' ? opts.rows() : (opts.rows ?? DIALOG)),
-    state: opts.noState
-      ? undefined
-      : {
-          update: async <T>(_name: string, next: (prev: unknown) => T) => {
-            updates++
-            const v = next(value)
-            if (!opts.fail) value = v
-            return { value: v, errors: opts.fail ?? [] }
-          },
-        },
+    state,
     log: ev => void events.push(ev),
   }
-  return { ports, events, value: () => value, reads: () => reads, updates: () => updates }
+  return { ports, state, sets, events, value: () => value, reads: () => reads, updates: () => updates }
 }
 const reasons = (events: RetainEvent[]) => events.map(e => (e.name === 'retain_skip' ? e.fields.reason : e.name))
 
@@ -198,6 +202,7 @@ function gateWorld(gate: string, o: GateOptions = {}, more: Partial<GatePorts> =
   const sleeps: number[] = []
   const session: string[] = []
   const counter = world({ stored: o.stored, fail: o.fail, noState: o.noState })
+  let changed = 0
   const ports: GatePorts = {
     http: {
       fetch: async (url, init) => {
@@ -231,14 +236,15 @@ function gateWorld(gate: string, o: GateOptions = {}, more: Partial<GatePorts> =
       surfaces: async () => ['terminal'],
       git: async () => (session.push('git'), o.git ?? { branch: '', commit: '' }),
     },
-    state: counter.ports.state,
-    ui: { available: async () => o.available ?? false, log: line => void lines.push(line) },
+    state: counter.state,
+    ui: { available: async () => o.available ?? false, log: line => void lines.push(line), changed: () => void changed++ },
     log: ev => void events.push(ev),
     notArrived: msg => void notArrived.push(msg),
+    id: () => 'q1',
     ...more,
   }
   const posts = () => calls.filter(c => c.url.endsWith('/memories'))
-  return { ports, events, calls, lines, notArrived, sleeps, session, posts, value: counter.value, urls: () => calls.map(c => c.url) }
+  return { ports, events, calls, lines, notArrived, sleeps, session, posts, sets: counter.sets, changed: () => changed, value: counter.value, urls: () => calls.map(c => c.url) }
 }
 
 describe('lavoro staccato', () => {
@@ -386,7 +392,7 @@ describe('errori del gate e di Jev', () => {
 
   test('dopo un errore del gate il turno con contenuto dopo fa ripartire il gate (N = 3)', async () => {
     const turn = world()
-    const w = gateWorld('<html>', {}, { state: turn.ports.state })
+    const w = gateWorld('<html>', {}, { state: turn.state })
     const n3 = cfg(KEYS)
     const fired = []
     for (let i = 0; i < 3; i++) fired.push(await retainTurn(turn.ports, n3, ID, { isAborted: false }))
@@ -433,6 +439,7 @@ describe('errori del gate e di Jev', () => {
         log: () => {
           throw new Error('ui rotta')
         },
+        changed: () => {},
       },
     })
     expect(await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live' }), ID, WINDOW)).toBeUndefined()
@@ -482,12 +489,22 @@ describe('decisione e consenso', () => {
       expect(w.posts()).toHaveLength(decision === 'save' ? 1 : 0)
     })
 
-  test('con la UI una domanda dà decision ask e nient altro (le domande arrivano con ICH-257)', async () => {
-    for (const [gate, more] of [[SURE, { consent_retain_sure: 'ask' }], [UNCERTAIN, {}]] as const) {
+  test('con la UI in live una domanda dà decision ask, poi la domanda di salvataggio e nessuna POST', async () => {
+    for (const [gate, more, why] of [[SURE, { consent_retain_sure: 'ask' }, 'ask'], [UNCERTAIN, {}, 'uncertain'], [NO_CONTEXT, {}, 'no_context']] as const) {
       const w = gateWorld(gate, { available: true })
       await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', ...more }), ID, WINDOW)
+      expect(w.events.map(e => [e.name, e.fields.decision ?? e.fields.why])).toEqual([['retain_gate', 'ask'], ['retain_question', why]])
+      expect([...w.sets.keys()]).toEqual(['q:q1'])
+      expect([w.posts().length, w.session.sort(), w.notArrived, w.lines, w.changed()]).toEqual([0, ['cwd', 'git'], [], [], 1])
+    }
+  })
+
+  test('con la UI in shadow una domanda dà solo retain_gate con decision ask: nessuna domanda, nessuna proposta', async () => {
+    for (const [gate, more] of [[SURE, { consent_retain_sure: 'ask' }], [UNCERTAIN, {}], [NO_CONTEXT, {}]] as const) {
+      const w = gateWorld(gate, { available: true })
+      await retainGate(w.ports, cfg({ ...KEYS, ...more }), ID, WINDOW)
       expect(w.events.map(e => [e.name, e.fields.decision])).toEqual([['retain_gate', 'ask']])
-      expect([w.posts().length, w.session, w.notArrived, w.lines]).toEqual([0, [], [], []])
+      expect([w.sets.size, w.urls(), w.session, w.changed()]).toEqual([0, [RECALL, OPENAI, ...(gate === UNCERTAIN ? [] : [TYPESAFE])], [], 0])
     }
   })
 
