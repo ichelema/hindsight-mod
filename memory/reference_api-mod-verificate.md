@@ -152,6 +152,13 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   (`crypto.subtle.digest`, `TextEncoder`, `URL`): il core li usa per lo sha256 del `document_id`. Nel kit l'evento
   `process.run` porta `argv` e `init`, e un hook finto che lancia fa rifiutare la chiamata della mod
   (`fakeRetain` in `tests/mod/hooks.test.ts`).
+- **Retain `live` dal vivo (2026-12-01, ICH-256, Claude Code 2.1.333, REPL in tmux sulla VPS):** `/cd <cartella>`
+  chiede la fiducia per una cartella nuova («Moving to a new directory», «Yes, move here»); dopo, `$.session.cwd()` dà
+  la cartella nuova (non solo `root()`) e `$.process.run` senza `cwd` lancia `git` lì. La mod rilegge config e bank
+  (eventi `config` e `bank` senza `session_start`). Le cartelle arrivano con i link risolti (`~/.claude/tmp/…` →
+  `/mnt/data/home-offload/claude-tmp/…`). `$.http.fetch`, le righe del log e `$.store.set` dal lavoro staccato dopo il
+  ritorno del gestore di `turn.complete` funzionano in una sessione reale. Dopo `/clear` il log della sessione nuova
+  nasce al primo prompt (nessun `session.start`, come già noto).
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

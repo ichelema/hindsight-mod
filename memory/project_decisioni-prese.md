@@ -413,3 +413,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   salvata; slug nascosto da `bankEvent` anche nel tag e in `response`; il core legge `available()` (precedente
   ICH-247): falso → `no_ui`, vero → `decision: ask` senza domanda fino a ICH-257. POST con `callHindsight`, non con
   `fetchWithin` (corpo tipizzato dal contratto). Commento su ICH-256.
+- **2026-12-01 (prova dal vivo di ICH-256, server vero):** l'utente ha scelto di provare il retain `live` contro il
+  server vero della VPS, con il bank di prova `hsmod-prova-ich256`, **solo per quella prova**. `avvia.sh` rifiuta
+  sempre 8888 e resta com'è: la mod passa da un proxy temporaneo che inoltra solo le richieste sul bank di prova (403
+  sugli altri). Recall e failcheck spenti nella parte sul server vero; il bank di prova si cancella a fine prova con
+  la conferma dell'utente (fatto). Scartati: solo un server finto (non prova cosa accetta e salva il server vero);
+  rimandare la prova. Un'altra prova contro il server vero chiede di nuovo il consenso dell'utente.

@@ -308,6 +308,20 @@ file.
   sessione, intercettato con `on('ui.log')`; da ICH-256 POST in `live` con `process.run` finto, `git()` che rifiuta o
   esce con 128, `retain` in `shadow`, marker `fc:local:` con failcheck `live`, POST dopo `session.end`, gate
   sovrapposti con lo stesso `document_id`).
+- **Provato dal vivo il 2026-12-01** (Claude Code 2.1.333, REPL in tmux sulla VPS, server 1.3.0, bank di prova
+  `hsmod-prova-ich256` poi cancellato, `retain_every_n_turns: 1`, chiavi OpenAI e TypeSafe vere): gate e Jev veri
+  rispondono (gate 3,7–4,6 s, OpenAI accetta lo schema strict con `maxItems` 5; Jev 140–183 ms). Una decisione semplice
+  («porta 7311, log in …») ha Jev 0,39 → `jev_rejected`; una causa radice con workaround verificato ha Jev 0,63–0,77 →
+  `save`. La POST `/memories` dà 200 con `async: true` e `operation_id`; l'estrazione finisce in circa 7 s con 2 fatti
+  `world`; il documento ha `tags`, `document_metadata` (`source`, `cwd`, `session_id`, `repo`, `branch`, `commit` di 12
+  hex), `observation_scopes` `[["claude-code"]]` e `retain_params.context`. `metadata.cwd` è il percorso fisico (link
+  risolti). Dopo `/cd` in un repo senza commit: `cwd` nuovo, `branch` sì, `commit` assente, tag `repo:<cartella nuova>`.
+  `/clear` con il gate in volo (recall dei candidati rallentato di 12 s): la POST parte lo stesso, nessuna riga del gate
+  né nel log chiuso né in quello nuovo. Server spento: candidati vuoti senza errore, `retain_error` `network` `where:
+  post`, marker `fc:local:` scritto dal lavoro staccato, avviso del failcheck al prompt dopo, anche in una sessione nuova;
+  il marker sparisce dopo che l'avviso lo mostra. In `shadow`: `retain` senza POST né `retain_result`. Con il server
+  spento la sovrapposizione di un turno (`retain_overlap_turns: 1`) fa salvare di nuovo il fatto del turno prima
+  (nuovo `doc_id`, `duplicates` 0 perché i candidati mancano).
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code

@@ -50,3 +50,14 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   store prima dell'avvio (file `~/.claude/plugins/store/hindsight-mod_inline-<hash>.json`, lo
   stesso anche dal worktree). In `claude -p` lo stato non nasce: per `session.end` con lo store
   serve la REPL.
+- **Prova contro il server vero (2026-12-01, ICH-256, solo con il consenso dell'utente per quella prova):**
+  `avvia.sh` resta com'è. In `$R` un proxy Bun su `127.0.0.1:18897` inoltra a 8888 solo i percorsi
+  `/banks/<bank di prova>/…` e risponde 403 a tutto il resto; registra metodo, percorso, stato e corpo in un JSONL, così
+  la POST si legge intera. Un file flag nel proxy ritarda il recall dei candidati (per `/clear` con il gate in volo);
+  il server spento si ottiene fermando il proxy. Un lanciatore in `$R` esporta `HSV_API_BASE` sul proxy e
+  `HSV_OPZIONI` con `retain_bank`, `recall_banks`, `core_bank` e `mental_model_inject_banks` sul bank di prova e le
+  chiavi lette da `OPENAI_API_KEY` e `TYPESAFE_API_KEY` dell'ambiente: le chiavi non passano mai dal comando tmux né
+  dal transcript (l'evento `config` le mostra solo come `set`). Il bank si crea alla prima POST `/memories`.
+- **Altre mod nella sessione di prova (2026-12-01):** con `avvia.sh` si caricano anche le mod dell'utente fuori da
+  Trinity (si è visto `jev-skill-suggestion` scrivere righe nel transcript): non sono hook di Hindsight, ma sporcano
+  la schermata catturata.

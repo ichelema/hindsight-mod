@@ -1,9 +1,22 @@
 ---
 name: server-hindsight
-description: misure e stato del server Hindsight 1.2.1 sulla VPS del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
+description: server Hindsight sulla VPS, 1.3.0 dal 2026-11-28 (differenze dal contratto 1.2.1 sugli endpoint della mod) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
 metadata:
   type: reference
 ---
+
+# Server Hindsight sulla VPS: versione 1.3.0 (2026-12-01)
+
+- **Versione:** sulla VPS (host `ov-beb073`) gira `hindsight-api-slim` 1.3.0, processo `hindsight-local-mcp` su
+  `127.0.0.1:8888`, avviato il 2026-11-28 (controllato il 2026-12-01: pacchetto, `/version` con `api_version` 1.3.0,
+  `info.version` di `/openapi.json`). Il contratto in `doc/api/` resta il 1.2.1.
+- **Differenze per la mod** (confronto dei due `/openapi.json` con i `$ref` risolti, 2026-12-01): 86 → 103 percorsi,
+  nessuno rimosso. Uguali `POST`/`DELETE /memories`, `GET /memories/list`, `POST /memories/recall`,
+  `GET`/`PATCH`/`DELETE /mental-models/{id}`. Unica differenza: in `GET /operations` il parametro `limit` non ha più
+  `maximum: 100` (il controllo di `failcheck_page_limit` ≤ 100 della mod segue ancora la 1.2.1).
+- **Comportamenti visti con la prova di ICH-256:** un recall su un bank che non esiste dà 404
+  `Bank '<nome>' not found` e non crea il bank; la prima POST `/memories` lo crea. `DELETE /banks/{id}` dà 200 con
+  `deleted_count` (35 righe per 3 documenti). Bank di prova `hsmod-prova-ich256` cancellato con il consenso dell'utente.
 
 # Server Hindsight 1.2.1 sulla VPS: misure e stato (2026-11-15)
 
