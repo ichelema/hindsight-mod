@@ -39,7 +39,7 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 ## Workflow delle issue
 
 - Una issue, una sessione, un branch (`PLAYBOOK.md` §10).
-- I command li avvia solo l'utente: `/trinity:workflow:1_create-worktree master ICH-NNN opus` crea worktree e branch; `/trinity:issue-cycle` e i suoi step `/trinity:workflow:*` portano avanti il ciclo (hanno `disable-model-invocation`). Scrivi il comando e fermati: non rifare il ciclo a mano.
+- I command li avvia solo l'utente: `/trinity:workflow:1_create-worktree master ICH-NNN fable` crea worktree e branch; `/trinity:issue-cycle` e i suoi step `/trinity:workflow:*` portano avanti il ciclo (hanno `disable-model-invocation`). Scrivi il comando e fermati: non rifare il ciclo a mano.
 - Branch `<prefisso>/ICH-NNN-<modello>` (prefisso `bug` o `improvments`), worktree `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`, PR con `Fixes ICH-NNN`. Il merge lo fa solo l'utente.
 - Unisci `master` nel branch prima che l'utente faccia il merge, mai mentre lo fa: un push dopo il merge ricrea il branch remoto.
 - Dopo il merge l'utente avvia `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-<modello>`, che la review propone insieme al merge: il comando rimuove worktree e branch, poi esegue la «Chiusura dopo il merge».
@@ -58,14 +58,14 @@ La regola vale anche quando il command dice di non proporlo, per esempio dopo i 
 
 | Passo | Comando | Cosa fa |
 |---|---|---|
-| 1 | `/trinity:workflow:1_create-worktree master ICH-NNN opus` | Crea worktree e branch |
-| 2 | `/trinity:workflow:2_work-issue ICH-NNN opus` | Piano, implementazione e PR, senza merge |
-| 3 | `/trinity:workflow:2_work-simplify ICH-NNN opus` | Semplifica il codice della PR |
-| 4 | `/trinity:workflow:2_work-verify ICH-NNN opus` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
-| 5 | `/trinity:workflow:3_independent-review ICH-NNN opus soft` | Review con Sonnet. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
-| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN opus` | Al posto della review mirata, se l'utente lo sceglie |
+| 1 | `/trinity:workflow:1_create-worktree master ICH-NNN fable` | Crea worktree e branch |
+| 2 | `/trinity:workflow:2_work-issue ICH-NNN fable` | Piano, implementazione e PR, senza merge |
+| 3 | `/trinity:workflow:2_work-simplify ICH-NNN fable` | Semplifica il codice della PR |
+| 4 | `/trinity:workflow:2_work-verify ICH-NNN fable` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
+| 5 | `/trinity:workflow:3_independent-review ICH-NNN fable soft` | Review con Sonnet. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
+| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN fable` | Al posto della review mirata, se l'utente lo sceglie |
 | 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, dopo aver unito `master` nel branch e senza finding BLOCKER o HIGH aperti |
-| 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-opus` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
+| 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-fable` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
 
 ## Chiusura dopo il merge
 

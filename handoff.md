@@ -10,7 +10,7 @@ Ultimo aggiornamento: 2026-12-01 · Sessione: interattiva-20261201-punti-aperti 
 1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
 2. **ICH-258** (rispondere alle domande di salvataggio una volta sola), libera: l'utente avvia
-   `/trinity:workflow:1_create-worktree master ICH-258 opus`. Poi in fila ICH-259 e ICH-260, ognuna
+   `/trinity:workflow:1_create-worktree master ICH-258 fable`. Poi in fila ICH-259 e ICH-260, ognuna
    bloccata dalla precedente. Prima del codice leggi «Domande di salvataggio» in
    `memory/project_architettura-mod.md` («Retain»): ogni testo con lo slug che finisce nel log passa da `bankEvent`.
 3. Prove dal vivo aperte: `memory/project_prove-dal-vivo.md` (ICH-253, ICH-254, ICH-255, ICH-256 sul PC;
