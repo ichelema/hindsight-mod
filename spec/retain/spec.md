@@ -648,7 +648,8 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     il decremento, `notice` per una riga che lancia, `post` per la POST, `questions` per una domanda fuori forma);
   - `notified` di `retain_skip` è vero solo nell'errore che mostra l'avviso (in `shadow`: che lo mostrerebbe);
   - se il remote porta credenziali che `bankEvent` nasconde (fondamenta §10), lo slug è nascosto anche in `bank` e nel
-    tag `repo:` di `retain` e in `response` di `retain_result`, che ripete `bank_id`; la POST manda i valori veri;
+    tag `repo:` di `retain`, in `response` di `retain_result`, che ripete `bank_id`, e nella riga di ripiego in
+    `context` di `retain_question`; la POST e la domanda nello store hanno i valori veri;
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
     `preview` (primi 300 code point); `retain_consent`: `id`, `answer`, `action`
     (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`;

@@ -290,7 +290,9 @@ file.
   da `repo`/`branch` dei metadata. Scrittura `state.set('q:<id>')` con `id` = `crypto.randomUUID()` dell'adapter: dopo
   `/clear`, `session.end` o un reload lo stato sigillato rifiuta → `retain_skip no_pending` con `error`, mai domande
   orfane. Dopo la scrittura `RetainUiPort.changed()` (un errore si ignora; l'adapter è vuoto fino a ICH-260) e
-  `retain_question`. `bank`/`bankUrl` veri, come la POST. `openQuestions` (per la UI, senza chiamanti fino a ICH-260):
+  `retain_question`. `bank`/`bankUrl` veri, come la POST; nel log la riga di ripiego usa lo slug di `bankEvent`
+  (review #1). Senza stato (`state` assente) `no_pending` prima della proposta, così nessuna richiesta a OpenAI va
+  sprecata; con lo stato sigillato la proposta parte lo stesso (manca un lettore di `closed`, review #2). `openQuestions` (per la UI, senza chiamanti fino a ICH-260):
   legge lo store, ordina per `createdAt` e id, riconosce solo `kind: save` (il ritiro con ICH-259), ricostruisce la
   domanda con i soli campi della forma; una forma sbagliata dà `retain_error` `where: questions` (`format: <campo>`,
   campi dell'item col punto, `item.tags`) e si cancella; `undefined` da `get` (chiave tolta da una risposta) si salta.
