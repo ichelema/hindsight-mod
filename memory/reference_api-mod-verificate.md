@@ -144,6 +144,14 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   lavoro staccato dopo il ritorno del gestore di `turn.complete` (`fakeRetain` in `tests/mod/hooks.test.ts`). Provato
   con un mutante: senza lo `shadow` forzato di `retainOn` il test riceve la riga esatta dell'avviso del gate. Dal vivo
   la stessa chiamata non è ancora provata (`project_prove-dal-vivo.md`, ICH-255).
+- **Tipi 2.1.333 per il retain `live` (2026-12-01, ICH-256, letti nei tipi, non provati dal vivo):**
+  `$.session.cwd()` è «the directory the session runs in», mentre `root()` segue `/cd`, un cambio di cartella
+  dell'host e lo spostamento in un worktree; un timer che sopravvive all'hook legge la cartella della sessione.
+  `$.process.run` senza `cwd` parte dalla cartella della sessione (`ProcessRunInit.cwd`: «absent, the session's
+  working directory») e `$.process` è segnato «CLI only». Un modulo di hook non ha Node né DOM, ma ha i globali web
+  (`crypto.subtle.digest`, `TextEncoder`, `URL`): il core li usa per lo sha256 del `document_id`. Nel kit l'evento
+  `process.run` porta `argv` e `init`, e un hook finto che lancia fa rifiutare la chiamata della mod
+  (`fakeRetain` in `tests/mod/hooks.test.ts`).
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

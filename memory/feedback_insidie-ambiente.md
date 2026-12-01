@@ -94,6 +94,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **Sessione entrata con `EnterWorktree`:** Claude Code rifiuta un comando Bash che nomina git in una forma che non
   sa controllare (variabili nei percorsi, catene con `&&` e sottocomandi): usa comandi git semplici, uno per
   chiamata, con percorsi letterali (2026-11-28, ICH-598).
+- **`+` nei nomi dei worktree:** in `ugrep` (e in ogni regex) `improvments+ICH-NNN` vuol dire «una o più `s`» e non
+  trova la riga di `git worktree list`: cerca il nome con `ugrep -F` (2026-12-01, ICH-256).
+- **Hindsight senza credito di Gemini** (2026-12-01): il recall fallisce con `402 RESOURCE_EXHAUSTED` («prepayment
+  credits are depleted»), perché gli embedding del server passano da Gemini con credito prepagato. Il retain viene
+  accettato in coda, ma l'elaborazione può fallire. Avvisa l'utente, che ricarica il credito su AI Studio; dopo
+  controlla con `get_operation` che i retain fatti nel frattempo siano `completed`.
 - **`git rm` mette subito la cancellazione in staging:** il primo `git commit` dopo la prende, anche se aggiungi
   altri file per nome. Fai `git rm` subito prima del commit che deve contenerla (2026-11-28, ICH-598).
 - Con `/trinity:issue-cycle` in modalità `loop` il report dei reviewer arriva come messaggio del subagente.
