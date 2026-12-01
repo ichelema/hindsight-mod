@@ -123,7 +123,8 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
     })
     if (v.error !== null) await gateError(ports, cfg, sessionId, v.error, log)
     else if (d === 'skip') log('retain_skip', { reason: `gate_${v.reason}` })
-    else if (d === 'no_ui' || d === 'drop') log('retain_skip', { reason: d === 'drop' ? 'consent_drop' : 'no_ui' })
+    else if (d === 'no_ui') log('retain_skip', { reason: 'no_ui' })
+    else if (d === 'drop') log('retain_skip', { reason: 'consent_drop' })
     else if (d === 'save') await saveMemory(ports, cfg, sessionId, window, v, banks, log)
   } catch (e) {
     log('retain_error', { error: message(e), where: 'gate' })

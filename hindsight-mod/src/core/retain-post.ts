@@ -1,4 +1,4 @@
-import { type Banks, bankEvent, bankUrl } from './banks'
+import { type Banks, bankEvent, bankUrl, REDACTED } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
@@ -12,7 +12,6 @@ type PostPorts = Pick<GatePorts, 'http' | 'clock' | 'session' | 'notArrived'>
 type PostConfig = Pick<Config, 'api_base' | 'core_bank' | 'retain_mode'>
 
 const TIMEOUT_MS = 10_000
-const REDACTED = '[REDACTED]'
 const clip = (s: string) => cp(s).slice(0, 300).join('')
 
 // Il contenuto della finestra (già redatto, §4) senza la guida: lo stesso replay dà lo stesso id (upsert del server).
@@ -65,8 +64,8 @@ export async function saveMemory(
     log('retain_error', { doc_id, error: e instanceof Error ? e.message : String(e), where: 'post' })
     return
   }
-  const fields = { source: 'claude-code-hook', cwd, session_id: sessionId, repo: slug, branch: git.branch, commit: git.commit }
-  const metadata = Object.fromEntries(Object.entries(fields).filter((f): f is [string, string] => typeof f[1] === 'string' && f[1] !== ''))
+  const fields = { source: 'claude-code-hook', cwd, session_id: sessionId, repo: slug ?? '', branch: git.branch, commit: git.commit }
+  const metadata = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== ''))
   const body: BodyOf<'/memories', 'post'> = {
     items: [{ content, context: v.context, tags, observation_scopes, timestamp, metadata, document_id: doc_id }],
     async: true,
