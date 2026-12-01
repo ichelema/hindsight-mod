@@ -51,7 +51,17 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `handoff.md` solo se `git log legacy-baseline..master -- hooks/hindsight/` mostra un altro commit.
 - **Clean room e subagenti:** nella review di ICH-247 (2026-11-24, macchina Linux locale) un subagente
   `trinity:reviewer` ha letto `hooks/hindsight/` di Trinity: i deny di `PLAYBOOK.md` §5 non lo hanno fermato. Nel
-  prompt di un reviewer o di un implementer scrivi che il Python del legacy non si legge.
+  prompt di un reviewer o di un implementer scrivi che il Python del legacy non si legge. Dal 2026-12-01 c'è anche
+  l'hook `PreToolUse` `.claude/hooks/clean-room.sh` (decisione dell'utente): ferma `Read`, `Grep`, `Glob`, `LSP` e
+  `Bash` quando il testo della chiamata nomina la cartella con `Trinity/`, `trinity/` o `$TRINITY_PLUGIN_DIR` davanti.
+  Provato sulla VPS con Claude Code in sessione: l'hook parte appena `settings.json` cambia, senza riavvio; in un
+  subagente ferma `Bash`, mentre `Read` lo ferma già il `deny` (da quale tool sia passata la lettura del 2026-11-24
+  non è noto). `Grep` e `Glob` non esistono in questa installazione: per loro vale solo
+  `bash .claude/hooks/clean-room.test.sh`. Conseguenze: un comando che nomina il percorso intero è fermato anche se non
+  legge (un `git commit -m` con il percorso nel messaggio, `ugrep 'Trinity/hooks/hindsight'` nei file del repo: cerca
+  `hooks/hindsight` da solo); gli script del legacy (test, benchmark, `hindsight-check.sh`) li esegue l'utente.
+  `git -C "$TRINITY_PLUGIN_DIR" log -- hooks/hindsight/` passa. Resta un paletto: `cd` in Trinity e poi un percorso
+  relativo lo aggirano.
 - Su MSYS2 `grep -c $'\r'` conta tutte le righe: per contare i CR usa `tr -cd '\r' < f | wc -c`.
   Il tool Write scrive i file con fine riga LF. `PLAYBOOK.md` è CRLF in ogni riga; ADR, spec e memorie
   sono LF.

@@ -14,7 +14,7 @@ Qui stanno spec, decisioni, memorie e il **codice** della mod in `hindsight-mod/
 | `doc/` | contratto API di Hindsight (`doc/api/`), inventario, baseline e benchmark del legacy |
 | `fixtures/`, `spike/` | dataset redatti del benchmark, spike usa-e-getta |
 | `LOOP.md`, `loop/` | loop autonomo sulla VPS |
-| `.claude/` | hook `SessionStart`, permessi, ricetta `skills/verify/` per le prove dal vivo, worktree delle issue |
+| `.claude/` | hook `SessionStart`, hook della clean room (`hooks/clean-room.sh`), permessi, ricetta `skills/verify/` per le prove dal vivo, worktree delle issue |
 
 Ogni file e cartella in dettaglio: `memory/reference_struttura-cartella.md`.
 
