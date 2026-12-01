@@ -419,3 +419,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   sugli altri). Recall e failcheck spenti nella parte sul server vero; il bank di prova si cancella a fine prova con
   la conferma dell'utente (fatto). Scartati: solo un server finto (non prova cosa accetta e salva il server vero);
   rimandare la prova. Un'altra prova contro il server vero chiede di nuovo il consenso dell'utente.
+- **2026-12-01 (ICH-257, domande di salvataggio, spec retain §12, §16):** l'utente ha approvato il piano con i casi che
+  la issue e la spec non scrivono. 1: `proposal_error` vale `missing_key` con la chiave vuota (nessuna richiesta),
+  `empty` con la proposta vuota dopo la compressione degli spazi, altrimenti i tipi del gate (`timeout`, `network`,
+  `http <stato>`, `json`, `format: <campo>`). 2: `retain_skip` `no_pending` porta anche `error`; un orologio che
+  rifiuta dà lo stesso `no_pending`. 3: `preview` di `retain_question` ai primi 300 code point. 4: in `openQuestions`
+  una forma non valida dà `retain_error` `where: questions` con l'id e `format: <primo campo sbagliato>`, poi la
+  cancellazione; `keys`, `get` o `delete` rifiutate danno un altro `retain_error`, e una chiave che non si legge resta.
+  5: per ora solo `kind: save` (il ritiro con ICH-259). 6: `bank` e `bankUrl` veri nella domanda, come la POST. 7: la
+  domanda si scrive con lo stato di sessione, quindi dopo `/clear`, `session.end` o un reload con il gate in volo salta
+  con `no_pending`, senza domande orfane (la spec ammetteva l'orfana cancellata dalla fondamenta). 8: in `shadow` con
+  `ask` solo `retain_gate` con `decision: ask`. Commento su ICH-257.

@@ -62,8 +62,10 @@ export type RecallConsentPort = {
 }
 
 // Interfaccia del retain (spec/retain/spec.md §1): available() dice se la UI delle domande c'è (falso fino a ICH-260);
-// log è una riga nella conversazione, fuori dal contesto ($.ui.log). changed() arriva con le domande.
+// log è una riga nella conversazione, fuori dal contesto ($.ui.log); changed() dopo ogni domanda aggiunta, tolta o
+// rimessa, così la UI ridisegna.
 export type RetainUiPort = {
   available: () => Promise<boolean>
   log: (line: string) => void
+  changed: () => void
 }

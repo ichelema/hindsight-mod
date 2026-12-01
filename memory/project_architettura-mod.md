@@ -29,10 +29,11 @@ file.
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/retain-window.ts` | finestra del retain (ICH-252): `retainWindow`, passi 1–9 del §4 |
 | `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255, ICH-256): `retainGate`, errori del gate sul contatore e avviso, decisione del consenso (`decide`) |
-| `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11, `document_id`, eventi `retain`, `retain_result`, `retain_error` |
+| `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11 (`draftItem`, `metadataOf`, `readyItem`, tipo `ReadyItem`, condivisi con le domande da ICH-257), `document_id`, eventi `retain`, `retain_result`, `retain_error` |
+| `src/core/retain-questions.ts` | domande di salvataggio (ICH-257): `askToSave`, `openQuestions`, `fallbackContext`, `PROPOSE_PROMPT`, `PROPOSE_SCHEMA`, tipi `SaveQuestion` e `OpenQuestion` |
 | `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS` |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
-| `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA` |
+| `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
 | `src/ports/ports.ts` | porte del core |
@@ -260,7 +261,7 @@ file.
   `retain_gate` (`action`, `reason`, `duplicates`, `latency_ms`, `jev_score` e `jev_probs` a 2 decimali,
   `jev_latency_ms`, `error`, `preview` 300 code point, `candidates`, `decision`). Poi: `skip` → `retain_skip` con
   `gate_<reason>`; errore → `gateError`; `no_ui` e `drop` → `retain_skip` (`no_ui`, `consent_drop`); `save` →
-  `saveMemory`; `ask` → niente fino a ICH-257. Gate sovrapposti ammessi; un reload o `/clear` perdono l'evento e
+  `saveMemory`; `ask` → `askToSave` solo in `live` (in `shadow` niente oltre `retain_gate`). Gate sovrapposti ammessi; un reload o `/clear` perdono l'evento e
   l'avviso (la guardia `current === cur`, anche nell'adapter di `$.ui.log`) e lo stato chiuso rifiuta il decremento.
   Un errore imprevisto dà `retain_error` con `where: gate`, anche nel `catch` di `retainGateOn` (dal kit non si
   raggiunge: `retainGate` non lancia); un log che lancia non fa rifiutare la promessa.
@@ -282,6 +283,22 @@ file.
   da 0 o `$.process` assente. `notArrived` chiama `recordRetainNotArrived` senza attesa e scrive uno `StoreFailure` come
   `store_error`, solo nella sessione aperta. La POST e il marker non hanno la guardia: partono anche dopo `/clear`
   (decisione dell'utente).
+- Domande di salvataggio (§12, ICH-257, `askToSave` in `retain-questions.ts`): item della POST con `context: ''` e
+  `timestamp` = `createdAt` (una lettura di `clock.now()` in parallelo con `metadataOf`); context iniziale dal gate,
+  altrimenti dalla proposta (`askOpenAi` con `PROPOSE_PROMPT` e `PROPOSE_SCHEMA`, user = contenuto del §4, `squeeze`;
+  errori in `proposal_error`: tipi del client, `format: <campo>`, `empty`, `missing_key`), altrimenti `fallbackContext`
+  da `repo`/`branch` dei metadata. Scrittura `state.set('q:<id>')` con `id` = `crypto.randomUUID()` dell'adapter: dopo
+  `/clear`, `session.end` o un reload lo stato sigillato rifiuta → `retain_skip no_pending` con `error`, mai domande
+  orfane. Dopo la scrittura `RetainUiPort.changed()` (un errore si ignora; l'adapter è vuoto fino a ICH-260) e
+  `retain_question`. `bank`/`bankUrl` veri, come la POST; nel log la riga di ripiego usa lo slug di `bankEvent`
+  (review #1). Senza stato (`state` assente) `no_pending` prima della proposta, così nessuna richiesta a OpenAI va
+  sprecata; con lo stato sigillato la proposta parte lo stesso (manca un lettore di `closed`, review #2). `openQuestions` (per la UI, senza chiamanti fino a ICH-260):
+  legge lo store, ordina per `createdAt` e id, riconosce solo `kind: save` (il ritiro con ICH-259), ricostruisce la
+  domanda con i soli campi della forma; una forma sbagliata dà `retain_error` `where: questions` (`format: <campo>`,
+  campi dell'item col punto, `item.tags`) e si cancella; `undefined` da `get` (chiave tolta da una risposta) si salta.
+  Decisioni 1–8 dell'utente sul piano (`project_decisioni-prese.md`). Test: `tests/unit/retain-questions.spec.ts`
+  (vettori `post` e `context_di_ripiego`, costanti confrontate col testo di `spec/retain/spec.md`, matrice del consenso
+  con `available()` in `live` e `shadow`, `openSession` vero sopra uno store finto per `session closed`).
 - Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con
   `retain_jev_enabled`; chiave `typesafe_api_key` con trim, vuota → `jev: missing_key` senza richiesta. Finestra intera
   (sha256 uguale a `sha256_finestra_jev` per le 200 finestre di `jev2`, anche le 3 che il gate taglia). Errori con i
