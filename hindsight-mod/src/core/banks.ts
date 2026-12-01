@@ -80,7 +80,7 @@ export async function resolveBanks(cfg: BankConfig, session: SessionPort): Promi
 // non le riconosce. L'identità conserva tutto il remote tranne utente e porta degli URL riconosciuti: se contiene
 // ancora @, ?, # o ;, slug, identità e i nomi uguali allo slug vanno nel log come segnaposto. I nomi della config
 // restano letterali.
-const REDACTED = '[REDACTED]'
+export const REDACTED = '[REDACTED]'
 export function bankEvent(b: Banks): Banks {
   if (!/[@?#;]/.test(b.identity ?? '')) return b
   const hide = (name: string) => (name === b.slug ? REDACTED : name)

@@ -39,11 +39,17 @@ export type SessionRepo = { root: string; remote: string | null }
 // di solo pensiero ha text vuoto; input viene dal modello e può non avere la forma attesa.
 export type SessionRow = { role: string; text: string; toolUses: readonly { tool: string; input: unknown }[] }
 
+// Branch e commit della cartella della sessione (spec/retain/spec.md §1): stringa vuota dove git non risponde.
+export type GitInfo = { branch: string; commit: string }
+
 // surfaces: dove la sessione disegna (terminal, desktop, mobile…); vuoto in claude -p e nell'SDK.
+// cwd: la cartella in cui gira la sessione, che può non essere root. git non rifiuta mai.
 export type SessionPort = {
   root: () => Promise<string>
+  cwd: () => Promise<string>
   repo: () => Promise<SessionRepo | null>
   surfaces: () => Promise<readonly string[]>
+  git: () => Promise<GitInfo>
 }
 
 // Memoria di una risposta valida del recall (spec/recall/spec.md §6): gli altri campi non contano.
@@ -55,8 +61,9 @@ export type RecallConsentPort = {
   ask: (memories: readonly RecallMemory[]) => Promise<ConsentAnswer>
 }
 
-// Interfaccia del retain (spec/retain/spec.md §1): log è una riga nella conversazione, fuori dal contesto ($.ui.log).
-// available() e changed() arrivano con la UI delle domande.
+// Interfaccia del retain (spec/retain/spec.md §1): available() dice se la UI delle domande c'è (falso fino a ICH-260);
+// log è una riga nella conversazione, fuori dal contesto ($.ui.log). changed() arriva con le domande.
 export type RetainUiPort = {
+  available: () => Promise<boolean>
   log: (line: string) => void
 }

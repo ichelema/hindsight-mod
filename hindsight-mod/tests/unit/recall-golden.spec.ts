@@ -130,7 +130,7 @@ test.each(FILES)('%s', async f => {
   }
   const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
   const repo = repoOf(d)
-  const session = { root: async () => repo.root, repo: async () => repo, surfaces: async () => ['terminal'] }
+  const session = { root: async () => repo.root, repo: async () => repo, surfaces: async () => ['terminal'], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
   const asked: string[] = []
   const consent = { ask: async (ms: readonly { text: string }[]) => (asked.push(...ms.map(m => m.text)), 'no' as const) }
   const degraded: (readonly string[])[] = []

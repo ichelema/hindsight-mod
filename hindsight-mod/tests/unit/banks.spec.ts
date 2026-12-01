@@ -95,7 +95,9 @@ describe('risoluzione dei bank', () => {
     const s = {
       calls: 0,
       root: async () => '/sessione',
+      cwd: async () => '/sessione',
       surfaces: async () => [],
+      git: async () => ({ branch: '', commit: '' }),
       repo: async () => {
         s.calls++
         if (repo instanceof Error) throw repo
@@ -191,7 +193,7 @@ describe('evento bank', () => {
   const resolveFor = (remote: string, cfg: Partial<BankConfig> = {}) =>
     resolveBanks(
       { core_bank: 'trinity-project', core_repo: 'github.com/ichelema/trinity', retain_bank: 'auto', recall_banks: ['auto', 'core'], ...cfg },
-      { root: async () => '/w', repo: async () => ({ root: '/w/r', remote }), surfaces: async () => [] },
+      { root: async () => '/w', repo: async () => ({ root: '/w/r', remote }), surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) },
     )
 
   test.each([

@@ -28,7 +28,8 @@ file.
 | `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/retain-window.ts` | finestra del retain (ICH-252): `retainWindow`, passi 1–9 del §4 |
-| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255): `retainGate`, errori del gate sul contatore e avviso |
+| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255, ICH-256): `retainGate`, errori del gate sul contatore e avviso, decisione del consenso (`decide`) |
+| `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11, `document_id`, eventi `retain`, `retain_result`, `retain_error` |
 | `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS` |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA` |
@@ -174,7 +175,7 @@ file.
   per il reranker) scrivono solo con `live` e `surfaces()` non vuoto e restituiscono il rifiuto
   (`StoreFailure`) senza lanciare. Il reranker ha una coda per processo (`rrQueue`): un processo ha una
   sessione alla volta. `recordRerankDegraded` lo chiama il recall in `live` (porta `degraded`, ICH-249);
-  `recordRetainNotArrived` non ha chiamanti fino a ICH-256 (retain).
+  `recordRetainNotArrived` lo chiama il retain dopo una POST fallita (porta `notArrived`, ICH-256).
 - Passo 1 (`deliver` in `failcheckOn`): `openBand().add` aggiunge l'avviso alla lista
   `s:<id>:fc:open` con `state.set`, poi `$.ui.invalidate`. `openBand` tiene in memoria l'ultima lista
   accettata dallo store, mette in serie aggiunte, letture e «Chiudi», e dopo un reload rilegge la
@@ -244,12 +245,11 @@ file.
   vuota e `outcome` `dropped`.
 - Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
 
-## Retain (ICH-252, ICH-253, ICH-254, ICH-255)
+## Retain (ICH-252, ICH-253, ICH-254, ICH-255, ICH-256)
 
 - `turn.complete`: `ensure` in coda, poi `retainOn` fuori coda e prima di `next(e)`: solo senza `agentId`, con
-  `retain_mode` diverso da `off` e `surfaces()` non vuoto. Con `off` nessun evento. Fino a ICH-256 `live` vale `shadow`,
-  anche nel campo `mode` degli eventi. Gli eventi vanno nel log in coda senza attesa, solo se la sessione è ancora aperta
-  (`retainLog`).
+  `retain_mode` diverso da `off` e `surfaces()` non vuoto. Con `off` nessun evento. Da ICH-256 `live` vale `live`. Gli
+  eventi vanno nel log in coda senza attesa, solo se la sessione è ancora aperta (`retainLog`).
 - `retainTurn` (core): `isAborted` → `retain_skip turn_incomplete` senza leggere le righe; `$.session.messages()` (porta
   `messages` di `RetainPorts`, non in `SessionPort`); `retainWindow`; contatore `s:<id>:retain` con `state.update`.
   Restituisce la finestra quando il gate parte, altrimenti null. Non lancia mai: un errore dà `retain_error` con `where`
@@ -258,12 +258,30 @@ file.
   fuori dalla coda, con la config del turno, lo stato `cur.state` e l'adapter `RetainUiPort` su `$.ui.log`.
   `retainGate` (core): `resolveBanks` → `findCandidates` sui bank di lettura → `askGate` → `confirmWithJev` → evento
   `retain_gate` (`action`, `reason`, `duplicates`, `latency_ms`, `jev_score` e `jev_probs` a 2 decimali,
-  `jev_latency_ms`, `error`, `preview` 300 code point, `candidates`, `decision`: `error`, `skip`, `null` per `retain` e
-  `uncertain` fino a ICH-256). Poi: `skip` → `retain_skip` con `gate_<reason>`; errore → `gateError`. Gate sovrapposti
-  ammessi; un reload o `/clear` perdono l'evento e l'avviso (la guardia `current === cur`, anche nell'adapter di
-  `$.ui.log`) e lo stato chiuso rifiuta il decremento.
-  Un errore imprevisto dà `retain_error` con `where: gate`, anche nel `catch` di `retainGateOn`; un log che lancia non
-  fa rifiutare la promessa. Nessuna POST dal lavoro staccato fino a ICH-256.
+  `jev_latency_ms`, `error`, `preview` 300 code point, `candidates`, `decision`). Poi: `skip` → `retain_skip` con
+  `gate_<reason>`; errore → `gateError`; `no_ui` e `drop` → `retain_skip` (`no_ui`, `consent_drop`); `save` →
+  `saveMemory`; `ask` → niente fino a ICH-257. Gate sovrapposti ammessi; un reload o `/clear` perdono l'evento e
+  l'avviso (la guardia `current === cur`, anche nell'adapter di `$.ui.log`) e lo stato chiuso rifiuta il decremento.
+  Un errore imprevisto dà `retain_error` con `where: gate`, anche nel `catch` di `retainGateOn` (dal kit non si
+  raggiunge: `retainGate` non lancia); un log che lancia non fa rifiutare la promessa.
+- Decisione (§10, ICH-256, `decide` in `retain.ts`): errore → `error`, `skip` → `skip`; sicura = `retain` con context
+  non vuoto (il gate fa già `strip`) → `consent_retain_sure`; incerta = `uncertain` o `retain` senza context →
+  `consent_retain_uncertain`; `ask` con `RetainUiPort.available()` falso → `no_ui`. `available()` si chiede solo per
+  `ask`; l'adapter dà sempre falso fino a ICH-260. Stessa decisione in `live` e in `shadow`.
+- POST (§11, ICH-256, `saveMemory` in `retain-post.ts`): `content` con la guida (`strip` compatibile con Python) o la
+  finestra; `document_id` = id della sessione + primi 12 hex di `crypto.subtle.digest('SHA-256')` della finestra
+  redatta; tag e scope dallo slug e dal bank di scrittura risolti al gate. Evento `retain` prima della POST, anche in
+  `shadow`, che si ferma lì (decisione dell'utente): niente `git`, POST, `retain_result` né marker. In `live`:
+  `session.git()` e `session.cwd()` in parallelo (un `cwd()` che rifiuta toglie solo il campo), `timestamp` da
+  `clock.now()` (rifiuto → `retain_error` `where: post`, nessuna POST), item con le chiavi del §11 e metadata non vuoti,
+  POST con `callHindsight` (`/memories`, `async: true`, 10 s). 2xx, anche con corpo non JSON → `retain_result`;
+  errore → `retain_error` `where: post` e `notArrived("non arrivato al server — <errore>")`. Uno slug che `bankEvent`
+  nasconde resta nascosto in `bank`, tag e `response`.
+- Hook (ICH-256): `SessionPort.cwd()` = `$.session.cwd()`; `SessionPort.git()` = `gitInfo`, due `$.process.run` senza
+  `cwd` (parte dalla cartella della sessione) con `timeoutMs` 5000, ognuno vuoto da solo su rifiuto, exit code diverso
+  da 0 o `$.process` assente. `notArrived` chiama `recordRetainNotArrived` senza attesa e scrive uno `StoreFailure` come
+  `store_error`, solo nella sessione aperta. La POST e il marker non hanno la guardia: partono anche dopo `/clear`
+  (decisione dell'utente).
 - Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con
   `retain_jev_enabled`; chiave `typesafe_api_key` con trim, vuota → `jev: missing_key` senza richiesta. Finestra intera
   (sha256 uguale a `sha256_finestra_jev` per le 200 finestre di `jev2`, anche le 3 che il gate taglia). Errori con i
@@ -284,8 +302,12 @@ file.
   finestre di `jev2` lette da `fixtures/jev2/windows.jsonl`, 37 casi di `gate_validazione` con l'errore esatto della
   mod), `tests/unit/retain-jev.spec.ts` (costanti, corpo della richiesta, 12 casi di `jev` con l'errore esatto della
   mod, sha256 della finestra di Jev sulle 200 finestre), `tests/unit/retain.spec.ts` (`retainGate`, contatore, avviso,
-  `where`), `tests/mod/hooks.test.ts` (fetch e sleep che non rispondono mai: `next(e)` risponde; `shadow` e `live` con
-  tre turni: richiesta al gate, errore, contatore a 2, nessuna riga di `$.ui.log`, intercettata con `on('ui.log')`).
+  `where`; da ICH-256 le combinazioni del consenso, i 6 casi `post` con `JSON.stringify` per l'ordine delle chiavi,
+  errori della POST, slug nascosto), `tests/mod/hooks.test.ts` (fetch e sleep che non rispondono mai: `next(e)`
+  risponde; `shadow` e `live` con tre turni: errore del gate, contatore a 2, avviso solo in `live` e una volta per
+  sessione, intercettato con `on('ui.log')`; da ICH-256 POST in `live` con `process.run` finto, `git()` che rifiuta o
+  esce con 128, `retain` in `shadow`, marker `fc:local:` con failcheck `live`, POST dopo `session.end`, gate
+  sovrapposti con lo stesso `document_id`).
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code

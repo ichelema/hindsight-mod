@@ -2,12 +2,12 @@ import type { EngineInterface, PluginOptions, PromptSubmitInput, Register, TurnC
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
-import { bandRows, failcheck, OPEN, openBand, openKey, recordRerankDegraded } from '../src/core/failcheck'
+import { bandRows, failcheck, OPEN, openBand, openKey, recordRerankDegraded, recordRetainNotArrived } from '../src/core/failcheck'
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
-import type { ClockPort, ConsentAnswer, FsPort, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
+import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
 // Unico modulo che conosce $ (spec/fondamenta/spec.md §1). Con le funzioni off i gestori scrivono solo il log di debug e
 // lo stato di sessione, e chiamano sempre next(e) senza cambiare l'evento, anche quando log o store falliscono. Lo
@@ -75,10 +75,29 @@ function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPo
     },
     session: {
       root: () => $.session.root(),
+      cwd: () => $.session.cwd(),
       repo: () => $.session.repo(),
       surfaces: () => $.session.surfaces(),
+      git: () => gitInfo($),
     },
   }
+}
+
+// Branch e commit della cartella della sessione (spec/retain/spec.md §1): $.process.run senza cwd parte da lì. Ogni
+// comando vale da solo: uscita vuota, exit code diverso da 0, rifiuto, timeout o $.process assente (solo CLI) danno ''.
+// Un repo senza commit ha il branch e non il commit. Non rifiuta mai.
+const GIT_TIMEOUT_MS = 5000
+async function gitInfo($: EngineInterface): Promise<GitInfo> {
+  const out = async (argv: string[]) => {
+    try {
+      const r = await $.process.run(argv, { timeoutMs: GIT_TIMEOUT_MS })
+      return r.exitCode === 0 ? r.stdout.trim() : ''
+    } catch {
+      return ''
+    }
+  }
+  const [branch, commit] = await Promise.all([out(['git', 'branch', '--show-current']), out(['git', 'rev-parse', '--short=12', 'HEAD'])])
+  return { branch, commit }
 }
 
 // Un solo $.session.repo() per evento: il file del progetto e i bank vedono lo stesso esito, anche lo stesso rifiuto.
@@ -100,6 +119,15 @@ async function logBanks(cur: Current, session: SessionPort, always: boolean) {
 
 async function logStore(cur: Current, errors: StoreFailure[] = []) {
   for (const error of errors) await cur.log.event('store_error', error)
+}
+
+// Marker locale del failcheck (reranker degradato, retain non arrivato): nessuna attesa dello store; un rifiuto va in
+// store_error, in coda, solo se la sessione è ancora aperta.
+function logMarker(cur: Current, marker: Promise<StoreFailure | undefined>) {
+  void marker.then(
+    f => f && serial(async () => current === cur && (await logStore(cur, [f]))),
+    () => undefined,
+  )
 }
 
 // Esito di una pulizia nel log: gli errori, e store_sweep solo se la pulizia ha trovato almeno una sessione morta o
@@ -448,12 +476,7 @@ async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, 
       })
     }
     // Reranker degradato (§8): il prompt non aspetta lo store; un rifiuto va nel log, come per il failcheck.
-    const degraded = async (messages: readonly string[]) => {
-      void recordRerankDegraded({ store, clock, session }, cfg, cur.id, messages).then(
-        f => f && serial(async () => current === cur && (await logStore(cur, [f]))),
-        () => undefined,
-      )
-    }
+    const degraded = async (messages: readonly string[]) => logMarker(cur, recordRerankDegraded({ store, clock, session }, cfg, cur.id, messages))
     const r = await recall({ http, clock, session, consent: { ask: m => askRecall($, e, m) }, degraded, log }, cfg, e.text)
     return r?.block ?? null
   } catch {
@@ -469,12 +492,12 @@ function retainLog(cur: Current) {
 
 // Retain a fine turno (spec/retain/spec.md §3): la parte veloce gira prima di next(e), fuori dalla coda, così la
 // finestra è quella di questo turno anche se la persona manda subito un altro prompt. Solo nel loop principale di una
-// sessione interattiva; con off niente, nemmeno il log. Fino a ICH-256 live vale shadow. Restituisce la finestra con la
-// config del turno quando il gate parte, altrimenti null. Non lancia mai.
+// sessione interattiva; con off niente, nemmeno il log. Restituisce la finestra con la config del turno quando il gate
+// parte, altrimenti null. Non lancia mai.
 async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current): Promise<{ cfg: Config; window: RetainGate } | null> {
   try {
-    if (cur.config.retain_mode === 'off' || e.agentId !== undefined || (await $.session.surfaces()).length === 0) return null
-    const cfg: Config = { ...cur.config, retain_mode: 'shadow' }
+    const cfg = cur.config
+    if (cfg.retain_mode === 'off' || e.agentId !== undefined || (await $.session.surfaces()).length === 0) return null
     const window = await retainTurn({ messages: () => $.session.messages(), state: cur.state, log: retainLog(cur) }, cfg, cur.id, e)
     return window && { cfg, window }
   } catch {
@@ -483,20 +506,24 @@ async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current):
   }
 }
 
-// Lavoro staccato del retain (§3), dopo next(e) e senza await: candidati, gate e Jev, contatore e avviso. Un gate in
-// volo non si ferma per un turno nuovo (ADR 0010); fuori dalla coda, così una richiesta lenta non ferma gli eventi dopo.
-// Lo stato chiuso da /clear o session.end rifiuta il decremento, e l'avviso, come gli eventi, esce solo se la sessione è
-// ancora aperta: mai una riga nella sessione nuova. Non lancia mai.
+// Lavoro staccato del retain (§3), dopo next(e) e senza await: candidati, gate e Jev, contatore e avviso, decisione e
+// POST. Un gate in volo non si ferma per un turno nuovo (ADR 0010); fuori dalla coda, così una richiesta lenta non ferma
+// gli eventi dopo. Lo stato chiuso da /clear o session.end rifiuta il decremento, e l'avviso, come gli eventi, esce solo
+// se la sessione è ancora aperta: mai una riga nella sessione nuova. La POST invece parte anche a sessione chiusa, e il
+// marker di una POST fallita si scrive lo stesso: è di tutti i progetti (decisione dell'utente su ICH-256). Fino alla UI
+// (ICH-260) nessuna domanda. Non lancia mai.
 async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, window: RetainGate) {
   const log = retainLog(cur)
   const ui = {
+    available: async () => false,
     log: (line: string) => {
       if (current === cur) $.ui.log(line)
     },
   }
   try {
-    const { http, clock, session } = ports($)
-    await retainGate({ http, clock, session, state: cur.state, ui, log }, cfg, cur.id, window)
+    const { http, clock, session, store } = ports($)
+    const notArrived = (msg: string) => logMarker(cur, recordRetainNotArrived({ store, clock, session }, cfg, msg))
+    await retainGate({ http, clock, session, state: cur.state, ui, log, notArrived }, cfg, cur.id, window)
   } catch (e) {
     // il lavoro staccato non lascia promesse rifiutate (§3)
     log({ name: 'retain_error', fields: { session: cur.id.slice(0, 8), mode: cfg.retain_mode, error: e instanceof Error ? e.message : String(e), where: 'gate' } })

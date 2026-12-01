@@ -5,21 +5,31 @@ import { cp } from './knowledge-page'
 import { isObject } from './recall-filter'
 import { candidateQuery, findCandidates } from './retain-candidates'
 import { askGate } from './retain-gate'
-import { confirmWithJev } from './retain-jev'
+import { confirmWithJev, type Judged } from './retain-jev'
+import { saveMemory } from './retain-post'
 import { retainWindow, type Window } from './retain-window'
 import type { SessionState, StoreFailure } from './session-state'
 
 // Retain a fine turno (spec/retain/spec.md §3, §6, §16): la parte veloce (salto dei turni interrotti, finestra,
-// contatore) gira prima di next(e); il lavoro staccato (candidati, gate e Jev, §7–§9) dopo, senza attesa.
+// contatore) gira prima di next(e); il lavoro staccato (candidati, gate, Jev, consenso e POST, §7–§11) dopo, senza attesa.
 
-export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate'; fields: Record<string, unknown> }
+export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result'; fields: Record<string, unknown> }
 // state: lo stato della sessione, assente se la scheda non è nello store; log: una porta che non lancia, in ordine.
 export type RetainPorts = {
   messages: () => Promise<readonly SessionRow[]>
   state: Pick<SessionState, 'update'> | undefined
   log: (ev: RetainEvent) => void
 }
-export type GatePorts = { http: HttpPort; clock: ClockPort; session: SessionPort; state: RetainPorts['state']; ui: RetainUiPort; log: (ev: RetainEvent) => void }
+// notArrived: una POST del salvataggio non arrivata al server (recordRetainNotArrived del failcheck, §11); non lancia.
+export type GatePorts = {
+  http: HttpPort
+  clock: ClockPort
+  session: SessionPort
+  state: RetainPorts['state']
+  ui: RetainUiPort
+  log: (ev: RetainEvent) => void
+  notArrived: (msg: string) => void
+}
 export type Counter = { count: number; gateErrorNotified: boolean }
 // La finestra che va al gate.
 export type RetainGate = Extract<Window, { content: string }>
@@ -72,12 +82,14 @@ const round2 = (x: number) => Math.round(x * 100) / 100
 const notice = (error: string) =>
   `Hindsight: retain automatico non eseguito — errore tecnico del gate (${error}). Nessuna memoria salvata per questa finestra; il prossimo turno riprova.`
 
-type Log = (name: RetainEvent['name'], fields: Record<string, unknown>) => void
+export type Log = (name: RetainEvent['name'], fields: Record<string, unknown>) => void
 
-// Lavoro staccato (§3, dopo next(e)): bank di lettura, candidati (§7), gate (§8), Jev (§9), evento retain_gate (§16).
-// Con la chiave vuota i candidati si chiedono lo stesso (decisione A4 di ICH-254). Un errore del gate o di Jev passa dal
-// contatore (§6, §10 punto 1); uno skip dà retain_skip con gate_<reason> (§10 punto 2). Ogni errore imprevisto dà
-// retain_error con where gate. Non lancia mai, nemmeno con un log che lancia.
+// Lavoro staccato (§3, dopo next(e)): bank, candidati (§7), gate (§8), Jev (§9), decisione del consenso (§10), evento
+// retain_gate (§16), poi l'esito. Con la chiave vuota i candidati si chiedono lo stesso (decisione A4 di ICH-254). Un
+// errore del gate o di Jev passa dal contatore (§6, §10 punto 1); uno skip dà retain_skip con gate_<reason> (§10 punto
+// 2); save fa la POST (§11) con il bank di scrittura risolto qui; drop e no_ui danno retain_skip. ask aspetta le domande
+// (ICH-257): per ora nient'altro. Ogni errore imprevisto dà retain_error con where gate. Non lancia mai, nemmeno con un
+// log che lancia.
 export async function retainGate(ports: GatePorts, cfg: Config, sessionId: string, window: RetainGate): Promise<void> {
   const mode = cfg.retain_mode
   if (mode === 'off') return
@@ -95,6 +107,7 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
     const candidates = await findCandidates({ http, clock }, cfg, banks.recall_banks, candidateQuery(window.turns))
     const g = await askGate({ http, clock }, cfg, window.content, candidates.map(c => c.text))
     const v = await confirmWithJev({ http, clock }, cfg, window.content, g)
+    const d = await decide(ports.ui, cfg, v)
     log('retain_gate', {
       action: v.action,
       reason: v.reason,
@@ -106,14 +119,25 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
       error: v.error,
       preview: cp(v.preview).slice(0, 300).join(''),
       candidates: candidates.length,
-      // save, ask, drop e no_ui li decide il consenso con ICH-256: fino ad allora null (decisione 5 dell'utente su ICH-255).
-      decision: v.error !== null ? 'error' : v.action === 'skip' ? 'skip' : null,
+      decision: d,
     })
     if (v.error !== null) await gateError(ports, cfg, sessionId, v.error, log)
-    else if (v.action === 'skip') log('retain_skip', { reason: `gate_${v.reason}` })
+    else if (d === 'skip') log('retain_skip', { reason: `gate_${v.reason}` })
+    else if (d === 'no_ui') log('retain_skip', { reason: 'no_ui' })
+    else if (d === 'drop') log('retain_skip', { reason: 'consent_drop' })
+    else if (d === 'save') await saveMemory(ports, cfg, sessionId, window, v, banks, log)
   } catch (e) {
     log('retain_error', { error: message(e), where: 'gate' })
   }
+}
+
+// Decisione del §10: sicura = retain con context (il gate lo ha già ripulito), incerta = uncertain o retain senza
+// context. available() si chiede solo per una domanda; la stessa decisione in live e in shadow.
+async function decide(ui: RetainUiPort, cfg: Config, v: Judged): Promise<'error' | 'skip' | 'save' | 'ask' | 'drop' | 'no_ui'> {
+  if (v.error !== null) return 'error'
+  if (v.action === 'skip') return 'skip'
+  const choice = v.action === 'retain' && v.context !== '' ? cfg.consent_retain_sure : cfg.consent_retain_uncertain
+  return choice === 'ask' && !(await ui.available()) ? 'no_ui' : choice
 }
 
 // Errore del gate o di Jev (§6): il contatore torna indietro di uno, così la valutazione dopo rivede 3 dei 4 turni, e il

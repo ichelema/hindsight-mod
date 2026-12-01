@@ -53,7 +53,7 @@ function world(server: Server, repo: SessionRepo | null = null) {
       return Promise.resolve({ status: 200, ok: true, text: JSON.stringify(r) })
     },
   }
-  const session = { root: async () => '/w', repo: async () => repo, surfaces: async () => [] }
+  const session = { root: async () => '/w', repo: async () => repo, surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
   // Store finto (fc:seen:) e consegna finta (passo 1). refuse: l'operazione "<op> <chiave o prefisso>" rifiuta;
   // "deliver" fa rifiutare la consegna. ops: le chiamate, nell'ordine.
   const store = new Map<string, unknown>()
@@ -832,7 +832,7 @@ describe('live: passi 3 e 4 e pulizia dei marker (§10)', () => {
   test('passo 4 in serie con recordRerankDegraded della sessione: l evento nuovo resta, quelli contati no', async () => {
     const { run, store, hooks, storePort, clock } = world(onePage([]))
     store.set('fc:rr:id', { ts: ['2026-11-20T09:30:00Z'], msg: RR_MSG1 })
-    const ports = { store: storePort, clock, session: { root: async () => '/w', repo: async () => null, surfaces: async () => ['terminal'] } }
+    const ports = { store: storePort, clock, session: { root: async () => '/w', repo: async () => null, surfaces: async () => ['terminal'], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) } }
     let recorded: Promise<unknown> = Promise.resolve()
     hooks.duringDeliver = async () => {
       recorded = recordRerankDegraded(ports, resolveConfig({ failcheck_mode: 'live' }, undefined).config, 'id', [RR_MSG2])
@@ -914,7 +914,7 @@ function markerWorld(surfaces: () => Promise<readonly string[]> = async () => ['
       keys: async () => [...store.keys()],
     } satisfies StorePort,
     clock: { now: async () => NOW, sleep: async () => {}, after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) } satisfies ClockPort,
-    session: { root: async () => '/w', repo: async () => null, surfaces } satisfies SessionPort,
+    session: { root: async () => '/w', repo: async () => null, surfaces, cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) } satisfies SessionPort,
   }
   const cfg = (mode: string, extra: Record<string, unknown> = {}) => resolveConfig({ failcheck_mode: mode, ...extra }, undefined).config
   return { ports, store, ops, refuse, cfg, slow: () => void (slowGet = true) }
