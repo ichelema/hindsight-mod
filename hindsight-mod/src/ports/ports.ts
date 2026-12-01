@@ -54,9 +54,3 @@ export type ConsentAnswer = 'yes' | 'no' | 'timeout' | 'no_ui'
 export type RecallConsentPort = {
   ask: (memories: readonly RecallMemory[]) => Promise<ConsentAnswer>
 }
-
-// Interfaccia del retain (spec/retain/spec.md §1): log è una riga nella conversazione, fuori dal contesto ($.ui.log).
-// available() e changed() arrivano con la UI delle domande.
-export type RetainUiPort = {
-  log: (line: string) => void
-}

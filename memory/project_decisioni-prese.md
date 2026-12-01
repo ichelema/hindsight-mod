@@ -389,12 +389,3 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   nelle recall della sessione di notcursesruby del lotto ICH-611 i metadati erano il 57–67% della risposta, e il
   modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
   fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).
-- **2026-12-01 (ICH-255, Jev ed errori del gate):** l'utente ha approvato il piano con i casi che la issue e `spec/retain`
-  §9, §14 e §16 non scrivono. 1: errori di Jev con i tipi del §8 al posto delle eccezioni Python: corpo non JSON o non
-  oggetto → `jev: json`, `answers` non oggetto → `jev: format: answers`, prima chiave non valida nell'ordine di
-  `JEV_QUESTIONS` → `jev: format: <chiave>`, poi `jev: http <stato>`, `jev: timeout`, `jev: network`. 2: in `shadow` il
-  contatore riceve le stesse scritture di `live`, anche `gateErrorNotified`, e `notified` dice cosa farebbe `live`, senza
-  righe. 3: `notified` è vero solo nell'errore che mostra l'avviso. 4: con N = 1 un errore scrive lo stesso la chiave del
-  contatore, per l'avviso una volta per sessione. 5: `decision` di `retain_gate` vale `error` o `skip`, `null` con
-  `retain` e `uncertain` fino a ICH-256. 6: `where` nuovi: `gate`, `counter`, `notice`. 7: Jev non chiamato o senza
-  chiave → `jev_score` `null`, `jev_probs` `{}`, `jev_latency_ms` `null`. Commento su ICH-255.

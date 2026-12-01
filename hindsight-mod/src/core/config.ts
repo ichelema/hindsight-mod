@@ -15,6 +15,7 @@ const entry = <T extends Value>(kind: Kind, def: T, more: Partial<Entry<T>> = {}
   ({ kind, def, valid: any, project: 'free', sensitive: false, ...more })
 
 const str = (def: string, more: Partial<Entry<string>> = {}) => entry('string', def, more)
+const num = (def: number | null, valid: (v: number) => boolean = any) => entry<number | null>('number', def, { valid })
 const bool = (def: boolean) => entry('boolean', def)
 const list = (def: readonly string[], more: Partial<Entry<readonly string[]>> = {}) => entry('list', def, more)
 const oneOf = <T extends string>(def: T, values: readonly T[], project: Rule = 'free') =>
@@ -106,9 +107,8 @@ export const CATALOG = {
   // I candidati del retain fanno i conti con retain_gate_timeout: mai null.
   retain_gate_timeout: entry<number>('number', 20, { valid: positive }),
   retain_jev_enabled: bool(true),
-  // Jev fa i conti con la soglia e il timeout: mai null.
-  retain_jev_threshold: entry<number>('number', 0.49, { valid: unit }),
-  retain_jev_timeout: entry<number>('number', 5, { valid: positive }),
+  retain_jev_threshold: num(0.49, unit),
+  retain_jev_timeout: num(5, positive),
   consent_recall_high: oneOf('use', ['use', 'ask']),
   consent_recall_medium: oneOf('ask', ['ask', 'use', 'drop']),
   consent_retain_sure: oneOf('save', ['save', 'ask']),
