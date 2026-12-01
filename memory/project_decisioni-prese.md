@@ -459,4 +459,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Perché: alla risposta l'identità del remote non c'è più. Scartato: segnaposto sempre nella riga di ripiego, che
   lascia passare lo slug in un context scritto dalla persona. 10: l'evento porta il `retain_mode` del momento della
   risposta, anche `shadow` o `off`; POST e riga ci sono lo stesso. 11: preview intera nella riga «memoria salvata».
-  Commento su ICH-258.
+  Commento su ICH-258. **Dopo la review (stesso giorno, l'utente ha scelto di correggere i 4 finding):** una risposta
+  arrivata mentre la chiave della domanda ha un'operazione in corso (un'altra risposta, o il ripristino dopo una POST
+  fallita) non fa niente, e un Sì dopo il ripristino riprova; `wait_ms` si ferma all'arrivo della risposta, senza
+  l'attesa dello store, e vale `null` anche se l'orologio lancia; lo slug nascosto si toglie dal log anche nella forma
+  codificata dell'URL del bank.

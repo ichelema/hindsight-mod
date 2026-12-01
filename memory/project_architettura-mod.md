@@ -86,7 +86,9 @@ file.
 - `SessionState` ha `set`, `delete`, `update`, `take` e `close`, con una coda per chiave in cui la `set` entra prima di
   aspettare la scheda. `take(nome)` (ICH-258) legge e cancella nella coda della chiave: chi arriva secondo trova la
   chiave assente (`value` `undefined`); una lettura o una cancellazione rifiutata, o lo stato sigillato, danno `error`
-  senza valore e la chiave resta. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
+  senza valore e la chiave resta. Una `take` arrivata mentre la chiave ha un'operazione in corso (un'altra `take`, o la
+  `set` che rimette una domanda) dà subito chiave assente, senza leggere lo store (review #2 di ICH-258): senza questa
+  regola un Sì arrivato durante il ripristino faceva una seconda POST. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
   rifiutata vale come chiave assente e la chiave non si riscrive (review), e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda
   o dopo `seal()`, insieme agli errori.
 - `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo. Un
@@ -305,15 +307,18 @@ file.
 - Risposte (§13, §14, ICH-258, `answerQuestion` in `retain-questions.ts`, senza chiamanti fino a ICH-260): riceve le
   porte `http`, `clock`, `ui`, `log` e lo stato con `take` e `set`. `state.take('q:<id>')` toglie la domanda: chiave
   assente → niente; errore dello store, stato assente o sigillato → `retain_error` `where: questions` e la domanda
-  resta; forma non valida → `retain_error` `format: <campo>` (la chiave è già cancellata). Poi `changed()`, una lettura
-  di `clock.now()` per `wait_ms`, e con No `retain_consent` `discarded`. Con Sì: context = `redact(strip(testo))` se non
+  resta; forma non valida → `retain_error` `format: <campo>` (la chiave è già cancellata). Poi `changed()` e con No
+  `retain_consent` `discarded`. `wait_ms` usa una lettura di `clock.now()` fatta all'ingresso, prima di `take`, dentro
+  una funzione `async`: un orologio che rifiuta o che lancia in modo sincrono dà `null` (review #3 e #4). Con un
+  orologio che lancia in modo sincrono `fetchWithin` dà `network` senza richiesta, quindi la domanda torna nello store. Con Sì: context = `redact(strip(testo))` se non
   vuoto e diverso da quello della domanda (`explicit`), altrimenti quello della domanda; POST con `postItem` (estratta
   da `saveMemory` in `retain-post.ts`, stessa POST del §11) sul `bankUrl` della domanda, item con il context scelto.
   Riuscita → riga ed evento `saved`. Fallita (anche una porta che lancia) → `state.set` della domanda con il context
   scelto, `changed()` solo se è tornata, riga, evento `error` con `restored`; mai `notArrived`. Non guarda
   `retain_mode`: l'evento porta quello del momento. `retain_consent` ha sempre i nove campi, con `null`. La domanda ha
   `slugHidden` quando `bankEvent` nasconde lo slug (scritto da `askToSave`): allora il `context` di `retain_consent`
-  ha `[REDACTED]` al posto dello slug (`item.metadata.repo`), mentre POST e riga hanno il testo vero. Limite: una
+  ha `[REDACTED]` al posto dello slug (`item.metadata.repo`), anche nella forma di `encodeBank` (review #1), mentre
+  POST e riga hanno il testo vero. Limite: una
   risposta arrivata dopo `/clear` o `session.end` non salva (lo stato sigillato rifiuta `take`); una POST in volo alla
   chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain-questions.spec.ts` (due Sì insieme, POST fallita e ripristino, context, righe esatte, slug

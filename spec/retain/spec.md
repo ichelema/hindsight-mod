@@ -575,8 +575,10 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 `handle_invalidate_consent` (G:742-916), con i bottoni al posto della chat.
 
 - **Una volta sola:** la mod legge e cancella la chiave nella coda della chiave (fondamenta §9). Chiave assente → nessuna
-  azione (risposta già data): nessun evento e nessuna riga. Lo stesso Sì non vale mai per due domande. Tolta la
-  domanda, la mod chiama `changed()` prima della POST, così la UI mostra subito la domanda dopo.
+  azione (risposta già data): nessun evento e nessuna riga. Lo stesso Sì non vale mai per due domande. Vale come
+  assente anche la chiave che all'arrivo della risposta ha un'operazione in corso: un'altra risposta che la sta
+  togliendo, o la scrittura che la rimette dopo una POST fallita, che la persona non ha ancora visto tornare (review
+  di ICH-258). Tolta la domanda, la mod chiama `changed()` prima della POST, così la UI mostra subito la domanda dopo.
 - **Lettura che non riesce** (decisioni dell'utente su ICH-258): se lo store rifiuta la lettura o la cancellazione, se
   lo stato della sessione manca o se la sessione è già chiusa (`/clear`, `session.end`), la mod non fa la POST, la
   domanda resta com'è ed esce `retain_error` con `where: questions`, l'id e l'errore. Una domanda con una forma non
@@ -663,13 +665,14 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     tag `repo:` di `retain`, in `response` di `retain_result`, che ripete `bank_id`, e nella riga di ripiego in
     `context` di `retain_question`; la POST e la domanda nello store hanno i valori veri. La domanda lo ricorda in
     `slugHidden` (§12), perché alla risposta l'identità del remote non c'è più: con `slugHidden` il `context` di
-    `retain_consent` ha il segnaposto al posto dello slug, qualunque sia l'origine del context, mentre la POST e la riga
-    del §14 hanno il testo vero (decisione dell'utente su ICH-258);
+    `retain_consent` ha il segnaposto al posto dello slug, anche nella forma codificata dell'URL del bank e qualunque
+    sia l'origine del context, mentre la POST e la riga del §14 hanno il testo vero (decisione dell'utente su ICH-258);
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
     `preview` (primi 300 code point); `retain_consent`: `id`, `answer`, `action`
     (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`, sempre
-    tutti e nove, con `null` dove il campo non si applica; `wait_ms` sono i millisecondi da `createdAt` alla risposta,
-    `null` se l'orologio rifiuta (decisioni dell'utente su ICH-258);
+    tutti e nove, con `null` dove il campo non si applica; `wait_ms` sono i millisecondi da `createdAt` all'arrivo
+    della risposta, senza l'attesa dello store, `null` se l'orologio rifiuta o lancia (decisioni dell'utente su
+    ICH-258);
   - `invalidate_question`: `id`, `ids`, `reason` (primi 300 code point); `invalidate_consent`: `id`, `answer`,
     `action` (`invalidated`, `error`, `discarded`), `ids`, `error`, `restored`, `wait_ms`; `invalidate_skip`: `reason`
     tra `keep`, `no_ui`, `no_pending`.
