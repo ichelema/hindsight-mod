@@ -80,11 +80,13 @@ type Options = {
 // (di default una proposta valida); lo sleep scade solo dopo la richiesta della proposta con `o.propose` timeout.
 async function world(o: Options = {}) {
   const data = new Map<string, unknown>()
-  const fails = { set: o.setFails ?? false }
+  // set: la scrittura di una domanda rifiuta; hold: la scrittura di una domanda aspetta questa promessa.
+  const fails: { set: boolean; hold?: Promise<void> } = { set: o.setFails ?? false }
   const store: StorePort = {
     get: async k => data.get(k),
     set: async (k, v) => {
       if (fails.set && k.includes(':q:')) throw new Error('store pieno')
+      if (k.includes(':q:')) await fails.hold
       data.set(k, v)
     },
     delete: async k => void data.delete(k),
@@ -705,6 +707,25 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(w.lines[1]).toBe(`Hindsight: memoria salvata — ${PREVIEW} [context «${HAND}», indicato da te]`)
     expect(last(w.events)).toEqual(consentOf({ status: 200, context: HAND, context_source: 'explicit' }))
     expect([w.questions(), w.notArrived()]).toEqual([[], 0])
+  })
+
+  test('un Sì arrivato mentre la domanda sta tornando nello store non fa niente; un Sì dopo il ripristino riprova', async () => {
+    const w = await asked({ post: [{ status: 503, text: '' }] })
+    let release = () => {}
+    w.fails.hold = new Promise<void>(r => (release = r))
+    const first = w.answer('q1', 'yes')
+    await tick()
+    // La POST è fallita e la scrittura del ripristino è in sospeso: la domanda non è ancora tornata.
+    expect([w.memories().length, w.questions()]).toEqual([1, []])
+    const second = w.answer('q1', 'yes')
+    await tick()
+    release()
+    await Promise.all([first, second])
+    expect([w.memories().length, w.questions(), w.lines.length]).toEqual([1, [QKEY], 1])
+    w.fails.hold = undefined
+    await w.answer('q1', 'yes')
+    expect([w.memories().length, w.questions()]).toEqual([2, []])
+    expect(last(w.events)).toEqual(consentOf({ status: 200, context: CTX, context_source: 'gate' }))
   })
 
   test('POST fallita e store che rifiuta il ripristino: restored false, riga senza la seconda frase, retain_error', async () => {

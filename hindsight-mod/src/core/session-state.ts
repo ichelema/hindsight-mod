@@ -219,13 +219,17 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       return { value: (out ??= { value: next(undefined) }).value, errors }
     },
     // Lettura e cancellazione nella coda della chiave (la risposta a una domanda, spec/retain/spec.md §13, ADR 0011):
-    // chi arriva secondo trova la chiave assente (value undefined). Una lettura o una cancellazione rifiutata, o la
-    // sessione chiusa, danno l'errore senza valore: la chiave resta a chi riprova.
+    // chi arriva secondo trova la chiave assente (value undefined). Vale come assente anche la chiave che all'arrivo ha
+    // un'operazione in corso: un'altra take, o la set che rimette la domanda dopo una POST fallita, che la persona non
+    // ha ancora visto tornare. Una lettura o una cancellazione rifiutata, o la sessione chiusa, danno l'errore senza
+    // valore: la chiave resta a chi riprova.
     take: async (name: string): Promise<{ value: unknown; error?: undefined } | { value?: undefined; error: StoreFailure }> => {
       const key = prefix(id) + name
       let value: unknown
+      const no = refused('delete', name)
+      if (!no && tails.has(key)) return { value: undefined }
       const r =
-        refused('delete', name) ??
+        no ??
         (await run('delete', key, async () => {
           try {
             value = await store.get(key)

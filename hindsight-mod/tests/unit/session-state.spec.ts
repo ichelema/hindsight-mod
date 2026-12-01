@@ -280,30 +280,46 @@ describe('lettura e cancellazione (take)', () => {
     expect(f.ops).not.toContain(`delete ${KEY}`)
   })
 
-  test('due take insieme: il secondo legge quando il primo ha cancellato, e trova la chiave assente', async () => {
+  test('due take insieme: il secondo trova la chiave assente senza leggere lo store, anche prima che il primo abbia cancellato', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))
     const s = await open(f.store)
     f.hold.add(`delete ${KEY}`)
     const first = s.state.take('q:1')
-    const second = s.state.take('q:1')
+    expect(await s.state.take('q:1')).toEqual({ value: undefined })
     await tick()
     expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`get ${KEY}`, `delete ${KEY}`])
     f.release(`delete ${KEY}`)
-    expect(await Promise.all([first, second])).toEqual([{ value: 'domanda' }, { value: undefined }])
+    expect(await first).toEqual({ value: 'domanda' })
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`get ${KEY}`, `delete ${KEY}`])
   })
 
-  test('una take aspetta una set della stessa chiave già in coda (la domanda rimessa dopo una POST fallita)', async () => {
+  test('una take arrivata con una set della stessa chiave in corso (la domanda rimessa dopo una POST fallita) trova la chiave assente; dopo la set la prende', async () => {
     const f = fakeStore()
     const s = await open(f.store)
     f.hold.add(`set ${KEY}`)
     const set = s.state.set('q:1', 'rimessa')
-    const take = s.state.take('q:1')
+    expect(await s.state.take('q:1')).toEqual({ value: undefined })
     await tick()
-    expect(f.ops).not.toContain(`get ${KEY}`)
     f.release(`set ${KEY}`)
     await set
-    expect(await take).toEqual({ value: 'rimessa' })
+    expect(f.ops).not.toContain(`get ${KEY}`)
+    expect(f.data.get(KEY)).toBe('rimessa')
+    expect(await s.state.take('q:1')).toEqual({ value: 'rimessa' })
     expect(f.data.has(KEY)).toBe(false)
+  })
+
+  test('una set chiamata dopo una take in corso aspetta la take: la chiave rimessa resta', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    f.hold.add(`get ${KEY}`)
+    const take = s.state.take('q:1')
+    const set = s.state.set('q:1', 'rimessa')
+    await tick()
+    expect(f.ops).not.toContain(`set ${KEY}`)
+    f.release(`get ${KEY}`)
+    expect(await take).toEqual({ value: 'domanda' })
+    await set
+    expect(f.data.get(KEY)).toBe('rimessa')
   })
 
   test('una lettura che rifiuta: l errore, nessun valore, la chiave resta; la coda va avanti', async () => {
