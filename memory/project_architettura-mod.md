@@ -317,8 +317,16 @@ file.
   scelto, `changed()` solo se è tornata, riga, evento `error` con `restored`; mai `notArrived`. Non guarda
   `retain_mode`: l'evento porta quello del momento. `retain_consent` ha sempre i nove campi, con `null`. La domanda ha
   `slugHidden` quando `bankEvent` nasconde lo slug (scritto da `askToSave`): allora il `context` di `retain_consent`
-  ha `[REDACTED]` al posto dello slug (`item.metadata.repo`), anche nella forma di `encodeBank` (review #1), mentre
-  POST e riga hanno il testo vero. Limite: una
+  ha `[REDACTED]` al posto dello slug (`item.metadata.repo`), mentre POST e riga hanno il testo vero. La maschera è
+  `hideSlug` di `banks.ts`, usata anche da `saveMemory`: forma vera e forma di `encodeBank`, questa senza distinguere
+  maiuscole e minuscole. Dal testo della persona lo slug si toglie prima di `redact`, che può toglierne solo una parte
+  e lasciare il resto nel log (seconda review, #1); dal context di una domanda rimessa si toglie anche nella forma
+  `redact(slug)`. Il log protetto `eventLog` sta in `retain-post.ts` e lo usano `retainGate`, `openQuestions` e
+  `answerQuestion`. **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
+  `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR); la regola «una volta
+  sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
+  volo) possono leggere la stessa domanda: `$.store` non ha una cancellazione condizionale (ADR 0011), da decidere
+  quando ICH-260 collega i bottoni. Limite: una
   risposta arrivata dopo `/clear` o `session.end` non salva (lo stato sigillato rifiuta `take`); una POST in volo alla
   chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain-questions.spec.ts` (due Sì insieme, POST fallita e ripristino, context, righe esatte, slug
