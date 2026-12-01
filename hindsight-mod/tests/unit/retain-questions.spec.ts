@@ -408,6 +408,16 @@ describe('context iniziale e proposta', () => {
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
+  test('remote con credenziali, slug ripetuto dal gate nel context: nel log di retain_question il segnaposto, nello store il testo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const context = 'lavoro sul bank repo?token=abc123secretvalue'
+    const w = await world({ gate: { ...UNCERTAIN, context }, repo: { root: '/w/repo', remote } })
+    await w.run()
+    expect(w.stored().context).toBe(context)
+    expect(last(w.events)?.fields).toMatchObject({ context: 'lavoro sul bank [REDACTED]', context_source: 'gate' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
   test('chiave OpenAI vuota dopo il trim: riga di ripiego senza richiesta, proposal_error missing_key', async () => {
     const w = await world()
     const events: RetainEvent[] = []

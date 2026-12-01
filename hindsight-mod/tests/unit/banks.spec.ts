@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type BankConfig, type Banks, bankEvent, bankUrl, encodeBank, remoteIdentity, resolveBanks, slugOf } from '../../src/core/banks'
+import { type BankConfig, type Banks, bankEvent, bankUrl, encodeBank, hideSlug, remoteIdentity, resolveBanks, slugOf } from '../../src/core/banks'
 import { CATALOG } from '../../src/core/config'
 import type { SessionPort, SessionRepo } from '../../src/ports/ports'
 
@@ -236,5 +236,21 @@ describe('evento bank', () => {
   test('fuori da git l evento è invariato', () => {
     const b: Banks = { retain_bank: 'trinity-project', recall_banks: ['trinity-project'], slug: null, identity: null, repo: 'none' }
     expect(bankEvent(b)).toEqual(b)
+  })
+})
+
+describe('slug nascosto in un testo del log (hideSlug)', () => {
+  test('toglie la forma vera e quella codificata, anche con gli escape minuscoli', () => {
+    expect(hideSlug('repo a?b=c, bank a%3Fb%3Dc e a%3fb%3dc', 'a?b=c')).toBe('repo [REDACTED], bank [REDACTED] e [REDACTED]')
+  })
+
+  test('uno slug che sta dentro il segnaposto non lo rompe, nemmeno con più slug', () => {
+    expect(hideSlug('nel repo red, branch master', 'red')).toBe('nel repo [REDACTED], branch master')
+    expect(hideSlug('nel repo act e red', 'act', 'red')).toBe('nel repo [REDACTED] e [REDACTED]')
+  })
+
+  test('i caratteri speciali dello slug valgono alla lettera', () => {
+    expect(hideSlug('a.b axb a+b', 'a.b')).toBe('[REDACTED] axb a+b')
+    expect(hideSlug('(x)|y$ resta', '(x)|y$')).toBe('[REDACTED] resta')
   })
 })

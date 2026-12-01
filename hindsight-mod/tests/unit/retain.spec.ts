@@ -666,6 +666,16 @@ describe('POST del salvataggio', () => {
     expect(JSON.stringify(w.events)).not.toContain('FAKE_DEMO_3619')
   })
 
+  test('slug nascosto ripetuto dal gate nel context: segnaposto nell evento retain, context vero nella POST', async () => {
+    const slug = 'repo.git?token=FAKE_DEMO_3619'
+    const context = `deploy del progetto ${slug}`
+    const w = gateWorld(verdict({ context }), { repo: { root: '/w/r', remote: `https://host/o/${slug}` } })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(postBody(w).items[0].context).toBe(context)
+    expect(w.events[1]?.fields).toMatchObject({ context: 'deploy del progetto [REDACTED]' })
+    expect(JSON.stringify(w.events)).not.toContain('FAKE_DEMO_3619')
+  })
+
   // Finding 1 della review: l'escape JSON di " e \ cambiava la forma dello slug, e il corpo non JSON può avere lo slug
   // codificato come nell'URL.
   for (const [label, slug, text] of [

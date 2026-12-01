@@ -105,7 +105,7 @@ export async function saveMemory(
   log('retain', {
     doc_id,
     bank: shown.retain_bank,
-    context: v.context,
+    context: hidden && slug ? hideSlug(v.context, slug) : v.context,
     tags: hidden ? tags.map(t => (t === `repo:${slug}` ? `repo:${REDACTED}` : t)) : tags,
     content_chars: cp(content).length,
     n_turns: window.turns.length,

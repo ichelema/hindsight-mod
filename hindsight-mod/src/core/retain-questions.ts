@@ -104,8 +104,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   const state = ports.state
   if (!state) return log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
   const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
-  // Lo slug come va nel log: bankEvent nasconde quello di un remote con credenziali (§16).
-  const shownSlug = bankEvent(banks).slug
+  // Lo slug di un remote con credenziali, che bankEvent nasconde (§16): la domanda lo ricorda e il log non lo scrive.
+  const hidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : ''
   const question: SaveQuestion = {
     kind: 'save',
     createdAt: at.createdAt,
@@ -116,7 +116,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     bank: banks.retain_bank,
     bankUrl: bankUrl(cfg.api_base, banks.retain_bank),
     item,
-    ...(banks.slug !== null && shownSlug !== banks.slug ? { slugHidden: true } : {}),
+    ...(hidden ? { slugHidden: true } : {}),
   }
   const r = await state.set(name, question)
   if (!r.ok) return log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
@@ -129,8 +129,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     id,
     why,
     doc_id: item.document_id,
-    // La riga di ripiego porta lo slug: nel log va quello di bankEvent.
-    context: contextSource === 'fallback' && metadata.repo ? fallbackContext({ ...metadata, repo: shownSlug ?? '' }) : context,
+    // Nel log il context non porta lo slug nascosto, qualunque sia l'origine: riga di ripiego, gate o proposta.
+    context: hidden ? hideSlug(context, hidden) : context,
     context_source: contextSource,
     ...(error === undefined ? {} : { proposal_error: error }),
     preview: clip(v.preview),
@@ -286,7 +286,7 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
   // Dal testo della persona lo slug si toglie prima di redact, che può toglierne solo una parte e lasciare il resto.
   // Una domanda rimessa dopo una POST fallita ha già il testo redatto: lì lo slug si cerca anche nella forma redatta.
   const slug = q.item.metadata.repo
-  const hide = (s: string) => (q.slugHidden && slug ? hideSlug(hideSlug(s, slug), redact(slug)) : s)
+  const hide = (s: string) => (q.slugHidden && slug ? hideSlug(s, slug, redact(slug)) : s)
   const shown = { context: explicit ? redact(hide(stripped)) : hide(q.context), context_source: chosen.contextSource }
 
   // Una porta che lancia vale come POST fallita: la domanda, già tolta dallo store, deve poter tornare.
