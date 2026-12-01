@@ -122,7 +122,7 @@ CON LA MOD · dentro Claude Code
 | Implementazione | `/trinity:workflow:2_work-issue` con `trinity:tdd`; prima review con `trinity:code-review` |
 | Semplificazione (facoltativa) | `/trinity:workflow:2_work-simplify` |
 | Verifica end-to-end (facoltativa) | `/trinity:workflow:2_work-verify`; nel loop solo con la ricetta `.claude/skills/verify/SKILL.md` |
-| Review avversaria | `/trinity:workflow:3_independent-review` + `gpt-bridge:reviewer` |
+| Review avversaria | `/trinity:workflow:3_independent-review` |
 | Correzioni | `/trinity:workflow:4_review-fix-loop` (massimo 3 giri) |
 | Pulizia | `/trinity:workflow:5_remove-worktree` |
 
@@ -342,7 +342,7 @@ Definition of Done:
    - prima review con `trinity:code-review`;
    - poi, facoltativi, `/trinity:workflow:2_work-simplify` (semplificazione) e `/trinity:workflow:2_work-verify` (verifica end-to-end; nel loop solo con la ricetta di progetto);
    - davanti a un'ambiguità ci si ferma e si chiede all'Architect.
-3. **Review avversaria.** `/trinity:workflow:3_independent-review` + `gpt-bridge:reviewer`.
+3. **Review avversaria.** `/trinity:workflow:3_independent-review`.
    - Cosa cerca: controesempi, input avversi, eventi duplicati, race, errori remoti, regressioni di sicurezza, codice non richiesto.
    - Ogni finding porta prova, gravità e contratto violato.
 4. **Correzioni.** `/trinity:workflow:4_review-fix-loop`, massimo 3 giri. Se resta un problema: rapporto e decisione dell'utente. L'accordo tra modelli non vale come test superato.
