@@ -98,7 +98,8 @@ export function gateUser(content: string, limit: number, candidates: readonly st
   return `## Session window to evaluate\n${cp(content).slice(-limit).join('')}\n\n## Existing memories (duplicate check)\n${memories}`
 }
 
-const parseJson = (text: string): unknown => {
+// Il valore di un testo JSON, undefined se il testo non è JSON.
+export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text)
   } catch {
