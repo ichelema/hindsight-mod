@@ -92,8 +92,12 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
 
   const item = readyItem(draft, '', at.createdAt, metadata)
   const why = v.action === 'uncertain' ? 'uncertain' : v.context === '' ? 'no_context' : 'ask'
-  const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
   const id = ports.id()
+  const name = `q:${id}`
+  // Senza stato la domanda non si scriverà: nessuna proposta da pagare.
+  const state = ports.state
+  if (!state) return log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
+  const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
   const question: SaveQuestion = {
     kind: 'save',
     createdAt: at.createdAt,
@@ -105,8 +109,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     bankUrl: bankUrl(cfg.api_base, banks.retain_bank),
     item,
   }
-  const name = `q:${id}`
-  const r = ports.state ? await ports.state.set(name, question) : ({ ok: false, op: 'set', key: `s:${sessionId}:${name}`, error: 'no session state' } as const)
+  const r = await state.set(name, question)
   if (!r.ok) return log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
   try {
     ports.ui.changed()

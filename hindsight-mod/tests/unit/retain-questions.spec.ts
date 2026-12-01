@@ -222,6 +222,13 @@ describe('domanda di salvataggio', () => {
       expect([w.questions(), w.changed()]).toEqual([[], 0])
     })
 
+  test('senza stato della sessione e senza context del gate: no_pending, nessuna richiesta di proposta', async () => {
+    const w = await world({ gate: NO_CONTEXT, noState: true })
+    await w.run()
+    expect(last(w.events)?.fields).toEqual({ session: SHORT, mode: 'live', reason: 'no_pending', error: `set s:${ID}:q:q1: no session state` })
+    expect([w.proposals(), w.questions(), w.changed()]).toEqual([[], [], 0])
+  })
+
   test('sessione chiusa (/clear, session.end, reload): no_pending con session closed', async () => {
     const w = await world()
     await w.state?.seal()
