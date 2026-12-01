@@ -463,4 +463,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   arrivata mentre la chiave della domanda ha un'operazione in corso (un'altra risposta, o il ripristino dopo una POST
   fallita) non fa niente, e un Sì dopo il ripristino riprova; `wait_ms` si ferma all'arrivo della risposta, senza
   l'attesa dello store, e vale `null` anche se l'orologio lancia; lo slug nascosto si toglie dal log anche nella forma
-  codificata dell'URL del bank.
+  codificata dell'URL del bank. **2026-12-02, seconda e terza review:** l'utente ha rinviato a ICH-633 (ADR) il context
+  del gate o della proposta mandato alla POST senza `redact`, e a ICH-260 il consumo di una domanda da due stati della
+  stessa sessione dopo un reload. Ha approvato di allargare la spec §16: lo slug nascosto si toglie dal `context` di
+  `retain` e di `retain_question` per ogni origine, non solo dalla riga di ripiego.

@@ -578,7 +578,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   azione (risposta già data): nessun evento e nessuna riga. Lo stesso Sì non vale mai per due domande. Vale come
   assente anche la chiave che all'arrivo della risposta ha un'operazione in corso: un'altra risposta che la sta
   togliendo, o la scrittura che la rimette dopo una POST fallita, che la persona non ha ancora visto tornare (review
-  di ICH-258). Tolta la domanda, la mod chiama `changed()` prima della POST, così la UI mostra subito la domanda dopo.
+  di ICH-258). Lo stesso vale per la scrittura che crea la domanda: un Sì arrivato in quel momento si perde senza
+  eventi, e la persona lo ripete. Se la UI può mostrare una domanda prima della fine di quella scrittura lo decide la
+  spec della UI (ICH-260). Tolta la domanda, la mod chiama `changed()` prima della POST, così la UI mostra subito la domanda dopo.
 - **Lettura che non riesce** (decisioni dell'utente su ICH-258): se lo store rifiuta la lettura o la cancellazione, se
   lo stato della sessione manca o se la sessione è già chiusa (`/clear`, `session.end`), la mod non fa la POST, la
   domanda resta com'è ed esce `retain_error` con `where: questions`, l'id e l'errore. Una domanda con una forma non
@@ -662,8 +664,10 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     lo store che rifiuta in `openQuestions` o in una risposta, con l'id);
   - `notified` di `retain_skip` è vero solo nell'errore che mostra l'avviso (in `shadow`: che lo mostrerebbe);
   - se il remote porta credenziali che `bankEvent` nasconde (fondamenta §10), lo slug è nascosto anche in `bank` e nel
-    tag `repo:` di `retain`, in `response` di `retain_result`, che ripete `bank_id`, e nella riga di ripiego in
-    `context` di `retain_question`; la POST e la domanda nello store hanno i valori veri. La domanda lo ricorda in
+    tag `repo:` di `retain`, in `response` di `retain_result`, che ripete `bank_id`, e nel `context` di `retain` e di
+    `retain_question`, qualunque sia l'origine del context: la riga di ripiego, il gate o la proposta possono ripetere
+    lo slug (terza review di ICH-258, approvato dall'utente il 2026-12-02; prima valeva solo per la riga di ripiego).
+    La POST e la domanda nello store hanno i valori veri. La domanda lo ricorda in
     `slugHidden` (§12), perché alla risposta l'identità del remote non c'è più: con `slugHidden` il `context` di
     `retain_consent` ha il segnaposto al posto dello slug, anche nella forma codificata dell'URL del bank e qualunque
     sia l'origine del context, mentre la POST e la riga del §14 hanno il testo vero (decisione dell'utente su ICH-258);

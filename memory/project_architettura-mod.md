@@ -322,7 +322,12 @@ file.
   maiuscole e minuscole. Dal testo della persona lo slug si toglie prima di `redact`, che può toglierne solo una parte
   e lasciare il resto nel log (seconda review, #1); dal context di una domanda rimessa si toglie anche nella forma
   `redact(slug)`. Il log protetto `eventLog` sta in `retain-post.ts` e lo usano `retainGate`, `openQuestions` e
-  `answerQuestion`. **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
+  `answerQuestion`. Dalla terza review: `hideSlug` accetta più slug e fa una sola passata (un segnaposto riletto si
+  rompeva con uno slug come `red`), senza distinguere maiuscole e minuscole nemmeno per la forma vera; lo slug nascosto
+  si toglie anche dal `context` degli eventi `retain` e `retain_question`, per ogni origine. Altri due limiti: un campo
+  rimandato intatto diventa `explicit` quando `redact` cambia il context della domanda, perché il confronto è tra
+  testo redatto e context non redatto (da decidere con ICH-633); un Sì arrivato durante la scrittura che crea la
+  domanda si perde senza eventi (commento su ICH-260). **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
   `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR); la regola «una volta
   sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
   volo) possono leggere la stessa domanda: `$.store` non ha una cancellazione condizionale (ADR 0011), da decidere
