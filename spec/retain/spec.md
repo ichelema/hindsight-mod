@@ -119,7 +119,10 @@ stesse chiamate a OpenAI e TypeSafe e scrive nel log cosa farebbe, senza scriver
 - `SessionPort` riceve un metodo `git()` che restituisce `{ branch, commit }` e non rifiuta mai. L'adapter lancia nella
   cartella della sessione `git branch --show-current` e `git rev-parse --short=12 HEAD` con `$.process.run`, timeout 5 s
   ciascuno; uscita senza testo, codice diverso da 0, rifiuto o timeout danno una stringa vuota. È la logica di `git_info`
-  (W:143-186). `$.session.repo()` non ha branch né commit.
+  (W:143-186). `$.session.repo()` non ha branch né commit. Ogni comando vale da solo: in un repo senza commit il branch
+  c'è e il commit no; senza `$.process` (solo CLI) tutti e due sono vuoti (ICH-256).
+- `SessionPort` riceve anche `cwd()`, cioè `$.session.cwd()`: la cartella in cui gira la sessione, che dopo un `/cd` può
+  non essere `root()`. Serve a `metadata.cwd` (§11); un `cwd()` che rifiuta toglie solo quel campo.
 - Una porta nuova per l'interfaccia, `RetainUiPort`:
   - `available()`: vero se la UI delle domande c'è e la sessione è interattiva. La disegna la spec della UI (M4); fino ad
     allora l'adapter restituisce falso;
@@ -176,7 +179,11 @@ Chiavi del catalogo della fondamenta (§5), con le regole di validità che quest
   - ogni errore, anche fuori dalle porte, finisce in un evento `retain_error` con `where`; nessuna promessa resta rifiutata
     senza gestione;
   - un reload della mod durante il lavoro staccato perde quella finestra: il contatore è già avanzato, come quando oggi il
-    processo staccato moriva.
+    processo staccato moriva;
+  - se la sessione si chiude (`/clear`, `session.end`) con il lavoro in volo, la POST di una memoria sicura parte lo
+    stesso, come col legacy; gli eventi e le righe non vanno nella sessione chiusa, il marker di una POST fallita (§11)
+    si scrive lo stesso, perché vale per tutti i progetti (decisione dell'utente su ICH-256). Con `/exit` il processo
+    finisce e il lavoro si perde.
 - **Errore nella parte veloce:** evento `retain_error` e `next(e)` senza cambiare l'evento. Il retain non blocca mai il
   turno.
 - **Turni con `reason` `refusal` o `error`:** valgono le regole del §4, come oggi per i turni senza interruzione.
@@ -302,7 +309,9 @@ Logica di `should_retain_now` e `note_gate_error` (W:385-444), con lo stato dell
   gate parte sempre e il contatore non cambia. Altrimenti `count` + 1; il gate parte se il nuovo `count` è multiplo di
   `N`.
 - **Errore del gate o di Jev** (§8, §9): `count` = max(0, `count` − 1), così la valutazione dopo rivede 3 dei 4 turni. Se
-  `gateErrorNotified` è falso, la mod mostra l'avviso (§14) e lo mette a vero.
+  `gateErrorNotified` è falso, la mod mostra l'avviso (§14) e lo mette a vero. Anche con `N` = 1 l'errore scrive la
+  chiave (`count` 0, `gateErrorNotified` vero): serve per l'avviso una volta per sessione (decisione 4 dell'utente su
+  ICH-255). In `shadow` le scritture sono le stesse.
 - **Scritture:** lettura e scrittura passano dalla coda della chiave (fondamenta §9). Se la scrittura fallisce, la mod
   decide con il valore calcolato e scrive `retain_error`.
 - Dopo `/clear` l'id di sessione è nuovo e il contatore riparte da 0, come oggi. `HS_RETAIN_FORCE` non esiste più: la
@@ -474,9 +483,12 @@ Item di `evaluate` (W:1083-1158). Vettori: `post` (10 casi, con le richieste e l
 - Il `document_id` usa il contenuto prima della guida: lo stesso replay dà lo stesso id e il server fa un upsert.
 - `timestamp`: il legacy scriveva `+00:00` con i microsecondi, la mod scrive `Z` con i millisecondi. Il test di contratto
   ignora il campo. Per una domanda, `timestamp` è quello del gate.
-- **Risposta:** stato 2xx = salvata (eventi `retain` prima della POST e `retain_result` dopo). Errore (`timeout`,
-  `network`, `http <stato>`): evento `retain_error`, poi `recordRetainNotArrived("non arrivato al server — " + errore)`
-  (spec «knowledge page e failcheck», §9). Il corpo della risposta non conta.
+- **Risposta:** stato 2xx = salvata, anche con un corpo non JSON (eventi `retain` prima della POST e `retain_result`
+  dopo). Errore (`timeout`, `network`, `http <stato>`, `invalid` per un nome di bank `.` o `..`): evento `retain_error`
+  con `where: post`, poi `recordRetainNotArrived("non arrivato al server — " + errore)` (spec «knowledge page e
+  failcheck», §9). Il corpo della risposta non conta. Il core chiama il failcheck con una porta; un marker che lo store
+  rifiuta dà `store_error`, come per il reranker del recall.
+- Un orologio che rifiuta al `timestamp`: `retain_error` con `where: post`, nessuna POST e nessun marker (ICH-256).
 - Una POST diretta riuscita non dà righe nella conversazione, come oggi.
 
 ### 12. Domande
@@ -614,7 +626,9 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
 - **`shadow`:** stessi passi del §3 e stesse scritture del contatore, così la cadenza è quella di `live`; stessi
   candidati (bank in sola lettura), stesso gate e stesso Jev (il costo raddoppia se gira anche il legacy, `PLAYBOOK.md`
   §12). Nessuna POST, nessuna domanda, nessuna PATCH, nessuna riga nella conversazione, nessuna chiamata a
-  `recordRetainNotArrived`. Gli eventi hanno `mode: shadow` e dicono cosa farebbe `live`.
+  `recordRetainNotArrived`. Gli eventi hanno `mode: shadow` e dicono cosa farebbe `live`: con `decision: save` c'è anche
+  l'evento `retain` della memoria che `live` salverebbe, senza `retain_result` e senza lanciare `git` (decisione
+  dell'utente su ICH-256).
 - **Eventi**, tutti con `session` (primi 8 caratteri dell'id) e `mode` (`live` o `shadow`); campi di oggi più quelli
   indicati:
   - `retain_skip`: `reason` tra `turn_incomplete`, `no_transcript`, `no_content`, `throttling`, `gate_error` (con
@@ -622,10 +636,15 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
   - `retain_gate`: `action`, `reason`, `duplicates` (numero di `duplicate_of`), `latency_ms`, `jev_score` e `jev_probs`
     a 2 decimali, `jev_latency_ms`, `error`, `preview` (primi 300 code point); in più `candidates` (numero) e `decision`
     (`save`, `ask`, `drop`, `no_ui`, `skip`, `error`) e `invalidate` (`ask`, `keep`, `no_ui` o assente);
-  - `retain`: prima della POST, `doc_id`, `bank`, `context`, `tags`, `content_chars`, `n_turns`, `prompt` e `assistant`
-    (primo turno user e ultimo turno assistant, primi 300 code point), `files`, `cmds`;
-  - `retain_result`: `doc_id`, `status`, `response` (primi 300 caratteri); `retain_error`: `doc_id` se c'è, `error`,
-    `where`;
+  - `retain`: prima della POST, `doc_id`, `bank`, `context`, `tags`, `content_chars` (code point del `content` mandato,
+    con la guida), `n_turns` (turni della finestra), `prompt` e `assistant` (primo turno user e ultimo turno assistant,
+    primi 300 code point), `files`, `cmds`;
+  - `retain_result`: `doc_id`, `status`, `response` (primi 300 code point); `retain_error`: `doc_id` se c'è, `error`,
+    `where` (`turn` e `counter` nella parte veloce; `gate` per un errore imprevisto del lavoro staccato, `counter` per
+    il decremento, `notice` per una riga che lancia, `post` per la POST, `questions` per una domanda fuori forma);
+  - `notified` di `retain_skip` è vero solo nell'errore che mostra l'avviso (in `shadow`: che lo mostrerebbe);
+  - se il remote porta credenziali che `bankEvent` nasconde (fondamenta §10), lo slug è nascosto anche in `bank` e nel
+    tag `repo:` di `retain` e in `response` di `retain_result`, che ripete `bank_id`; la POST manda i valori veri;
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
     `preview`; `retain_consent`: `id`, `answer`, `action`
     (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`;

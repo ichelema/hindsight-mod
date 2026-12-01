@@ -398,3 +398,18 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   contatore, per l'avviso una volta per sessione. 5: `decision` di `retain_gate` vale `error` o `skip`, `null` con
   `retain` e `uncertain` fino a ICH-256. 6: `where` nuovi: `gate`, `counter`, `notice`. 7: Jev non chiamato o senza
   chiave → `jev_score` `null`, `jev_probs` `{}`, `jev_latency_ms` `null`. Commento su ICH-255.
+- **2026-12-01 (ICH-256, spec retain §1, §3, §10, §11, §16):** l'utente ha approvato il piano dopo la review di due
+  agenti (Claude e GPT), con due scelte prese nel dialogo dove i revisori non erano d'accordo. **Shadow con `save`:** la
+  mod scrive anche l'evento `retain` della memoria che `live` salverebbe, senza POST, senza `git` e senza
+  `retain_result` (come lo shadow del recall, che scrive cosa inietterebbe). Scartato: solo `retain_gate` con
+  `decision: save`, che non ha bank, context, tag e `doc_id`. **POST a sessione chiusa:** se `/clear` o `session.end`
+  arrivano con il lavoro staccato in volo, la POST parte lo stesso, come col legacy; gli eventi non vanno nel log chiuso,
+  il marker `fc:local:` di una POST fallita si scrive lo stesso (è globale). Scartato: controllare la sessione prima
+  della POST, che perde la memoria. Letture approvate con il piano: `metadata.cwd` da `$.session.cwd()` (nuovo
+  `SessionPort.cwd()`, `git()` in `SessionPort` come chiede la issue); i due comandi `git` falliscono uno alla volta;
+  `retain_error` della POST con `where: post` e `doc_id`; orologio che rifiuta al `timestamp` → `retain_error` senza POST
+  né marker; marker rifiutato dallo store → `store_error` (porta `notArrived`, come `degraded` del recall);
+  `content_chars` = code point del `content` mandato, `n_turns` = turni della finestra; 2xx con corpo non JSON =
+  salvata; slug nascosto da `bankEvent` anche nel tag e in `response`; il core legge `available()` (precedente
+  ICH-247): falso → `no_ui`, vero → `decision: ask` senza domanda fino a ICH-257. POST con `callHindsight`, non con
+  `fetchWithin` (corpo tipizzato dal contratto). Commento su ICH-256.
