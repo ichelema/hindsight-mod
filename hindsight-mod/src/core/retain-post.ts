@@ -59,6 +59,20 @@ export const readyItem = (d: Draft, context: string, timestamp: string, metadata
   document_id: d.document_id,
 })
 
+// POST di un item pronto sul bank (§11), per il salvataggio diretto e per il Sì a una domanda (§13). Salvata con uno
+// stato 2xx, anche con un corpo non JSON (text): il corpo della risposta non conta. Altrimenti il tipo di errore.
+export async function postItem(
+  ports: Pick<GatePorts, 'http' | 'clock'>,
+  url: string,
+  item: ReadyItem,
+): Promise<{ status: number | undefined; data: unknown } | { status: number | undefined; text: string } | { error: string }> {
+  const body: BodyOf<'/memories', 'post'> = { items: [item], async: true }
+  const r = await callHindsight(ports.http, ports.clock, { bankUrl: url, method: 'post', path: '/memories', timeoutMs: TIMEOUT_MS, body })
+  if (r.ok) return { status: r.status, data: r.data }
+  if (r.kind === 'json') return { status: r.status, text: r.text ?? '' }
+  return { error: r.kind === 'http' ? `http ${r.status}` : r.kind }
+}
+
 // banks: risolti al gate, una volta sola: il bank di scrittura è quello del momento del gate. Non lancia sulle risposte
 // di Hindsight; un'eccezione delle porte la cattura retainGate.
 export async function saveMemory(
@@ -99,18 +113,15 @@ export async function saveMemory(
     log('retain_error', { doc_id, error: e instanceof Error ? e.message : String(e), where: 'post' })
     return
   }
-  const body: BodyOf<'/memories', 'post'> = { items: [readyItem(draft, v.context, timestamp, metadata)], async: true }
-  const r = await callHindsight(ports.http, ports.clock, { bankUrl: bankUrl(cfg.api_base, banks.retain_bank), method: 'post', path: '/memories', timeoutMs: TIMEOUT_MS, body })
-  // Un 2xx con un corpo non JSON vale come salvato: il corpo della risposta non conta (§11). Il server ripete bank_id:
-  // lo slug nascosto si toglie dalle stringhe prima di serializzare, perché l'escape JSON ne cambierebbe la forma, e nel
-  // corpo non JSON anche nella forma codificata dell'URL.
-  const mask = (s: string) => (hidden && slug ? s.replaceAll(slug, REDACTED).replaceAll(encodeBank(slug), REDACTED) : s)
-  if (r.ok || r.kind === 'json') {
-    const response = r.ok ? JSON.stringify(r.data, (_key, value: unknown) => (typeof value === 'string' ? mask(value) : value)) : mask(r.text ?? '')
-    log('retain_result', { doc_id, status: r.status, response: clip(response) })
+  const r = await postItem(ports, bankUrl(cfg.api_base, banks.retain_bank), readyItem(draft, v.context, timestamp, metadata))
+  if ('error' in r) {
+    log('retain_error', { doc_id, error: r.error, where: 'post' })
+    ports.notArrived(`non arrivato al server — ${r.error}`)
     return
   }
-  const error = r.kind === 'http' ? `http ${r.status}` : r.kind
-  log('retain_error', { doc_id, error, where: 'post' })
-  ports.notArrived(`non arrivato al server — ${error}`)
+  // Il server ripete bank_id: lo slug nascosto si toglie dalle stringhe prima di serializzare, perché l'escape JSON ne
+  // cambierebbe la forma, e nel corpo non JSON anche nella forma codificata dell'URL.
+  const mask = (s: string) => (hidden && slug ? s.replaceAll(slug, REDACTED).replaceAll(encodeBank(slug), REDACTED) : s)
+  const response = 'text' in r ? mask(r.text) : JSON.stringify(r.data, (_key, value: unknown) => (typeof value === 'string' ? mask(value) : value))
+  log('retain_result', { doc_id, status: r.status, response: clip(response) })
 }

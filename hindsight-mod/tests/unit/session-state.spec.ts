@@ -262,6 +262,85 @@ describe('aggiornamento (update)', () => {
   })
 })
 
+describe('lettura e cancellazione (take)', () => {
+  const KEY = `s:${ID}:q:1`
+
+  test('legge e cancella la chiave, e restituisce il valore', async () => {
+    const f = fakeStore(new Map([[KEY, { kind: 'save' }]]))
+    const s = await open(f.store)
+    expect(await s.state.take('q:1')).toEqual({ value: { kind: 'save' } })
+    expect(f.ops.slice(-2)).toEqual([`get ${KEY}`, `delete ${KEY}`])
+    expect(f.data.has(KEY)).toBe(false)
+  })
+
+  test('chiave assente: valore undefined, nessuna cancellazione', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    expect(await s.state.take('q:1')).toEqual({ value: undefined })
+    expect(f.ops).not.toContain(`delete ${KEY}`)
+  })
+
+  test('due take insieme: il secondo legge quando il primo ha cancellato, e trova la chiave assente', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    f.hold.add(`delete ${KEY}`)
+    const first = s.state.take('q:1')
+    const second = s.state.take('q:1')
+    await tick()
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`get ${KEY}`, `delete ${KEY}`])
+    f.release(`delete ${KEY}`)
+    expect(await Promise.all([first, second])).toEqual([{ value: 'domanda' }, { value: undefined }])
+  })
+
+  test('una take aspetta una set della stessa chiave già in coda (la domanda rimessa dopo una POST fallita)', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    f.hold.add(`set ${KEY}`)
+    const set = s.state.set('q:1', 'rimessa')
+    const take = s.state.take('q:1')
+    await tick()
+    expect(f.ops).not.toContain(`get ${KEY}`)
+    f.release(`set ${KEY}`)
+    await set
+    expect(await take).toEqual({ value: 'rimessa' })
+    expect(f.data.has(KEY)).toBe(false)
+  })
+
+  test('una lettura che rifiuta: l errore, nessun valore, la chiave resta; la coda va avanti', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    f.fail.set(`get ${KEY}`, 1)
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'get', key: KEY, error: 'no get' } })
+    expect(f.ops).not.toContain(`delete ${KEY}`)
+    expect(await s.state.take('q:1')).toEqual({ value: 'domanda' })
+  })
+
+  test('una cancellazione che rifiuta: l errore, nessun valore, la chiave resta a chi riprova', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    f.fail.set(`delete ${KEY}`, 1)
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'delete', key: KEY, error: 'no delete' } })
+    expect(f.data.get(KEY)).toBe('domanda')
+    expect(await s.state.take('q:1')).toEqual({ value: 'domanda' })
+  })
+
+  test('dopo seal niente letture né cancellazioni: session closed', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    await s.state.seal()
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'delete', key: KEY, error: 'session closed' } })
+    expect(f.ops).not.toContain(`get ${KEY}`)
+    expect(f.data.get(KEY)).toBe('domanda')
+  })
+
+  test('la scheda è riservata', async () => {
+    const f = fakeStore()
+    const s = await open(f.store)
+    expect(await s.state.take('meta')).toEqual({ error: { op: 'delete', key: META, error: 'reserved key' } })
+    expect(f.data.has(META)).toBe(true)
+  })
+})
+
 describe('nascita (bornState)', () => {
   const session = (surfaces: string[] | Error) => ({
     surfaces: async () => {

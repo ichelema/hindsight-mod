@@ -15,7 +15,7 @@ import type { SessionState, StoreFailure } from './session-state'
 // contatore) gira prima di next(e); il lavoro staccato (candidati, gate, Jev, consenso, POST e domande, §7–§12) dopo,
 // senza attesa.
 
-export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result' | 'retain_question'; fields: Record<string, unknown> }
+export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result' | 'retain_question' | 'retain_consent'; fields: Record<string, unknown> }
 // state: lo stato della sessione, assente se la scheda non è nello store; log: una porta che non lancia, in ordine.
 export type RetainPorts = {
   messages: () => Promise<readonly SessionRow[]>
