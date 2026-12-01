@@ -3,27 +3,26 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-11-30 · Sessione: interattiva-20261130-ich254 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-01 · Sessione: interattiva-20261201-ich255 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
-2. **ICH-255, consigliata come prossima issue** (confermare i `retain` con Jev e gestire gli errori del gate): libera
-   dopo il merge di ICH-254. Leggi `spec/retain/spec.md` §6, §9, §14, §16 e la sezione Retain di
-   `memory/project_architettura-mod.md`: `retainGate` (`src/core/retain.ts`) scrive già `retain_gate` senza Jev,
-   `jev_*` e `decision`, e cattura in silenzio gli errori del lavoro staccato (decisione A5). L'utente avvia
-   `/trinity:workflow:1_create-worktree master ICH-255 opus`.
-3. **Prove dal vivo** solo su VPS o Linux locale (ricetta in `memory/reference_verifica-dal-vivo.md`, elenco in
-   `memory/project_prove-dal-vivo.md`). La più utile ora è il gate di ICH-254 in `shadow` con `openai_api_key` vera:
-   `maxItems` con `strict` accettato da OpenAI e `$.http.fetch` dopo il ritorno del gestore di `turn.complete`; insieme
-   i candidati di ICH-253 contro il server 1.2.1. Restano quelle di ICH-252 e il recall `live` di ICH-249.
-   **ICH-500** (failcheck in shadow sulla VPS) non sblocca altre issue.
-4. Ticket liberi fuori dalla VPS: ICH-599 (seconda chiave S3 in chiaro, serve un'ADR), ICH-572, ICH-265,
-   ICH-266, ICH-499, ICH-504; bug ICH-545, ICH-546, ICH-547 (basso). Bloccata: ICH-262 da ICH-260.
-5. Nei prompt di reviewer e implementer scrivi che il Python del legacy non si legge, e nemmeno
+2. **ICH-256, consigliata** (salvare le memorie sicure senza domande), libera dopo ICH-255: toglie lo `shadow`
+   forzato di `retainOn`, quindi rende vivi l'avviso del gate e la sua guardia. Allinea `spec/retain/spec.md` §6 e
+   §16 alle decisioni 4 e 5 di ICH-255 (`memory/project_decisioni-prese.md`); la review di ICH-255 propone i test del
+   `catch` di `retainGateOn` e dei gate sovrapposti. L'utente avvia `/trinity:workflow:1_create-worktree master ICH-256 opus`.
+3. **Prove dal vivo** solo su VPS o Linux locale (`memory/reference_verifica-dal-vivo.md`, elenco in
+   `memory/project_prove-dal-vivo.md`). Le più utili, prima di ICH-256: ICH-254 e ICH-255 in `shadow` con chiavi
+   OpenAI e TypeSafe vere (schema strict, risposta di TypeSafe, `$.http.fetch`, `$.store`, `$.ui.log` dal lavoro staccato).
+4. Sulla VPS: **ICH-496** (benchmark del gate con Jev su `jev2`, libera dopo ICH-255), ICH-499 e ICH-500
+   (knowledge page e failcheck in shadow).
+5. Ticket liberi fuori dalla VPS: ICH-599 (seconda chiave S3 in chiaro, serve un'ADR), ICH-572, ICH-265,
+   ICH-266, ICH-504; bug ICH-545, ICH-546, ICH-547 (basso). Bloccate: ICH-262 da ICH-260, ICH-257 da ICH-256.
+6. Nei prompt di reviewer e implementer scrivi che il Python del legacy non si legge, e nemmeno
    `fixtures/retain/estrai-vettori.py` (`memory/feedback_insidie-ambiente.md`, «Clean room e subagenti»).
-6. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+7. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
