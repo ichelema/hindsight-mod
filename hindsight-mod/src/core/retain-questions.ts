@@ -1,5 +1,5 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankUrl } from './banks'
+import { type Banks, bankEvent, bankUrl } from './banks'
 import type { Config } from './config'
 import { squeeze } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
@@ -117,7 +117,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     id,
     why,
     doc_id: item.document_id,
-    context,
+    // La riga di ripiego porta lo slug: nel log va quello di bankEvent, che nasconde un remote con credenziali (§16).
+    context: contextSource === 'fallback' && metadata.repo ? fallbackContext({ ...metadata, repo: bankEvent(banks).slug ?? '' }) : context,
     context_source: contextSource,
     ...(error === undefined ? {} : { proposal_error: error }),
     preview: clip(v.preview),

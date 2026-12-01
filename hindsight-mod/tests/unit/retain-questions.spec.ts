@@ -354,6 +354,15 @@ describe('context iniziale e proposta', () => {
       expect([w.stored().context, w.stored().contextSource]).toEqual([c.context, 'fallback'])
     })
 
+  test('remote con credenziali che redact non toglie: nel log la riga di ripiego ha lo slug nascosto, nello store quello vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const w = await world({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote } })
+    await w.run()
+    expect(w.stored().context).toBe('sessione Claude Code nel repo repo?token=abc123secretvalue, branch master')
+    expect(last(w.events)?.fields).toMatchObject({ context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'fallback' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
   test('chiave OpenAI vuota dopo il trim: riga di ripiego senza richiesta, proposal_error missing_key', async () => {
     const w = await world()
     const events: RetainEvent[] = []
