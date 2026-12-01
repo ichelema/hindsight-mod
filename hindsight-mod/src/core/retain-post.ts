@@ -13,7 +13,7 @@ type PostPorts = Pick<GatePorts, 'http' | 'clock' | 'session' | 'notArrived'>
 type PostConfig = Pick<Config, 'api_base' | 'core_bank' | 'retain_mode'>
 
 const TIMEOUT_MS = 10_000
-const clip = (s: string) => cp(s).slice(0, 300).join('')
+export const clip = (s: string) => cp(s).slice(0, 300).join('')
 
 // Il contenuto della finestra (già redatto, §4) senza la guida: lo stesso replay dà lo stesso id (upsert del server).
 async function documentId(sessionId: string, content: string) {

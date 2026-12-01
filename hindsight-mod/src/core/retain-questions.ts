@@ -1,12 +1,12 @@
 import type { StorePort } from '../ports/ports'
 import { type Banks, bankUrl } from './banks'
 import type { Config } from './config'
-import { cp, squeeze } from './knowledge-page'
+import { squeeze } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
 import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import { askOpenAi } from './retain-gate'
 import type { Judged } from './retain-jev'
-import { draftItem, metadataOf, type ReadyItem, readyItem } from './retain-post'
+import { clip, draftItem, metadataOf, type ReadyItem, readyItem } from './retain-post'
 
 // Domande di salvataggio (spec/retain/spec.md §12, ADR 0007, 0011, 0020): una chiave s:<sessionId>:q:<id> per domanda,
 // con l'item pronto della POST e il context iniziale; openQuestions le dà alla UI in fila.
@@ -120,7 +120,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     context,
     context_source: contextSource,
     ...(error === undefined ? {} : { proposal_error: error }),
-    preview: cp(v.preview).slice(0, 300).join(''),
+    preview: clip(v.preview),
   })
 }
 
