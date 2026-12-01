@@ -42,7 +42,7 @@ function world(reply: Reply = found(), repo: SessionPort['repo'] = async () => (
       return Promise.resolve({ status: reply.status, ok: reply.status >= 200 && reply.status < 300, text: reply.text })
     },
   }
-  const session: SessionPort = { root: async () => '/w', repo, surfaces: async () => [] }
+  const session: SessionPort = { root: async () => '/w', repo, surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
   const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
   const run = (text: string, extra: Record<string, unknown> = {}) => logged({ http, clock, session, consent, degraded: async () => {} }, cfgOf(extra), text)
   const body = () => JSON.parse(calls[0]?.init?.body ?? 'null')
@@ -526,7 +526,7 @@ function fworld(hindsight: Reply, anthropic: Reply = classified([]), answer: Ans
       return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, text: reply.text }
     },
   }
-  const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [] }
+  const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
   const consent = {
     ask: async (memories: readonly RecallMemory[]) => {
       asked.push(memories)
@@ -990,7 +990,7 @@ describe('log', () => {
     const seen: string[] = []
     const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
     const http = { fetch: async () => ({ status: 200, ok: true, text: JSON.stringify({ results: [{ text: 'a', type: 'world' }] }) }) }
-    const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [] }
+    const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
     const consent = { ask: async () => (seen.push('ask'), answer) }
     const ports: RecallPorts = { http, clock, session, consent, degraded: async () => {}, log: e => (seen.push(e.name), log(e)) }
     return { seen, run: () => recall(ports, cfgOf({ recall_mode: 'live', consent_recall_high: 'ask' }), PROMPT) }
@@ -1070,7 +1070,7 @@ function mworld(replies: Record<string, Reply>, degraded: (messages: readonly st
       return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, text: reply.text }
     },
   }
-  const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [] }
+  const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote: null }), surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
   const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }
   const port = (messages: readonly string[]) => (warned.push(messages), degraded(messages))
   const run = (extra: Record<string, unknown> = {}, text = PROMPT) =>
@@ -1125,7 +1125,7 @@ describe('più bank: ricerche', () => {
     const remote = 'https://github.com/x/mio.git?token=abc'
     const slug = 'mio.git?token=abc'
     const mine = `${bankUrl('http://127.0.0.1:8888/v1/default', slug)}/memories/recall`
-    const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote }), surfaces: async () => [] }
+    const session: SessionPort = { root: async () => '/w', repo: async () => ({ root: '/w', remote }), surfaces: async () => [], cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) }
     const clock: ClockPort = { now: async () => NOW, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) }
     const http = { fetch: async (url: string) => ({ status: 200, ok: true, text: JSON.stringify({ results: [{ text: url === mine ? 'a' : 'b' }] }) }) }
     const consent = { ask: () => Promise.reject(new Error('domanda inattesa')) }

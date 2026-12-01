@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { type Config, resolveConfig } from '../../src/core/config'
 import { counterOf, type GatePorts, type RetainEvent, type RetainGate, type RetainPorts, retainGate, retainTurn } from '../../src/core/retain'
 import { JEV_QUESTIONS } from '../../src/core/retain-jev'
+import { retainWindow } from '../../src/core/retain-window'
 import type { StoreFailure } from '../../src/core/session-state'
-import type { HttpInit, SessionRow } from '../../src/ports/ports'
+import type { GitInfo, HttpInit, SessionRepo, SessionRow } from '../../src/ports/ports'
 
-// Retain (spec/retain/spec.md §3, §6, §9, §10, §14, §16, «Decisioni sui test», contatore, Jev, avvisi e log): parte
+// Retain (spec/retain/spec.md §3, §6, §9, §10, §11, §14, §16, «Decisioni sui test», contatore, Jev, avvisi e log): parte
 // veloce e lavoro staccato, con porte finte, niente store vero né rete.
 
 const ID = 'abcdef1234567890'
@@ -167,12 +170,33 @@ const NOTICE = (error: string) =>
   `Hindsight: retain automatico non eseguito — errore tecnico del gate (${error}). Nessuna memoria salvata per questa finestra; il prossimo turno riprova.`
 const NO_JEV = { jev_score: null, jev_probs: {}, jev_latency_ms: null }
 
-// Fuori dal repo: i bank auto e core valgono tutti e due il core. Il recall dà MEMORIES, OpenAI la risposta `gate`,
-// TypeSafe la risposta `o.jev` (stato 200, o `o.jevStatus`). Contatore come in world(); lines: le righe di RetainUiPort.
-function gateWorld(gate: string, o: { jev?: string; jevStatus?: number; stored?: unknown; fail?: StoreFailure[]; noState?: boolean } = {}, more: Partial<GatePorts> = {}) {
+// Risposta finta della POST a /memories: stato e corpo, oppure un errore di rete o una richiesta che non torna mai.
+type Post = { status: number; text: string } | 'network' | 'timeout'
+type GateOptions = {
+  jev?: string
+  jevStatus?: number
+  stored?: unknown
+  fail?: StoreFailure[]
+  noState?: boolean
+  repo?: SessionRepo | null
+  git?: GitInfo
+  cwd?: string | Error
+  post?: Post
+  available?: boolean
+  now?: () => Promise<number>
+}
+
+// Fuori dal repo (o.repo): i bank auto e core valgono tutti e due il core. Il recall dà MEMORIES, OpenAI la risposta
+// `gate`, TypeSafe la risposta `o.jev` (stato 200, o `o.jevStatus`), /memories `o.post` (200 di default). Lo sleep
+// scade solo con i 10 s della POST, così la scadenza non tocca gate e Jev. Contatore come in world(); lines: le righe di
+// RetainUiPort; notArrived: i messaggi della porta; session: le chiamate a cwd() e git().
+function gateWorld(gate: string, o: GateOptions = {}, more: Partial<GatePorts> = {}) {
   const events: RetainEvent[] = []
   const calls: { url: string; init: HttpInit | undefined }[] = []
   const lines: string[] = []
+  const notArrived: string[] = []
+  const sleeps: number[] = []
+  const session: string[] = []
   const counter = world({ stored: o.stored, fail: o.fail, noState: o.noState })
   const ports: GatePorts = {
     http: {
@@ -181,24 +205,47 @@ function gateWorld(gate: string, o: { jev?: string; jevStatus?: number; stored?:
         if (url === OPENAI) return { status: 200, ok: true, text: gate }
         if (url === TYPESAFE) return { status: o.jevStatus ?? 200, ok: (o.jevStatus ?? 200) === 200, text: o.jev ?? PASS }
         if (url.endsWith('/memories/recall')) return { status: 200, ok: true, text: JSON.stringify({ results: MEMORIES }) }
+        if (url.endsWith('/memories')) {
+          const p = o.post ?? { status: 200, text: '{"success":true}' }
+          if (p === 'network') throw new Error('connection refused')
+          if (p === 'timeout') return new Promise(() => {})
+          return { status: p.status, ok: p.status >= 200 && p.status < 300, text: p.text }
+        }
         return { status: 404, ok: false, text: '' }
       },
     },
-    clock: { now: async () => 0, sleep: () => new Promise(() => {}), after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) },
-    session: { root: async () => '/x', repo: async () => null, surfaces: async () => ['terminal'] },
+    clock: {
+      now: o.now ?? (async () => 0),
+      sleep: ms => (sleeps.push(ms), ms === 10_000 ? Promise.resolve() : new Promise(() => {})),
+      after: () => ({ cancel() {} }),
+      every: () => ({ cancel() {} }),
+    },
+    session: {
+      root: async () => '/x',
+      cwd: async () => {
+        session.push('cwd')
+        if (o.cwd instanceof Error) throw o.cwd
+        return o.cwd ?? '/x'
+      },
+      repo: async () => o.repo ?? null,
+      surfaces: async () => ['terminal'],
+      git: async () => (session.push('git'), o.git ?? { branch: '', commit: '' }),
+    },
     state: counter.ports.state,
-    ui: { log: line => void lines.push(line) },
+    ui: { available: async () => o.available ?? false, log: line => void lines.push(line) },
     log: ev => void events.push(ev),
+    notArrived: msg => void notArrived.push(msg),
     ...more,
   }
-  return { ports, events, calls, lines, value: counter.value, urls: () => calls.map(c => c.url) }
+  const posts = () => calls.filter(c => c.url.endsWith('/memories'))
+  return { ports, events, calls, lines, notArrived, sleeps, session, posts, value: counter.value, urls: () => calls.map(c => c.url) }
 }
 
 describe('lavoro staccato', () => {
-  test('evento retain_gate con tutti i campi, Jev a 2 decimali, preview tagliata a 300 code point, nessuna POST a /memories', async () => {
+  test('evento retain_gate con tutti i campi, Jev a 2 decimali, preview tagliata a 300 code point, in shadow nessuna POST a /memories', async () => {
     const w = gateWorld(verdict({ preview: '😀'.repeat(400) }), { jev: jev({ root_cause_or_workaround: 0.876, ephemeral: 0.123, repo_recoverable: 0.004 }) })
     await retainGate(w.ports, cfg(KEYS), ID, WINDOW)
-    expect(w.events).toEqual([
+    expect(w.events[0]).toEqual(
       {
         name: 'retain_gate',
         fields: {
@@ -214,10 +261,11 @@ describe('lavoro staccato', () => {
           error: null,
           preview: '😀'.repeat(300),
           candidates: 2,
-          decision: null,
+          decision: 'save',
         },
       },
-    ])
+    )
+    expect(w.events.map(e => e.name)).toEqual(['retain_gate', 'retain'])
     expect(w.urls()).toEqual([RECALL, OPENAI, TYPESAFE])
     const user = JSON.parse(w.calls[1]?.init?.body ?? '').messages[1].content
     expect(user).toEndWith('## Existing memories (duplicate check)\n[0] Fatto uno\n[1] Fatto due')
@@ -243,11 +291,12 @@ describe('lavoro staccato', () => {
     expect(w.value()).toBeUndefined()
   })
 
-  test('uncertain: Jev non parte, decision null, nessun retain_skip', async () => {
+  test('uncertain: Jev non parte; senza UI decision no_ui e retain_skip no_ui', async () => {
     const w = gateWorld(verdict({ action: 'uncertain', reason: 'borderline' }))
     await retainGate(w.ports, cfg(KEYS), ID, WINDOW)
-    expect(w.events).toHaveLength(1)
-    expect(w.events[0]?.fields).toMatchObject({ action: 'uncertain', decision: null, ...NO_JEV })
+    expect(w.events).toHaveLength(2)
+    expect(w.events[0]?.fields).toMatchObject({ action: 'uncertain', decision: 'no_ui', ...NO_JEV })
+    expect(w.events[1]?.fields).toEqual({ session: 'abcdef12', mode: 'shadow', reason: 'no_ui' })
     expect(w.urls()).toEqual([RECALL, OPENAI])
   })
 
@@ -285,10 +334,12 @@ describe('lavoro staccato', () => {
     const w = gateWorld(verdict({}), {}, {
       session: {
         root: async () => '/x',
+        cwd: async () => '/x',
         repo: () => {
           throw new Error('repo rotto')
         },
         surfaces: async () => [],
+        git: async () => ({ branch: '', commit: '' }),
       },
     })
     expect(await retainGate(w.ports, cfg(KEYS), ID, WINDOW)).toBeUndefined()
@@ -378,6 +429,7 @@ describe('errori del gate e di Jev', () => {
   test('una riga che lancia: retain_error con where notice, poi retain_skip', async () => {
     const w = gateWorld('<html>', {}, {
       ui: {
+        available: async () => false,
         log: () => {
           throw new Error('ui rotta')
         },
@@ -389,5 +441,262 @@ describe('errori del gate e di Jev', () => {
       { name: 'retain_skip', fields: { session: 'abcdef12', mode: 'live', reason: 'gate_error', error: 'json', notified: true } },
     ])
     expect(w.value()).toEqual({ count: 0, gateErrorNotified: true })
+  })
+})
+
+const LIVE = cfg({ ...KEYS, retain_mode: 'live' })
+const sha12 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 12)
+const names = (events: RetainEvent[]) => events.map(e => e.name)
+// Il corpo della POST a /memories, l'unica attesa.
+function postBody(w: ReturnType<typeof gateWorld>) {
+  expect(w.posts()).toHaveLength(1)
+  return JSON.parse(w.posts()[0]?.init?.body ?? '')
+}
+
+describe('decisione e consenso', () => {
+  const SURE = verdict({})
+  const UNCERTAIN = verdict({ action: 'uncertain', reason: 'borderline' })
+  const NO_CONTEXT = verdict({ context: '  ' })
+  const SKIP = verdict({ action: 'skip', reason: 'trivial_or_ephemeral', preview: '' })
+  // Esito del gate → [decisione, evento dopo retain_gate] per consent_retain_sure e consent_retain_uncertain.
+  const cases: [string, string, string, string, string, string][] = []
+  for (const sure of ['save', 'ask'])
+    for (const uncertain of ['ask', 'drop']) {
+      cases.push(['sicura', SURE, sure, uncertain, sure === 'save' ? 'save' : 'no_ui', sure === 'save' ? 'retain' : 'no_ui'])
+      for (const [label, gate] of [['uncertain', UNCERTAIN], ['retain senza context', NO_CONTEXT]])
+        cases.push([label as string, gate as string, sure, uncertain, uncertain === 'drop' ? 'drop' : 'no_ui', uncertain === 'drop' ? 'consent_drop' : 'no_ui'])
+      cases.push(['skip', SKIP, sure, uncertain, 'skip', 'gate_trivial_or_ephemeral'])
+      cases.push(['errore', '<html>', sure, uncertain, 'error', 'gate_error'])
+    }
+
+  for (const [label, gate, sure, uncertain, decision, next] of cases)
+    test(`${label}, sure ${sure}, uncertain ${uncertain}, senza UI: ${decision} poi ${next}`, async () => {
+      let asked = 0
+      const w = gateWorld(gate)
+      const ports = { ...w.ports, ui: { ...w.ports.ui, available: async () => (asked++, false) } }
+      await retainGate(ports, cfg({ ...KEYS, retain_mode: 'live', consent_retain_sure: sure, consent_retain_uncertain: uncertain }), ID, WINDOW)
+      expect(w.events[0]?.fields.decision).toBe(decision)
+      expect(w.events[1]?.name === 'retain_skip' ? w.events[1].fields.reason : w.events[1]?.name).toBe(next)
+      // La UI si chiede solo per una domanda.
+      expect(asked).toBe(decision === 'no_ui' ? 1 : 0)
+      expect(w.posts()).toHaveLength(decision === 'save' ? 1 : 0)
+    })
+
+  test('con la UI una domanda dà decision ask e nient altro (le domande arrivano con ICH-257)', async () => {
+    for (const [gate, more] of [[SURE, { consent_retain_sure: 'ask' }], [UNCERTAIN, {}]] as const) {
+      const w = gateWorld(gate, { available: true })
+      await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', ...more }), ID, WINDOW)
+      expect(w.events.map(e => [e.name, e.fields.decision])).toEqual([['retain_gate', 'ask']])
+      expect([w.posts().length, w.session, w.notArrived, w.lines]).toEqual([0, [], [], []])
+    }
+  })
+
+  test('in shadow le stesse decisioni: no_ui e consent_drop come in live', async () => {
+    const w = gateWorld(UNCERTAIN)
+    await retainGate(w.ports, cfg({ ...KEYS, consent_retain_uncertain: 'drop' }), ID, WINDOW)
+    expect(w.events[1]).toEqual({ name: 'retain_skip', fields: { session: 'abcdef12', mode: 'shadow', reason: 'consent_drop' } })
+  })
+})
+
+type PostCase = {
+  nome: string
+  session_id: string
+  git: { repo: string; branch: string; commit: string }
+  bank_di_scrittura: string
+  risposta_gate: Record<string, unknown>
+  richieste: { method: string; url: string; timeout_s: number; body: { items?: { timestamp?: string; metadata: { cwd: string } }[]; async?: boolean } }[]
+  finestra_grezza: string
+  document_id_atteso: string
+}
+const VETTORI = JSON.parse(readFileSync(new URL('../../../fixtures/retain/vettori-legacy.json', import.meta.url), 'utf8'))
+const POST_CASES = (VETTORI.post.casi as PostCase[]).filter(c => c.richieste.some(r => r.url.endsWith('/memories')))
+const gateReply = (o: Record<string, unknown>) => JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }] })
+
+describe('POST del salvataggio, vettori post', () => {
+  test('i casi con la POST sono 6', () => {
+    expect(POST_CASES.map(c => c.nome)).toEqual([
+      'retain_bank_progetto',
+      'retain_bank_core',
+      'retain_senza_claims',
+      'retain_fuori_da_git',
+      'retain_post_fallita',
+      'retain_con_contraddizione',
+    ])
+  })
+
+  for (const c of POST_CASES)
+    test(`${c.nome}: item, URL, header, async e timeout come il legacy`, async () => {
+      const want = c.richieste.find(r => r.url.endsWith('/memories'))
+      const wantItem = want?.body.items?.[0]
+      if (!want || !wantItem) throw new Error('vettore senza POST')
+      const failed = c.nome === 'retain_post_fallita'
+      const w = gateWorld(gateReply(c.risposta_gate), {
+        repo: c.git.repo === '' ? null : { root: `/w/${c.git.repo}`, remote: null },
+        git: { branch: c.git.branch, commit: c.git.commit },
+        cwd: wantItem.metadata.cwd,
+        post: failed ? { status: 500, text: 'Internal Server Error' } : undefined,
+      })
+      const window: RetainGate = { ...WINDOW, content: c.finestra_grezza }
+      await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', api_base: 'http://127.0.0.1:9/v1/default', retain_bank: c.bank_di_scrittura }), c.session_id, window)
+
+      const post = w.posts()[0]
+      expect(post?.url).toBe(want.url)
+      expect(post?.init?.method).toBe(want.method)
+      expect(post?.init?.headers).toEqual({ 'Content-Type': 'application/json' })
+      expect(w.sleeps).toContain(want.timeout_s * 1000)
+      const body = postBody(w)
+      expect(Object.keys(body)).toEqual(['items', 'async'])
+      expect(body.async).toBe(true)
+      expect(body.items).toHaveLength(1)
+      // JSON.stringify confronta anche l'ordine delle chiavi; timestamp è adesso (ISO, Z e millisecondi).
+      const { timestamp, ...item } = body.items[0]
+      const { timestamp: _ignored, ...expected } = wantItem
+      expect(JSON.stringify(item)).toBe(JSON.stringify(expected))
+      expect(timestamp).toBe('1970-01-01T00:00:00.000Z')
+      expect(item.document_id).toBe(c.document_id_atteso)
+
+      const doc_id = c.document_id_atteso
+      expect(names(w.events)).toEqual(['retain_gate', 'retain', failed ? 'retain_error' : 'retain_result'])
+      expect(w.events[2]?.fields).toMatchObject(failed ? { doc_id, error: 'http 500', where: 'post' } : { doc_id, status: 200, response: '{"success":true}' })
+      expect(w.notArrived).toEqual(failed ? ['non arrivato al server — http 500'] : [])
+      expect(w.lines).toEqual([])
+    })
+})
+
+describe('POST del salvataggio', () => {
+  test('document_id dallo sha256 del contenuto redatto della finestra, anche con testo non ASCII', async () => {
+    const token = 'ghp_' + 'A'.repeat(36)
+    const rows = [row('user', `Perché il push fallisce con ${token}? Città, naïve, 日本語 😀`), row('assistant', 'Il token è scaduto: rigeneralo.')]
+    const window = retainWindow(rows, cfg())
+    if (window.skip !== undefined) throw new Error('finestra vuota')
+    expect(window.content).not.toContain(token)
+    const w = gateWorld(verdict({}))
+    await retainGate(w.ports, LIVE, ID, window)
+    const id = postBody(w).items[0].document_id
+    expect(id).toBe(`${ID}-${sha12(window.content)}`)
+    expect(id).not.toBe(`${ID}-${sha12(window.content.replace('[REDACTED]', token))}`)
+    expect(w.events[1]?.fields.doc_id).toBe(id)
+  })
+
+  for (const [post, error] of [
+    ['timeout', 'timeout'],
+    ['network', 'network'],
+    [{ status: 503, text: 'busy' }, 'http 503'],
+  ] as const)
+    test(`POST fallita (${error}): retain_error con where post e notArrived`, async () => {
+      const w = gateWorld(verdict({}), { post })
+      await retainGate(w.ports, LIVE, ID, WINDOW)
+      const doc_id = `${ID}-${sha12(WINDOW.content)}`
+      expect(w.events.slice(1)).toEqual([
+        expect.objectContaining({ name: 'retain' }),
+        { name: 'retain_error', fields: { session: 'abcdef12', mode: 'live', doc_id, error, where: 'post' } },
+      ])
+      expect(w.notArrived).toEqual([`non arrivato al server — ${error}`])
+      expect(w.lines).toEqual([])
+      expect(w.value()).toBeUndefined()
+    })
+
+  test('2xx con un corpo non JSON vale come salvata: retain_result con i primi 300 code point del testo', async () => {
+    const w = gateWorld(verdict({}), { post: { status: 202, text: 'accettato ' + '😀'.repeat(400) } })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(w.events[2]).toEqual({
+      name: 'retain_result',
+      fields: { session: 'abcdef12', mode: 'live', doc_id: `${ID}-${sha12(WINDOW.content)}`, status: 202, response: 'accettato ' + '😀'.repeat(290) },
+    })
+    expect([w.notArrived, w.lines]).toEqual([[], []])
+  })
+
+  test('un orologio che rifiuta al timestamp: retain_error con where post, nessuna POST, nessun notArrived', async () => {
+    const w = gateWorld(verdict({}), { now: () => Promise.reject(new Error('orologio fermo')) })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(w.posts()).toEqual([])
+    expect(w.events.at(-1)).toEqual({ name: 'retain_error', fields: { session: 'abcdef12', mode: 'live', doc_id: `${ID}-${sha12(WINDOW.content)}`, error: 'orologio fermo', where: 'post' } })
+    expect(w.notArrived).toEqual([])
+  })
+
+  test('metadata parziali: repo senza commit, cwd che rifiuta; la POST parte', async () => {
+    const w = gateWorld(verdict({}), { repo: { root: '/w/progetto', remote: null }, git: { branch: 'feature', commit: '' }, cwd: new Error('cwd perso') })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    const item = postBody(w).items[0]
+    expect(item.metadata).toEqual({ source: 'claude-code-hook', session_id: ID, repo: 'progetto', branch: 'feature' })
+    expect(Object.keys(item.metadata)).toEqual(['source', 'session_id', 'repo', 'branch'])
+    expect(item.tags).toEqual(['claude-code', 'repo:progetto'])
+    expect(item.observation_scopes).toEqual([['claude-code', 'repo:progetto']])
+    expect(w.session.sort()).toEqual(['cwd', 'git'])
+    expect(names(w.events).at(-1)).toBe('retain_result')
+  })
+
+  test('bank di scrittura uguale al core: observation_scopes [["claude-code"]] con il tag del repo', async () => {
+    const w = gateWorld(verdict({}), { repo: { root: '/w/progetto', remote: null } })
+    await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', retain_bank: 'core' }), ID, WINDOW)
+    expect(w.posts()[0]?.url).toBe('http://127.0.0.1:8888/v1/default/banks/trinity-project/memories')
+    const item = postBody(w).items[0]
+    expect([item.tags, item.observation_scopes]).toEqual([['claude-code', 'repo:progetto'], [['claude-code']]])
+  })
+
+  test('slug nascosto da bankEvent: segnaposto nell evento retain e nella response, slug vero nella POST', async () => {
+    const slug = 'repo.git?token=FAKE_DEMO_3619'
+    const w = gateWorld(verdict({}), {
+      repo: { root: '/w/r', remote: `https://host/o/${slug}` },
+      post: { status: 200, text: JSON.stringify({ success: true, bank_id: slug, items_count: 1 }) },
+    })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(w.posts()[0]?.url).toBe('http://127.0.0.1:8888/v1/default/banks/repo.git%3Ftoken%3DFAKE_DEMO_3619/memories')
+    const item = postBody(w).items[0]
+    expect([item.tags, item.metadata.repo]).toEqual([['claude-code', `repo:${slug}`], slug])
+    expect(w.events[1]?.fields).toMatchObject({ bank: '[REDACTED]', tags: ['claude-code', 'repo:[REDACTED]'] })
+    expect(w.events[2]?.fields.response).toBe('{"success":true,"bank_id":"[REDACTED]","items_count":1}')
+    expect(JSON.stringify(w.events)).not.toContain('FAKE_DEMO_3619')
+  })
+})
+
+describe('evento retain', () => {
+  const window: RetainGate = {
+    content: 'finestra 😀',
+    turns: [
+      ['assistant', 'prima'],
+      ['user', 'é'.repeat(400)],
+      ['assistant', 'mezzo'],
+      ['user', 'dopo'],
+      ['assistant', '😀'.repeat(350)],
+    ],
+    files: ['src/a.ts'],
+    cmds: ['git status'],
+  }
+
+  test('shadow con save: evento retain con i campi, nessuna POST, nessun git() o cwd(), nessun notArrived né riga', async () => {
+    const w = gateWorld(verdict({ preview: 'p', durable_claims: ['uno', 'due'] }), { repo: { root: '/w/progetto', remote: null } })
+    await retainGate(w.ports, cfg(KEYS), ID, window)
+    expect(w.events[0]?.fields.decision).toBe('save')
+    expect(w.events.slice(1)).toEqual([
+      {
+        name: 'retain',
+        fields: {
+          session: 'abcdef12',
+          mode: 'shadow',
+          doc_id: `${ID}-${sha12('finestra 😀')}`,
+          bank: 'progetto',
+          context: 'c',
+          tags: ['claude-code', 'repo:progetto'],
+          // 'p\n\n- uno\n- due\n\nfinestra 😀' in code point: l'emoji conta uno.
+          content_chars: 26,
+          n_turns: 5,
+          prompt: 'é'.repeat(300),
+          assistant: '😀'.repeat(300),
+          files: ['src/a.ts'],
+          cmds: ['git status'],
+        },
+      },
+    ])
+    expect([w.posts(), w.session, w.notArrived, w.lines]).toEqual([[], [], [], []])
+  })
+
+  test('live: la POST porta il contenuto con la guida; senza turni user o assistant prompt e assistant vuoti', async () => {
+    const w = gateWorld(verdict({ preview: 'p', durable_claims: ['uno', 'due'] }))
+    await retainGate(w.ports, LIVE, ID, window)
+    expect(postBody(w).items[0].content).toBe('p\n\n- uno\n- due\n\nfinestra 😀')
+    const empty = gateWorld(verdict({}))
+    await retainGate(empty.ports, cfg(KEYS), ID, { ...window, turns: [] })
+    expect(empty.events[1]?.fields).toMatchObject({ n_turns: 0, prompt: '', assistant: '' })
   })
 })

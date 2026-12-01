@@ -2725,7 +2725,9 @@ const ROWS = [
 // order: "messages" a ogni lettura delle righe, "next" quando il gestore sotto la mod riceve il turno, "fetch" a ogni
 // richiesta. fetched: "<metodo> <url>". lines: le righe di $.ui.log. hang: http.fetch e clock.sleep non rispondono mai.
 // hold: http.fetch risponde quando hold() finisce, e clock.sleep non risponde mai (nessun timeout prima).
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void> }) {
+// gate: il testo della risposta di OpenAI (senza, '{}': errore json del gate); TypeSafe dà sempre RETAIN_JEV. post: lo
+// stato della POST a /memories (200 senza), posts i suoi corpi. runs: gli argv di process.run; run la sua risposta.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string } }) {
   fakeFs(on, o.files)
   fakeStore(on, o.store, o.ops)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
@@ -2735,30 +2737,56 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
     o.fetched.push(`${e.init?.method ?? 'GET'} ${e.url}`)
     if (o.hang) await never
     await o.hold?.()
-    return { value: { status: 200, ok: true, text: '{}' } } as never
+    const reply = (status: number, text: string) => ({ value: { status, ok: status >= 200 && status < 300, text } }) as never
+    if (e.url === OPENAI_URL && o.gate) return reply(200, o.gate)
+    if (e.url === TYPESAFE_URL) return reply(200, RETAIN_JEV)
+    if (e.url.endsWith('/memories') && e.init?.method === 'POST') {
+      o.posts?.push(typeof e.init.body === 'string' ? e.init.body : '')
+      return reply(o.post ?? 200, '{"success":true}')
+    }
+    return reply(200, '{}')
+  })
+  on('process.run', (_, e) => {
+    o.runs?.push(e.argv.join(' '))
+    return { value: { ...(o.run ?? gitOk)(e.argv), stderr: '' } } as never
   })
   on('session.surfaces', () => ({ value: o.surfaces ?? ['terminal'] }) as never)
   on('session.messages', () => (o.order.push('messages'), { value: ROWS }) as never)
   on('session.id', () => ({ value: RETAIN_ID }) as never)
   on('session.repo', () => ({ value: null }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
+  on('session.cwd', () => ({ value: '/w/progetto' }) as never)
   on('clock.now', () => ({ value: Date.UTC(2026, 10, 28, 8) }) as never)
   on('clock.sleep', async () => ((o.hang || o.hold) && (await never), { value: undefined }) as never)
   on('turn.complete', (_, e) => (o.order.push('next'), { text: e.answer, reason: 'answer' }) as never)
   on('session.end', (_, e) => e as never)
 }
-const retainWorld = (surfaces?: string[], hang?: boolean) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], lines: [] as string[], surfaces, hang })
-const GATE_URL = 'POST https://api.openai.com/v1/chat/completions'
+const retainWorld = (surfaces?: string[], hang?: boolean) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], lines: [] as string[], posts: [] as string[], runs: [] as string[], surfaces, hang })
+const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
+const TYPESAFE_URL = 'https://api.typesafe.ai/v1/systemone'
+const GATE_URL = `POST ${OPENAI_URL}`
+// Fuori da git il bank di scrittura auto vale il core.
+const MEMORIES_URL = 'http://127.0.0.1:8888/v1/default/banks/trinity-project/memories'
 const retainEvents = (files: Map<string, string>) => events(files).filter(e => String(e.event).startsWith('retain'))
+const gitOk = (argv: readonly string[]) => ({ exitCode: 0, stdout: argv.includes('rev-parse') ? 'abc123def456\n' : 'main\n' })
+// Risposta del gate: un retain sicuro (context non vuoto) con un claim; o cambia i campi.
+const retainVerdict = (o: Record<string, unknown> = {}) =>
+  JSON.stringify({ choices: [{ message: { content: JSON.stringify({ durable_claims: ['Un fatto'], covered_by: [], contradicted: [], contradiction_reason: '', action: 'retain', reason: 'durable_decision', preview: 'Anteprima', context: 'dominio', ...o }) } }] })
+// Jev oltre la soglia: 0.9 × 1 × 1 sulle chiavi del punteggio, 0.1 sulle altre.
+const JEV_KEYS = ['core', 'durable_decision', 'root_cause_or_workaround', 'environment_constraint', 'convention_or_preference', 'discarded_approach', 'ephemeral', 'repo_recoverable', 'open_question', 'unverified']
+const JEV_P: Record<string, number> = { root_cause_or_workaround: 0.9, ephemeral: 0, repo_recoverable: 0 }
+const RETAIN_JEV = JSON.stringify({ answers: Object.fromEntries(JEV_KEYS.map(k => [k, { noul: JEV_P[k] ?? 0.1 }])) })
+const RETAIN_KEYS = { openai_api_key: 'sk-prova', typesafe_api_key: 'ts-prova', retain_every_n_turns: 1 }
+const GATE_NOTICE = 'Hindsight: retain automatico non eseguito — errore tecnico del gate (json). Nessuna memoria salvata per questa finestra; il prossimo turno riprova.'
 
-test('turn.complete in live: righe lette prima di next(e), contatore scritto, eventi in shadow, nessuna richiesta', { options: { retain_mode: 'live' } }, async ($, on) => {
+test('turn.complete in live: righe lette prima di next(e), contatore scritto, eventi in live, nessuna richiesta', { options: { retain_mode: 'live' } }, async ($, on) => {
   const w = retainWorld()
   fakeRetain(on, w)
   expect(await $.turn.complete(TURN as never)).toMatchObject({ text: 'risposta' })
   expect(w.order).toEqual(['messages', 'next'])
   expect(w.store.get(RETAIN_KEY)).toEqual({ count: 1, gateErrorNotified: false })
   await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
-  expect(retainEvents(w.files)).toEqual([expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode: 'shadow', reason: 'throttling' })])
+  expect(retainEvents(w.files)).toEqual([expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode: 'live', reason: 'throttling' })])
   expect(w.fetched).toEqual([])
 })
 
@@ -2774,25 +2802,36 @@ test('turn.complete in live con una http.fetch che non risponde mai: next(e) ris
   expect(await $.turn.complete(TURN as never)).toMatchObject({ text: 'risposta' })
 })
 
-// Con live la mod vale shadow fino a ICH-256: lo stesso errore del gate non dà righe con $.ui.log.
-for (const mode of ['shadow', 'live'])
-  test(`${mode}: contatore scritto, richiesta al gate fatta, nessuna POST a /memories; errore del gate: contatore indietro di uno, nessuna riga`, { options: { retain_mode: mode, openai_api_key: 'sk-prova' } }, async ($, on) => {
+// Errore del gate: in shadow nessuna riga, in live l'avviso del §14.
+for (const [mode, lines] of [['shadow', []], ['live', [GATE_NOTICE]]] as const)
+  test(`${mode}: contatore scritto, richiesta al gate fatta, nessuna POST a /memories; errore del gate: contatore indietro di uno, ${lines.length} righe`, { options: { retain_mode: mode, openai_api_key: 'sk-prova' } }, async ($, on) => {
     const w = retainWorld()
     fakeRetain(on, w)
     for (let i = 0; i < 3; i++) await $.turn.complete(TURN as never)
     await until(() => retainEvents(w.files).some(e => e.event === 'retain_skip' && e.reason === 'gate_error'))
     expect(w.store.get(RETAIN_KEY)).toEqual({ count: 2, gateErrorNotified: true })
-    expect(w.lines).toEqual([])
+    expect(w.lines).toEqual([...lines])
     expect(w.fetched).toContain(GATE_URL)
     expect(w.fetched.filter(f => f.startsWith('POST') && f.endsWith('/memories'))).toEqual([])
     expect(retainEvents(w.files).slice(-2)).toEqual([
-      expect.objectContaining({ event: 'retain_gate', session: 'abcdef12', mode: 'shadow', action: 'skip', reason: 'gate_error', error: 'json', candidates: 0, decision: 'error', jev_score: null }),
-      expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode: 'shadow', reason: 'gate_error', error: 'json', notified: true }),
+      expect.objectContaining({ event: 'retain_gate', session: 'abcdef12', mode, action: 'skip', reason: 'gate_error', error: 'json', candidates: 0, decision: 'error', jev_score: null }),
+      expect.objectContaining({ event: 'retain_skip', session: 'abcdef12', mode, reason: 'gate_error', error: 'json', notified: true }),
     ])
   })
 
+test('live: due errori del gate nella stessa sessione danno una riga sola con $.ui.log', { options: { retain_mode: 'live', retain_every_n_turns: 1, openai_api_key: 'sk-prova' } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, w)
+  await $.turn.complete(TURN as never)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_skip' && e.reason === 'gate_error'))
+  await $.turn.complete(TURN as never)
+  await until(() => retainEvents(w.files).filter(e => e.event === 'retain_skip' && e.reason === 'gate_error').length === 2)
+  expect(w.lines).toEqual([GATE_NOTICE])
+  expect(retainEvents(w.files).filter(e => e.event === 'retain_skip' && e.reason === 'gate_error').map(e => e.notified)).toEqual([true, false])
+})
+
 // Finding 1 della review di ICH-255: con il gate in volo la sessione si chiude; l'errore del gate che arriva dopo non dà
-// righe, come gli eventi del log. Fino a ICH-256 live vale shadow, quindi qui la riga non può uscire comunque.
+// righe, come gli eventi del log (guardia current === cur nell'adapter di $.ui.log).
 test('live: un errore del gate dopo session.end non scrive righe nella conversazione', { options: { retain_mode: 'live', retain_every_n_turns: 1, openai_api_key: 'sk-prova' } }, async ($, on) => {
   let release = false
   const w = {
@@ -2810,6 +2849,114 @@ test('live: un errore del gate dopo session.end non scrive righe nella conversaz
   await wait(50)
   expect(w.lines).toEqual([])
   expect(w.store.has(RETAIN_KEY)).toBe(false)
+})
+
+const postedItem = (posts: string[]) => JSON.parse(posts[0] ?? '{}').items?.[0] ?? {}
+
+test('live: memoria sicura salvata con una POST a /memories, branch e commit da process.run, eventi retain_gate → retain → retain_result', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, { ...w, gate: retainVerdict() })
+  await $.turn.complete(TURN as never)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_result'))
+  expect(w.fetched.filter(f => f.endsWith('/memories'))).toEqual([`POST ${MEMORIES_URL}`])
+  expect(JSON.parse(w.posts[0] ?? '{}').async).toBe(true)
+  const item = postedItem(w.posts)
+  expect(Object.keys(item)).toEqual(['content', 'context', 'tags', 'observation_scopes', 'timestamp', 'metadata', 'document_id'])
+  expect(item.content).toStartWith('Anteprima\n\n- Un fatto\n\n## Conversation (recent turns)\n')
+  expect([item.context, item.tags, item.observation_scopes, item.timestamp]).toEqual(['dominio', ['claude-code'], [['claude-code']], '2026-11-28T08:00:00.000Z'])
+  // Fuori da git niente repo; l'ordine delle chiavi conta.
+  expect(JSON.stringify(item.metadata)).toBe(JSON.stringify({ source: 'claude-code-hook', cwd: '/w/progetto', session_id: RETAIN_ID, branch: 'main', commit: 'abc123def456' }))
+  expect(item.document_id).toMatch(new RegExp(`^${RETAIN_ID}-[0-9a-f]{12}$`))
+  expect([...w.runs].sort()).toEqual(['git branch --show-current', 'git rev-parse --short=12 HEAD'])
+  const evs = retainEvents(w.files)
+  expect(evs.map(e => e.event)).toEqual(['retain_gate', 'retain', 'retain_result'])
+  expect(evs[0]).toMatchObject({ mode: 'live', action: 'retain', decision: 'save' })
+  expect(evs[1]).toMatchObject({ mode: 'live', doc_id: item.document_id, bank: 'trinity-project', context: 'dominio', tags: ['claude-code'] })
+  expect(evs[2]).toMatchObject({ mode: 'live', doc_id: item.document_id, status: 200 })
+  expect(w.lines).toEqual([])
+})
+
+for (const [name, run, metadata] of [
+  ['process.run che rifiuta', () => {
+    throw new Error('ENOENT')
+  }, {}],
+  ['repo senza commit (rev-parse esce con 128)', (argv: readonly string[]) => (argv.includes('rev-parse') ? { exitCode: 128, stdout: '' } : { exitCode: 0, stdout: 'main\n' }), { branch: 'main' }],
+] as const)
+  test(`git() con ${name}: la POST parte, metadata senza i campi vuoti`, { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+    const w = retainWorld()
+    fakeRetain(on, { ...w, gate: retainVerdict(), run })
+    await $.turn.complete(TURN as never)
+    await until(() => retainEvents(w.files).some(e => e.event === 'retain_result'))
+    expect(JSON.stringify(postedItem(w.posts).metadata)).toBe(JSON.stringify({ source: 'claude-code-hook', cwd: '/w/progetto', session_id: RETAIN_ID, ...metadata }))
+  })
+
+test('shadow: memoria sicura, evento retain senza POST, senza process.run e senza retain_result', { options: { retain_mode: 'shadow', ...RETAIN_KEYS } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, { ...w, gate: retainVerdict() })
+  await $.turn.complete(TURN as never)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain'))
+  await wait(50)
+  expect(retainEvents(w.files).map(e => [e.event, e.mode, e.decision])).toEqual([
+    ['retain_gate', 'shadow', 'save'],
+    ['retain', 'shadow', undefined],
+  ])
+  expect([w.posts, w.runs, w.lines]).toEqual([[], [], []])
+})
+
+test('live con failcheck live: POST 500 → retain_error con where post e chiave fc:local: con il testo esatto', { options: { retain_mode: 'live', failcheck_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, { ...w, gate: retainVerdict(), post: 500 })
+  await $.turn.complete(TURN as never)
+  await until(() => [...w.store.keys()].some(k => k.startsWith('fc:local:')))
+  const markers = [...w.store].filter(([k]) => k.startsWith('fc:local:')).map(([, v]) => (v as { msg?: unknown }).msg)
+  expect(markers).toEqual(['non arrivato al server — http 500'])
+  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_error', mode: 'live', error: 'http 500', where: 'post', doc_id: postedItem(w.posts).document_id })
+  expect(w.lines).toEqual([])
+})
+
+// Decisione dell'utente su ICH-256: la POST di un gate in volo parte anche a sessione chiusa; gli eventi non vanno nel
+// log chiuso, il marker di una POST fallita si scrive lo stesso.
+test('live: gate in volo e session.end, la POST parte lo stesso e il marker si scrive, nessun evento dopo session_end', { options: { retain_mode: 'live', failcheck_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  let release = false
+  const w = {
+    ...retainWorld(),
+    gate: retainVerdict(),
+    post: 503,
+    hold: async () => {
+      while (!release) await wait(2)
+    },
+  }
+  fakeRetain(on, w)
+  await $.turn.complete(TURN as never)
+  await until(() => w.fetched.length > 0)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  release = true
+  await until(() => [...w.store.keys()].some(k => k.startsWith('fc:local:')))
+  expect(w.posts).toHaveLength(1)
+  expect(events(w.files).at(-1)?.event).toBe('session_end')
+  expect(retainEvents(w.files)).toEqual([])
+})
+
+// Gate sovrapposti (ADR 0010): un turno nuovo non ferma il gate in volo; le stesse righe danno lo stesso document_id,
+// e il server fa un upsert.
+test('live: due gate sovrapposti salvano tutti e due con lo stesso document_id', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  let release = false
+  const w = {
+    ...retainWorld(),
+    gate: retainVerdict(),
+    hold: async () => {
+      while (!release) await wait(2)
+    },
+  }
+  fakeRetain(on, w)
+  await $.turn.complete(TURN as never)
+  await $.turn.complete(TURN as never)
+  await until(() => w.fetched.length >= 2)
+  release = true
+  await until(() => retainEvents(w.files).filter(e => e.event === 'retain_result').length === 2)
+  expect(w.posts).toHaveLength(2)
+  const ids = w.posts.map(p => JSON.parse(p).items[0].document_id)
+  expect(ids[0]).toBe(ids[1])
 })
 
 test('isAborted vero: nessuna lettura delle righe e contatore invariato', { options: { retain_mode: 'shadow' } }, async ($, on) => {
