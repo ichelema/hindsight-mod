@@ -106,7 +106,7 @@ CON LA MOD · dentro Claude Code
 | Legacy Analyst | `trinity:scoper` / `trinity:deep-reasoner` lanciati da una sessione in Trinity; produce fatti con path:linea |
 | Target Architect | Sessione principale + `trinity:deep-reasoner` |
 | Developer | `trinity:fast-worker` o sessione dedicata nel repo della mod, con la regola di clean room |
-| Adversarial Reviewer | `/trinity:workflow:3_independent-review` (Fable, effort high) + `gpt-bridge:reviewer` (altra famiglia di modelli) |
+| Adversarial Reviewer | `/trinity:workflow:3_independent-review`: lancia `gpt-bridge:reviewer` (altra famiglia di modelli) e ripiega su `trinity:reviewer` se GPT non risponde |
 | Legacy Verifier | Script di confronto con la baseline (M5) |
 
 **Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `hooks/hindsight/**` di Trinity, scritta con i percorsi di ogni macchina: `D:/AI/Claude/Trinity/…` sul PC, `/Dati/AI/Claude/Trinity/…` e `/mnt/data/AI/Claude/Trinity/…` sulla VPS (`/Dati` è un collegamento). Dal 2026-12-01 un hook `PreToolUse` del repo (`.claude/hooks/clean-room.sh`) ferma anche `Grep`, `Glob`, `LSP` e `Bash` quando la chiamata nomina quella cartella, per la sessione e per i subagenti. È un paletto, non una sandbox. Il merge lo fa solo l'utente.
@@ -666,7 +666,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 - **Server locale Arch Linux:** ZFS, copia completa di tutto ciò che riguarda Trinity. Posto giusto per le prove di restore (dal file `.dump`, non da una copia a caldo di `~/.pg0`) e per un'eventuale istanza di test con dati reali, con snapshot/rollback ZFS tra un giro e l'altro.
 - **Client:** tunnel SSH aperto da `hindsight-ensure-up.sh` (`HINDSIGHT_SSH_TUNNEL=hindsight-vps`), porte `127.0.0.1:8888` (API + MCP) e `localhost:9999` (Control Plane); nessun fallback locale.
 - **Linear prima delle modifiche:** progetto «Hindsight-mod» in backlog, senza milestone; ICH-145, 165, 172, 174 in Backlog; ICH-171 in Todo; ICH-173 Done. Stati del team ICH: Maybe, Backlog, Todo, In Progress, In Review, Done, Duplicate, Canceled.
-- **Workflow Trinity:** `commands/workflow/0_create-issue.md` … `5_remove-worktree.md`; `3_independent-review.md` con `model: fable`, `effort: high`; `4_review-fix-loop.md` con 3 round al massimo; `2_work-simplify.md` e `2_work-verify.md`, facoltativi, dopo `2_work-issue.md`, che accetta anche `auto [review|loop]`; `issue-cycle.md` esegue anche gli step 2b e 2c.
+- **Workflow Trinity:** `commands/workflow/0_create-issue.md` … `5_remove-worktree.md`; `3_independent-review.md` lancia `gpt-bridge:reviewer` e ripiega su `trinity:reviewer`; `4_review-fix-loop.md` con 3 round al massimo; `2_work-simplify.md` e `2_work-verify.md`, facoltativi, dopo `2_work-issue.md`, che accetta anche `auto [review|loop]`; `issue-cycle.md` esegue anche gli step 2b e 2c.
 - **Piani paralleli:** `C:\Download\Hindsight_semplificazione_plan.md` (semplificazione a parità di comportamento, D0 deciso: recall e retain torneranno). Proposta di raccordo: un solo inventario con la colonna «destino» (ICH-184); semplificare solo ciò che resta fuori dalla mod; tenere il recorder (D1) e i dataset (D2, ICH-185).
 
 ---
