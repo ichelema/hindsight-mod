@@ -445,3 +445,18 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   4. **Catalogo delle chiavi (D4 del 2026-10-27): promemoria su Linear.** ICH-631 in M5 — Verification, senza label
      per gli agenti, al posto del punto in `handoff.md`. La decisione su quali chiavi togliere resta dell'utente, con
      la mod in uso.
+- **2026-12-01 (ICH-258, risposte alle domande di salvataggio, spec retain §12, §13, §14, §16):** l'utente ha approvato
+  il piano con i casi che la issue e la spec non scrivono. 1: chiave assente → nessun evento e nessuna riga. 2: store
+  che rifiuta la lettura o la cancellazione, stato di sessione assente o sessione già chiusa → nessuna POST, la domanda
+  resta, `retain_error` `where: questions` con id ed errore (come la decisione 4 di ICH-257). 3: forma non valida →
+  la domanda resta cancellata, `retain_error` con `format: <campo>`. 4: `retain_consent` ha sempre i nove campi, `null`
+  dove non si applicano. 5: `wait_ms` = millisecondi da `createdAt` alla risposta, `null` se l'orologio rifiuta. 6:
+  `changed()` anche subito dopo che la domanda è tolta, prima della POST (spec della UI §9). 7: ripristino rifiutato
+  dopo una POST fallita → `restored: false`, riga senza la seconda frase, un `retain_error`; la memoria si perde, senza
+  marker. 8: una porta che lancia durante la POST vale come POST fallita. 9: **slug con credenziali:** la domanda
+  ricorda in `slugHidden` (campo nuovo e facoltativo della forma) che `bankEvent` nasconde lo slug; `retain_consent`
+  mostra il segnaposto al posto dello slug nel context, per ogni origine; POST, store e riga tengono il testo vero.
+  Perché: alla risposta l'identità del remote non c'è più. Scartato: segnaposto sempre nella riga di ripiego, che
+  lascia passare lo slug in un context scritto dalla persona. 10: l'evento porta il `retain_mode` del momento della
+  risposta, anche `shadow` o `off`; POST e riga ci sono lo stesso. 11: preview intera nella riga «memoria salvata».
+  Commento su ICH-258.
