@@ -793,6 +793,33 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(w.after()).toEqual([consentOf({ answer: 'no', action: 'discarded', wait_ms: 4200 })])
   })
 
+  test('wait_ms si ferma all arrivo della risposta: il tempo passato dopo, nello store, non conta', async () => {
+    let t = NOW
+    // changed() arriva dopo che la domanda è tolta dallo store: l'orologio avanza lì.
+    const w = await asked({ now: async () => t, changed: () => void (t = NOW + 9000) })
+    t = NOW + 4200
+    await w.answer('q1', 'no')
+    expect(w.after()).toEqual([consentOf({ answer: 'no', action: 'discarded', wait_ms: 4200 })])
+  })
+
+  // Con un orologio che lancia in modo sincrono il client HTTP dà network senza richiesta (fetchWithin): la risposta
+  // non deve lanciare né perdere la domanda.
+  test('un orologio che lancia prima di dare la promessa: wait_ms null, la risposta non lancia e la domanda torna nello store', async () => {
+    let broken = false
+    const w = await asked({
+      now: () => {
+        if (broken) throw new Error('orologio rotto')
+        return Promise.resolve(NOW)
+      },
+    })
+    broken = true
+    expect(await w.answer('q1', 'yes')).toBeUndefined()
+    expect(w.questions()).toEqual([QKEY])
+    expect(w.after()).toEqual([consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'network', restored: true, wait_ms: null })])
+    expect(await w.answer('q1', 'no')).toBeUndefined()
+    expect(last(w.events)).toEqual(consentOf({ answer: 'no', action: 'discarded', wait_ms: null }))
+  })
+
   test('un orologio che rifiuta alla risposta: wait_ms null e la POST parte lo stesso', async () => {
     let broken = false
     const w = await asked({

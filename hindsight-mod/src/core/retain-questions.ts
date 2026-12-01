@@ -257,6 +257,10 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
     }
   }
 
+  // L'ora di arrivo della risposta, letta subito: wait_ms non conta l'attesa nella coda dello store. Un orologio che
+  // rifiuta, o che lancia prima di dare la promessa, vale null e la risposta prosegue.
+  const arrived = (async () => ports.clock.now())().catch(() => null)
+
   const name = `q:${id}`
   const state = ports.state
   if (!state) return fail(`get s:${sessionId}:${name}: no session state`)
@@ -267,10 +271,8 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
   const q = questionOf(taken.value)
   if (typeof q === 'string') return fail(`format: ${q}`)
 
-  const wait_ms = await ports.clock.now().then(
-    t => t - Date.parse(q.createdAt),
-    () => null,
-  )
+  const at = await arrived
+  const wait_ms = at === null ? null : at - Date.parse(q.createdAt)
   type Outcome = { status?: number; context?: string; context_source?: string; error?: string; restored?: boolean }
   const consent = (action: 'saved' | 'error' | 'discarded', o: Outcome = {}) =>
     log('retain_consent', {
