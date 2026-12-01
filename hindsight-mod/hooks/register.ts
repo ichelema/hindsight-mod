@@ -121,6 +121,15 @@ async function logStore(cur: Current, errors: StoreFailure[] = []) {
   for (const error of errors) await cur.log.event('store_error', error)
 }
 
+// Marker locale del failcheck (reranker degradato, retain non arrivato): nessuna attesa dello store; un rifiuto va in
+// store_error, in coda, solo se la sessione è ancora aperta.
+function logMarker(cur: Current, marker: Promise<StoreFailure | undefined>) {
+  void marker.then(
+    f => f && serial(async () => current === cur && (await logStore(cur, [f]))),
+    () => undefined,
+  )
+}
+
 // Esito di una pulizia nel log: gli errori, e store_sweep solo se la pulizia ha trovato almeno una sessione morta o
 // orfana (una ricerca al minuto senza niente non scrive righe).
 async function logSwept(cur: Current, swept: Swept) {
@@ -467,12 +476,7 @@ async function recallOn($: EngineInterface, e: PromptSubmitInput, cur: Current, 
       })
     }
     // Reranker degradato (§8): il prompt non aspetta lo store; un rifiuto va nel log, come per il failcheck.
-    const degraded = async (messages: readonly string[]) => {
-      void recordRerankDegraded({ store, clock, session }, cfg, cur.id, messages).then(
-        f => f && serial(async () => current === cur && (await logStore(cur, [f]))),
-        () => undefined,
-      )
-    }
+    const degraded = async (messages: readonly string[]) => logMarker(cur, recordRerankDegraded({ store, clock, session }, cfg, cur.id, messages))
     const r = await recall({ http, clock, session, consent: { ask: m => askRecall($, e, m) }, degraded, log }, cfg, e.text)
     return r?.block ?? null
   } catch {
@@ -518,13 +522,7 @@ async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, windo
   }
   try {
     const { http, clock, session, store } = ports($)
-    // Come il reranker degradato del recall: nessuna attesa dello store, un rifiuto va nel log della sessione aperta.
-    const notArrived = (msg: string) => {
-      void recordRetainNotArrived({ store, clock, session }, cfg, msg).then(
-        f => f && serial(async () => current === cur && (await logStore(cur, [f]))),
-        () => undefined,
-      )
-    }
+    const notArrived = (msg: string) => logMarker(cur, recordRetainNotArrived({ store, clock, session }, cfg, msg))
     await retainGate({ http, clock, session, state: cur.state, ui, log, notArrived }, cfg, cur.id, window)
   } catch (e) {
     // il lavoro staccato non lascia promesse rifiutate (§3)
