@@ -139,6 +139,11 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   con origine `person`: il `$` del test non ha `ui.close`, e un hook del test che chiama `$.ui.close` viene rifiutato
   («its hooks module does not call it»). Il ramo Esc o crocetta si prova solo dal vivo. Gli hook finti di `ui.open`,
   `ui.close` e `process.run` rispondono sotto la mod (`fakeRecall` in `tests/mod/hooks.test.ts`).
+- **Kit di test e `$.ui.log` (2026-12-01, ICH-255, Claude Code 2.1.333):** un hook finto
+  `on('ui.log', (_, e) => (lines.push(e.text), { value: undefined }))` riceve ogni `$.ui.log` della mod, anche dal
+  lavoro staccato dopo il ritorno del gestore di `turn.complete` (`fakeRetain` in `tests/mod/hooks.test.ts`). Provato
+  con un mutante: senza lo `shadow` forzato di `retainOn` il test riceve la riga esatta dell'avviso del gate. Dal vivo
+  la stessa chiamata non è ancora provata (`project_prove-dal-vivo.md`, ICH-255).
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

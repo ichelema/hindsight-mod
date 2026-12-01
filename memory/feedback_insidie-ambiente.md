@@ -73,6 +73,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **PR parziale e Linear:** il merge di una PR collegata a una issue la porta in Done anche senza
   `Fixes`, con `Part of ICH-NNN` nel testo e da un branch senza l'id (PR #12, ICH-193, 2026-10-27).
   Dopo il merge di una PR parziale riporta la issue in Todo con `issueUpdate`.
+- **PR unita per errore:** GitHub non riapre una PR unita, e il merge cancella il branch remoto e porta la issue in
+  Done. Ricetta usata per ICH-255 (2026-12-01, PR #46 → #47), su scelta dell'utente: `git revert -m 1 <merge>` su
+  `master` e push (controlla che l'albero sia uguale al commit prima del merge); sul branch del worktree merge
+  `--ff-only` di `origin/master` e `git revert` del revert (l'albero torna uguale all'ultimo commit testato); push del
+  branch, issue di nuovo In Progress con `issueUpdate`, PR nuova con `Fixes ICH-NNN` e un commento sulla PR vecchia.
+  Senza il revert del revert, la PR nuova dallo stesso branch non avrebbe diff.
 - **Un commit per fix** (`4_review-fix-loop.md`) con più fix negli stessi file: non riportare il
   worktree indietro con Edit, perché il classificatore dell'auto mode blocca come "Security
   Weaken" una Edit che rimette codice di sicurezza alla versione vecchia (2026-10-10, ICH-173).
