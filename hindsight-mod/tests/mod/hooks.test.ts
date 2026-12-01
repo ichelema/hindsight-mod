@@ -24,10 +24,15 @@ function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRea
   })
 }
 
-// Store finto in memoria; ops riceve "<op> <chiave>" per ogni chiamata, nell'ordine.
-function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = []) {
+// Store finto in memoria; ops riceve "<op> <chiave>" per ogni chiamata, nell'ordine. refuse: le chiavi che set rifiuta.
+function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean) {
   on('store.get', (_, e) => (ops.push(`get ${e.key}`), { value: store.get(e.key) }) as never)
-  on('store.set', (_, e) => (ops.push(`set ${e.key}`), store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.set', (_, e) => {
+    ops.push(`set ${e.key}`)
+    if (refuse?.(e.key)) throw new Error('store pieno')
+    store.set(e.key, e.value)
+    return { value: undefined } as never
+  })
   on('store.delete', (_, e) => (ops.push(`delete ${e.key}`), store.delete(e.key), { value: undefined }) as never)
   on('store.keys', () => (ops.push('keys'), { value: [...store.keys()] }) as never)
 }
@@ -2726,10 +2731,11 @@ const ROWS = [
 // richiesta. fetched: "<metodo> <url>". lines: le righe di $.ui.log. hang: http.fetch e clock.sleep non rispondono mai.
 // hold: http.fetch risponde quando hold() finisce, e clock.sleep non risponde mai (nessun timeout prima).
 // gate: il testo della risposta di OpenAI (senza, '{}': errore json del gate); TypeSafe dà sempre RETAIN_JEV. post: lo
-// stato della POST a /memories (200 senza), posts i suoi corpi. runs: gli argv di process.run; run la sua risposta.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string } }) {
+// stato della POST a /memories (200 senza), posts i suoi corpi. runs: gli argv di process.run, inits le sue opzioni; run
+// la sua risposta. refuse: le chiavi che lo store rifiuta.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean }) {
   fakeFs(on, o.files)
-  fakeStore(on, o.store, o.ops)
+  fakeStore(on, o.store, o.ops, o.refuse)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
   const never = new Promise<never>(() => undefined)
   on('http.fetch', async (_, e) => {
@@ -2748,6 +2754,7 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
   })
   on('process.run', (_, e) => {
     o.runs?.push(e.argv.join(' '))
+    o.inits?.push(e.init)
     return { value: { ...(o.run ?? gitOk)(e.argv), stderr: '' } } as never
   })
   on('session.surfaces', () => ({ value: o.surfaces ?? ['terminal'] }) as never)
@@ -2761,7 +2768,7 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
   on('turn.complete', (_, e) => (o.order.push('next'), { text: e.answer, reason: 'answer' }) as never)
   on('session.end', (_, e) => e as never)
 }
-const retainWorld = (surfaces?: string[], hang?: boolean) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], lines: [] as string[], posts: [] as string[], runs: [] as string[], surfaces, hang })
+const retainWorld = (surfaces?: string[], hang?: boolean) => ({ files: new Map<string, string>(), store: new Map<string, unknown>(), ops: [] as string[], order: [] as string[], fetched: [] as string[], lines: [] as string[], posts: [] as string[], runs: [] as string[], inits: [] as unknown[], surfaces, hang })
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
 const TYPESAFE_URL = 'https://api.typesafe.ai/v1/systemone'
 const GATE_URL = `POST ${OPENAI_URL}`
@@ -2868,6 +2875,8 @@ test('live: memoria sicura salvata con una POST a /memories, branch e commit da 
   expect(JSON.stringify(item.metadata)).toBe(JSON.stringify({ source: 'claude-code-hook', cwd: '/w/progetto', session_id: RETAIN_ID, branch: 'main', commit: 'abc123def456' }))
   expect(item.document_id).toMatch(new RegExp(`^${RETAIN_ID}-[0-9a-f]{12}$`))
   expect([...w.runs].sort()).toEqual(['git branch --show-current', 'git rev-parse --short=12 HEAD'])
+  // Timeout di 5 s e nessun cwd: i comandi partono dalla cartella della sessione (finding 2 della review).
+  expect(w.inits).toEqual([{ timeoutMs: 5000 }, { timeoutMs: 5000 }])
   const evs = retainEvents(w.files)
   expect(evs.map(e => e.event)).toEqual(['retain_gate', 'retain', 'retain_result'])
   expect(evs[0]).toMatchObject({ mode: 'live', action: 'retain', decision: 'save' })
@@ -2912,6 +2921,19 @@ test('live con failcheck live: POST 500 → retain_error con where post e chiave
   expect(markers).toEqual(['non arrivato al server — http 500'])
   expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_error', mode: 'live', error: 'http 500', where: 'post', doc_id: postedItem(w.posts).document_id })
   expect(w.lines).toEqual([])
+})
+
+// Finding 3 della review: un marker che lo store rifiuta non resta silenzioso (logMarker → store_error).
+test('live con failcheck live: marker fc:local: rifiutato dallo store → retain_error con where post, poi store_error', { options: { retain_mode: 'live', failcheck_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  const w = retainWorld()
+  fakeRetain(on, { ...w, gate: retainVerdict(), post: 500, refuse: key => key.startsWith('fc:local:') })
+  await $.turn.complete(TURN as never)
+  await until(() => events(w.files).some(e => e.event === 'store_error'))
+  expect(events(w.files).filter(e => e.event === 'retain_error' || e.event === 'store_error')).toEqual([
+    expect.objectContaining({ event: 'retain_error', mode: 'live', error: 'http 500', where: 'post' }),
+    expect.objectContaining({ event: 'store_error', op: 'set', key: expect.stringMatching(/^fc:local:/) }),
+  ])
+  expect([...w.store.keys()].filter(k => k.startsWith('fc:local:'))).toEqual([])
 })
 
 // Decisione dell'utente su ICH-256: la POST di un gate in volo parte anche a sessione chiusa; gli eventi non vanno nel
