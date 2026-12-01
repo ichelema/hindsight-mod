@@ -1,15 +1,18 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl } from './banks'
+import { type Banks, bankEvent, bankUrl, hideSlug } from './banks'
 import type { Config } from './config'
-import { squeeze } from './knowledge-page'
+import { squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
+import { redact } from './redact'
 import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import { askOpenAi } from './retain-gate'
 import type { Judged } from './retain-jev'
-import { clip, draftItem, metadataOf, type ReadyItem, readyItem } from './retain-post'
+import { clip, draftItem, eventLog, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
+import type { SessionState } from './session-state'
 
-// Domande di salvataggio (spec/retain/spec.md §12, ADR 0007, 0011, 0020): una chiave s:<sessionId>:q:<id> per domanda,
-// con l'item pronto della POST e il context iniziale; openQuestions le dà alla UI in fila.
+// Domande di salvataggio (spec/retain/spec.md §12, §13, ADR 0007, 0011, 0020): una chiave s:<sessionId>:q:<id> per
+// domanda, con l'item pronto della POST e il context iniziale; openQuestions le dà alla UI in fila, answerQuestion le
+// consuma una volta sola.
 
 export const PROPOSE_PROMPT =
   'You read a window of a conversation between a developer and the Claude Code coding assistant. Propose ONE short descriptive line for the technical domain of this window (subject and project, e.g. "architettura del recall automatico Hindsight nel plugin Trinity"; never a bare category), in the language of the conversation. Put the line in the "context" field.'
@@ -28,6 +31,9 @@ export type SaveQuestion = {
   bank: string
   bankUrl: string
   item: ReadyItem
+  // Lo slug del repo (item.metadata.repo) è di un remote con credenziali che bankEvent nasconde: nel log della risposta
+  // va il segnaposto (§16). Alla risposta l'identità del remote non c'è più, quindi lo ricorda la domanda.
+  slugHidden?: true
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -98,6 +104,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   const state = ports.state
   if (!state) return log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
   const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
+  // Lo slug di un remote con credenziali, che bankEvent nasconde (§16): la domanda lo ricorda e il log non lo scrive.
+  const hidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : ''
   const question: SaveQuestion = {
     kind: 'save',
     createdAt: at.createdAt,
@@ -108,6 +116,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     bank: banks.retain_bank,
     bankUrl: bankUrl(cfg.api_base, banks.retain_bank),
     item,
+    ...(hidden ? { slugHidden: true } : {}),
   }
   const r = await state.set(name, question)
   if (!r.ok) return log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
@@ -120,8 +129,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     id,
     why,
     doc_id: item.document_id,
-    // La riga di ripiego porta lo slug: nel log va quello di bankEvent, che nasconde un remote con credenziali (§16).
-    context: contextSource === 'fallback' && metadata.repo ? fallbackContext({ ...metadata, repo: bankEvent(banks).slug ?? '' }) : context,
+    // Nel log il context non porta lo slug nascosto, qualunque sia l'origine: riga di ripiego, gate o proposta.
+    context: hidden ? hideSlug(context, hidden) : context,
     context_source: contextSource,
     ...(error === undefined ? {} : { proposal_error: error }),
     preview: clip(v.preview),
@@ -159,7 +168,8 @@ function questionOf(v: unknown): SaveQuestion | string {
   if (typeof v.bankUrl !== 'string') return 'bankUrl'
   const item = itemOf(v.item)
   if (typeof item === 'string') return item
-  return { kind: 'save', createdAt, why, preview, context, contextSource, bank, bankUrl: v.bankUrl, item }
+  if (v.slugHidden !== undefined && v.slugHidden !== true) return 'slugHidden'
+  return { kind: 'save', createdAt, why, preview, context, contextSource, bank, bankUrl: v.bankUrl, item, ...(v.slugHidden ? { slugHidden: true } : {}) }
 }
 
 export type OpenQuestion = { id: string; question: SaveQuestion }
@@ -172,14 +182,8 @@ export async function openQuestions(
   cfg: Pick<Config, 'retain_mode'>,
   sessionId: string,
 ): Promise<OpenQuestion[]> {
-  const head = { session: sessionId.slice(0, 8), mode: cfg.retain_mode }
-  const fail = (fields: Record<string, unknown>) => {
-    try {
-      ports.log({ name: 'retain_error', fields: { ...head, ...fields, where: 'questions' } })
-    } catch {
-      // un log rotto non toglie le domande alla UI
-    }
-  }
+  const log = eventLog(ports.log, sessionId, cfg.retain_mode)
+  const fail = (fields: Record<string, unknown>) => log('retain_error', { ...fields, where: 'questions' })
   const prefix = `s:${sessionId}:q:`
   let keys: string[]
   try {
@@ -213,4 +217,88 @@ export async function openQuestions(
     }
   }
   return out.sort((a, b) => Date.parse(a.question.createdAt) - Date.parse(b.question.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+const LABELS = { explicit: 'indicato da te', proposal: 'proposto dal modello', fallback: 'ricavato da repo/branch' } as const
+
+type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: Pick<SessionState, 'take' | 'set'> | undefined }
+
+// Risposta a una domanda di salvataggio (§13, §14, §16; ADR 0011): la domanda si legge e si cancella nella coda della
+// sua chiave, quindi un secondo Sì trova la chiave assente e non fa niente. No scarta in silenzio. Sì fa la POST del
+// §11 sul bank della domanda con il context scelto; se la POST fallisce la domanda torna nello store con lo stesso id e
+// il context scelto, senza marker del failcheck. Vale con qualunque retain_mode: la persona ha chiesto un'azione
+// esplicita. Non lancia mai, nemmeno con un log che lancia.
+export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'retain_mode'>, sessionId: string, id: string, answer: 'yes' | 'no', context?: string): Promise<void> {
+  const log = eventLog(ports.log, sessionId, cfg.retain_mode)
+  const fail = (error: string) => log('retain_error', { id, error, where: 'questions' })
+  const changed = () => {
+    try {
+      ports.ui.changed()
+    } catch {
+      // lo store è già cambiato: una UI che lancia non ferma la risposta
+    }
+  }
+  const say = (line: string) => {
+    try {
+      ports.ui.log(line)
+    } catch (e) {
+      log('retain_error', { error: message(e), where: 'notice' })
+    }
+  }
+
+  // L'ora di arrivo della risposta, letta subito: wait_ms non conta l'attesa nella coda dello store. Un orologio che
+  // rifiuta, o che lancia prima di dare la promessa, vale null e la risposta prosegue.
+  const arrived = (async () => ports.clock.now())().catch(() => null)
+
+  const name = `q:${id}`
+  const state = ports.state
+  if (!state) return fail(`get s:${sessionId}:${name}: no session state`)
+  const taken = await state.take(name)
+  if (taken.error) return fail(`${taken.error.op} ${taken.error.key}: ${taken.error.error}`)
+  if (taken.value === undefined) return
+  changed()
+  const q = questionOf(taken.value)
+  if (typeof q === 'string') return fail(`format: ${q}`)
+
+  const at = await arrived
+  const wait_ms = at === null ? null : at - Date.parse(q.createdAt)
+  type Outcome = { status?: number; context?: string; context_source?: string; error?: string; restored?: boolean }
+  const consent = (action: 'saved' | 'error' | 'discarded', o: Outcome = {}) =>
+    log('retain_consent', {
+      id,
+      answer,
+      action,
+      status: o.status ?? null,
+      context: o.context ?? null,
+      context_source: o.context_source ?? null,
+      error: o.error ?? null,
+      restored: o.restored ?? null,
+      wait_ms,
+    })
+  if (answer === 'no') return consent('discarded')
+
+  // Il testo della persona vince se, senza spazi ai bordi e redatto (ADR 0013), non è vuoto e cambia il context.
+  const stripped = context === undefined ? '' : strip(context)
+  const typed = redact(stripped)
+  const explicit = typed !== '' && typed !== q.context
+  const chosen: Pick<SaveQuestion, 'context' | 'contextSource'> = explicit ? { context: typed, contextSource: 'explicit' } : { context: q.context, contextSource: q.contextSource }
+  // Nel log lo slug nascosto resta nascosto anche dentro il context; la POST, lo store e la riga hanno il testo vero.
+  // Dal testo della persona lo slug si toglie prima di redact, che può toglierne solo una parte e lasciare il resto.
+  // Una domanda rimessa dopo una POST fallita ha già il testo redatto: lì lo slug si cerca anche nella forma redatta.
+  const slug = q.item.metadata.repo
+  const hide = (s: string) => (q.slugHidden && slug ? hideSlug(s, slug, redact(slug)) : s)
+  const shown = { context: explicit ? redact(hide(stripped)) : hide(q.context), context_source: chosen.contextSource }
+
+  // Una porta che lancia vale come POST fallita: la domanda, già tolta dallo store, deve poter tornare.
+  const r = await postItem(ports, q.bankUrl, { ...q.item, context: chosen.context }).catch((e: unknown) => ({ error: message(e) }))
+  if (!('error' in r)) {
+    const source = chosen.contextSource
+    say(`Hindsight: memoria salvata — ${q.preview}${source === 'gate' ? '' : ` [context «${chosen.context}», ${LABELS[source]}]`}`)
+    return consent('saved', { ...shown, status: r.status })
+  }
+  const back = await state.set(name, { ...q, ...chosen })
+  if (back.ok) changed()
+  else fail(`${back.op} ${back.key}: ${back.error}`)
+  say(`Hindsight: salvataggio della memoria in attesa NON riuscito — ${r.error}.${back.ok ? ' La domanda resta aperta: rispondi Sì per riprovare.' : ''}`)
+  consent('error', { ...shown, error: r.error, restored: back.ok })
 }

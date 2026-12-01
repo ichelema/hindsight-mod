@@ -4,7 +4,8 @@ import type { Banks } from '../../src/core/banks'
 import { type Config, resolveConfig } from '../../src/core/config'
 import { type GatePorts, type RetainEvent, type RetainGate, retainGate } from '../../src/core/retain'
 import { JEV_QUESTIONS, type Judged } from '../../src/core/retain-jev'
-import { askToSave, fallbackContext, openQuestions, PROPOSE_PROMPT, PROPOSE_SCHEMA, type SaveQuestion } from '../../src/core/retain-questions'
+import { redact } from '../../src/core/redact'
+import { answerQuestion, askToSave, fallbackContext, openQuestions, PROPOSE_PROMPT, PROPOSE_SCHEMA, type SaveQuestion } from '../../src/core/retain-questions'
 import { openSession } from '../../src/core/session-state'
 import type { GitInfo, HttpInit, SessionRepo, StorePort } from '../../src/ports/ports'
 
@@ -70,16 +71,22 @@ type Options = {
   setFails?: boolean
   noState?: boolean
   changed?: () => void
+  // Risposte di POST /memories, una per richiesta nell'ordine; finite quelle, 200.
+  post?: (Reply | Promise<Reply>)[]
+  uiLog?: (line: string) => void
 }
 
 // Store finto in memoria con lo stato vero della sessione sopra. OpenAI dà `o.gate` al gate e `o.propose` alla proposta
 // (di default una proposta valida); lo sleep scade solo dopo la richiesta della proposta con `o.propose` timeout.
 async function world(o: Options = {}) {
   const data = new Map<string, unknown>()
+  // set: la scrittura di una domanda rifiuta; hold: la scrittura di una domanda aspetta questa promessa.
+  const fails: { set: boolean; hold?: Promise<void> } = { set: o.setFails ?? false }
   const store: StorePort = {
     get: async k => data.get(k),
     set: async (k, v) => {
-      if (o.setFails && k.includes(':q:')) throw new Error('store pieno')
+      if (fails.set && k.includes(':q:')) throw new Error('store pieno')
+      if (k.includes(':q:')) await fails.hold
       data.set(k, v)
     },
     delete: async k => void data.delete(k),
@@ -92,6 +99,9 @@ async function world(o: Options = {}) {
   let proposing = false
   let changed = 0
   let n = 0
+  let notArrived = 0
+  const lines: string[] = []
+  const posts = [...(o.post ?? [])]
   const isProposal = (init: HttpInit | undefined) => JSON.parse(init?.body ?? '{}').response_format?.json_schema?.name === 'retain_context_proposal'
   const ports: GatePorts = {
     http: {
@@ -107,7 +117,12 @@ async function world(o: Options = {}) {
         if (url === OPENAI) return { ...reply(o.gate ?? UNCERTAIN), ok: true }
         if (url === TYPESAFE) return { status: 200, ok: true, text: PASS }
         if (url.endsWith('/memories/recall')) return { status: 200, ok: true, text: JSON.stringify({ results: [{ id: 'mem-c', text: 'Fatto vecchio' }] }) }
-        if (url.endsWith('/memories')) return { status: 200, ok: true, text: '{"success":true}' }
+        if (url.endsWith('/memories')) {
+          const p = (await posts.shift()) ?? { status: 200, text: '{"success":true}' }
+          if (p === 'network') throw new Error('rete giù')
+          if (p === 'timeout') return new Promise(() => {})
+          return { ...p, ok: p.status >= 200 && p.status < 300 }
+        }
         return { status: 404, ok: false, text: '' }
       },
     },
@@ -129,18 +144,41 @@ async function world(o: Options = {}) {
       git: async () => o.git ?? { branch: 'master', commit: '69cbc89a1b2c' },
     },
     state: o.noState ? undefined : opened.state,
-    ui: { available: async () => o.available ?? true, log: () => {}, changed: o.changed ?? (() => void changed++) },
+    ui: { available: async () => o.available ?? true, log: o.uiLog ?? (line => void lines.push(line)), changed: o.changed ?? (() => void changed++) },
     log: ev => void events.push(ev),
-    notArrived: () => {},
+    notArrived: () => void notArrived++,
     id: () => `q${++n}`,
   }
   const run = (c: Config = cfg()) => retainGate(ports, c, ID, WINDOW)
+  // La risposta della persona alla domanda `id`, con lo stato vero della sessione.
+  const answer = (id: string, a: 'yes' | 'no', context?: string, c: Pick<Config, 'retain_mode'> = cfg()) =>
+    answerQuestion({ ...ports, state: o.noState ? undefined : opened.state }, c, ID, id, a, context)
+  const memories = () => calls.filter(c => c.url.endsWith('/memories'))
   const openai = () => calls.filter(c => c.url === OPENAI)
   const proposals = () => openai().filter(c => isProposal(c.init))
   // La domanda come sta nello store, con l'ordine delle chiavi.
   const stored = (id = 'q1') => JSON.parse(JSON.stringify(data.get(`s:${ID}:q:${id}`) ?? null))
   const questions = () => [...data.keys()].filter(k => k.includes(':q:'))
-  return { ports, store, data, state: opened.state, events, calls, openai, proposals, proposalSleeps, stored, questions, run, changed: () => changed }
+  return {
+    ports,
+    store,
+    data,
+    fails,
+    state: opened.state,
+    events,
+    calls,
+    openai,
+    proposals,
+    proposalSleeps,
+    stored,
+    questions,
+    run,
+    answer,
+    memories,
+    lines,
+    changed: () => changed,
+    notArrived: () => notArrived,
+  }
 }
 const last = (events: RetainEvent[]) => events.at(-1)
 
@@ -370,6 +408,16 @@ describe('context iniziale e proposta', () => {
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
+  test('remote con credenziali, slug ripetuto dal gate nel context: nel log di retain_question il segnaposto, nello store il testo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const context = 'lavoro sul bank repo?token=abc123secretvalue'
+    const w = await world({ gate: { ...UNCERTAIN, context }, repo: { root: '/w/repo', remote } })
+    await w.run()
+    expect(w.stored().context).toBe(context)
+    expect(last(w.events)?.fields).toMatchObject({ context: 'lavoro sul bank [REDACTED]', context_source: 'gate' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
   test('chiave OpenAI vuota dopo il trim: riga di ripiego senza richiesta, proposal_error missing_key', async () => {
     const w = await world()
     const events: RetainEvent[] = []
@@ -481,6 +529,7 @@ describe('openQuestions', () => {
     ['item.metadata', { ...question(AT), item: { ...item, metadata: { repo: 1 } } }],
     ['item.metadata', { ...question(AT), item: { ...item, metadata: ['x'] } }],
     ['item.document_id', { ...question(AT), item: { ...item, document_id: 9 } }],
+    ['slugHidden', { ...question(AT), slugHidden: false }],
   ] as const)
     test(`forma non valida (${field}: ${JSON.stringify(value)?.slice(0, 60)}): fuori dalla lista, cancellata, retain_error`, async () => {
       const s = storeOf({ [qk('a')]: question(AT), [qk('bad')]: value })
@@ -527,5 +576,367 @@ describe('openQuestions', () => {
     }
     expect(await openQuestions({ store: s.store, log }, cfg(), ID)).toEqual([])
     expect(s.data.size).toBe(0)
+  })
+
+  test('slugHidden vero resta nella domanda', async () => {
+    const s = storeOf({ [qk('a')]: question(AT, { slugHidden: true }) })
+    expect(await s.list()).toEqual([{ id: 'a', question: question(AT, { slugHidden: true }) }])
+    expect(s.events).toEqual([])
+  })
+})
+
+// Risposte (spec/retain/spec.md §13, §14, §16): la domanda scritta dal gate vero, poi answerQuestion con lo stato vero
+// della sessione.
+const CTX = 'ambiente della VPS infomaniak del progetto hindsight-mod'
+const PREVIEW = String(UNCERTAIN.preview)
+const BANK_URL = 'http://127.0.0.1:9/v1/default/banks/hindsight-mod'
+const QKEY = qk('q1')
+const HAND = 'dominio scritto a mano'
+const tick = () => new Promise<void>(r => setTimeout(r, 0))
+const consentOf = (fields: Record<string, unknown> = {}): RetainEvent => ({
+  name: 'retain_consent',
+  fields: { session: SHORT, mode: 'live', id: 'q1', answer: 'yes', action: 'saved', status: null, context: null, context_source: null, error: null, restored: null, wait_ms: 0, ...fields },
+})
+const questionError = (error: string): RetainEvent => ({ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'q1', error, where: 'questions' } })
+// Una domanda aperta (q1) e gli eventi venuti dopo.
+async function asked(o: Options = {}) {
+  const w = await world(o)
+  await w.run()
+  const before = w.events.length
+  return { ...w, after: () => w.events.slice(before) }
+}
+const sentContext = (c: { init: HttpInit | undefined } | undefined) => JSON.parse(c?.init?.body ?? '{}').items?.[0]?.context
+
+describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
+  test('Sì: POST sul bank della domanda con il suo item e il context, riga, retain_consent saved, chiave cancellata', async () => {
+    const w = await asked()
+    const q = w.stored()
+    expect([q.bankUrl, q.item.context, 'slugHidden' in q]).toEqual([BANK_URL, '', false])
+    await w.answer('q1', 'yes')
+    expect(w.memories()).toHaveLength(1)
+    const post = w.memories()[0]
+    expect(post?.url).toBe(`${BANK_URL}/memories`)
+    expect(post?.init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } })
+    // JSON.stringify confronta anche l'ordine delle chiavi dell'item.
+    expect(post?.init?.body).toBe(JSON.stringify({ items: [{ ...q.item, context: CTX }], async: true }))
+    expect(w.lines).toEqual([`Hindsight: memoria salvata — ${PREVIEW}`])
+    expect(w.after()).toEqual([consentOf({ status: 200, context: CTX, context_source: 'gate' })])
+    expect(Object.keys(w.after()[0]?.fields ?? {})).toEqual(['session', 'mode', 'id', 'answer', 'action', 'status', 'context', 'context_source', 'error', 'restored', 'wait_ms'])
+    expect([w.questions(), w.changed(), w.notArrived()]).toEqual([[], 2, 0])
+  })
+
+  test('No: nessuna richiesta e nessuna riga, retain_consent discarded, chiave cancellata', async () => {
+    const w = await asked()
+    await w.answer('q1', 'no', 'un testo che non conta')
+    expect([w.memories(), w.lines, w.questions(), w.changed()]).toEqual([[], [], [], 2])
+    expect(w.after()).toEqual([consentOf({ answer: 'no', action: 'discarded' })])
+  })
+
+  test('due Sì insieme sulla stessa domanda, e altri dopo: una sola POST, una riga, un evento', async () => {
+    const w = await asked()
+    await Promise.all([w.answer('q1', 'yes'), w.answer('q1', 'yes')])
+    await w.answer('q1', 'yes')
+    await w.answer('q1', 'no')
+    expect([w.memories().length, w.lines.length, w.after().length, w.changed()]).toEqual([1, 1, 1, 2])
+  })
+
+  test('chiave assente: nessuna azione, nessun evento, nessuna riga', async () => {
+    const w = await world()
+    await w.answer('mai-scritta', 'yes')
+    expect([w.events, w.lines, w.memories(), w.changed()]).toEqual([[], [], [], 0])
+  })
+
+  for (const [label, typed, context, source, tail] of [
+    ['cambiato, con spazi ai bordi', `  ${HAND} \n`, HAND, 'explicit', ` [context «${HAND}», indicato da te]`],
+    ['uguale a quello della domanda', `  ${CTX} `, CTX, 'gate', ''],
+    ['vuoto', '', CTX, 'gate', ''],
+    ['di soli spazi', ' \t ', CTX, 'gate', ''],
+    ['assente', undefined, CTX, 'gate', ''],
+  ] as const)
+    test(`Sì, context del campo ${label}: ${source}`, async () => {
+      const w = await asked()
+      await w.answer('q1', 'yes', typed)
+      expect(sentContext(w.memories()[0])).toBe(context)
+      expect(w.lines).toEqual([`Hindsight: memoria salvata — ${PREVIEW}${tail}`])
+      expect(w.after()).toEqual([consentOf({ status: 200, context, context_source: source })])
+    })
+
+  test('Sì, context del campo con un segreto: redatto nella POST, nella riga e nel log', async () => {
+    const secret = `ghp_${'a1B2'.repeat(9)}`
+    const typed = `deploy con il token ${secret}`
+    expect(redact(typed)).not.toContain(secret)
+    const w = await asked()
+    await w.answer('q1', 'yes', typed)
+    expect(sentContext(w.memories()[0])).toBe(redact(typed))
+    expect(w.after()).toEqual([consentOf({ status: 200, context: redact(typed), context_source: 'explicit' })])
+    expect(JSON.stringify([w.memories(), w.lines, w.events])).not.toContain(secret)
+  })
+
+  for (const [label, o, source, etichetta] of [
+    ['proposta del modello', { gate: NO_CONTEXT }, 'proposal', 'proposto dal modello'],
+    ['riga di ripiego', { gate: NO_CONTEXT, propose: 'network' }, 'fallback', 'ricavato da repo/branch'],
+  ] as const)
+    test(`Sì con il context della domanda da ${label}: etichetta «${etichetta}»`, async () => {
+      const w = await asked(o)
+      const q = w.stored()
+      expect(q.contextSource).toBe(source)
+      await w.answer('q1', 'yes')
+      expect(sentContext(w.memories()[0])).toBe(q.context)
+      expect(w.lines).toEqual([`Hindsight: memoria salvata — ${q.preview} [context «${q.context}», ${etichetta}]`])
+      expect(w.after()).toEqual([consentOf({ status: 200, context: q.context, context_source: source })])
+    })
+
+  test('la riga porta la preview intera', async () => {
+    const preview = '😀'.repeat(400)
+    const w = await asked({ gate: { ...UNCERTAIN, preview } })
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([`Hindsight: memoria salvata — ${preview}`])
+  })
+
+  for (const [label, reply, error] of [
+    ['http 500', { status: 500, text: 'boom' }, 'http 500'],
+    ['rete', 'network', 'network'],
+  ] as const)
+    test(`Sì con la POST fallita (${label}): la domanda torna con lo stesso id e il context scelto, riga, retain_consent error`, async () => {
+      const w = await asked({ post: [reply] })
+      const q = w.stored()
+      await w.answer('q1', 'yes', HAND)
+      expect(w.questions()).toEqual([QKEY])
+      expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, context: HAND, contextSource: 'explicit' }))
+      expect(w.lines).toEqual([`Hindsight: salvataggio della memoria in attesa NON riuscito — ${error}. La domanda resta aperta: rispondi Sì per riprovare.`])
+      expect(w.after()).toEqual([consentOf({ action: 'error', context: HAND, context_source: 'explicit', error, restored: true })])
+      expect([w.changed(), w.notArrived()]).toEqual([3, 0])
+    })
+
+  test('dopo una POST fallita un altro Sì riprova: stesso context, ancora explicit, una POST riuscita', async () => {
+    const w = await asked({ post: [{ status: 503, text: '' }] })
+    await w.answer('q1', 'yes', HAND)
+    // La UI rimanda il testo del campo, che ora è il context della domanda.
+    await w.answer('q1', 'yes', HAND)
+    expect(w.memories().map(sentContext)).toEqual([HAND, HAND])
+    expect(w.lines[1]).toBe(`Hindsight: memoria salvata — ${PREVIEW} [context «${HAND}», indicato da te]`)
+    expect(last(w.events)).toEqual(consentOf({ status: 200, context: HAND, context_source: 'explicit' }))
+    expect([w.questions(), w.notArrived()]).toEqual([[], 0])
+  })
+
+  test('un Sì arrivato mentre la domanda sta tornando nello store non fa niente; un Sì dopo il ripristino riprova', async () => {
+    const w = await asked({ post: [{ status: 503, text: '' }] })
+    let release = () => {}
+    w.fails.hold = new Promise<void>(r => (release = r))
+    const first = w.answer('q1', 'yes')
+    await tick()
+    // La POST è fallita e la scrittura del ripristino è in sospeso: la domanda non è ancora tornata.
+    expect([w.memories().length, w.questions()]).toEqual([1, []])
+    const second = w.answer('q1', 'yes')
+    await tick()
+    release()
+    await Promise.all([first, second])
+    expect([w.memories().length, w.questions(), w.lines.length]).toEqual([1, [QKEY], 1])
+    w.fails.hold = undefined
+    await w.answer('q1', 'yes')
+    expect([w.memories().length, w.questions()]).toEqual([2, []])
+    expect(last(w.events)).toEqual(consentOf({ status: 200, context: CTX, context_source: 'gate' }))
+  })
+
+  test('POST fallita e store che rifiuta il ripristino: restored false, riga senza la seconda frase, retain_error', async () => {
+    const w = await asked({ post: [{ status: 500, text: '' }] })
+    w.fails.set = true
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual(['Hindsight: salvataggio della memoria in attesa NON riuscito — http 500.'])
+    expect(w.after()).toEqual([questionError(`set ${QKEY}: store pieno`), consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: false })])
+    expect([w.questions(), w.changed(), w.notArrived()]).toEqual([[], 2, 0])
+  })
+
+  test('sessione chiusa durante la POST, poi fallita: la domanda non torna (session closed)', async () => {
+    let reply: (r: Reply) => void = () => {}
+    const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+    const answering = w.answer('q1', 'yes')
+    await tick()
+    expect(w.memories()).toHaveLength(1)
+    await w.state?.seal()
+    reply({ status: 500, text: '' })
+    await answering
+    expect(w.after()).toEqual([questionError(`set ${QKEY}: session closed`), consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: false })])
+    expect(w.questions()).toEqual([])
+  })
+
+  test('sessione già chiusa (/clear, session.end): nessuna POST, la domanda resta, retain_error', async () => {
+    const w = await asked()
+    await w.state?.seal()
+    await w.answer('q1', 'yes')
+    expect(w.after()).toEqual([questionError(`delete ${QKEY}: session closed`)])
+    expect([w.memories(), w.lines, w.questions()]).toEqual([[], [], [QKEY]])
+  })
+
+  test('senza stato della sessione: retain_error, nessuna POST', async () => {
+    const w = await world({ noState: true })
+    await w.answer('q1', 'yes')
+    expect(w.events).toEqual([questionError(`get ${QKEY}: no session state`)])
+    expect([w.memories(), w.lines]).toEqual([[], []])
+  })
+
+  for (const [field, value] of [
+    ['createdAt', { kind: 'save' }],
+    ['kind', { kind: 'invalidate', createdAt: AT, reason: 'r', memories: [] }],
+  ] as const)
+    test(`domanda con forma non valida (${field}): resta cancellata, retain_error, nessuna POST`, async () => {
+      const w = await world()
+      w.data.set(QKEY, value)
+      await w.answer('q1', 'yes')
+      expect(w.events).toEqual([questionError(`format: ${field}`)])
+      expect([w.memories(), w.lines, w.questions(), w.changed()]).toEqual([[], [], [], 1])
+    })
+
+  for (const mode of ['shadow', 'off'] as const)
+    test(`retain_mode passato a ${mode} dopo la domanda: la POST e la riga ci sono lo stesso, l evento porta ${mode}`, async () => {
+      const w = await asked()
+      await w.answer('q1', 'yes', undefined, cfg({ retain_mode: mode }))
+      expect([w.memories().length, w.lines.length]).toEqual([1, 1])
+      expect(w.after()).toEqual([consentOf({ mode, status: 200, context: CTX, context_source: 'gate' })])
+    })
+
+  test('wait_ms: i millisecondi dalla creazione della domanda alla risposta', async () => {
+    let t = NOW
+    const w = await asked({ now: async () => t })
+    t = NOW + 4200
+    await w.answer('q1', 'no')
+    expect(w.after()).toEqual([consentOf({ answer: 'no', action: 'discarded', wait_ms: 4200 })])
+  })
+
+  test('wait_ms si ferma all arrivo della risposta: il tempo passato dopo, nello store, non conta', async () => {
+    let t = NOW
+    // changed() arriva dopo che la domanda è tolta dallo store: l'orologio avanza lì.
+    const w = await asked({ now: async () => t, changed: () => void (t = NOW + 9000) })
+    t = NOW + 4200
+    await w.answer('q1', 'no')
+    expect(w.after()).toEqual([consentOf({ answer: 'no', action: 'discarded', wait_ms: 4200 })])
+  })
+
+  // Con un orologio che lancia in modo sincrono il client HTTP dà network senza richiesta (fetchWithin): la risposta
+  // non deve lanciare né perdere la domanda.
+  test('un orologio che lancia prima di dare la promessa: wait_ms null, la risposta non lancia e la domanda torna nello store', async () => {
+    let broken = false
+    const w = await asked({
+      now: () => {
+        if (broken) throw new Error('orologio rotto')
+        return Promise.resolve(NOW)
+      },
+    })
+    broken = true
+    expect(await w.answer('q1', 'yes')).toBeUndefined()
+    expect(w.questions()).toEqual([QKEY])
+    expect(w.after()).toEqual([consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'network', restored: true, wait_ms: null })])
+    expect(await w.answer('q1', 'no')).toBeUndefined()
+    expect(last(w.events)).toEqual(consentOf({ answer: 'no', action: 'discarded', wait_ms: null }))
+  })
+
+  test('un orologio che rifiuta alla risposta: wait_ms null e la POST parte lo stesso', async () => {
+    let broken = false
+    const w = await asked({
+      now: async () => {
+        if (broken) throw new Error('orologio rotto')
+        return NOW
+      },
+    })
+    broken = true
+    await w.answer('q1', 'yes')
+    expect(w.memories()).toHaveLength(1)
+    expect(w.after()).toEqual([consentOf({ status: 200, context: CTX, context_source: 'gate', wait_ms: null })])
+  })
+
+  test('remote con credenziali: la domanda ricorda lo slug nascosto; nel log il context ha il segnaposto, nella POST e nella riga il testo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const typed = 'lavoro su repo?token=abc123secretvalue oggi'
+    expect(redact(typed)).toBe(typed)
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote }, post: [{ status: 500, text: '' }] })
+    expect(w.stored().slugHidden).toBe(true)
+    // Riga di ripiego con lo slug, POST fallita: la domanda torna e ricorda ancora lo slug nascosto.
+    await w.answer('q1', 'yes')
+    expect(last(w.events)?.fields).toMatchObject({ action: 'error', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'fallback', restored: true })
+    expect(w.stored().slugHidden).toBe(true)
+    // Testo della persona con lo slug dentro.
+    await w.answer('q1', 'yes', typed)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'lavoro su [REDACTED] oggi', context_source: 'explicit' })
+    expect(sentContext(w.memories()[1])).toBe(typed)
+    expect(w.lines[1]).toContain(`«${typed}»`)
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
+  test('remote con credenziali, slug scritto nella forma codificata dell URL del bank: nel log il segnaposto, nella POST il testo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const typed = 'bank repo%3Ftoken%3Dabc123secretvalue del progetto'
+    expect(redact(typed)).toBe(typed)
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote } })
+    await w.answer('q1', 'yes', typed)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'bank [REDACTED] del progetto', context_source: 'explicit' })
+    expect(sentContext(w.memories()[0])).toBe(typed)
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
+  test('remote con credenziali, escape dello slug con cifre esadecimali minuscole: nel log il segnaposto', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const typed = 'bank repo%3ftoken%3dabc123secretvalue del progetto'
+    expect(redact(typed)).toBe(typed)
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote } })
+    await w.answer('q1', 'yes', typed)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'bank [REDACTED] del progetto', context_source: 'explicit' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
+  test('slug che redact toglie solo in parte: il campo confermato com è non lascia il resto dello slug nel log, nemmeno al Sì dopo una POST fallita', async () => {
+    const token = `ghp_${'a1B2'.repeat(9)}`
+    const remote = `https://git.example.com/org/repo?token=${token}&key=abc123secretvalue`
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote }, post: [{ status: 500, text: '' }] })
+    const q = w.stored()
+    expect([q.slugHidden, q.contextSource]).toEqual([true, 'fallback'])
+    // redact toglie il token e lascia il resto dello slug: il testo del campo non è più uguale al context della domanda.
+    expect(redact(q.context)).toContain('key=abc123secretvalue')
+    expect(redact(q.context)).not.toContain(token)
+    await w.answer('q1', 'yes', q.context)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'error', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'explicit', restored: true })
+    expect(sentContext(w.memories()[0])).toBe(redact(q.context))
+    // La domanda è tornata con il testo redatto, che non contiene più lo slug intero.
+    await w.answer('q1', 'yes')
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'explicit' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+    expect(JSON.stringify(w.events)).not.toContain(token)
+  })
+
+  test('una riga che lancia: retain_error con where notice, retain_consent esce lo stesso', async () => {
+    const w = await asked({
+      uiLog: () => {
+        throw new Error('ui rotta')
+      },
+    })
+    await w.answer('q1', 'yes')
+    expect(w.after()).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', error: 'ui rotta', where: 'notice' } }, consentOf({ status: 200, context: CTX, context_source: 'gate' })])
+  })
+
+  test('changed() e log che lanciano non fanno rifiutare la risposta: la POST parte', async () => {
+    const w = await asked({
+      changed: () => {
+        throw new Error('ui rotta')
+      },
+    })
+    const log = () => {
+      throw new Error('log rotto')
+    }
+    expect(await answerQuestion({ ...w.ports, state: w.state, log }, cfg(), ID, 'q1', 'yes')).toBeUndefined()
+    expect([w.memories().length, w.questions()]).toEqual([1, []])
+  })
+
+  test('una porta che lancia durante la POST vale come POST fallita: la domanda torna nello store', async () => {
+    const w = await asked()
+    const ports = {
+      ...w.ports,
+      state: w.state,
+      get http(): never {
+        throw new Error('porta rotta')
+      },
+    }
+    await answerQuestion(ports, cfg(), ID, 'q1', 'yes')
+    expect(w.questions()).toEqual([QKEY])
+    expect(w.after()).toEqual([consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'porta rotta', restored: true })])
+    expect(w.lines).toEqual(['Hindsight: salvataggio della memoria in attesa NON riuscito — porta rotta. La domanda resta aperta: rispondi Sì per riprovare.'])
   })
 })

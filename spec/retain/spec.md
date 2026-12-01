@@ -509,6 +509,7 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
     contextSource: 'gate' | 'proposal' | 'fallback' | 'explicit'   // explicit solo dopo un Sì con la POST fallita (§13)
     bank: string; bankUrl: string
     item: MemoryItem                                // pronto, con context ''
+    slugHidden?: true                               // solo se bankEvent nasconde lo slug del repo (§16)
   }
   type DomandaRitiro = {
     kind: 'invalidate'; createdAt: string
@@ -574,7 +575,16 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 `handle_invalidate_consent` (G:742-916), con i bottoni al posto della chat.
 
 - **Una volta sola:** la mod legge e cancella la chiave nella coda della chiave (fondamenta §9). Chiave assente → nessuna
-  azione (risposta già data). Lo stesso Sì non vale mai per due domande.
+  azione (risposta già data): nessun evento e nessuna riga. Lo stesso Sì non vale mai per due domande. Vale come
+  assente anche la chiave che all'arrivo della risposta ha un'operazione in corso: un'altra risposta che la sta
+  togliendo, o la scrittura che la rimette dopo una POST fallita, che la persona non ha ancora visto tornare (review
+  di ICH-258). Lo stesso vale per la scrittura che crea la domanda: un Sì arrivato in quel momento si perde senza
+  eventi, e la persona lo ripete. Se la UI può mostrare una domanda prima della fine di quella scrittura lo decide la
+  spec della UI (ICH-260). Tolta la domanda, la mod chiama `changed()` prima della POST, così la UI mostra subito la domanda dopo.
+- **Lettura che non riesce** (decisioni dell'utente su ICH-258): se lo store rifiuta la lettura o la cancellazione, se
+  lo stato della sessione manca o se la sessione è già chiusa (`/clear`, `session.end`), la mod non fa la POST, la
+  domanda resta com'è ed esce `retain_error` con `where: questions`, l'id e l'errore. Una domanda con una forma non
+  valida resta cancellata, con `retain_error` e `format: <primo campo sbagliato>`, come in `openQuestions` (§12).
 - **No:** nessuna richiesta, nessuna riga; evento `retain_consent` o `invalidate_consent` con `action: discarded`.
 - **Sì a un salvataggio:**
   1. context (ADR 0020): la UI manda in `context` il testo del campo, una riga sola; dove il campo non c'è (per esempio
@@ -585,7 +595,10 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   3. riuscita → riga del §14 ed evento `retain_consent` con `action: saved`, `status`, `context`, `context_source`;
   4. errore → la domanda torna nello store con lo stesso id e con il context scelto (anche `contextSource`), la mod
      chiama `changed()`, riga del §14 ed evento `retain_consent` con `action: error`, `error` e `restored`. Nessuna
-     chiamata a `recordRetainNotArrived`: la persona vede l'errore e riprova.
+     chiamata a `recordRetainNotArrived`: la persona vede l'errore e riprova. Una porta che lancia durante la POST vale
+     come POST fallita. Se la domanda non può tornare nello store (sessione chiusa durante la POST, store pieno):
+     `restored: false`, la riga senza la seconda frase e un `retain_error` con `where: questions` e l'errore dello
+     store; la memoria si perde, senza marker (decisioni dell'utente su ICH-258).
 - Oggi il testo `context: …` della persona vinceva anche sul context del gate (G:771-781): con il campo vale lo stesso.
 
 - **Sì a un ritiro:** PATCH `<bankUrl>/memories/<id codificato>` per ogni memoria, nell'ordine, con `{"state":
@@ -594,7 +607,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   - tutte riuscite → una riga del §14 per memoria, evento `invalidate_consent` con `action: invalidated`;
   - un errore ferma le PATCH dopo; le memorie non ritirate tornano nella domanda con lo stesso id, riga del §14 ed evento
     con `action: error`, `error`, gli id ritirati e `restored` (vettore `seconda_fallita`).
-- La risposta funziona anche se nel frattempo `retain_mode` è cambiato: la persona ha chiesto un'azione esplicita.
+- La risposta funziona anche se nel frattempo `retain_mode` è cambiato: la persona ha chiesto un'azione esplicita. La
+  POST e la riga ci sono anche con `shadow` o `off`; l'evento porta il `retain_mode` del momento della risposta
+  (decisione dell'utente su ICH-258).
 
 ### 14. Avvisi ed esiti
 
@@ -605,7 +620,7 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
 | Quando | Riga |
 |---|---|
 | primo errore del gate o di Jev nella sessione | `Hindsight: retain automatico non eseguito — errore tecnico del gate (<errore>). Nessuna memoria salvata per questa finestra; il prossimo turno riprova.` |
-| Sì, memoria salvata | `Hindsight: memoria salvata — <preview>`; se il context non viene dal gate, in più ` [context «<context>», <etichetta>]` |
+| Sì, memoria salvata | `Hindsight: memoria salvata — <preview>`, con la preview intera; se il context non viene dal gate, in più ` [context «<context>», <etichetta>]` |
 | Sì, POST fallita | `Hindsight: salvataggio della memoria in attesa NON riuscito — <errore>.`; se la domanda è tornata nello store, in più ` La domanda resta aperta: rispondi Sì per riprovare.` |
 | Sì, memoria ritirata | per ogni memoria: `Hindsight: memoria ritirata — «<testo, clip a 300>» (bank <bank>, id <id>). Per ripristinarla: invalidate_memory con restore=true.` |
 | Sì, ritiro fallito | `Hindsight: ritiro della memoria NON riuscito — <errore>.`; con memorie già ritirate ` Già ritirate: <id> (bank <bank>), ….`; se le altre sono tornate nello store ` La domanda resta aperta per le altre: rispondi Sì per riprovare.` |
@@ -645,14 +660,23 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     primi 300 code point), `files`, `cmds`;
   - `retain_result`: `doc_id`, `status`, `response` (primi 300 code point); `retain_error`: `doc_id` se c'è, `error`,
     `where` (`turn` e `counter` nella parte veloce; `gate` per un errore imprevisto del lavoro staccato, `counter` per
-    il decremento, `notice` per una riga che lancia, `post` per la POST, `questions` per una domanda fuori forma);
+    il decremento, `notice` per una riga che lancia, `post` per la POST, `questions` per una domanda fuori forma e per
+    lo store che rifiuta in `openQuestions` o in una risposta, con l'id);
   - `notified` di `retain_skip` è vero solo nell'errore che mostra l'avviso (in `shadow`: che lo mostrerebbe);
   - se il remote porta credenziali che `bankEvent` nasconde (fondamenta §10), lo slug è nascosto anche in `bank` e nel
-    tag `repo:` di `retain`, in `response` di `retain_result`, che ripete `bank_id`, e nella riga di ripiego in
-    `context` di `retain_question`; la POST e la domanda nello store hanno i valori veri;
+    tag `repo:` di `retain`, in `response` di `retain_result`, che ripete `bank_id`, e nel `context` di `retain` e di
+    `retain_question`, qualunque sia l'origine del context: la riga di ripiego, il gate o la proposta possono ripetere
+    lo slug (terza review di ICH-258, approvato dall'utente il 2026-12-02; prima valeva solo per la riga di ripiego).
+    La POST e la domanda nello store hanno i valori veri. La domanda lo ricorda in
+    `slugHidden` (§12), perché alla risposta l'identità del remote non c'è più: con `slugHidden` il `context` di
+    `retain_consent` ha il segnaposto al posto dello slug, anche nella forma codificata dell'URL del bank e qualunque
+    sia l'origine del context, mentre la POST e la riga del §14 hanno il testo vero (decisione dell'utente su ICH-258);
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
     `preview` (primi 300 code point); `retain_consent`: `id`, `answer`, `action`
-    (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`;
+    (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`, sempre
+    tutti e nove, con `null` dove il campo non si applica; `wait_ms` sono i millisecondi da `createdAt` all'arrivo
+    della risposta, senza l'attesa dello store, `null` se l'orologio rifiuta o lancia (decisioni dell'utente su
+    ICH-258);
   - `invalidate_question`: `id`, `ids`, `reason` (primi 300 code point); `invalidate_consent`: `id`, `answer`,
     `action` (`invalidated`, `error`, `discarded`), `ids`, `error`, `restored`, `wait_ms`; `invalidate_skip`: `reason`
     tra `keep`, `no_ui`, `no_pending`.

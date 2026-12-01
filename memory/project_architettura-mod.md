@@ -83,8 +83,12 @@ file.
   prima.
 - `bornState` (core, `SessionPort.surfaces`) crea lo stato solo con superfici e fuori dai turni dei
   subagenti, che leggono soltanto la scheda. `claude -p` non tocca lo store.
-- `SessionState` ha `set`, `delete`, `update` e `close`, con una coda per chiave in cui la `set` entra prima di
-  aspettare la scheda. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
+- `SessionState` ha `set`, `delete`, `update`, `take` e `close`, con una coda per chiave in cui la `set` entra prima di
+  aspettare la scheda. `take(nome)` (ICH-258) legge e cancella nella coda della chiave: chi arriva secondo trova la
+  chiave assente (`value` `undefined`); una lettura o una cancellazione rifiutata, o lo stato sigillato, danno `error`
+  senza valore e la chiave resta. Una `take` arrivata mentre la chiave ha un'operazione in corso (un'altra `take`, o la
+  `set` che rimette una domanda) dà subito chiave assente, senza leggere lo store (review #2 di ICH-258): senza questa
+  regola un Sì arrivato durante il ripristino faceva una seconda POST. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
   rifiutata vale come chiave assente e la chiave non si riscrive (review), e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda
   o dopo `seal()`, insieme agli errori.
 - `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo. Un
@@ -300,6 +304,38 @@ file.
   Decisioni 1–8 dell'utente sul piano (`project_decisioni-prese.md`). Test: `tests/unit/retain-questions.spec.ts`
   (vettori `post` e `context_di_ripiego`, costanti confrontate col testo di `spec/retain/spec.md`, matrice del consenso
   con `available()` in `live` e `shadow`, `openSession` vero sopra uno store finto per `session closed`).
+- Risposte (§13, §14, ICH-258, `answerQuestion` in `retain-questions.ts`, senza chiamanti fino a ICH-260): riceve le
+  porte `http`, `clock`, `ui`, `log` e lo stato con `take` e `set`. `state.take('q:<id>')` toglie la domanda: chiave
+  assente → niente; errore dello store, stato assente o sigillato → `retain_error` `where: questions` e la domanda
+  resta; forma non valida → `retain_error` `format: <campo>` (la chiave è già cancellata). Poi `changed()` e con No
+  `retain_consent` `discarded`. `wait_ms` usa una lettura di `clock.now()` fatta all'ingresso, prima di `take`, dentro
+  una funzione `async`: un orologio che rifiuta o che lancia in modo sincrono dà `null` (review #3 e #4). Con un
+  orologio che lancia in modo sincrono `fetchWithin` dà `network` senza richiesta, quindi la domanda torna nello store. Con Sì: context = `redact(strip(testo))` se non
+  vuoto e diverso da quello della domanda (`explicit`), altrimenti quello della domanda; POST con `postItem` (estratta
+  da `saveMemory` in `retain-post.ts`, stessa POST del §11) sul `bankUrl` della domanda, item con il context scelto.
+  Riuscita → riga ed evento `saved`. Fallita (anche una porta che lancia) → `state.set` della domanda con il context
+  scelto, `changed()` solo se è tornata, riga, evento `error` con `restored`; mai `notArrived`. Non guarda
+  `retain_mode`: l'evento porta quello del momento. `retain_consent` ha sempre i nove campi, con `null`. La domanda ha
+  `slugHidden` quando `bankEvent` nasconde lo slug (scritto da `askToSave`): allora il `context` di `retain_consent`
+  ha `[REDACTED]` al posto dello slug (`item.metadata.repo`), mentre POST e riga hanno il testo vero. La maschera è
+  `hideSlug` di `banks.ts`, usata anche da `saveMemory`: forma vera e forma di `encodeBank`, questa senza distinguere
+  maiuscole e minuscole. Dal testo della persona lo slug si toglie prima di `redact`, che può toglierne solo una parte
+  e lasciare il resto nel log (seconda review, #1); dal context di una domanda rimessa si toglie anche nella forma
+  `redact(slug)`. Il log protetto `eventLog` sta in `retain-post.ts` e lo usano `retainGate`, `openQuestions` e
+  `answerQuestion`. Dalla terza review: `hideSlug` accetta più slug e fa una sola passata (un segnaposto riletto si
+  rompeva con uno slug come `red`), senza distinguere maiuscole e minuscole nemmeno per la forma vera; lo slug nascosto
+  si toglie anche dal `context` degli eventi `retain` e `retain_question`, per ogni origine. Altri due limiti: un campo
+  rimandato intatto diventa `explicit` quando `redact` cambia il context della domanda, perché il confronto è tra
+  testo redatto e context non redatto (da decidere con ICH-633); un Sì arrivato durante la scrittura che crea la
+  domanda si perde senza eventi (commento su ICH-260). **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
+  `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR); la regola «una volta
+  sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
+  volo) possono leggere la stessa domanda: `$.store` non ha una cancellazione condizionale (ADR 0011), da decidere
+  quando ICH-260 collega i bottoni. Limite: una
+  risposta arrivata dopo `/clear` o `session.end` non salva (lo stato sigillato rifiuta `take`); una POST in volo alla
+  chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
+  Test: `tests/unit/retain-questions.spec.ts` (due Sì insieme, POST fallita e ripristino, context, righe esatte, slug
+  nascosto), `tests/unit/session-state.spec.ts` (`take`).
 - Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con
   `retain_jev_enabled`; chiave `typesafe_api_key` con trim, vuota → `jev: missing_key` senza richiesta. Finestra intera
   (sha256 uguale a `sha256_finestra_jev` per le 200 finestre di `jev2`, anche le 3 che il gate taglia). Errori con i

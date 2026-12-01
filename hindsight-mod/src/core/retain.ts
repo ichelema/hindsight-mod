@@ -6,7 +6,7 @@ import { isObject } from './recall-filter'
 import { candidateQuery, findCandidates } from './retain-candidates'
 import { askGate } from './retain-gate'
 import { confirmWithJev, type Judged } from './retain-jev'
-import { saveMemory } from './retain-post'
+import { eventLog, saveMemory } from './retain-post'
 import { askToSave } from './retain-questions'
 import { retainWindow, type Window } from './retain-window'
 import type { SessionState, StoreFailure } from './session-state'
@@ -15,7 +15,7 @@ import type { SessionState, StoreFailure } from './session-state'
 // contatore) gira prima di next(e); il lavoro staccato (candidati, gate, Jev, consenso, POST e domande, §7–§12) dopo,
 // senza attesa.
 
-export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result' | 'retain_question'; fields: Record<string, unknown> }
+export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result' | 'retain_question' | 'retain_consent'; fields: Record<string, unknown> }
 // state: lo stato della sessione, assente se la scheda non è nello store; log: una porta che non lancia, in ordine.
 export type RetainPorts = {
   messages: () => Promise<readonly SessionRow[]>
@@ -97,14 +97,7 @@ export type Log = (name: RetainEvent['name'], fields: Record<string, unknown>) =
 export async function retainGate(ports: GatePorts, cfg: Config, sessionId: string, window: RetainGate): Promise<void> {
   const mode = cfg.retain_mode
   if (mode === 'off') return
-  const head = { session: sessionId.slice(0, 8), mode }
-  const log: Log = (name, fields) => {
-    try {
-      ports.log({ name, fields: { ...head, ...fields } })
-    } catch {
-      // un log rotto non fa rifiutare il lavoro staccato
-    }
-  }
+  const log = eventLog(ports.log, sessionId, mode)
   const { http, clock } = ports
   try {
     const banks = await resolveBanks(cfg, ports.session)

@@ -86,3 +86,11 @@ export function bankEvent(b: Banks): Banks {
   const hide = (name: string) => (name === b.slug ? REDACTED : name)
   return { ...b, retain_bank: hide(b.retain_bank), recall_banks: b.recall_banks.map(hide), slug: REDACTED, identity: REDACTED }
 }
+
+const literal = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+// Toglie da un testo che va nel log gli slug (non vuoti) che bankEvent nasconde: la forma vera e quella codificata
+// dell'URL del bank. La ricerca non distingue maiuscole e minuscole, così valgono anche gli escape scritti con le
+// cifre esadecimali minuscole; nel log togliere qualcosa in più non costa. Una sola passata per tutte le forme: il
+// segnaposto appena scritto non si rilegge, altrimenti uno slug come «red» lo romperebbe.
+export const hideSlug = (text: string, ...slugs: string[]) =>
+  text.replace(new RegExp(slugs.flatMap(s => [s, encodeBank(s)]).map(literal).join('|'), 'gi'), REDACTED)
