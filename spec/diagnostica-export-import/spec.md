@@ -8,7 +8,7 @@ import nativi); `spec/fondamenta/spec.md` (§3–§5 config, §6 flag, §7 bank,
 `spec/comandi/spec.md` (§2 registrazione, §3 chiavi `mental_models`, `knowledge_pages` e mission, §8 mental model,
 §10 porta lunga, §12 evento `command`); `spec/retain/spec.md` (§8 gate, §9 Jev: header e corpo); `spec/recall/spec.md`
 (rerank di Voyage, filtro Anthropic: header); `spec/knowledge-page-failcheck/spec.md` (bank delle knowledge page);
-`doc/api/openapi-1.2.1.local.json` e i tipi 1.2.1; legacy al tag `legacy-baseline` (Trinity `2e58aaf`):
+`doc/api/openapi-1.3.0.local.json` e i tipi 1.3.0; legacy al tag `legacy-baseline` (Trinity `2e58aaf`):
 `hooks/hindsight/tools/hindsight-check.sh`, `tools/hindsight_export.py`, `tools/hindsight_import.py`; prove sul server
 della VPS del 2026-11-15 (Note).
 
@@ -200,7 +200,7 @@ Chiave nuova nel catalogo della fondamenta (§5):
    `server su <origine>: healthy (database <database>)`. Un altro esito → KO con il motivo; con `network` o `timeout`
    segue la nota `sul PC controlla il tunnel SSH; sulla VPS: systemctl --user status hindsight`.
 2. **Versione:** GET `<origine>/version`, timeout 3 s, solo se la salute è OK. Nota `versione <api_version>`; se
-   `api_version` è diverso da `1.2.1` la nota aggiunge ` (la mod usa il contratto 1.2.1)`. Se
+   `api_version` è diverso da `1.3.0` la nota aggiunge ` (la mod usa il contratto 1.3.0)`. Se
    `features.document_export_api` o `features.document_import_api` non è vero, nota `export e import nativi non
    disponibili sul server`. Nessun esito: la versione non è un guasto.
 3. **Bank:** GET `{api_base}/banks`, timeout 5 s, solo se la salute è OK. Stato 200 con la lista `banks` → OK `<n> bank sul server`;
@@ -475,7 +475,7 @@ della spec dei comandi (§14), e può uscire con il Python condiviso dopo l'ulti
     PATCH;
   - **server:** salute 200 `healthy` → OK; 404, 200 senza `healthy`, JSON non valido → KO; `network` e `timeout` → KO
     con la nota del tunnel e una riga SKIP per bank nella sezione 2, senza altre richieste a Hindsight;
-    versione diversa da 1.2.1 e funzioni del transfer spente → note senza esito;
+    versione diversa da 1.3.0 e funzioni del transfer spente → note senza esito;
   - **bank:** core e progetto diversi → due sezioni; stesso bank → una sola, con i controlli del core e del progetto;
     progetto 404 → SKIP e nessun'altra richiesta su quel bank; core 404 → KO;
   - **mission:** tre righe, una vuota → KO con `/hindsight-mission`; suggerimento ` nel repo del core` per il core

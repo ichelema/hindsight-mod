@@ -4,12 +4,27 @@
 
 | File | Contenuto |
 |---|---|
-| `openapi-1.2.1.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.2.1, verificato il 2026-11-14), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
-| `hindsight-api-1.2.1.d.ts` | Tipi TypeScript generati da `openapi-1.2.1.local.json` con `openapi-typescript` 7.13.0, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
-| `hindsight-mcp-tools-1.2.1.json` | Risposta di `tools/list` dell'endpoint MCP `/mcp/trinity-project/` del server sulla VPS (`hindsight-mcp-server` 1.2.1, 2026-11-14): i 16 tool dell'allowlist del server, con nome, descrizione e `inputSchema`. **Fonte di verità dei tool MCP della mod** (`spec/tool-mcp/spec.md`). |
+| `openapi-1.3.0.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.3.0, verificato il 2026-12-01), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
+| `hindsight-api-1.3.0.d.ts` | Tipi TypeScript generati da `openapi-1.3.0.local.json` con `openapi-typescript` 7.13.0, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
+| `hindsight-mcp-tools-1.3.0.json` | Risposta di `tools/list` dell'endpoint MCP `/mcp/trinity-project/` del server sulla VPS (1.3.0, 2026-12-01): i 18 tool dell'allowlist del server, con nome, descrizione e `inputSchema`. **Fonte di verità dei tool MCP della mod** (`spec/tool-mcp/spec.md`). |
 
 ### Differenze fra le versioni
 
+- **1.2.1 → 1.3.0 (2026-12-01, su decisione dell'utente, senza issue):** da 86 a 103 percorsi, da 109 a 132
+  operazioni, da 203 a 235 schemi; nessuna operazione e nessuno schema tolti. Nuove: le 22 operazioni `knowledge-banks/*`
+  e `GET banks/{bank_id}/observations/tree`. Negli endpoint che la mod usa, con i `$ref` risolti:
+  - `GET /operations`: `limit` non ha più `maximum: 100`; la descrizione dice che il server riduce a 100 i valori più
+    alti. Provato sulla VPS: `limit=101` e `limit=5000` → 200 con `limit` 100 nella risposta, non più `422`. La regola
+    della mod (`failcheck_page_limit` oltre 100 non valido, ADR 0030) resta;
+  - `GET /memories/list`: cambia solo la descrizione di `limit` (il server riduce a 1000 i valori più alti);
+  - `POST`/`DELETE /memories`, `POST /memories/recall`, `PATCH /memories/{memory_id}` e
+    `GET`/`PATCH`/`DELETE /mental-models/{id}`: invariati.
+
+  Fuori dagli endpoint della mod cambiano gli schemi `VersionResponse` e `FeaturesInfo` (funzioni nuove in `/version`),
+  `BankTemplateConfig`, `CreateWebhookRequest` e le tracce di `reflect` e dei mental model. `reflect`, `pages`,
+  `transfer` e `clone` sono invariati. **Tool MCP:** da 16 a 18, con `search_pages` e `get_page` in sola lettura;
+  `list_operations` perde `maximum: 100` su `limit`; gli altri 15 tool sono uguali, nello stesso ordine. I file 1.2.1
+  restano nella storia git.
 - **1.0.0 → 1.2.1 (2026-11-14, ICH-468):** da 77 a 86 percorsi, da 99 a 109 operazioni, da 195 a 203 schemi;
   nessuna operazione tolta. Nuovi: `audit-logs/{log_id}`, `documents/{document_id}/history` e le pagine (`pages`,
   `pages/*`), con gli schemi `Page*` al posto di `KnowledgePage*` e `KnowledgeNode` (le operazioni `knowledge-base/*`
@@ -47,7 +62,7 @@ bunx openapi-typescript@7 openapi-<versione>.local.json --default-non-nullable f
 Uso nella mod:
 
 ```ts
-import type { paths, components } from './hindsight-api-1.2.1'
+import type { paths, components } from './hindsight-api-1.3.0'
 type RecallBody = paths['/v1/default/banks/{bank_id}/memories/recall']['post']['requestBody']['content']['application/json']
 type RetainBody = paths['/v1/default/banks/{bank_id}/memories']['post']['requestBody']['content']['application/json']
 ```
@@ -118,7 +133,7 @@ in ogni file, nessun modulo client condiviso.
 | `GET /banks/{bank_id}/llm-requests` | debug delle chiamate LLM del server | |
 | `GET /banks/{bank_id}/stats` | attesa di estrazione e consolidamento (`pending_operations`) | |
 
-## Fatti noti sull'API (contratto 1.2.1, ricontrollati il 2026-11-14)
+## Fatti noti sull'API (contratto 1.3.0, ricontrollati il 2026-12-01)
 
 - `POST /memories/recall` ignora `limit` (non è nello schema `RecallRequest`): il tetto dei
   candidati è lato client. Con i tipi generati, `limit` è un errore di compilazione.

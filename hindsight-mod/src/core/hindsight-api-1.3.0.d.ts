@@ -4,6 +4,290 @@
  */
 
 export interface paths {
+    "/v1/default/knowledge-banks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List knowledge banks */
+        get: operations["list_knowledge_banks"];
+        put?: never;
+        /** Create a knowledge bank */
+        post: operations["create_knowledge_bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a knowledge bank */
+        get: operations["get_knowledge_bank"];
+        put?: never;
+        post?: never;
+        /** Delete a knowledge bank and everything in it */
+        delete: operations["delete_knowledge_bank"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a knowledge bank's ingest settings */
+        get: operations["get_knowledge_bank_config"];
+        put?: never;
+        post?: never;
+        /** Reset a knowledge bank's ingest settings to the server's */
+        delete: operations["reset_knowledge_bank_config"];
+        options?: never;
+        head?: never;
+        /** Override a knowledge bank's ingest settings */
+        patch: operations["update_knowledge_bank_config"];
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/stats/timeseries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents and passages added over time */
+        get: operations["get_knowledge_bank_timeseries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/files/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest files (PDF, images, audio, video, text, Office)
+         * @description Each file becomes one document, chunked into passages (or pre-processed first by the extension its ingestion strategy maps its type to) and embedded in the background. Poll the operation (GET /v1/default/knowledge-banks/{bank_id}/operations/{operation_id}), or the document's status, to know when it is searchable.
+         */
+        post: operations["ingest_knowledge_files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest text documents
+         * @description Synchronous by default: returns once every document is searchable. With `async: true` each document is queued instead (202) and its operation returned.
+         */
+        post: operations["ingest_knowledge_texts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List documents */
+        get: operations["list_knowledge_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a document and its passages */
+        get: operations["get_knowledge_document"];
+        put?: never;
+        post?: never;
+        /** Delete a document */
+        delete: operations["delete_knowledge_document"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a knowledge bank's background operations, most recent first */
+        get: operations["list_knowledge_bank_operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/operations/{operation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a knowledge bank operation's status */
+        get: operations["get_knowledge_bank_operation"];
+        put?: never;
+        post?: never;
+        /** Cancel a pending or in-flight knowledge bank operation */
+        delete: operations["cancel_knowledge_bank_operation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/operations/{operation_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry a failed or cancelled knowledge bank operation */
+        post: operations["retry_knowledge_bank_operation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/operations/{operation_id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a finished knowledge bank operation's record */
+        delete: operations["delete_knowledge_bank_operation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a knowledge bank's document tags, with how many documents carry each */
+        get: operations["list_knowledge_bank_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a document's original file */
+        get: operations["get_knowledge_document_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}/passages/{index}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream a passage's media (page image, image, audio or video window) */
+        get: operations["get_knowledge_passage_media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search passages by meaning: a text, image or video query, alone or combined */
+        post: operations["search_knowledge_bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -374,6 +658,26 @@ export interface paths {
          * @description List all entities (people, organizations, etc.) known by the bank, ordered by mention count. Supports pagination.
          */
         get: operations["list_entities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/observations/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the observation tree
+         * @description The bank's observations, everything it has learned, as a bundle of markdown files an agent can list, read and grep like any folder, or that can be exported and mounted. Observations are grouped by the entities they are about into a bounded tree of topics: each topic is one file listing every observation in it, and each folder has an `index.md` with its topics and best-supported observations. The bundle follows the Open Knowledge Format (https://okf.md/spec/). Built on request, deterministically, so a file keeps its path as the bank changes. Experimental.
+         */
+        get: operations["get_observation_tree"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2600,6 +2904,26 @@ export interface components {
              */
             mcp_enabled_tools?: string[] | null;
             /**
+             * Mcp Server Instructions
+             * @description Instructions sent to MCP clients in the initialize response when they connect to this bank
+             */
+            mcp_server_instructions?: string | null;
+            /**
+             * Knowledge Banks
+             * @description Knowledge banks whose passages this bank's reflect reads
+             */
+            knowledge_banks?: string[] | null;
+            /**
+             * Reflect Kb Search Media Types
+             * @description Media types reflect's knowledge-bank search may return (None = all)
+             */
+            reflect_kb_search_media_types?: ("document" | "image" | "audio" | "video" | "text")[] | null;
+            /**
+             * Reflect Kb Search Apply Tags
+             * @description Filter the knowledge-bank search by the reflect's tags, as its memories are
+             */
+            reflect_kb_search_apply_tags?: boolean | null;
+            /**
              * Consolidation Llm Batch Size
              * @description LLM batch size for observation consolidation
              */
@@ -2730,7 +3054,7 @@ export interface components {
             store_document_text?: boolean | null;
             /**
              * Default Timezone
-             * @description IANA zone (e.g. 'Europe/Rome') a retain timestamp, or a time the LLM extracts, is read in when it carries no UTC offset.
+             * @description IANA zone (e.g. 'Europe/Rome') a retain timestamp, or a time the LLM extracts, is read in when it carries no UTC offset, and the zone the LLM reads memory times in.
              */
             default_timezone?: string | null;
             /**
@@ -3042,6 +3366,13 @@ export interface components {
              * @description Transfer ZIP archive
              */
             file: string;
+        };
+        /** Body_ingest_knowledge_files */
+        Body_ingest_knowledge_files: {
+            /** Files */
+            files: string[];
+            /** Request */
+            request?: string | null;
         };
         /**
          * Budget
@@ -3487,6 +3818,14 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
         };
+        /** CreateKnowledgeBankRequest */
+        CreateKnowledgeBankRequest: {
+            /**
+             * Bank Id
+             * @description Id of the new knowledge bank. It shares the id space of memory banks.
+             */
+            bank_id: string;
+        };
         /**
          * CreateMentalModelRequest
          * @description Request model for creating a mental model.
@@ -3602,7 +3941,7 @@ export interface components {
             secret?: string | null;
             /**
              * Event Types
-             * @description List of event types to deliver. Supported: 'retain.completed', 'consolidation.completed', 'memory_defense.triggered'.
+             * @description List of event types to deliver. Supported: 'retain.completed', 'consolidation.completed', 'memory_defense.triggered', 'mental_model.refreshed'.
              * @default [
              *       "consolidation.completed"
              *     ]
@@ -4506,6 +4845,12 @@ export interface components {
              */
             document_import_api: boolean;
             /**
+             * Knowledge Banks
+             * @description Whether knowledge banks are enabled
+             * @default false
+             */
+            knowledge_banks?: boolean;
+            /**
              * Audit Log
              * @description Whether audit logging is enabled by default (overridable per bank)
              */
@@ -4649,6 +4994,683 @@ export interface components {
             /** @description Include source facts for observation-type results. Set to {} to enable, null to disable (default: disabled). */
             source_facts?: components["schemas"]["SourceFactsIncludeOptions"] | null;
         };
+        /** KnowledgeBankConfigResponse */
+        KnowledgeBankConfigResponse: {
+            /** Bank Id */
+            bank_id: string;
+            /** @description Every per-bank ingest setting as the bank splits files with it: its override, else the server's default. */
+            config: components["schemas"]["KnowledgeBankSettings"];
+            /** @description Only the settings this bank overrides. */
+            overrides: components["schemas"]["KnowledgeBankOverrides"];
+        };
+        /** KnowledgeBankConfigUpdate */
+        KnowledgeBankConfigUpdate: {
+            /**
+             * Updates
+             * @description Settings to override (named as in `config`); a null value clears that override. Each change applies to files ingested after it: re-uploading an unchanged file re-splits it.
+             */
+            updates: {
+                [key: string]: unknown;
+            };
+        };
+        /** KnowledgeBankListResponse */
+        KnowledgeBankListResponse: {
+            /** Banks */
+            banks: components["schemas"]["KnowledgeBankResponse"][];
+            /**
+             * Total
+             * @description Knowledge banks matching `q`, before paging
+             */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /**
+         * KnowledgeBankOverrides
+         * @description What a bank overrides; a field left None follows the server. Strict, so ``"5"`` or ``true``
+         *     is not taken for a number.
+         */
+        KnowledgeBankOverrides: {
+            /** Text Passage Tokens */
+            text_passage_tokens?: number | null;
+            /** Pdf Page Pixels */
+            pdf_page_pixels?: number | null;
+            /** Pdf Bands */
+            pdf_bands?: boolean | null;
+            /** Image Tokens */
+            image_tokens?: number | null;
+            /** Audio Window Seconds */
+            audio_window_seconds?: number | null;
+            /** Video Window Seconds */
+            video_window_seconds?: number | null;
+            /** Media Overlap Seconds */
+            media_overlap_seconds?: number | null;
+            /** Max Media Seconds */
+            max_media_seconds?: number | null;
+            /** Max Pdf Pages */
+            max_pdf_pages?: number | null;
+            /** Disabled Media Types */
+            disabled_media_types?: ("document" | "image" | "audio" | "video" | "text")[] | null;
+        };
+        /** KnowledgeBankResponse */
+        KnowledgeBankResponse: {
+            /** Bank Id */
+            bank_id: string;
+            /** Created At */
+            created_at: string | null;
+            /** Document Count */
+            document_count: number;
+            /** Passage Count */
+            passage_count: number;
+            /** Ready Count */
+            ready_count: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Failed Count */
+            failed_count: number;
+            /** Documents By Media Type */
+            documents_by_media_type: {
+                [key: string]: number;
+            };
+            /**
+             * Last Document At
+             * @description When a document was last added or changed; null for an empty bank
+             */
+            last_document_at?: string | null;
+        };
+        /**
+         * KnowledgeBankSettings
+         * @description The ingest settings a knowledge bank splits its files with: its overrides, else the server's.
+         */
+        KnowledgeBankSettings: {
+            /** Text Passage Tokens */
+            text_passage_tokens: number;
+            /** Pdf Page Pixels */
+            pdf_page_pixels: number;
+            /** Pdf Bands */
+            pdf_bands: boolean;
+            /** Image Tokens */
+            image_tokens: number;
+            /** Audio Window Seconds */
+            audio_window_seconds: number;
+            /** Video Window Seconds */
+            video_window_seconds: number;
+            /** Media Overlap Seconds */
+            media_overlap_seconds: number;
+            /** Max Media Seconds */
+            max_media_seconds: number;
+            /** Max Pdf Pages */
+            max_pdf_pages: number;
+            /** Disabled Media Types */
+            disabled_media_types: ("document" | "image" | "audio" | "video" | "text")[];
+        };
+        /** KnowledgeDeletedResponse */
+        KnowledgeDeletedResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted?: boolean;
+        };
+        /** KnowledgeDocumentDetailResponse */
+        KnowledgeDocumentDetailResponse: {
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string | null;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Knowledge Media Type
+             * @enum {string}
+             */
+            media_type: "document" | "image" | "audio" | "video" | "text";
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Knowledge Document Status
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "ready" | "failed";
+            /** Error */
+            error: string | null;
+            /** Passage Count */
+            passage_count: number;
+            /** Tags */
+            tags: string[];
+            /** Created At */
+            created_at: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Document Url
+             * @description API path that streams the original file.
+             */
+            document_url: string;
+            /**
+             * Source Document Id
+             * @description The document a pre-processing strategy split this one out of.
+             */
+            source_document_id?: string | null;
+            /** Passages */
+            passages: components["schemas"]["KnowledgePassageResponse"][];
+        };
+        /** KnowledgeDocumentListResponse */
+        KnowledgeDocumentListResponse: {
+            /** Documents */
+            documents: components["schemas"]["KnowledgeDocumentResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** KnowledgeDocumentResponse */
+        KnowledgeDocumentResponse: {
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string | null;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Knowledge Media Type
+             * @enum {string}
+             */
+            media_type: "document" | "image" | "audio" | "video" | "text";
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Knowledge Document Status
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "ready" | "failed";
+            /** Error */
+            error: string | null;
+            /** Passage Count */
+            passage_count: number;
+            /** Tags */
+            tags: string[];
+            /** Created At */
+            created_at: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Document Url
+             * @description API path that streams the original file.
+             */
+            document_url: string;
+            /**
+             * Source Document Id
+             * @description The document a pre-processing strategy split this one out of.
+             */
+            source_document_id?: string | null;
+        };
+        /** KnowledgeIngestRequest */
+        KnowledgeIngestRequest: {
+            /** Items */
+            items: components["schemas"]["KnowledgeIngestTextItem"][];
+            /**
+             * Async
+             * @description If true, queue each document and return at once (202), as the file ingest always does. If false, return once every document is searchable (default: false).
+             * @default false
+             */
+            async?: boolean;
+        };
+        /** KnowledgeIngestResponse */
+        KnowledgeIngestResponse: {
+            /**
+             * Document Ids
+             * @description Every document ingested, in request order.
+             */
+            document_ids: string[];
+            /**
+             * Operation Ids
+             * @description For each document that was queued, the one background operation that processes the whole ingest (the same id for all of them). Empty for a sync ingest.
+             */
+            operation_ids: string[];
+            /**
+             * Unchanged Document Ids
+             * @description Documents identical to what is stored: nothing was queued for them.
+             */
+            unchanged_document_ids?: string[];
+        };
+        /** KnowledgeIngestTextItem */
+        KnowledgeIngestTextItem: {
+            /**
+             * Document Id
+             * @description Stable id; ingesting it again replaces the document.
+             */
+            document_id?: string | null;
+            /** Text */
+            text: string;
+            /**
+             * Filename
+             * @description Defaults to <document_id>.md.
+             */
+            filename?: string | null;
+            /** Tags */
+            tags?: string[];
+            /**
+             * Strategy
+             * @description Ingestion strategy for this item (one of the server's `HINDSIGHT_API_KB_INGEST_STRATEGIES`). Omit it and the server's default applies. A file whose type the strategy does not map is chunked as it is.
+             */
+            strategy?: string | null;
+        };
+        /** KnowledgePassageResponse */
+        KnowledgePassageResponse: {
+            /** Index */
+            index: number;
+            /**
+             * Knowledge Media Type
+             * @enum {string}
+             */
+            media_type: "document" | "image" | "audio" | "video" | "text";
+            /** Text */
+            text?: string | null;
+            /**
+             * Page
+             * @description 1-based page number (PDF pages and images).
+             */
+            page?: number | null;
+            /**
+             * Start Ms
+             * @description Window start, for audio and video.
+             */
+            start_ms?: number | null;
+            /** End Ms */
+            end_ms?: number | null;
+            /**
+             * Passage Url
+             * @description API path that streams this passage's page image or audio/video clip.
+             */
+            passage_url?: string | null;
+        };
+        /** KnowledgeSearchRequest */
+        KnowledgeSearchRequest: {
+            /**
+             * Query
+             * @description Text query.
+             */
+            query?: string | null;
+            /**
+             * Query Image
+             * @description Base64 image to search with (alone or with text).
+             */
+            query_image?: string | null;
+            /**
+             * Query Video
+             * @description Base64 MP4 clip to search with. Text, image and video can be combined: they are embedded together as one query.
+             */
+            query_video?: string | null;
+            /**
+             * Budget
+             * @description How deep the search ranks before `max_tokens` picks from it: low is fastest, high reaches the most candidates (as memory-bank recall's budget).
+             * @default mid
+             * @enum {string}
+             */
+            budget?: "low" | "mid" | "high";
+            /**
+             * Max Tokens
+             * @description What the results may weigh in all, as the tokens of their text. Hits come best first, each text hit with the passages around it joined into its `text`, as many as fit; the rest of the budget widens the best hits' context. An image, page or clip costs a small fixed amount plus its text.
+             * @default 4096
+             */
+            max_tokens?: number;
+            /**
+             * Tags
+             * @description Filter by document tags, matched as memory-bank recall matches memory tags.
+             */
+            tags?: string[] | null;
+            /**
+             * Tags Match
+             * @description How to match tags: 'any' (OR, includes untagged), 'all' (AND, includes untagged), 'any_strict' (OR, excludes untagged), 'all_strict' (AND, excludes untagged), 'exact' (set-equality, excludes untagged). With 'exact' and no tags (or []), only untagged documents match.
+             * @default any
+             * @enum {string}
+             */
+            tags_match?: "any" | "all" | "any_strict" | "all_strict" | "exact";
+            /**
+             * Tag Groups
+             * @description Compound tag filter using boolean groups, as memory-bank recall takes it. Groups in the list are AND-ed. Each group is a leaf {tags, match} or compound {and: [...]}, {or: [...]}, {not: ...}. A leaf may set resolve='fuzzy' to match its tags against this bank's document tags by trigram similarity.
+             */
+            tag_groups?: (components["schemas"]["TagGroupLeaf"] | components["schemas"]["TagGroupAnd-Input"] | components["schemas"]["TagGroupOr-Input"] | components["schemas"]["TagGroupNot-Input"])[] | null;
+            /** Document Ids */
+            document_ids?: string[] | null;
+            /** Knowledge Media Types */
+            media_types?: ("document" | "image" | "audio" | "video" | "text")[] | null;
+            /**
+             * Enable Reranking
+             * @description false keeps the search's own order; true reranks the best hits when the server has a knowledge reranker (HINDSIGHT_API_KB_RERANKER_URL); without one, true does nothing. Unset follows the server's HINDSIGHT_API_KB_ENABLE_RERANKING (default true).
+             */
+            enable_reranking?: boolean | null;
+            /**
+             * Trace
+             * @description Also return how the search ranked and what the token budget kept: every ranked candidate with its score step by step, the keyword words and their weights, and each phase's time.
+             * @default false
+             */
+            trace?: boolean;
+        };
+        /**
+         * KnowledgeSearchResponse
+         * @description Results best first. Ranks are what a caller compares: scores are fused per query and mean nothing
+         *     across responses, so a result does not carry one; ``trace: true`` returns them, step by step.
+         */
+        KnowledgeSearchResponse: {
+            /** Results */
+            results: components["schemas"]["KnowledgeSearchResult"][];
+            trace?: components["schemas"]["KnowledgeSearchTrace"] | null;
+        };
+        /** KnowledgeSearchResult */
+        KnowledgeSearchResult: {
+            /** Index */
+            index: number;
+            /**
+             * Knowledge Media Type
+             * @enum {string}
+             */
+            media_type: "document" | "image" | "audio" | "video" | "text";
+            /** Text */
+            text?: string | null;
+            /**
+             * Page
+             * @description 1-based page number (PDF pages and images).
+             */
+            page?: number | null;
+            /**
+             * Start Ms
+             * @description Window start, for audio and video.
+             */
+            start_ms?: number | null;
+            /** End Ms */
+            end_ms?: number | null;
+            /**
+             * Passage Url
+             * @description API path that streams this passage's page image or audio/video clip.
+             */
+            passage_url?: string | null;
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string | null;
+            /** Tags */
+            tags: string[];
+            /** Document Url */
+            document_url: string;
+        };
+        /** KnowledgeSearchTrace */
+        KnowledgeSearchTrace: {
+            /**
+             * Budget
+             * @enum {string}
+             */
+            budget: "low" | "mid" | "high";
+            /**
+             * Depth
+             * @description How many of the scored candidates the budget level keeps for max_tokens
+             */
+            depth: number;
+            /** Max Tokens */
+            max_tokens: number;
+            /**
+             * Tokens Used
+             * @description What the results weigh, in tokens of their text
+             */
+            tokens_used: number;
+            /**
+             * Candidates
+             * @description Passages the candidate searches found, before scoring
+             */
+            candidates: number;
+            /**
+             * Keyword Weight
+             * @description The keyword score's share of the final score
+             */
+            keyword_weight: number;
+            /**
+             * Keyword Terms
+             * @description Each query word the keyword search used, with its IDF; a word less than half as rare (IDF) as the query's rarest word is left out, unless its IDF reaches 2 (in under ~13% of the bank's passages)
+             */
+            keyword_terms: {
+                [key: string]: number;
+            };
+            /**
+             * Timings Ms
+             * @description Each phase's time: open_bank, embed, store.search (and its store.* parts), rerank, context
+             */
+            timings_ms: {
+                [key: string]: number;
+            };
+            /**
+             * Candidate Searches
+             * @description Step 1: each candidate search's own list
+             */
+            candidate_searches: components["schemas"]["KnowledgeTraceArm"][];
+            /**
+             * Hits
+             * @description Steps 2-3: every candidate scored, best first
+             */
+            hits: components["schemas"]["KnowledgeSearchTraceHit"][];
+            /**
+             * Budget Steps
+             * @description Step 4: how max_tokens was filled, in order
+             */
+            budget_steps: components["schemas"]["KnowledgeTraceBudgetStep"][];
+        };
+        /**
+         * KnowledgeSearchTraceHit
+         * @description One ranked candidate: its score step by step, and what the token budget did with it.
+         */
+        KnowledgeSearchTraceHit: {
+            /**
+             * Rank
+             * @description Its place among all scored candidates, from 1
+             */
+            rank: number;
+            /**
+             * Outcome
+             * @description returned: a result of its own; merged: inside a better hit's text (merged_into_rank); over_budget: nothing of it fit in max_tokens; below_depth: ranked past what the budget level keeps
+             * @enum {string}
+             */
+            outcome: "returned" | "merged" | "over_budget" | "below_depth";
+            /**
+             * Result Rank
+             * @description Its place in `results`, from 1, when returned
+             */
+            result_rank?: number | null;
+            /**
+             * Merged Into Rank
+             * @description The rank of the hit whose text holds it
+             */
+            merged_into_rank?: number | null;
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string | null;
+            /** Index */
+            index: number;
+            /**
+             * Knowledge Media Type
+             * @enum {string}
+             */
+            media_type: "document" | "image" | "audio" | "video" | "text";
+            /** Page */
+            page?: number | null;
+            /** Start Ms */
+            start_ms?: number | null;
+            /** End Ms */
+            end_ms?: number | null;
+            /**
+             * Snippet
+             * @description The start of the passage's own text
+             */
+            snippet?: string | null;
+            /**
+             * Score
+             * @description The final score it was ranked by; comparable within this search only
+             */
+            score: number;
+            /**
+             * Found By
+             * @description The candidate searches that found it: vector, extra_vectors, keyword, document (a text passage of one of the best documents)
+             */
+            found_by: string[];
+            /**
+             * Similarity
+             * @description Cosine similarity of the query and the passage's main vector
+             */
+            similarity: number;
+            /**
+             * Roles
+             * @description Best similarity of each extra vector (band, page_text, unit, sentence)
+             */
+            roles: {
+                [key: string]: number;
+            };
+            /**
+             * Passage Score
+             * @description The similarity with the extra vectors mixed in
+             */
+            passage_score: number;
+            /**
+             * With Document
+             * @description Averaged with its document's best passage score
+             */
+            with_document: number;
+            /**
+             * Keyword
+             * @description Keyword score: the summed IDF of the query words it contains
+             */
+            keyword: number;
+        };
+        /** KnowledgeTagItem */
+        KnowledgeTagItem: {
+            /** Tag */
+            tag: string;
+            /**
+             * Count
+             * @description How many of the bank's documents carry this tag
+             */
+            count: number;
+        };
+        /**
+         * KnowledgeTagsResponse
+         * @description One page of a knowledge bank's document tags, most used first (as memory-bank `list_tags`).
+         */
+        KnowledgeTagsResponse: {
+            /** Items */
+            items: components["schemas"]["KnowledgeTagItem"][];
+            /**
+             * Total
+             * @description Distinct tags matching `q`, past this page too
+             */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** KnowledgeTimeseriesBucket */
+        KnowledgeTimeseriesBucket: {
+            /**
+             * Time
+             * Format: date-time
+             */
+            time: string;
+            /**
+             * Documents
+             * @description Documents first written in this bucket.
+             */
+            documents: number;
+            /**
+             * Passages
+             * @description Passages those documents hold now.
+             */
+            passages: number;
+        };
+        /** KnowledgeTimeseriesResponse */
+        KnowledgeTimeseriesResponse: {
+            /** Bank Id */
+            bank_id: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "1d" | "7d" | "30d" | "90d";
+            /**
+             * Trunc
+             * @enum {string}
+             */
+            trunc: "hour" | "day";
+            /** Buckets */
+            buckets: components["schemas"]["KnowledgeTimeseriesBucket"][];
+        };
+        /**
+         * KnowledgeTraceArm
+         * @description One candidate search, with its own list, best first.
+         */
+        KnowledgeTraceArm: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "vector" | "extra_vectors" | "keyword" | "document";
+            /** Results */
+            results: components["schemas"]["KnowledgeTraceArmHit"][];
+        };
+        /** KnowledgeTraceArmHit */
+        KnowledgeTraceArmHit: {
+            /** Document Id */
+            document_id: string;
+            /** Index */
+            index: number;
+            /**
+             * Score
+             * @description Its score in this search: cosine similarity, or ts_rank_cd for keywords
+             */
+            score: number;
+        };
+        /**
+         * KnowledgeTraceBudgetStep
+         * @description One step of filling max_tokens, in order.
+         */
+        KnowledgeTraceBudgetStep: {
+            /**
+             * Action
+             * @description window: a text hit with its free neighbours; alone: no room for its neighbours; media: an image, page or clip; merged: already inside a better hit's result; widened: leftover budget added a passage to a result (5 at most); skipped: nothing of it fit
+             * @enum {string}
+             */
+            action: "window" | "alone" | "media" | "merged" | "widened" | "skipped";
+            /**
+             * Rank
+             * @description The candidate's rank
+             */
+            rank: number;
+            /** Document Id */
+            document_id: string;
+            /**
+             * First
+             * @description The window's first passage after this step
+             */
+            first: number;
+            /**
+             * Last
+             * @description The window's last passage after this step
+             */
+            last: number;
+            /**
+             * Tokens
+             * @description Tokens this step added
+             */
+            tokens: number;
+            /**
+             * Total
+             * @description Tokens used after this step
+             */
+            total: number;
+            /**
+             * Into Rank
+             * @description For merged: the rank of the hit whose result holds it
+             */
+            into_rank?: number | null;
+        };
         /**
          * LLMCallTrace
          * @description A single LLM call made during reflect.
@@ -4664,6 +5686,13 @@ export interface components {
              * @description Execution time in milliseconds
              */
             duration_ms: number;
+            /**
+             * Started At Ms
+             * Format: int64
+             * @description When the call started, in Unix epoch milliseconds
+             * @default 0
+             */
+            started_at_ms?: number;
         };
         /**
          * LLMRequestEntry
@@ -5676,7 +6705,7 @@ export interface components {
              * Mode Fallback Reason
              * @description Why delta was requested but not applied, if that happened.
              */
-            mode_fallback_reason?: ("no_baseline_content" | "source_query_changed" | "structured_doc_unreadable" | "delta_ops_failed" | "delta_ops_all_skipped") | null;
+            mode_fallback_reason?: ("no_baseline_content" | "source_query_changed" | "structured_doc_unreadable" | "delta_ops_failed" | "delta_ops_all_skipped" | "grounding_gone") | null;
             /**
              * Outcome
              * @description What a real refresh would do with the document.
@@ -5857,7 +6886,7 @@ export interface components {
              * Mode Fallback Reason
              * @description Why delta was requested but not applied, if that happened.
              */
-            mode_fallback_reason?: ("no_baseline_content" | "source_query_changed" | "structured_doc_unreadable" | "delta_ops_failed" | "delta_ops_all_skipped") | null;
+            mode_fallback_reason?: ("no_baseline_content" | "source_query_changed" | "structured_doc_unreadable" | "delta_ops_failed" | "delta_ops_all_skipped" | "grounding_gone") | null;
             /**
              * Outcome
              * @description What the refresh did with the document.
@@ -6073,6 +7102,13 @@ export interface components {
              * @default 0
              */
             iteration?: number;
+            /**
+             * Started At Ms
+             * Format: int64
+             * @description When the call started, in Unix epoch milliseconds.
+             * @default 0
+             */
+            started_at_ms?: number;
         };
         /**
          * MentalModelTrigger
@@ -6417,6 +7453,105 @@ export interface components {
              * @description Offset this page started at
              */
             offset: number;
+        };
+        /**
+         * ObservationTreeFile
+         * @description A markdown file in the observation tree: a folder's index.md or one topic (an OKF concept).
+         */
+        ObservationTreeFile: {
+            /**
+             * Path
+             * @description Path from the tree root, e.g. `gemma/vllm.md` or `gemma/index.md`.
+             */
+            path: string;
+            /** Name */
+            name: string;
+            /** @description `index`: a folder's overview (OKF's reserved `index.md`) and best-supported observations. `topic`: every observation in one topic. */
+            kind: components["schemas"]["ObservationTreeFileKind"];
+            /** Title */
+            title: string;
+            /**
+             * Observation Count
+             * @description Observations in the topic, or in the whole folder for an index.
+             */
+            observation_count: number;
+            /**
+             * About
+             * @description The entities that set this topic apart from its siblings.
+             */
+            about: string[];
+            /**
+             * Related
+             * @description Paths of related topic files elsewhere in the tree.
+             */
+            related: string[];
+            /**
+             * Observations
+             * @description What the file lists, best-supported first.
+             */
+            observations: components["schemas"]["ObservationTreeObservation"][];
+            /**
+             * Content
+             * @description The same file as markdown, with dates and source counts on every line.
+             */
+            content: string;
+        };
+        /**
+         * ObservationTreeFileKind
+         * @description What a observation-tree file is. A named enum, not a Literal: inline enums are named after
+         *     their field by the generated Rust client, and ``kind`` already names the page node enum
+         *     there (an inline ``kind`` here took the name and broke the CLI's ``Kind::Folder``).
+         * @enum {string}
+         */
+        ObservationTreeFileKind: "index" | "topic";
+        /**
+         * ObservationTreeFolder
+         * @description A topic folder in the observation tree.
+         */
+        ObservationTreeFolder: {
+            /**
+             * Path
+             * @description Path from the tree root; empty for the root.
+             */
+            path: string;
+            /** Name */
+            name: string;
+            /**
+             * Title
+             * @description Human-readable topic name.
+             */
+            title: string;
+            /** Observation Count */
+            observation_count: number;
+            /** Folders */
+            folders: components["schemas"]["ObservationTreeFolder"][];
+            /** Files */
+            files: components["schemas"]["ObservationTreeFile"][];
+        };
+        /**
+         * ObservationTreeObservation
+         * @description An observation as the observation tree lists it.
+         */
+        ObservationTreeObservation: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Proof Count
+             * @description How many source memories back it.
+             */
+            proof_count: number;
+            /** Occurred Start */
+            occurred_start?: string | null;
+            /** Occurred End */
+            occurred_end?: string | null;
+            /** Mentioned At */
+            mentioned_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Tags */
+            tags: string[];
         };
         /**
          * OperationProgress
@@ -7351,6 +8486,13 @@ export interface components {
              * @description Execution time in milliseconds
              */
             duration_ms: number;
+            /**
+             * Started At Ms
+             * Format: int64
+             * @description When the call started, in Unix epoch milliseconds
+             * @default 0
+             */
+            started_at_ms?: number;
         };
         /**
          * ReflectMentalModel
@@ -7606,6 +8748,13 @@ export interface components {
              * @default 0
              */
             iteration?: number;
+            /**
+             * Started At Ms
+             * Format: int64
+             * @description When the call started, in Unix epoch milliseconds
+             * @default 0
+             */
+            started_at_ms?: number;
         };
         /**
          * ReflectTrace
@@ -8368,6 +9517,7 @@ export interface components {
          *         "document_export_api": true,
          *         "document_import_api": true,
          *         "file_upload_api": true,
+         *         "knowledge_banks": false,
          *         "llm_trace": false,
          *         "mcp": true,
          *         "observations": false,
@@ -8519,6 +9669,800 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_knowledge_banks: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of knowledge banks to return. Values above 1000 are trimmed to 1000. */
+                limit?: number;
+                offset?: number;
+                /** @description Part of the bank id, case-insensitive */
+                q?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBankListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_knowledge_bank: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateKnowledgeBankRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBankResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_bank: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBankResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_knowledge_bank: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDeletedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_bank_config: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBankConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_knowledge_bank_config: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBankConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_knowledge_bank_config: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeBankConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBankConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_bank_timeseries: {
+        parameters: {
+            query?: {
+                period?: "1d" | "7d" | "30d" | "90d";
+                /** @description Only documents of this media type. */
+                media_type?: ("document" | "image" | "audio" | "video" | "text") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeTimeseriesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_knowledge_files: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_ingest_knowledge_files"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeIngestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_knowledge_texts: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeIngestResponse"];
+                };
+            };
+            /** @description Queued (`async: true`) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeIngestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_knowledge_documents: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of documents to return. Values above 500 are trimmed to 500. */
+                limit?: number;
+                offset?: number;
+                /** @description Substring of the id or filename. */
+                q?: string | null;
+                status?: string | null;
+                media_type?: string | null;
+                tags?: string[] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDocumentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_document: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDocumentDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_knowledge_document: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDeletedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_knowledge_bank_operations: {
+        parameters: {
+            query?: {
+                /** @description Filter by status: pending, processing, completed, failed, or cancelled */
+                status?: string | null;
+                /** @description Filter by operation type */
+                type?: string | null;
+                /** @description Maximum number of operations to return. Values above 100 are trimmed to 100. */
+                limit?: number;
+                offset?: number;
+                /** @description Exclude parent batch operations from results */
+                exclude_parents?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_bank_operation: {
+        parameters: {
+            query?: {
+                /** @description Include the raw task payload in the response. */
+                include_payload?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_knowledge_bank_operation: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelOperationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_knowledge_bank_operation: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryOperationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_knowledge_bank_operation: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteOperationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_knowledge_bank_tags: {
+        parameters: {
+            query?: {
+                /** @description Wildcard pattern to filter tags (e.g. 'team:*'). Use '*' as wildcard. Case-insensitive. */
+                q?: string | null;
+                /** @description Maximum number of tags to return. Values above 1000 are trimmed to 1000. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeTagsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_document_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_passage_media: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_knowledge_bank: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_endpoint_health_get: {
         parameters: {
             query?: never;
@@ -8623,6 +10567,7 @@ export interface operations {
         parameters: {
             query?: {
                 type?: string | null;
+                /** @description Maximum number of memories to return. Values above 5000 are trimmed to 5000. */
                 limit?: number;
                 /** @description Case-insensitive substring filter on memory text and context. Not indexed: it scans the bank, so it slows as the bank grows. Meant for browsing and inspection, not for high-volume or latency-sensitive workloads — use recall for that. */
                 q?: string | null;
@@ -8686,6 +10631,7 @@ export interface operations {
                 start_date?: string | null;
                 /** @description Filter until this ISO datetime (exclusive) */
                 end_date?: string | null;
+                /** @description Maximum number of memories to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 offset?: number;
             };
@@ -8985,7 +10931,7 @@ export interface operations {
             query?: {
                 /** @description Case-insensitive substring filter on bank ID or name (e.g. 'alice') */
                 q?: string | null;
-                /** @description Maximum number of banks to return */
+                /** @description Maximum number of banks to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -9141,7 +11087,7 @@ export interface operations {
     list_entities: {
         parameters: {
             query?: {
-                /** @description Maximum number of entities to return */
+                /** @description Maximum number of entities to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -9189,10 +11135,57 @@ export interface operations {
             };
         };
     };
+    get_observation_tree: {
+        parameters: {
+            query?: {
+                /** @description Only group observations carrying these tags (the scope), as in recall. */
+                tags?: string[] | null;
+                /** @description How `tags` match (same modes as recall). */
+                tags_match?: "any" | "all" | "any_strict" | "all_strict" | "exact";
+                /** @description Compound tag filter as a JSON-encoded list of tag groups — the same shape `tag_groups` takes in a recall body (leaves {tags, match, resolve} and {and: [...]}, {or: [...]}, {not: ...}; groups are AND-ed). Mutually exclusive with `tags`. */
+                tag_groups?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationTreeFolder"];
+                };
+            };
+            /** @description The bank does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_entity_graph: {
         parameters: {
             query?: {
-                /** @description Maximum number of co-occurrence edges to return */
+                /** @description Maximum number of co-occurrence edges to return. Values above 5000 are trimmed to 5000. */
                 limit?: number;
                 /** @description Minimum cooccurrence_count to include an edge */
                 min_count?: number;
@@ -9324,6 +11317,7 @@ export interface operations {
                 tags_match?: "any" | "all" | "exact";
                 /** @description Detail level: 'metadata' (names/tags/staleness — the default), 'content' (adds content/config), 'full' (includes reflect_response). Content is opt-in: it is returned only when explicitly requested. */
                 detail?: "metadata" | "content" | "full";
+                /** @description Maximum number of mental models to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 offset?: number;
                 /** @description Leave out the mental models that hold page content (list standalone models only). */
@@ -9984,7 +11978,7 @@ export interface operations {
             query: {
                 /** @description Search query */
                 q: string;
-                /** @description Maximum results to return */
+                /** @description Maximum results to return. Values above 50 are trimmed to 50. */
                 limit?: number;
                 /** @description Only return pages carrying these tags (matched per `tags_match`, like recall). */
                 tags?: string[] | null;
@@ -10035,7 +12029,7 @@ export interface operations {
             query: {
                 /** @description Search query */
                 q: string;
-                /** @description Maximum results to return */
+                /** @description Maximum results to return. Values above 50 are trimmed to 50. */
                 limit?: number;
                 /** @description Only return pages carrying these tags (matched per `tags_match`, like recall). */
                 tags?: string[] | null;
@@ -10302,6 +12296,7 @@ export interface operations {
                 tags_match?: "any" | "all" | "exact";
                 /** @description Only return active directives */
                 active_only?: boolean;
+                /** @description Maximum number of directives to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 offset?: number;
             };
@@ -10500,6 +12495,7 @@ export interface operations {
                 start_date?: string | null;
                 /** @description Filter until this ISO datetime (exclusive) */
                 end_date?: string | null;
+                /** @description Maximum number of documents to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 offset?: number;
             };
@@ -10543,7 +12539,7 @@ export interface operations {
     list_document_chunks: {
         parameters: {
             query?: {
-                /** @description Maximum number of chunks to return */
+                /** @description Maximum number of chunks to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -10582,7 +12578,7 @@ export interface operations {
     get_document_history: {
         parameters: {
             query?: {
-                /** @description Maximum number of operations to read */
+                /** @description Maximum number of operations to read. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination, in operations */
                 offset?: number;
@@ -10765,7 +12761,7 @@ export interface operations {
                 q?: string | null;
                 /** @description Where to read tags from: 'memories' (memory_units, default) or 'mental_models'. */
                 source?: "memories" | "mental_models";
-                /** @description Maximum number of tags to return */
+                /** @description Maximum number of tags to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -10847,7 +12843,7 @@ export interface operations {
                 status?: string | null;
                 /** @description Filter by operation type: retain, consolidation, refresh_mental_model, file_convert_retain, webhook_delivery */
                 type?: string | null;
-                /** @description Maximum number of operations to return */
+                /** @description Maximum number of operations to return. Values above 100 are trimmed to 100. */
                 limit?: number;
                 /** @description Number of operations to skip */
                 offset?: number;
@@ -11850,7 +13846,7 @@ export interface operations {
     list_observation_scopes: {
         parameters: {
             query?: {
-                /** @description Maximum number of scopes to return */
+                /** @description Maximum number of scopes to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -12153,7 +14149,7 @@ export interface operations {
     list_webhooks: {
         parameters: {
             query?: {
-                /** @description Maximum number of webhooks to return */
+                /** @description Maximum number of webhooks to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -12307,7 +14303,7 @@ export interface operations {
     list_webhook_deliveries: {
         parameters: {
             query?: {
-                /** @description Maximum number of deliveries to return */
+                /** @description Maximum number of deliveries to return. Values above 200 are trimmed to 200. */
                 limit?: number;
                 /** @description Pagination cursor (created_at of last item) */
                 cursor?: string | null;
@@ -12464,7 +14460,7 @@ export interface operations {
                 start_date?: string | null;
                 /** @description Filter until this ISO datetime (exclusive) */
                 end_date?: string | null;
-                /** @description Max items to return */
+                /** @description Max items to return. Values above 500 are trimmed to 500. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;
@@ -12617,7 +14613,7 @@ export interface operations {
                 start_date?: string | null;
                 /** @description Filter until this ISO datetime (exclusive) */
                 end_date?: string | null;
-                /** @description Max items to return */
+                /** @description Max items to return. Values above 500 are trimmed to 500. */
                 limit?: number;
                 /** @description Offset for pagination */
                 offset?: number;

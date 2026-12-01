@@ -430,3 +430,18 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   domanda si scrive con lo stato di sessione, quindi dopo `/clear`, `session.end` o un reload con il gate in volo salta
   con `no_pending`, senza domande orfane (la spec ammetteva l'orfana cancellata dalla fondamenta). 8: in `shadow` con
   `ask` solo `retain_gate` con `decision: ask`. Commento su ICH-257.
+- **2026-12-01 (punti in attesa di `handoff.md`, quattro decisioni dell'utente):**
+  1. **Clean room, blocco automatico.** Un hook `PreToolUse` del repo (`.claude/hooks/clean-room.sh`) ferma `Read`,
+     `Grep`, `Glob`, `LSP` e `Bash` quando la chiamata nomina la cartella `hooks/hindsight` di Trinity, anche dai
+     subagenti. La frase nei prompt di reviewer e implementer resta. Scartati: solo altri `deny` per `Grep` e `Glob`
+     (i comandi di shell restano liberi); solo la frase nei prompt (un subagente l'ha ignorata il 2026-11-24).
+  2. **Contratto e tipi alla 1.3.0 subito, senza issue.** L'utente ha chiesto di riallineare nella stessa sessione
+     invece di aprire una issue. Il limite 100 di `failcheck_page_limit` resta (ADR 0030, nota del 2026-12-01), anche
+     se il server 1.3.0 riduce a 100 invece di rispondere `422`.
+  3. **Tool MCP: 18 tool.** `search_pages` e `get_page`, nuovi nella 1.3.0 e in sola lettura, seguono le regole degli
+     altri tool in sola lettura: al passaggio 14 regole `allow`, 4 tool con domanda (`spec/tool-mcp/spec.md`,
+     aggiornamento in coda all'ADR 0023). Scartati: una issue a sé che blocca ICH-511; restare a 16 tool (dopo il
+     passaggio Claude perde i due tool delle pagine).
+  4. **Catalogo delle chiavi (D4 del 2026-10-27): promemoria su Linear.** ICH-631 in M5 — Verification, senza label
+     per gli agenti, al posto del punto in `handoff.md`. La decisione su quali chiavi togliere resta dell'utente, con
+     la mod in uso.

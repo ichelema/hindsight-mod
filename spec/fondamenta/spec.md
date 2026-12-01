@@ -71,7 +71,7 @@ riscriverli.
 22. Come utente, voglio che ogni chiamata a Hindsight finisca entro il suo tempo di oggi, così un server lento non blocca il prompt oltre il limite.
 23. Come area recall o retain, voglio sapere se una chiamata è fallita per timeout, rete, stato HTTP o JSON non valido, così applico il ripiego di oggi.
 24. Come area recall o retain, voglio che il client non lanci eccezioni, così un errore remoto non fa saltare l'hook.
-25. Come sviluppatore, voglio i tipi Hindsight generati dal contratto 1.2.1, così un campo inesistente come `limit` nel recall è un errore di compilazione.
+25. Come sviluppatore, voglio i tipi Hindsight generati dal contratto 1.3.0, così un campo inesistente come `limit` nel recall è un errore di compilazione.
 26. Come utente, voglio che i prompt e il dialogo vengano redatti con l'insieme stretto prima di uscire dalla macchina (ADR 0013).
 27. Come utente, voglio che una chiave privata PEM incollata in un prompt sparisca tutta, non solo la riga `BEGIN`.
 28. Tolta dall'ADR 0031: il retain non calcola gli esiti dei comandi, quindi l'insieme largo non serve.
@@ -334,7 +334,7 @@ C:488-577); meccanismo nuovo per leggere il repo.
 
 ### 8. Client Hindsight e porta HTTP
 
-- **Tipi:** solo quelli generati dal contratto 1.2.1 (`doc/api/hindsight-api-1.2.1.d.ts`), copiati
+- **Tipi:** solo quelli generati dal contratto 1.3.0 (`doc/api/hindsight-api-1.3.0.d.ts`), copiati
   uguali nella mod. I body si ricavano da `paths[...]['requestBody']`. Mai tipi scritti a mano.
 - **Porta HTTP con scadenza:** ogni chiamata corre in gara con `$.clock.sleep` del suo timeout,
   perché `$.http.fetch` non ha né timeout né `signal` (ADR 0010). La richiesta che perde resta in

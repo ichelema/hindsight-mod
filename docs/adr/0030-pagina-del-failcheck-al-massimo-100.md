@@ -23,3 +23,8 @@ ogni prompt.
 
 **Perché:** è la regola dell'ADR 0018 per i valori senza senso (un valore non valido lascia il valore sotto), e l'evento
 `config` mostra che il valore è stato scartato.
+
+**Nota del 2026-12-01 (contratto 1.3.0):** nel contratto 1.3.0 `limit` di `/operations` non ha più il massimo, e il
+server riduce a 100 i valori più alti invece di rispondere `422` (provato sulla VPS: `limit=101` → 200 con `limit` 100).
+La regola di questa ADR resta com'è: il riallineamento del contratto non la cambia, e un valore oltre 100 non dà comunque
+più di 100 operazioni. Cambiarla chiede una decisione nuova dell'utente.

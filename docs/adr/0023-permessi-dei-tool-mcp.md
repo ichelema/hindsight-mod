@@ -38,3 +38,8 @@ saltato.
 
 **Perché:** le regole restano in un posto solo, come per ogni altro tool. I tool che leggono e salvano non
 interrompono il lavoro, mentre modifiche e cancellazioni della memoria passano sempre dall'utente.
+
+**Aggiornamento del 2026-12-01 (decisione dell'utente, server 1.3.0):** i tool del server sono 18. I due nuovi,
+`search_pages` e `get_page`, sono in sola lettura e seguono la regola degli altri tool in sola lettura: al passaggio le
+regole `allow` sono 14 (12 tool in sola lettura più `retain` e `sync_retain`). I quattro tool che cambiano o cancellano
+chiedono come prima.

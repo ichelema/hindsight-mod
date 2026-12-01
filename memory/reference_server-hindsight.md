@@ -1,6 +1,6 @@
 ---
 name: server-hindsight
-description: server Hindsight sulla VPS, 1.3.0 dal 2026-11-28 (differenze dal contratto 1.2.1 sugli endpoint della mod) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
+description: server Hindsight sulla VPS, 1.3.0 dal 2026-11-28 (contratto e tipi riallineati il 2026-12-01, differenze dalla 1.2.1 sugli endpoint della mod e sui tool MCP) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
 metadata:
   type: reference
 ---
@@ -9,11 +9,19 @@ metadata:
 
 - **Versione:** sulla VPS (host `ov-beb073`) gira `hindsight-api-slim` 1.3.0, processo `hindsight-local-mcp` su
   `127.0.0.1:8888`, avviato il 2026-11-28 (controllato il 2026-12-01: pacchetto, `/version` con `api_version` 1.3.0,
-  `info.version` di `/openapi.json`). Il contratto in `doc/api/` resta il 1.2.1.
+  `info.version` di `/openapi.json`). Il contratto, i tipi e l'elenco dei tool MCP in `doc/api/` sono della 1.3.0 dal
+  2026-12-01 (commit su `master` senza issue, su decisione dell'utente); elenco completo delle differenze in
+  `doc/api/endpoints.md`.
 - **Differenze per la mod** (confronto dei due `/openapi.json` con i `$ref` risolti, 2026-12-01): 86 → 103 percorsi,
-  nessuno rimosso. Uguali `POST`/`DELETE /memories`, `GET /memories/list`, `POST /memories/recall`,
-  `GET`/`PATCH`/`DELETE /mental-models/{id}`. Unica differenza: in `GET /operations` il parametro `limit` non ha più
-  `maximum: 100` (il controllo di `failcheck_page_limit` ≤ 100 della mod segue ancora la 1.2.1).
+  109 → 132 operazioni, nessuna rimossa. Uguali `POST`/`DELETE /memories`, `POST /memories/recall`,
+  `PATCH /memories/{memory_id}` (il ritiro di ICH-259) e `GET`/`PATCH`/`DELETE /mental-models/{id}`; in
+  `GET /memories/list` cambia solo la descrizione di `limit` (ridotto a 1000). Unica differenza di struttura: in
+  `GET /operations` il parametro `limit` non ha più `maximum: 100`.
+- **`limit` oltre 100 su `GET /operations`** (provato il 2026-12-01 sul bank `hindsight-mod`, sola lettura):
+  `limit=101` e `limit=5000` → 200, con `limit` 100 nella risposta e 100 operazioni; il `422` della 1.2.1 non c'è
+  più. Il controllo di `failcheck_page_limit` ≤ 100 della mod resta (ADR 0030, nota del 2026-12-01).
+- **Tool MCP:** 18 invece di 16. Nuovi `search_pages` e `get_page`, in sola lettura; `list_operations` perde
+  `maximum: 100` su `limit`; gli altri 15 sono uguali. La mod li servirà tutti e 18 (`spec/tool-mcp/spec.md`).
 - **Comportamenti visti con la prova di ICH-256:** un recall su un bank che non esiste dà 404
   `Bank '<nome>' not found` e non crea il bank; la prima POST `/memories` lo crea. `DELETE /banks/{id}` dà 200 con
   `deleted_count` (35 righe per 3 documenti). Bank di prova `hsmod-prova-ich256` cancellato con il consenso dell'utente.

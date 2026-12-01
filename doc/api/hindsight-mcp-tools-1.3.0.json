@@ -924,7 +924,6 @@
             },
             "limit": {
               "default": 20,
-              "maximum": 100,
               "minimum": 1,
               "type": "integer",
               "description": "Maximum number of results, 1-100 (default: 20)"
@@ -1084,6 +1083,73 @@
           "additionalProperties": true
         },
         "title": "Get Bank"
+      },
+      {
+        "_meta": {
+          "fastmcp": {
+            "tags": []
+          }
+        },
+        "annotations": {
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Find pages by relevance (hybrid keyword + semantic search).\n\nSearches page names and content, returning ranked pages with a short\nsnippet each. Read a hit in full with get_page. This searches\nthe curated pages only — use recall to search raw memories.",
+        "inputSchema": {
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "What to search for"
+            },
+            "limit": {
+              "default": 10,
+              "type": "integer",
+              "description": "Maximum pages to return (1-50, default: 10)"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "type": "object",
+          "additionalProperties": false
+        },
+        "name": "search_pages",
+        "outputSchema": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "title": "Search Pages"
+      },
+      {
+        "_meta": {
+          "fastmcp": {
+            "tags": []
+          }
+        },
+        "annotations": {
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Read a page as a markdown document.\n\nReturns the page's YAML frontmatter (id, type, title, description,\ntags, timestamp) followed by its synthesized markdown body. Discover\npage ids with get_page_tree or search_pages.",
+        "inputSchema": {
+          "properties": {
+            "page_id": {
+              "type": "string",
+              "description": "The ID of the page to read (a `kp-...` node id)"
+            }
+          },
+          "required": [
+            "page_id"
+          ],
+          "type": "object",
+          "additionalProperties": false
+        },
+        "name": "get_page",
+        "outputSchema": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "title": "Get Page"
       }
     ]
   }

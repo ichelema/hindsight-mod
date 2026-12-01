@@ -1,6 +1,6 @@
 # Playbook — Memory Mod `hindsight-mod` (v2)
 
-Data: 2026-10-16 · Claude Code 2.1.301 · Hindsight 1.2.1 sulla VPS (dal 2026-11-14, ICH-468)
+Data: 2026-10-16 · Claude Code 2.1.301 · Hindsight 1.3.0 sulla VPS (dal 2026-11-28; 1.2.1 dal 2026-11-14, ICH-468)
 
 Questo è il **piano unico** del progetto. Sostituisce:
 
@@ -109,7 +109,7 @@ CON LA MOD · dentro Claude Code
 | Adversarial Reviewer | `/trinity:workflow:3_independent-review` (Fable, effort high) + `gpt-bridge:reviewer` (altra famiglia di modelli) |
 | Legacy Verifier | Script di confronto con la baseline (M5) |
 
-**Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `hooks/hindsight/**` di Trinity, scritta con i percorsi di ogni macchina: `D:/AI/Claude/Trinity/…` sul PC, `/Dati/AI/Claude/Trinity/…` e `/mnt/data/AI/Claude/Trinity/…` sulla VPS (`/Dati` è un collegamento). È un paletto, non una sandbox. Il merge lo fa solo l'utente.
+**Permessi.** Developer e Reviewer lavorano nel repo della mod con una regola `deny` sulla lettura di `hooks/hindsight/**` di Trinity, scritta con i percorsi di ogni macchina: `D:/AI/Claude/Trinity/…` sul PC, `/Dati/AI/Claude/Trinity/…` e `/mnt/data/AI/Claude/Trinity/…` sulla VPS (`/Dati` è un collegamento). Dal 2026-12-01 un hook `PreToolUse` del repo (`.claude/hooks/clean-room.sh`) ferma anche `Grep`, `Glob`, `LSP` e `Bash` quando la chiamata nomina quella cartella, per la sessione e per i subagenti. È un paletto, non una sandbox. Il merge lo fa solo l'utente.
 
 **Strumenti per fase.**
 
@@ -662,7 +662,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 
 ## Allegato C — Infrastruttura, backup, lavoro precedente
 
-- **VPS `infomaniak`:** Hindsight 1.2.1 (`hindsight-api-slim` 1.2.1 e `info.version` di `/openapi.json`, verificati sulla VPS il 2026-11-14; 1.0.0 dal 2026-10-16), `systemd --user` (`hindsight.service`, `hindsight-cp.service`, `hindsight-backup.timer`); DB Postgres embedded in `~/.pg0` su **btrfs** (`/dev/sda3` su `/`, `df -T`); nessun `zfs`/`zpool` nel PATH dell'utente. Backup: `pg_dump` giornaliero in `~/backups/hindsight` (file `hindsight-<timestamp>.dump` + `LATEST` + `.meta.json`, ultimi 5), ripristino con `mise run db-restore`; snapshot dell'intera VPS fatti a mano dalla console Infomaniak.
+- **VPS `infomaniak`:** Hindsight 1.3.0 (`hindsight-api-slim` 1.3.0, `/version` e `info.version` di `/openapi.json`, verificati sulla VPS il 2026-12-01; 1.2.1 dal 2026-11-14, 1.0.0 dal 2026-10-16), `systemd --user` (`hindsight.service`, `hindsight-cp.service`, `hindsight-backup.timer`); DB Postgres embedded in `~/.pg0` su **btrfs** (`/dev/sda3` su `/`, `df -T`); nessun `zfs`/`zpool` nel PATH dell'utente. Backup: `pg_dump` giornaliero in `~/backups/hindsight` (file `hindsight-<timestamp>.dump` + `LATEST` + `.meta.json`, ultimi 5), ripristino con `mise run db-restore`; snapshot dell'intera VPS fatti a mano dalla console Infomaniak.
 - **Server locale Arch Linux:** ZFS, copia completa di tutto ciò che riguarda Trinity. Posto giusto per le prove di restore (dal file `.dump`, non da una copia a caldo di `~/.pg0`) e per un'eventuale istanza di test con dati reali, con snapshot/rollback ZFS tra un giro e l'altro.
 - **Client:** tunnel SSH aperto da `hindsight-ensure-up.sh` (`HINDSIGHT_SSH_TUNNEL=hindsight-vps`), porte `127.0.0.1:8888` (API + MCP) e `localhost:9999` (Control Plane); nessun fallback locale.
 - **Linear prima delle modifiche:** progetto «Hindsight-mod» in backlog, senza milestone; ICH-145, 165, 172, 174 in Backlog; ICH-171 in Todo; ICH-173 Done. Stati del team ICH: Maybe, Backlog, Todo, In Progress, In Review, Done, Duplicate, Canceled.
@@ -682,7 +682,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 
 ## Allegato E — Fatti sull'API di Hindsight dal piano rev. 2
 
-Ricontrollati sul contratto 1.2.1 (`doc/api/openapi-1.2.1.local.json`, ICH-468; prima 1.0.0 con ICH-187). Gli schemi confermano `limit` assente, `type` nei risultati, i campi di `RetainRequest` e i parametri del clone; l'idempotenza con lo stesso `operation_id` è un comportamento del server, da provare dal vivo. Elenco degli endpoint e dei chiamanti: `doc/api/endpoints.md`.
+Ricontrollati sul contratto 1.3.0 (`doc/api/openapi-1.3.0.local.json`, 2026-12-01; prima 1.2.1 con ICH-468 e 1.0.0 con ICH-187). Gli schemi confermano `limit` assente, `type` nei risultati, i campi di `RetainRequest` e i parametri del clone; l'idempotenza con lo stesso `operation_id` è un comportamento del server, da provare dal vivo. Elenco degli endpoint e dei chiamanti: `doc/api/endpoints.md`.
 
 - URL = `bank.api_base` + `/banks/<nome percent-encodato>` + endpoint; nessuna autenticazione sul server.
 - `POST /memories/recall` ignora `limit`: con i tipi generati, `limit` è un errore di compilazione.

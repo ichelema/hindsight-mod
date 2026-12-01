@@ -1,6 +1,6 @@
 ---
 name: stato-e-roadmap
-description: stato al 2026-12-01 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa, issue di M1 unite, M2 — Foundation senza issue aperte, M3 — Memory Engine corrente dal 2026-11-28, issue unite su master, server 1.3.0 sulla VPS dal 2026-11-28, contratto e tipi ancora 1.2.1 da ICH-468) e dove sta la roadmap
+description: stato al 2026-12-01 (PLAYBOOK.md piano unico, Linear M0-M6 con M0 chiusa, issue di M1 unite, M2 — Foundation senza issue aperte, M3 — Memory Engine corrente dal 2026-11-28, issue unite su master, server 1.3.0 sulla VPS dal 2026-11-28, contratto e tipi 1.3.0 dal 2026-12-01) e dove sta la roadmap
 metadata:
   type: project
 ---
@@ -18,7 +18,7 @@ metadata:
 | ICH-171 | Canceled il 2026-10-16: il bridge via file teneva vivo il Python (opzione B) |
 | ICH-173 | Done: recorder `HINDSIGHT_RECORD=1`; le prime 96 registrazioni le ha fatte ICH-186 |
 | Server Hindsight | `hindsight-api-slim` 1.3.0 sulla VPS dal 2026-11-28 (controllato il 2026-12-01: pacchetto, `/version` e `info.version` di `/openapi.json`); 1.2.1 dal 2026-11-14, 1.0.0 dal 2026-10-16. Differenze sugli endpoint della mod: `reference_server-hindsight.md` |
-| Contratto API in `doc/api/` | Allineato al server 1.2.1 con ICH-468 (contratto e tipi, PR #13, 2026-11-14); prima con ICH-187. Non ancora riallineato alla 1.3.0. Versione e differenze in `doc/api/endpoints.md` |
+| Contratto API in `doc/api/` | Allineato al server 1.3.0 il 2026-12-01 (contratto, tipi e 18 tool MCP; commit su `master` senza issue, su decisione dell'utente); 1.2.1 con ICH-468 (PR #13, 2026-11-14), prima con ICH-187. Versione e differenze in `doc/api/endpoints.md` |
 | Consenso (`spec/retain/us-01`) | D4 (2026-10-21) e ADR 0006-0008 (2026-10-23): pannello laterale con Sì / No, casi configurabili, domanda del recall che trattiene il prompt fino al clic (al massimo 60 s), fascia sotto la soglia del pannello con i tasti `s` / `n`; D2 superata dall'opzione B; specifiche in ICH-193 |
 | Mod `hindsight-mod/` | Creata in M2 (ICH-235, PR #15, 2026-11-17); com'è fatta oggi: `project_architettura-mod.md` |
 

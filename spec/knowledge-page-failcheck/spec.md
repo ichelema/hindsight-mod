@@ -4,7 +4,7 @@ Milestone: M3 — Memory Engine · Area: knowledge page e failcheck · Stato: ap
 0001, 0002, 0003, 0004, 0005, 0008, 0009, 0011, 0013, 0016, 0017, 0018
 
 Fonti: `PLAYBOOK.md` A.8, A.10, A.11; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`; `doc/inventario-legacy.md`
-(MM, FC, chiavi `failcheck_*` e `mental_model*`); `doc/api/endpoints.md` e i tipi Hindsight 1.2.1 (`get_mental_model`,
+(MM, FC, chiavi `failcheck_*` e `mental_model*`); `doc/api/endpoints.md` e i tipi Hindsight 1.3.0 (`get_mental_model`,
 `list_operations`); legacy al tag `legacy-baseline` (Trinity `2e58aaf`): `hindsight-mm-inject.sh`,
 `hindsight-failcheck.sh`, `test_hindsight_mm_inject.py`, le righe di `hindsight-recall.sh` (REC:302-327) e
 `hindsight-retain-worker.py` (W:959-974, 1315) che scrivono i marker locali; risposte vere del server sulla VPS del
@@ -138,7 +138,8 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
 - Le regole aggiunte sono più strette del legacy solo per valori senza senso (ADR 0018). Nel legacy un tetto `0` valeva
   9500 e un tetto negativo toglieva il taglio. Nella mod un valore non valido lascia il valore sotto, come vuole la fondamenta.
 - `failcheck_page_limit` oltre 100 non è valido (ADR 0030, decisione dell'utente del 2026-11-20, ICH-565): il contratto
-  OpenAPI 1.2.1 di `/operations` vuole `limit` tra 1 e 100, e un server conforme risponde `422`.
+  OpenAPI 1.2.1 di `/operations` vuole `limit` tra 1 e 100, e un server conforme risponde `422`. Nel contratto 1.3.0 il
+  massimo non c'è più e il server riduce a 100 i valori più alti (provato il 2026-12-01): la regola della mod resta.
 - Il campo nel manifest di ogni chiave lo aggiunge la issue che porta la funzione.
 
 ### 3. Knowledge page: quando
