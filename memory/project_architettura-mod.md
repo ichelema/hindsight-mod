@@ -28,7 +28,8 @@ file.
 | `src/core/recall-filter.ts` | filtro del recall (ICH-247): `filterResults` |
 | `src/core/multibank.ts` | più bank di lettura (ICH-248): `multiRecall`, ricerche parallele, doppioni, rerank di Voyage e ripieghi |
 | `src/core/retain-window.ts` | finestra del retain (ICH-252): `retainWindow`, passi 1–9 del §4 |
-| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254): `retainGate` |
+| `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255): `retainGate`, errori del gate sul contatore e avviso |
+| `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS` |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA` |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
@@ -243,7 +244,7 @@ file.
   vuota e `outcome` `dropped`.
 - Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
 
-## Retain (ICH-252, ICH-253, ICH-254)
+## Retain (ICH-252, ICH-253, ICH-254, ICH-255)
 
 - `turn.complete`: `ensure` in coda, poi `retainOn` fuori coda e prima di `next(e)`: solo senza `agentId`, con
   `retain_mode` diverso da `off` e `surfaces()` non vuoto. Con `off` nessun evento. Fino a ICH-256 `live` vale `shadow`,
@@ -253,20 +254,38 @@ file.
   `messages` di `RetainPorts`, non in `SessionPort`); `retainWindow`; contatore `s:<id>:retain` con `state.update`.
   Restituisce la finestra quando il gate parte, altrimenti null. Non lancia mai: un errore dà `retain_error` con `where`
   (`turn`, `counter`).
-- Lavoro staccato (ICH-254, ADR 0010): il gestore aspetta `next(e)`, poi lancia `retainGateOn` con `void`, fuori dalla
-  coda, con la config del turno. `retainGate` (core): `resolveBanks` → `findCandidates` sui bank di lettura → `askGate`
-  → evento `retain_gate` (`action`, `reason`, `duplicates`, `latency_ms`, `error`, `preview` 300 code point,
-  `candidates`). Gate sovrapposti ammessi; un reload o `/clear` perdono l'evento (la guardia `current === cur`). Un
-  errore imprevisto si cattura in silenzio fino a ICH-255 (`retain_error` con `where`). Nessuna POST né scrittura nello
-  store dal lavoro staccato fino a ICH-255/256.
+- Lavoro staccato (ICH-254, ICH-255, ADR 0010): il gestore aspetta `next(e)`, poi lancia `retainGateOn` con `void`,
+  fuori dalla coda, con la config del turno, lo stato `cur.state` e l'adapter `RetainUiPort` su `$.ui.log`.
+  `retainGate` (core): `resolveBanks` → `findCandidates` sui bank di lettura → `askGate` → `confirmWithJev` → evento
+  `retain_gate` (`action`, `reason`, `duplicates`, `latency_ms`, `jev_score` e `jev_probs` a 2 decimali,
+  `jev_latency_ms`, `error`, `preview` 300 code point, `candidates`, `decision`: `error`, `skip`, `null` per `retain` e
+  `uncertain` fino a ICH-256). Poi: `skip` → `retain_skip` con `gate_<reason>`; errore → `gateError`. Gate sovrapposti
+  ammessi; un reload o `/clear` perdono l'evento e l'avviso (la guardia `current === cur`, anche nell'adapter di
+  `$.ui.log`) e lo stato chiuso rifiuta il decremento.
+  Un errore imprevisto dà `retain_error` con `where: gate`, anche nel `catch` di `retainGateOn`; un log che lancia non
+  fa rifiutare la promessa. Nessuna POST dal lavoro staccato fino a ICH-256.
+- Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con
+  `retain_jev_enabled`; chiave `typesafe_api_key` con trim, vuota → `jev: missing_key` senza richiesta. Finestra intera
+  (sha256 uguale a `sha256_finestra_jev` per le 200 finestre di `jev2`, anche le 3 che il gate taglia). Errori con i
+  tipi del §8 (decisione 1 dell'utente su ICH-255): corpo non JSON o non oggetto → `jev: json`, `answers` non oggetto →
+  `jev: format: answers`, prima chiave non valida nell'ordine di `JEV_QUESTIONS` → `jev: format: <chiave>`. Un errore di
+  Jev diventa `skip` con `gate_error` e tiene preview, context, claim e contraddizioni del gate; F1 strettamente minore
+  della soglia → `skip` con `jev_rejected`. `JEV_STATE_NOTE` e `JEV_QUESTIONS` sono copiati in sorgente e confrontati con
+  `costanti` dei vettori.
+- Errore del gate o di Jev (`gateError`, §6, §14): `state.update` del contatore con `count` = max(0, count − 1) e
+  `gateErrorNotified` vero, anche con N = 1; `notified` = flag falso prima. In `live` la prima volta una riga con
+  `RetainUiPort.log`; in `shadow` stesse scritture e nessuna riga. Poi `retain_skip` con `gate_error`, `error` e
+  `notified`. `where` dei `retain_error`: `counter` (scrittura del decremento), `notice` (riga che lancia).
 - Gate (§8): chiave `openai_api_key` con trim, vuota → `missing_key` senza richiesta ma dopo i candidati (decisione A1–A5
   dell'utente su ICH-254, 2026-11-30). I testi dei candidati non si redigono di nuovo. Busta della risposta sbagliata o
   `content` JSON non oggetto → `json`; validazione delle 10 regole → `format: <campo>`. `GATE_PROMPT` e `GATE_SCHEMA`
   (con `maxItems` 5, mandato a OpenAI) sono copiati in sorgente; i test li confrontano con `costanti` dei vettori.
 - Test del gate: `tests/unit/retain-gate.spec.ts` (costanti, corpo della richiesta, `gate_input`, sha256 delle 200
   finestre di `jev2` lette da `fixtures/jev2/windows.jsonl`, 37 casi di `gate_validazione` con l'errore esatto della
-  mod), `tests/unit/retain.spec.ts` (`retainGate`), `tests/mod/hooks.test.ts` (fetch e sleep che non rispondono mai:
-  `next(e)` risponde; `shadow` con tre turni: contatore, richiesta al gate, evento `retain_gate`).
+  mod), `tests/unit/retain-jev.spec.ts` (costanti, corpo della richiesta, 12 casi di `jev` con l'errore esatto della
+  mod, sha256 della finestra di Jev sulle 200 finestre), `tests/unit/retain.spec.ts` (`retainGate`, contatore, avviso,
+  `where`), `tests/mod/hooks.test.ts` (fetch e sleep che non rispondono mai: `next(e)` risponde; `shadow` e `live` con
+  tre turni: richiesta al gate, errore, contatore a 2, nessuna riga di `$.ui.log`, intercettata con `on('ui.log')`).
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code

@@ -483,14 +483,23 @@ async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current):
   }
 }
 
-// Lavoro staccato del retain (§3), dopo next(e) e senza await: candidati e gate. Un gate in volo non si ferma per un
-// turno nuovo (ADR 0010); fuori dalla coda, così una richiesta lenta non ferma gli eventi dopo. Non lancia mai.
+// Lavoro staccato del retain (§3), dopo next(e) e senza await: candidati, gate e Jev, contatore e avviso. Un gate in
+// volo non si ferma per un turno nuovo (ADR 0010); fuori dalla coda, così una richiesta lenta non ferma gli eventi dopo.
+// Lo stato chiuso da /clear o session.end rifiuta il decremento, e l'avviso, come gli eventi, esce solo se la sessione è
+// ancora aperta: mai una riga nella sessione nuova. Non lancia mai.
 async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, window: RetainGate) {
+  const log = retainLog(cur)
+  const ui = {
+    log: (line: string) => {
+      if (current === cur) $.ui.log(line)
+    },
+  }
   try {
     const { http, clock, session } = ports($)
-    await retainGate({ http, clock, session, log: retainLog(cur) }, cfg, cur.id, window)
-  } catch {
-    // il lavoro staccato non lascia promesse rifiutate
+    await retainGate({ http, clock, session, state: cur.state, ui, log }, cfg, cur.id, window)
+  } catch (e) {
+    // il lavoro staccato non lascia promesse rifiutate (§3)
+    log({ name: 'retain_error', fields: { session: cur.id.slice(0, 8), mode: cfg.retain_mode, error: e instanceof Error ? e.message : String(e), where: 'gate' } })
   }
 }
 
