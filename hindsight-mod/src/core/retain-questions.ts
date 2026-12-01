@@ -1,5 +1,5 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl, REDACTED } from './banks'
+import { type Banks, bankEvent, bankUrl, encodeBank, REDACTED } from './banks'
 import type { Config } from './config'
 import { squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
@@ -290,9 +290,13 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
   const typed = context === undefined ? '' : redact(strip(context))
   const chosen: Pick<SaveQuestion, 'context' | 'contextSource'> =
     typed !== '' && typed !== q.context ? { context: typed, contextSource: 'explicit' } : { context: q.context, contextSource: q.contextSource }
-  // Nel log lo slug nascosto resta nascosto anche dentro il context; la POST, lo store e la riga hanno il testo vero.
+  // Nel log lo slug nascosto resta nascosto anche dentro il context, pure nella forma codificata dell'URL del bank; la
+  // POST, lo store e la riga hanno il testo vero.
   const slug = q.item.metadata.repo
-  const shown = { context: q.slugHidden && slug ? chosen.context.replaceAll(slug, REDACTED) : chosen.context, context_source: chosen.contextSource }
+  const shown = {
+    context: q.slugHidden && slug ? chosen.context.replaceAll(slug, REDACTED).replaceAll(encodeBank(slug), REDACTED) : chosen.context,
+    context_source: chosen.contextSource,
+  }
 
   // Una porta che lancia vale come POST fallita: la domanda, già tolta dallo store, deve poter tornare.
   const r = await postItem(ports, q.bankUrl, { ...q.item, context: chosen.context }).catch((e: unknown) => ({ error: message(e) }))

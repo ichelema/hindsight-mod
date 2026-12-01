@@ -804,6 +804,17 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
+  test('remote con credenziali, slug scritto nella forma codificata dell URL del bank: nel log il segnaposto, nella POST il testo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const typed = 'bank repo%3Ftoken%3Dabc123secretvalue del progetto'
+    expect(redact(typed)).toBe(typed)
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote } })
+    await w.answer('q1', 'yes', typed)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'bank [REDACTED] del progetto', context_source: 'explicit' })
+    expect(sentContext(w.memories()[0])).toBe(typed)
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
   test('una riga che lancia: retain_error con where notice, retain_consent esce lo stesso', async () => {
     const w = await asked({
       uiLog: () => {
