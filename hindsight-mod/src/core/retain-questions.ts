@@ -7,7 +7,7 @@ import { redact } from './redact'
 import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import { askOpenAi } from './retain-gate'
 import type { Judged } from './retain-jev'
-import { clip, draftItem, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
+import { clip, draftItem, eventLog, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
 import type { SessionState } from './session-state'
 
 // Domande di salvataggio (spec/retain/spec.md §12, §13, ADR 0007, 0011, 0020): una chiave s:<sessionId>:q:<id> per
@@ -37,17 +37,6 @@ export type SaveQuestion = {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-// Il log di openQuestions e di answerQuestion, con session e mode in testa: un log che lancia non ferma chi chiama.
-const eventLog =
-  (log: (ev: RetainEvent) => void, sessionId: string, mode: Config['retain_mode']): Log =>
-  (name, fields) => {
-    try {
-      log({ name, fields: { session: sessionId.slice(0, 8), mode, ...fields } })
-    } catch {
-      // un log rotto non toglie le domande alla UI e non ferma una risposta
-    }
-  }
 
 // La riga di ripiego da repo e branch dei metadata dell'item (vettore context_di_ripiego).
 export function fallbackContext(metadata: Record<string, string>): string {

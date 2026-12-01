@@ -3,7 +3,7 @@ import { type Banks, bankEvent, bankUrl, hideSlug, REDACTED } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
-import type { GatePorts, Log, RetainGate } from './retain'
+import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import type { Judged } from './retain-jev'
 
 // POST del salvataggio (spec/retain/spec.md §11, §16): item di Hindsight, evento retain prima della POST, poi
@@ -14,6 +14,17 @@ type PostConfig = Pick<Config, 'api_base' | 'core_bank' | 'retain_mode'>
 
 const TIMEOUT_MS = 10_000
 export const clip = (s: string) => cp(s).slice(0, 300).join('')
+
+// Il log degli eventi del retain (§16), con session e mode in testa: un log che lancia non ferma chi chiama.
+export const eventLog =
+  (log: (ev: RetainEvent) => void, sessionId: string, mode: Config['retain_mode']): Log =>
+  (name, fields) => {
+    try {
+      log({ name, fields: { session: sessionId.slice(0, 8), mode, ...fields } })
+    } catch {
+      // un log rotto non ferma il lavoro staccato, la lista delle domande o una risposta
+    }
+  }
 
 // Il contenuto della finestra (già redatto, §4) senza la guida: lo stesso replay dà lo stesso id (upsert del server).
 async function documentId(sessionId: string, content: string) {
