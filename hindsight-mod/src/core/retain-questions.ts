@@ -38,6 +38,17 @@ export type SaveQuestion = {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+// Il log di openQuestions e di answerQuestion, con session e mode in testa: un log che lancia non ferma chi chiama.
+const eventLog =
+  (log: (ev: RetainEvent) => void, sessionId: string, mode: Config['retain_mode']): Log =>
+  (name, fields) => {
+    try {
+      log({ name, fields: { session: sessionId.slice(0, 8), mode, ...fields } })
+    } catch {
+      // un log rotto non toglie le domande alla UI e non ferma una risposta
+    }
+  }
+
 // La riga di ripiego da repo e branch dei metadata dell'item (vettore context_di_ripiego).
 export function fallbackContext(metadata: Record<string, string>): string {
   const { repo, branch } = metadata
@@ -180,14 +191,8 @@ export async function openQuestions(
   cfg: Pick<Config, 'retain_mode'>,
   sessionId: string,
 ): Promise<OpenQuestion[]> {
-  const head = { session: sessionId.slice(0, 8), mode: cfg.retain_mode }
-  const fail = (fields: Record<string, unknown>) => {
-    try {
-      ports.log({ name: 'retain_error', fields: { ...head, ...fields, where: 'questions' } })
-    } catch {
-      // un log rotto non toglie le domande alla UI
-    }
-  }
+  const log = eventLog(ports.log, sessionId, cfg.retain_mode)
+  const fail = (fields: Record<string, unknown>) => log('retain_error', { ...fields, where: 'questions' })
   const prefix = `s:${sessionId}:q:`
   let keys: string[]
   try {
@@ -233,14 +238,7 @@ type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: P
 // il context scelto, senza marker del failcheck. Vale con qualunque retain_mode: la persona ha chiesto un'azione
 // esplicita. Non lancia mai, nemmeno con un log che lancia.
 export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'retain_mode'>, sessionId: string, id: string, answer: 'yes' | 'no', context?: string): Promise<void> {
-  const head = { session: sessionId.slice(0, 8), mode: cfg.retain_mode }
-  const log: Log = (name, fields) => {
-    try {
-      ports.log({ name, fields: { ...head, ...fields } })
-    } catch {
-      // un log rotto non ferma la risposta
-    }
-  }
+  const log = eventLog(ports.log, sessionId, cfg.retain_mode)
   const fail = (error: string) => log('retain_error', { id, error, where: 'questions' })
   const changed = () => {
     try {
