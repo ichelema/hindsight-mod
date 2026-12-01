@@ -863,6 +863,35 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
+  test('remote con credenziali, escape dello slug con cifre esadecimali minuscole: nel log il segnaposto', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const typed = 'bank repo%3ftoken%3dabc123secretvalue del progetto'
+    expect(redact(typed)).toBe(typed)
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote } })
+    await w.answer('q1', 'yes', typed)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'bank [REDACTED] del progetto', context_source: 'explicit' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
+
+  test('slug che redact toglie solo in parte: il campo confermato com è non lascia il resto dello slug nel log, nemmeno al Sì dopo una POST fallita', async () => {
+    const token = `ghp_${'a1B2'.repeat(9)}`
+    const remote = `https://git.example.com/org/repo?token=${token}&key=abc123secretvalue`
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote }, post: [{ status: 500, text: '' }] })
+    const q = w.stored()
+    expect([q.slugHidden, q.contextSource]).toEqual([true, 'fallback'])
+    // redact toglie il token e lascia il resto dello slug: il testo del campo non è più uguale al context della domanda.
+    expect(redact(q.context)).toContain('key=abc123secretvalue')
+    expect(redact(q.context)).not.toContain(token)
+    await w.answer('q1', 'yes', q.context)
+    expect(last(w.events)?.fields).toMatchObject({ action: 'error', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'explicit', restored: true })
+    expect(sentContext(w.memories()[0])).toBe(redact(q.context))
+    // La domanda è tornata con il testo redatto, che non contiene più lo slug intero.
+    await w.answer('q1', 'yes')
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'explicit' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+    expect(JSON.stringify(w.events)).not.toContain(token)
+  })
+
   test('una riga che lancia: retain_error con where notice, retain_consent esce lo stesso', async () => {
     const w = await asked({
       uiLog: () => {

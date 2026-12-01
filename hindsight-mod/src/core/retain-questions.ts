@@ -1,5 +1,5 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl, encodeBank, REDACTED } from './banks'
+import { type Banks, bankEvent, bankUrl, hideSlug } from './banks'
 import type { Config } from './config'
 import { squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
@@ -289,16 +289,16 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
   if (answer === 'no') return consent('discarded')
 
   // Il testo della persona vince se, senza spazi ai bordi e redatto (ADR 0013), non è vuoto e cambia il context.
-  const typed = context === undefined ? '' : redact(strip(context))
-  const chosen: Pick<SaveQuestion, 'context' | 'contextSource'> =
-    typed !== '' && typed !== q.context ? { context: typed, contextSource: 'explicit' } : { context: q.context, contextSource: q.contextSource }
-  // Nel log lo slug nascosto resta nascosto anche dentro il context, pure nella forma codificata dell'URL del bank; la
-  // POST, lo store e la riga hanno il testo vero.
+  const stripped = context === undefined ? '' : strip(context)
+  const typed = redact(stripped)
+  const explicit = typed !== '' && typed !== q.context
+  const chosen: Pick<SaveQuestion, 'context' | 'contextSource'> = explicit ? { context: typed, contextSource: 'explicit' } : { context: q.context, contextSource: q.contextSource }
+  // Nel log lo slug nascosto resta nascosto anche dentro il context; la POST, lo store e la riga hanno il testo vero.
+  // Dal testo della persona lo slug si toglie prima di redact, che può toglierne solo una parte e lasciare il resto.
+  // Una domanda rimessa dopo una POST fallita ha già il testo redatto: lì lo slug si cerca anche nella forma redatta.
   const slug = q.item.metadata.repo
-  const shown = {
-    context: q.slugHidden && slug ? chosen.context.replaceAll(slug, REDACTED).replaceAll(encodeBank(slug), REDACTED) : chosen.context,
-    context_source: chosen.contextSource,
-  }
+  const hide = (s: string) => (q.slugHidden && slug ? hideSlug(hideSlug(s, slug), redact(slug)) : s)
+  const shown = { context: explicit ? redact(hide(stripped)) : hide(q.context), context_source: chosen.contextSource }
 
   // Una porta che lancia vale come POST fallita: la domanda, già tolta dallo store, deve poter tornare.
   const r = await postItem(ports, q.bankUrl, { ...q.item, context: chosen.context }).catch((e: unknown) => ({ error: message(e) }))

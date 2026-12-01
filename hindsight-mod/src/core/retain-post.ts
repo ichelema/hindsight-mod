@@ -1,5 +1,5 @@
 import type { SessionPort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl, encodeBank, REDACTED } from './banks'
+import { type Banks, bankEvent, bankUrl, hideSlug, REDACTED } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight } from './hindsight'
 import { cp, strip } from './knowledge-page'
@@ -121,7 +121,7 @@ export async function saveMemory(
   }
   // Il server ripete bank_id: lo slug nascosto si toglie dalle stringhe prima di serializzare, perché l'escape JSON ne
   // cambierebbe la forma, e nel corpo non JSON anche nella forma codificata dell'URL.
-  const mask = (s: string) => (hidden && slug ? s.replaceAll(slug, REDACTED).replaceAll(encodeBank(slug), REDACTED) : s)
+  const mask = (s: string) => (hidden && slug ? hideSlug(s, slug) : s)
   const response = 'text' in r ? mask(r.text) : JSON.stringify(r.data, (_key, value: unknown) => (typeof value === 'string' ? mask(value) : value))
   log('retain_result', { doc_id, status: r.status, response: clip(response) })
 }
