@@ -291,7 +291,8 @@ file.
   `/clear`, `session.end` o un reload lo stato sigillato rifiuta → `retain_skip no_pending` con `error`, mai domande
   orfane. Dopo la scrittura `RetainUiPort.changed()` (un errore si ignora; l'adapter è vuoto fino a ICH-260) e
   `retain_question`. `bank`/`bankUrl` veri, come la POST; nel log la riga di ripiego usa lo slug di `bankEvent`
-  (review #1). Senza stato (`state` assente) `no_pending` prima della proposta, così nessuna richiesta a OpenAI va
+  (review #1): `redact` non riconosce le credenziali in uno slug come `repo?token=abc`, quindi ogni testo nuovo che
+  porta lo slug e finisce nel log passa da `bankEvent` (vale per ICH-258 e ICH-260). Senza stato (`state` assente) `no_pending` prima della proposta, così nessuna richiesta a OpenAI va
   sprecata; con lo stato sigillato la proposta parte lo stesso (manca un lettore di `closed`, review #2). `openQuestions` (per la UI, senza chiamanti fino a ICH-260):
   legge lo store, ordina per `createdAt` e id, riconosce solo `kind: save` (il ritiro con ICH-259), ricostruisce la
   domanda con i soli campi della forma; una forma sbagliata dà `retain_error` `where: questions` (`format: <campo>`,
