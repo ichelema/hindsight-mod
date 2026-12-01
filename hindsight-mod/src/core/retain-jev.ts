@@ -2,7 +2,7 @@ import type { ClockPort, HttpPort } from '../ports/ports'
 import type { Config } from './config'
 import { fetchWithin } from './http'
 import { isObject } from './recall-filter'
-import type { GateOutcome } from './retain-gate'
+import { type GateOutcome, parseJson } from './retain-gate'
 
 // Jev (spec/retain/spec.md §9): conferma di un retain del gate con il client TypeSafe, soglia dell'ADR 0015.
 
@@ -36,12 +36,7 @@ type JevReply = { error: string; latency_ms: number | null } | { error: null; pr
 // Corpo non JSON o non oggetto → json; answers non oggetto → format: answers; la prima chiave senza un noul numero tra
 // 0 e 1 → format: <chiave> (decisione 1 dell'utente su ICH-255). typeof esclude i booleani.
 function probs(text: string): Record<string, number> | string {
-  let body: unknown
-  try {
-    body = JSON.parse(text)
-  } catch {
-    return 'json'
-  }
+  const body = parseJson(text)
   if (!isObject(body)) return 'json'
   const { answers } = body
   if (!isObject(answers)) return 'format: answers'
@@ -49,7 +44,7 @@ function probs(text: string): Record<string, number> | string {
   for (const k of Object.keys(JEV_QUESTIONS)) {
     const a = answers[k]
     const p = isObject(a) ? a.noul : undefined
-    if (typeof p !== 'number' || !(p >= 0 && p <= 1)) return `format: ${k}`
+    if (typeof p !== 'number' || p < 0 || p > 1) return `format: ${k}`
     out[k] = p
   }
   return out
