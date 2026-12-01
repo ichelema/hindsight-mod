@@ -115,6 +115,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   const state = ports.state
   if (!state) return log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
   const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
+  // Lo slug come va nel log: bankEvent nasconde quello di un remote con credenziali (§16).
+  const shownSlug = bankEvent(banks).slug
   const question: SaveQuestion = {
     kind: 'save',
     createdAt: at.createdAt,
@@ -125,7 +127,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     bank: banks.retain_bank,
     bankUrl: bankUrl(cfg.api_base, banks.retain_bank),
     item,
-    ...(banks.slug !== null && bankEvent(banks).slug !== banks.slug ? { slugHidden: true } : {}),
+    ...(banks.slug !== null && shownSlug !== banks.slug ? { slugHidden: true } : {}),
   }
   const r = await state.set(name, question)
   if (!r.ok) return log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
@@ -138,8 +140,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     id,
     why,
     doc_id: item.document_id,
-    // La riga di ripiego porta lo slug: nel log va quello di bankEvent, che nasconde un remote con credenziali (§16).
-    context: contextSource === 'fallback' && metadata.repo ? fallbackContext({ ...metadata, repo: bankEvent(banks).slug ?? '' }) : context,
+    // La riga di ripiego porta lo slug: nel log va quello di bankEvent.
+    context: contextSource === 'fallback' && metadata.repo ? fallbackContext({ ...metadata, repo: shownSlug ?? '' }) : context,
     context_source: contextSource,
     ...(error === undefined ? {} : { proposal_error: error }),
     preview: clip(v.preview),
