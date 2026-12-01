@@ -546,10 +546,13 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
     `{"type":"object","additionalProperties":false,"properties":{"context":{"type":"string"}},"required":["context"]}`;
   - risposta valida: come il gate (§8), con `context` stringa e nessuna proprietà in più. La proposta è `context` con
     gli spazi compressi (in Python `" ".join(s.split())`), così resta una riga sola. Errore, risposta fuori formato o
-    proposta vuota → riga di ripiego, con il tipo di errore nell'evento `retain_question`.
+    proposta vuota → riga di ripiego, con il tipo di errore nell'evento `retain_question`: quelli del gate (`timeout`,
+    `network`, `http <stato>`, `json`, `format: <campo>`), `missing_key` con la chiave vuota, `empty` con la proposta
+    vuota (decisione dell'utente su ICH-257).
 - **Scrittura:** dopo la scrittura la mod chiama `RetainUiPort.changed()` ed eventi `retain_question` o
   `invalidate_question`. Se la scrittura fallisce, la domanda salta: evento `retain_skip` o `invalidate_skip` con
-  `reason: no_pending`, come oggi senza pending.
+  `reason: no_pending` ed `error`, come oggi senza pending. La domanda si scrive con lo stato della sessione, nella
+  coda delle sue chiavi; un orologio che rifiuta dà lo stesso `no_pending` (decisione dell'utente su ICH-257).
 - **Testi per la UI** (la spec della UI decide dove):
   - salvataggio: `Vuoi che salvi questa memoria?`, con la preview e il campo del context;
   - ritiro di una memoria: `Ritiro la memoria contraddetta?`; di più memorie: `Ritiro le memorie contraddette?`; poi, per
@@ -561,8 +564,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   conta e disegna le stesse domande.
 - **Fine sessione:** la fondamenta cancella le chiavi `s:<sessionId>:` (§9), quindi le domande si scartano; avvisi e
   conteggi delle sessioni morte: fondamenta e spec della UI (ADR 0007).
-- Una domanda scritta dopo la fine della sessione (gate in volo) resta senza scheda: la fondamenta la cancella come
-  orfana.
+- Una domanda di un gate ancora in volo dopo `/clear`, `session.end` o un reload non si scrive: lo stato della
+  sessione è chiuso e rifiuta, quindi la domanda salta con `no_pending` e lo store non riceve chiavi orfane (decisione
+  dell'utente su ICH-257).
 
 ### 13. Risposte
 
@@ -646,7 +650,7 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
   - se il remote porta credenziali che `bankEvent` nasconde (fondamenta §10), lo slug è nascosto anche in `bank` e nel
     tag `repo:` di `retain` e in `response` di `retain_result`, che ripete `bank_id`; la POST manda i valori veri;
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
-    `preview`; `retain_consent`: `id`, `answer`, `action`
+    `preview` (primi 300 code point); `retain_consent`: `id`, `answer`, `action`
     (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`;
   - `invalidate_question`: `id`, `ids`, `reason` (primi 300 code point); `invalidate_consent`: `id`, `answer`,
     `action` (`invalidated`, `error`, `discarded`), `ids`, `error`, `restored`, `wait_ms`; `invalidate_skip`: `reason`
