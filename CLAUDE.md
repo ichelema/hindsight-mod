@@ -62,7 +62,7 @@ La regola vale anche quando il command dice di non proporlo, per esempio dopo i 
 | 2 | `/trinity:workflow:2_work-issue ICH-NNN fable` | Piano, implementazione e PR, senza merge |
 | 3 | `/trinity:workflow:2_work-simplify ICH-NNN fable` | Semplifica il codice della PR |
 | 4 | `/trinity:workflow:2_work-verify ICH-NNN fable` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
-| 5 | `/trinity:workflow:3_independent-review ICH-NNN fable soft` | Review con Sonnet. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
+| 5 | `/trinity:workflow:3_independent-review ICH-NNN fable soft` | Review in sola lettura: reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
 | 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN fable` | Al posto della review mirata, se l'utente lo sceglie |
 | 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, dopo aver unito `master` nel branch e senza finding BLOCKER o HIGH aperti |
 | 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-fable` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
