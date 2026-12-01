@@ -3,7 +3,7 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-01 · Sessione: interattiva-20261201-chiusura257 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-01 · Sessione: interattiva-20261201-punti-aperti · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
@@ -21,18 +21,13 @@ Ultimo aggiornamento: 2026-12-01 · Sessione: interattiva-20261201-chiusura257 �
    in shadow).
 6. Ticket liberi fuori dalla VPS: ICH-599 (seconda chiave S3 in chiaro, serve un'ADR), ICH-572, ICH-265,
    ICH-266, ICH-504; bug ICH-545, ICH-546, ICH-547 (basso). Bloccate da ICH-260: ICH-261, ICH-262, ICH-263, ICH-501.
-7. Nei prompt di reviewer e implementer scrivi che il Python del legacy non si legge, e nemmeno
-   `fixtures/retain/estrai-vettori.py` (`memory/feedback_insidie-ambiente.md`, «Clean room e subagenti»).
-8. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+7. Clean room: l'hook `.claude/hooks/clean-room.sh` ferma le chiamate che nominano la cartella del legacy, anche dai
+   subagenti (`memory/feedback_insidie-ambiente.md`, «Clean room e subagenti»). Nei prompt di reviewer e implementer
+   scrivi lo stesso che il Python del legacy non si legge, e nemmeno `fixtures/retain/estrai-vettori.py`.
+8. Sul PC Windows e sulla macchina Linux locale l'hook non è ancora provato: al primo uso lancia
+   `bash .claude/hooks/clean-room.test.sh` dalla radice del repo.
+9. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
-- **Server 1.3.0:** sulla VPS gira `hindsight-api-slim` 1.3.0 dal 2026-11-28, il contratto in `doc/api/` è 1.2.1.
-  Per gli endpoint della mod cambia solo `limit` di `GET /operations` senza massimo 100
-  (`memory/reference_server-hindsight.md`). Decidere se aprire una issue per riallineare contratto e tipi.
-- **Clean room:** decidere se rafforzare i deny su `Trinity/hooks/hindsight` perché valgano anche
-  per i subagenti sulla macchina Linux locale (nella review di ICH-247 il reviewer ha letto il legacy).
-- **PC Windows:** cancellare `~/.claude/settings.json.bak`; prima del prossimo `git pull` copiare
-  `CLAUDE_FABLE.md` fuori dal repo e rimetterlo dopo (il pull lo cancella, `ca5ff15`).
-- **Catalogo delle chiavi:** con la mod in uso l'utente valuterà quali delle 60 chiavi togliere
-  (proposta nelle Note di `spec/ui/spec.md`).
+- Nessuna domanda aperta. Il catalogo delle chiavi è su Linear (ICH-631, M5): la valutazione si fa con la mod in uso.
