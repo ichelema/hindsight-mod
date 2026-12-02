@@ -343,9 +343,10 @@ file.
   `no_ui` → `invalidate_skip`, anche in `shadow`; `ask` in `live` → `askToInvalidate` (`retain-questions.ts`), in
   `shadow` niente. `saveMemory` restituisce falso quando la memoria non arriva al server (POST fallita, orologio che
   rifiuta): allora `retainGate` esce senza eventi sul ritiro. Il ritiro si chiede anche dopo `consent_drop`, `no_ui` o
-  `no_pending` del salvataggio. `askToInvalidate`: una lettura di `clock.now()` per `createdAt`, `state.set('q:<id>')`
-  con `memories` (`id`, `text`, `bank` e `bankUrl` del candidato), `changed()`, `invalidate_question` (`id`, `ids`,
-  `reason` a 300 code point, con `hideSlug` se `bankEvent` nasconde lo slug); orologio che rifiuta, stato assente o
+  `no_pending` del salvataggio. `askToInvalidate`: `createdAt` è quello della domanda di salvataggio scritta nello
+  stesso turno, senza leggere l'orologio; solo senza quella domanda fa una lettura di `clock.now()`. Poi
+  `state.set('q:<id>')` con `memories` (`id`, `text`, `bank` e `bankUrl` del candidato), `changed()`,
+  `invalidate_question` (`id`, `ids`, `reason` da `loggedReason`); orologio che rifiuta, stato assente o
   scrittura rifiutata → `invalidate_skip` `no_pending` con `error`. `answerQuestion` sulla forma `invalidate`: No →
   `invalidate_consent` `discarded`; Sì → `invalidateMemory` (`retain-post.ts`) per ogni memoria nell'ordine, cioè
   `callHindsight` con `patch` su `/memories/{memory_id}`, corpo `{state: 'invalidated', reason}`, 10 s; `callHindsight`
@@ -354,11 +355,17 @@ file.
   `invalidated`. Errore → `state.set` della domanda con le sole memorie non ritirate, `changed()` se è tornata, una
   riga sola (con «Già ritirate» e con l'invito a riprovare solo quando si applicano), evento `error` con `ids` (le
   ritirate) e `restored`. `invalidate_consent` ha sempre i sette campi. Nella mod `available()` è falso fino a ICH-260,
-  quindi una contraddizione dà `invalidate_skip` `no_ui`. Dalla review: per il ritiro un `available()` che rifiuta o
-  lancia vale `no_ui` e non ferma la POST diretta; `askToSave` restituisce il `createdAt` della domanda scritta e
-  `askToInvalidate` lo riusa, così l'ordine regge con un orologio che arretra; `createdNow` copre anche l'orologio che
-  lancia in modo sincrono (`no_pending`); `reason` di `invalidate_question` passa da `redact` prima del taglio; la riga
-  «memoria ritirata» usa il `clip` del §5 (299 code point più `…`), diverso dal `clip` degli eventi (primi 300).
+  quindi una contraddizione dà `invalidate_skip` `no_ui`. Dalle due review: un `available()` che rifiuta o lancia
+  vale `no_ui` per tutte e due le domande, nel controllo condiviso di `retainGate` (prima un `ask` del salvataggio dava
+  `retain_error` `where: gate`), e non ferma la POST diretta; `askToSave` restituisce il `createdAt` della domanda
+  scritta e `askToInvalidate` lo riusa, così l'ordine regge con un orologio che arretra; `createdNow` copre anche
+  l'orologio che lancia in modo sincrono (`no_pending`); la riga «memoria ritirata» usa il `clip` del §5 (299 code
+  point più `…`), diverso dal `clip` degli eventi (primi 300). `loggedReason`: senza slug nascosto `redact` sul motivo
+  intero, poi il taglio a 300; con lo slug nascosto calcola i due ordini (`hideSlug` poi `redact`, e `redact` poi
+  `hideSlug`) e scrive il testo solo se coincidono, altrimenti il solo segnaposto. Perché: la maschera dello slug può
+  togliere la chiave che fa riconoscere un segreto (slug `repo?password`, motivo `repo?password=<valore>`), e `redact`
+  per primo può togliere solo un pezzo dello slug. **Limite aperto:** lo stesso ordine fisso (`hideSlug` poi `redact`)
+  resta nel `context` di `retain_consent` di `answerQuestion` (ICH-258), fuori dal perimetro di ICH-259.
   Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain.spec.ts` (matrice dei tre `consent_*`), `tests/unit/retain-questions.spec.ts` (vettori
   `post` con contraddizione e `ritiri`, ordine in fila, righe esatte).

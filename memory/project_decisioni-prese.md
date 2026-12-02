@@ -490,4 +490,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   turno (completa la decisione 1: l'ordine regge anche con un orologio che arretra, senza orari finti); per il ritiro
   una porta `available()` che rifiuta o lancia vale `no_ui` e non ferma un salvataggio diretto; un orologio che lancia
   in modo sincrono alla creazione di una domanda dà `no_pending`; `reason` di `invalidate_question` si redige intero
-  prima del taglio a 300 code point; la riga «memoria ritirata» usa il `clip` del §5 con l'ellissi.
+  prima del taglio a 300 code point; la riga «memoria ritirata» usa il `clip` del §5 con l'ellissi. **PR #51 unita
+  con la seconda review aperta (stesso giorno):** l'utente ha unito la PR senza sapere dei 3 finding della review
+  mirata e ha scelto il revert del merge su `master`, come per ICH-255 (scartato: lasciare il merge e aprire una PR con
+  i soli fix). Fix della seconda review: con lo slug nascosto il motivo di `invalidate_question` va nel log solo se i
+  due ordini di redazione concordano, altrimenti il solo segnaposto; una porta `available()` che rifiuta o lancia vale
+  `no_ui` anche per la domanda di salvataggio (prima dava `retain_error` `where: gate`).

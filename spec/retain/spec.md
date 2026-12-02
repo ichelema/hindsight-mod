@@ -452,9 +452,9 @@ Dopo gate e Jev, con il config del consenso (ADR 0006). «Sicura» vuol dire `ac
    turno; `keep` → niente, evento `invalidate_skip` con `reason: keep`. Dopo una POST fallita (punto 3) la mod non chiede
    il ritiro, come oggi: nessun evento sul ritiro, nemmeno con `keep`; vale come POST fallita anche l'orologio che
    rifiuta prima della POST (§11). Il ritiro si chiede anche quando il salvataggio salta per `consent_drop`, `no_ui` o
-   `no_pending`; dopo un errore (punto 1) no (decisioni dell'utente su ICH-259). Per il ritiro una porta
-   `available()` che rifiuta o che lancia vale come interfaccia assente (`no_ui`): non ferma un salvataggio diretto già
-   deciso (review di ICH-259).
+   `no_pending`; dopo un errore (punto 1) no (decisioni dell'utente su ICH-259). Una porta `available()` che rifiuta
+   o che lancia vale come interfaccia assente (`no_ui`) per la domanda di salvataggio e per quella di ritiro: non ferma
+   un salvataggio diretto già deciso e non fa perdere `retain_gate` né `invalidate_skip` (review di ICH-259).
 6. **Senza interfaccia** (`RetainUiPort.available()` falso): una domanda salta e non si salva niente, evento
    `retain_skip` o `invalidate_skip` con `reason: no_ui`. Fino alla UI (M4), in `live` la mod salva solo le memorie
    sicure con `consent_retain_sure: save`.
@@ -708,7 +708,9 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     ha il segnaposto al posto dello slug, mentre lo store, la PATCH e le righe del §14 hanno il testo vero. Il motivo
     viene dai candidati, che non sono redatti: `reason` di `invalidate_question` si redige intero prima del taglio a
     300 code point, perché il taglio può spezzare un segreto e lasciarne un pezzo che il log non riconosce (review di
-    ICH-259).
+    ICH-259). Con lo slug nascosto le due redazioni si disturbano: la maschera dello slug può togliere la chiave che fa
+    riconoscere un segreto, e la redazione può togliere solo un pezzo dello slug. La mod calcola i due ordini: se danno
+    lo stesso testo lo scrive, altrimenti `reason` è il solo segnaposto (seconda review di ICH-259).
 - Sostituiscono `retain_pending` (`saved`, `discarded`, `error`) e `invalidate_pending` (`saved`, `deferred`, `asked`);
   `retain_deferred` e i motivi `disabled` ed `expired` non servono più. Il log redige ogni stringa (fondamenta §10).
 - Il debug nel contesto (`retain_debug_in_context`) non esiste più (ADR 0009); il log ha gli stessi dati.
