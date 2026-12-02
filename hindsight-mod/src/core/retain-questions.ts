@@ -49,12 +49,14 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 // Lo slug di un remote con credenziali, che bankEvent nasconde (§16), altrimenti vuoto: il log non lo scrive.
 const hiddenSlug = (banks: Banks) => (banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : '')
 
-// L'ora di una domanda nuova, o l'errore di un orologio che rifiuta.
-const createdNow = (clock: GatePorts['clock']) =>
-  clock
-    .now()
-    .then(t => ({ createdAt: new Date(t).toISOString() }))
-    .catch((e: unknown) => ({ error: message(e) }))
+// L'ora di una domanda nuova, o l'errore di un orologio che rifiuta, anche se lancia prima di dare la promessa.
+const createdNow = async (clock: GatePorts['clock']): Promise<{ createdAt: string } | { error: string }> => {
+  try {
+    return { createdAt: new Date(await clock.now()).toISOString() }
+  } catch (e) {
+    return { error: message(e) }
+  }
+}
 
 // changed() dopo una domanda aggiunta, tolta o rimessa: lo store è già cambiato, una UI che lancia non ferma il lavoro.
 const notify = (ui: GatePorts['ui']) => {

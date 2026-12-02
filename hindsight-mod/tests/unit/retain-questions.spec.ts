@@ -424,6 +424,41 @@ describe('domanda di ritiro', () => {
       expect([w.questions(), w.changed()]).toEqual([[], 0])
     })
 
+  // L'orologio lancia prima di dare la promessa, e solo dopo il gate: armed parte da available(), l'ultima porta
+  // chiamata prima delle domande. once: lancia una volta sola, poi torna a funzionare.
+  const brokenClock = (once: boolean) => {
+    let armed = false
+    const now = () => {
+      if (!armed) return Promise.resolve(NOW)
+      armed = !once
+      throw new Error('orologio rotto')
+    }
+    return { now, arm: (w: Awaited<ReturnType<typeof world>>) => void (w.ports.ui.available = async () => (armed = true)) }
+  }
+
+  test('un orologio che lancia in modo sincrono alla domanda di ritiro: invalidate_skip no_pending, non un errore del gate', async () => {
+    const clock = brokenClock(false)
+    const w = await world({ gate: CONTRADICTED, now: clock.now })
+    clock.arm(w)
+    await w.run()
+    expect(names(w.events)).toEqual(['retain_gate', 'retain_skip', 'invalidate_skip'])
+    expect(last(w.events)).toEqual(skipOf('orologio rotto'))
+    expect([w.questions(), w.changed()]).toEqual([[], 0])
+  })
+
+  test('un orologio che lancia in modo sincrono solo alla domanda di salvataggio: retain_skip no_pending, poi la domanda di ritiro si scrive', async () => {
+    const clock = brokenClock(true)
+    const w = await world({ gate: BOTH, now: clock.now })
+    clock.arm(w)
+    await w.run()
+    expect(w.events.map(e => [e.name, e.fields.reason, e.fields.error])).toEqual([
+      ['retain_gate', 'borderline', null],
+      ['retain_skip', 'no_pending', 'orologio rotto'],
+      ['invalidate_question', 'Motivo', undefined],
+    ])
+    expect(w.questions().map(k => w.data.get(k))).toEqual([expect.objectContaining({ kind: 'invalidate' })])
+  })
+
   test('sessione chiusa (/clear, session.end, reload): invalidate_skip no_pending con session closed', async () => {
     const w = await world({ gate: CONTRADICTED })
     await w.state?.seal()
