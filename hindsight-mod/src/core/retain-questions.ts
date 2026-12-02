@@ -49,6 +49,22 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 // Lo slug di un remote con credenziali, che bankEvent nasconde (§16), altrimenti vuoto: il log non lo scrive.
 const hiddenSlug = (banks: Banks) => (banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : '')
 
+// L'ora di una domanda nuova, o l'errore di un orologio che rifiuta.
+const createdNow = (clock: GatePorts['clock']) =>
+  clock
+    .now()
+    .then(t => ({ createdAt: new Date(t).toISOString() }))
+    .catch((e: unknown) => ({ error: message(e) }))
+
+// changed() dopo una domanda aggiunta, tolta o rimessa: lo store è già cambiato, una UI che lancia non ferma il lavoro.
+const notify = (ui: GatePorts['ui']) => {
+  try {
+    ui.changed()
+  } catch {
+    // niente da fare: la UI ridisegna alla prossima occasione
+  }
+}
+
 // La riga di ripiego da repo e branch dei metadata dell'item (vettore context_di_ripiego).
 export function fallbackContext(metadata: Record<string, string>): string {
   const { repo, branch } = metadata
@@ -100,10 +116,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   const [draft, metadata, at] = await Promise.all([
     draftItem(cfg, sessionId, window, v, banks),
     metadataOf(ports.session, sessionId, banks.slug),
-    ports.clock
-      .now()
-      .then(t => ({ createdAt: new Date(t).toISOString() }))
-      .catch((e: unknown) => ({ error: message(e) })),
+    createdNow(ports.clock),
   ])
   if ('error' in at) return log('retain_skip', { reason: 'no_pending', error: at.error })
 
@@ -131,11 +144,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   }
   const r = await state.set(name, question)
   if (!r.ok) return log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
-  try {
-    ports.ui.changed()
-  } catch {
-    // la domanda è già nello store: una UI che lancia non ferma il lavoro staccato
-  }
+  notify(ports.ui)
   log('retain_question', {
     id,
     why,
@@ -162,10 +171,7 @@ export async function askToInvalidate(
   log: Log,
 ): Promise<void> {
   const skip = (error: string) => log('invalidate_skip', { reason: 'no_pending', error })
-  const at = await ports.clock
-    .now()
-    .then(t => ({ createdAt: new Date(t).toISOString() }))
-    .catch((e: unknown) => ({ error: message(e) }))
+  const at = await createdNow(ports.clock)
   if ('error' in at) return skip(at.error)
   const id = ports.id()
   const name = `q:${id}`
@@ -178,11 +184,7 @@ export async function askToInvalidate(
   }
   const r = await ports.state.set(name, question)
   if (!r.ok) return skip(`${r.op} ${r.key}: ${r.error}`)
-  try {
-    ports.ui.changed()
-  } catch {
-    // la domanda è già nello store: una UI che lancia non ferma il lavoro staccato
-  }
+  notify(ports.ui)
   // Il motivo è testo del modello e può ripetere lo slug che bankEvent nasconde (§16): nel log non lo porta.
   const hidden = hiddenSlug(banks)
   log('invalidate_question', { id, ids: question.memories.map(m => m.id), reason: clip(hidden ? hideSlug(reason, hidden) : reason) })
@@ -309,13 +311,7 @@ type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: P
 export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'retain_mode'>, sessionId: string, id: string, answer: 'yes' | 'no', context?: string): Promise<void> {
   const log = eventLog(ports.log, sessionId, cfg.retain_mode)
   const fail = (error: string) => log('retain_error', { id, error, where: 'questions' })
-  const changed = () => {
-    try {
-      ports.ui.changed()
-    } catch {
-      // lo store è già cambiato: una UI che lancia non ferma la risposta
-    }
-  }
+  const changed = () => notify(ports.ui)
   const say = (line: string) => {
     try {
       ports.ui.log(line)
