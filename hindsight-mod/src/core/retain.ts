@@ -115,7 +115,9 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
     const d = await decide(available, cfg, v)
     // I candidati smentiti con un id, nell'ordine del gate.
     const contradicted = v.error !== null ? [] : v.contradicted.flatMap(i => candidates[i] ?? []).filter(c => c.id !== '')
-    const invalidate = contradicted.length === 0 ? undefined : cfg.consent_invalidate_contradicted === 'keep' ? 'keep' : (await available()) ? 'ask' : 'no_ui'
+    // Per il ritiro una porta che rifiuta o che lancia vale come UI assente: non ferma un salvataggio già deciso.
+    const canAsk = () => (async () => available())().catch(() => false)
+    const invalidate = contradicted.length === 0 ? undefined : cfg.consent_invalidate_contradicted === 'keep' ? 'keep' : (await canAsk()) ? 'ask' : 'no_ui'
     log('retain_gate', {
       action: v.action,
       reason: v.reason,

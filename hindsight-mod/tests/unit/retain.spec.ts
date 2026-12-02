@@ -570,6 +570,22 @@ describe('decisione e consenso', () => {
       expect([w.asked(), [...w.sets], w.changed()]).toEqual([0, [], 0])
     })
 
+  // Una porta della UI rotta ferma la domanda di ritiro, non il salvataggio diretto già deciso.
+  for (const [name, available] of [
+    ['rifiuta', () => Promise.reject(new Error('ui rotta'))],
+    ['lancia', (): Promise<boolean> => {
+      throw new Error('ui rotta')
+    }],
+  ] as const)
+    test(`available() che ${name} con una contraddizione e una memoria sicura: la POST parte, il ritiro salta con no_ui`, async () => {
+      const w = gateWorld(verdict(CONTRADICTED))
+      const ports = { ...w.ports, ui: { ...w.ports.ui, available } }
+      await retainGate(ports, LIVE, ID, WINDOW)
+      expect(w.events[0]?.fields).toMatchObject({ decision: 'save', invalidate: 'no_ui' })
+      expect(w.events.map(label)).toEqual(['retain_gate', 'retain', 'retain_result', 'invalidate_skip no_ui'])
+      expect([w.posts().length, [...w.sets], w.patches()]).toEqual([1, [], []])
+    })
+
   test('con la UI in live una domanda dà decision ask, poi la domanda di salvataggio e nessuna POST', async () => {
     for (const [gate, more, why] of [[SURE, { consent_retain_sure: 'ask' }, 'ask'], [UNCERTAIN, {}, 'uncertain'], [NO_CONTEXT, {}, 'no_context']] as const) {
       const w = gateWorld(gate, { available: true })
