@@ -207,8 +207,10 @@ export async function askToInvalidate(
 // testo, quel testo non ha né lo slug né il segreto; altrimenti nel log va solo il segnaposto.
 function loggedReason(reason: string, hidden: string): string {
   if (!hidden) return clip(redact(reason))
-  const slugFirst = redact(hideSlug(reason, hidden))
-  const secretFirst = hideSlug(redact(reason), hidden, redact(hidden))
+  // Il gate comprime gli spazi del motivo e lo slug li tiene: lo slug si cerca anche con gli spazi compressi.
+  const slugs = [hidden, squeeze(hidden)].filter(s => s !== '')
+  const slugFirst = redact(hideSlug(reason, ...slugs))
+  const secretFirst = hideSlug(redact(reason), ...slugs, ...slugs.map(redact))
   return slugFirst === secretFirst ? clip(slugFirst) : REDACTED
 }
 

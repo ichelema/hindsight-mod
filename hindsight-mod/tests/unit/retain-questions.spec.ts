@@ -526,6 +526,16 @@ describe('domanda di ritiro', () => {
     const logged = JSON.stringify(w.events)
     expect([logged.includes('abcdefgh1234'), logged.includes('repo?password')]).toEqual([false, false])
   })
+
+  // Il gate comprime gli spazi del motivo, lo slug li tiene: la maschera deve trovare lo slug anche così.
+  test('slug nascosto con due spazi di fila, ripetuto dal gate con uno solo: nel log il segnaposto, nello store il motivo del gate', async () => {
+    const remote = 'https://git.example.com/org/my  repo?token=abc123secretvalue'
+    const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: 'ora il bank è my  repo?token=abc123secretvalue' }, repo: { root: '/w/repo', remote } })
+    await w.run()
+    expect(w.stored().reason).toBe('ora il bank è my repo?token=abc123secretvalue')
+    expect(last(w.events)?.fields.reason).toBe('ora il bank è [REDACTED]')
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
 })
 
 describe('decisione e consenso con le domande', () => {

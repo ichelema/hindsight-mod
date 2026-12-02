@@ -364,7 +364,10 @@ file.
   intero, poi il taglio a 300; con lo slug nascosto calcola i due ordini (`hideSlug` poi `redact`, e `redact` poi
   `hideSlug`) e scrive il testo solo se coincidono, altrimenti il solo segnaposto. Perché: la maschera dello slug può
   togliere la chiave che fa riconoscere un segreto (slug `repo?password`, motivo `repo?password=<valore>`), e `redact`
-  per primo può togliere solo un pezzo dello slug. **Limite aperto:** lo stesso ordine fisso (`hideSlug` poi `redact`)
+  per primo può togliere solo un pezzo dello slug. Lo slug si cerca anche nella forma `squeeze(slug)`: il gate comprime
+  gli spazi del motivo e lo slug li tiene, quindi con un repo che ha due spazi di fila nel nome i due ordini
+  coincidevano senza togliere niente (terza review). Due ordini uguali non provano che lo slug sia stato trovato: ogni
+  trasformazione che il gate fa sul motivo va ripetuta sullo slug. **Limite aperto:** lo stesso ordine fisso (`hideSlug` poi `redact`)
   resta nel `context` di `retain_consent` di `answerQuestion` (ICH-258), fuori dal perimetro di ICH-259.
   Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain.spec.ts` (matrice dei tre `consent_*`), `tests/unit/retain-questions.spec.ts` (vettori

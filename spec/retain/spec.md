@@ -710,7 +710,9 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     300 code point, perché il taglio può spezzare un segreto e lasciarne un pezzo che il log non riconosce (review di
     ICH-259). Con lo slug nascosto le due redazioni si disturbano: la maschera dello slug può togliere la chiave che fa
     riconoscere un segreto, e la redazione può togliere solo un pezzo dello slug. La mod calcola i due ordini: se danno
-    lo stesso testo lo scrive, altrimenti `reason` è il solo segnaposto (seconda review di ICH-259).
+    lo stesso testo lo scrive, altrimenti `reason` è il solo segnaposto (seconda review di ICH-259). Il gate comprime
+    gli spazi del motivo (§8) e lo slug li tiene: la maschera cerca lo slug anche con gli spazi compressi (terza review
+    di ICH-259).
 - Sostituiscono `retain_pending` (`saved`, `discarded`, `error`) e `invalidate_pending` (`saved`, `deferred`, `asked`);
   `retain_deferred` e i motivi `disabled` ed `expired` non servono più. Il log redige ogni stringa (fondamenta §10).
 - Il debug nel contesto (`retain_debug_in_context`) non esiste più (ADR 0009); il log ha gli stessi dati.
