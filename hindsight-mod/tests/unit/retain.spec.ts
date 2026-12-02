@@ -576,7 +576,7 @@ describe('decisione e consenso', () => {
     ['lancia', (): Promise<boolean> => {
       throw new Error('ui rotta')
     }],
-  ] as const)
+  ] as const) {
     test(`available() che ${name} con una contraddizione e una memoria sicura: la POST parte, il ritiro salta con no_ui`, async () => {
       const w = gateWorld(verdict(CONTRADICTED))
       const ports = { ...w.ports, ui: { ...w.ports.ui, available } }
@@ -585,6 +585,20 @@ describe('decisione e consenso', () => {
       expect(w.events.map(label)).toEqual(['retain_gate', 'retain', 'retain_result', 'invalidate_skip no_ui'])
       expect([w.posts().length, [...w.sets], w.patches()]).toEqual([1, [], []])
     })
+
+    // Anche il salvataggio chiede la UI: la porta rotta vale UI assente per tutte e due le domande, e si chiede una volta.
+    for (const consent of ['ask', 'keep'] as const)
+      test(`available() che ${name} con il salvataggio ask e il ritiro ${consent}: no_ui per il salvataggio, il ritiro resta deciso, nessun errore del gate`, async () => {
+        let asked = 0
+        const w = gateWorld(verdict(CONTRADICTED))
+        const ports = { ...w.ports, ui: { ...w.ports.ui, available: () => (asked++, available()) } }
+        await retainGate(ports, cfg({ ...KEYS, retain_mode: 'live', consent_retain_sure: 'ask', consent_invalidate_contradicted: consent }), ID, WINDOW)
+        const invalidate = consent === 'keep' ? 'keep' : 'no_ui'
+        expect(w.events[0]?.fields).toMatchObject({ decision: 'no_ui', invalidate })
+        expect(w.events.map(label)).toEqual(['retain_gate', 'retain_skip no_ui', `invalidate_skip ${invalidate}`])
+        expect([asked, w.posts(), [...w.sets], w.patches()]).toEqual([1, [], [], []])
+      })
+  }
 
   test('con la UI in live una domanda dà decision ask, poi la domanda di salvataggio e nessuna POST', async () => {
     for (const [gate, more, why] of [[SURE, { consent_retain_sure: 'ask' }, 'ask'], [UNCERTAIN, {}, 'uncertain'], [NO_CONTEXT, {}, 'no_context']] as const) {

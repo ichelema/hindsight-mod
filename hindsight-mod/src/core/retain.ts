@@ -109,15 +109,14 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
     const candidates = await findCandidates({ http, clock }, cfg, banks.recall_banks, candidateQuery(window.turns))
     const g = await askGate({ http, clock }, cfg, window.content, candidates.map(c => c.text))
     const v = await confirmWithJev({ http, clock }, cfg, window.content, g)
-    // available() si chiede al massimo una volta, per il salvataggio e per il ritiro.
+    // available() si chiede al massimo una volta, per il salvataggio e per il ritiro. Una porta che rifiuta o che lancia
+    // vale come UI assente: la domanda salta con no_ui e il resto del gate prosegue, anche un salvataggio già deciso.
     let ui: Promise<boolean> | undefined
-    const available = () => (ui ??= ports.ui.available())
+    const available = () => (ui ??= (async () => ports.ui.available())().catch(() => false))
     const d = await decide(available, cfg, v)
     // I candidati smentiti con un id, nell'ordine del gate.
     const contradicted = v.error !== null ? [] : v.contradicted.flatMap(i => candidates[i] ?? []).filter(c => c.id !== '')
-    // Per il ritiro una porta che rifiuta o che lancia vale come UI assente: non ferma un salvataggio già deciso.
-    const canAsk = () => (async () => available())().catch(() => false)
-    const invalidate = contradicted.length === 0 ? undefined : cfg.consent_invalidate_contradicted === 'keep' ? 'keep' : (await canAsk()) ? 'ask' : 'no_ui'
+    const invalidate = contradicted.length === 0 ? undefined : cfg.consent_invalidate_contradicted === 'keep' ? 'keep' : (await available()) ? 'ask' : 'no_ui'
     log('retain_gate', {
       action: v.action,
       reason: v.reason,
