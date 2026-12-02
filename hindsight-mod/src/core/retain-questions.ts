@@ -46,6 +46,9 @@ export type Question = SaveQuestion | InvalidateQuestion
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+// Lo slug di un remote con credenziali, che bankEvent nasconde (§16), altrimenti vuoto: il log non lo scrive.
+const hiddenSlug = (banks: Banks) => (banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : '')
+
 // La riga di ripiego da repo e branch dei metadata dell'item (vettore context_di_ripiego).
 export function fallbackContext(metadata: Record<string, string>): string {
   const { repo, branch } = metadata
@@ -112,8 +115,8 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   const state = ports.state
   if (!state) return log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
   const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
-  // Lo slug di un remote con credenziali, che bankEvent nasconde (§16): la domanda lo ricorda e il log non lo scrive.
-  const hidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : ''
+  // La domanda ricorda lo slug nascosto, perché alla risposta l'identità del remote non c'è più.
+  const hidden = hiddenSlug(banks)
   const question: SaveQuestion = {
     kind: 'save',
     createdAt: at.createdAt,
@@ -181,7 +184,7 @@ export async function askToInvalidate(
     // la domanda è già nello store: una UI che lancia non ferma il lavoro staccato
   }
   // Il motivo è testo del modello e può ripetere lo slug che bankEvent nasconde (§16): nel log non lo porta.
-  const hidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : ''
+  const hidden = hiddenSlug(banks)
   log('invalidate_question', { id, ids: question.memories.map(m => m.id), reason: clip(hidden ? hideSlug(reason, hidden) : reason) })
 }
 
