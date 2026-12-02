@@ -92,7 +92,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `master` e push (controlla che l'albero sia uguale al commit prima del merge); sul branch del worktree merge
   `--ff-only` di `origin/master` e `git revert` del revert (l'albero torna uguale all'ultimo commit testato); push del
   branch, issue di nuovo In Progress con `issueUpdate`, PR nuova con `Fixes ICH-NNN` e un commento sulla PR vecchia.
-  Senza il revert del revert, la PR nuova dallo stesso branch non avrebbe diff.
+  Senza il revert del revert, la PR nuova dallo stesso branch non avrebbe diff. Usata di nuovo per ICH-259
+  (2026-12-02, PR #51 → #52): l'utente ha unito la PR mentre la review mirata era ancora in corso. Mentre un reviewer
+  lavora, scrivi nel messaggio che la PR non va unita finché non arriva il verdetto.
 - **Un commit per fix** (`4_review-fix-loop.md`) con più fix negli stessi file: non riportare il
   worktree indietro con Edit, perché il classificatore dell'auto mode blocca come "Security
   Weaken" una Edit che rimette codice di sicurezza alla versione vecchia (2026-10-10, ICH-173).
