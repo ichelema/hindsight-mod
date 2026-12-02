@@ -450,7 +450,9 @@ Dopo gate e Jev, con il config del consenso (ADR 0006). «Sicura» vuol dire `ac
 5. **Contraddizioni** (`contradicted` non vuoto e almeno un candidato smentito con `id`):
    `consent_invalidate_contradicted: ask` → domanda di ritiro (§12) dopo l'eventuale domanda di salvataggio dello stesso
    turno; `keep` → niente, evento `invalidate_skip` con `reason: keep`. Dopo una POST fallita (punto 3) la mod non chiede
-   il ritiro, come oggi.
+   il ritiro, come oggi: nessun evento sul ritiro, nemmeno con `keep`; vale come POST fallita anche l'orologio che
+   rifiuta prima della POST (§11). Il ritiro si chiede anche quando il salvataggio salta per `consent_drop`, `no_ui` o
+   `no_pending`; dopo un errore (punto 1) no (decisioni dell'utente su ICH-259).
 6. **Senza interfaccia** (`RetainUiPort.available()` falso): una domanda salta e non si salva niente, evento
    `retain_skip` o `invalidate_skip` con `reason: no_ui`. Fino alla UI (M4), in `live` la mod salva solo le memorie
    sicure con `consent_retain_sure: save`.
@@ -495,8 +497,10 @@ Item di `evaluate` (W:1083-1158). Vettori: `post` (10 casi, con le richieste e l
 
 Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la spec della UI.
 
-- **Chiave:** `s:<sessionId>:q:<id>`, con un id unico. L'ordine della fila è `createdAt`, a parità l'id. Nello store le
-  domande del recall non ci sono (spec del recall §1).
+- **Chiave:** `s:<sessionId>:q:<id>`, con un id unico. L'ordine della fila è `createdAt`; a parità il salvataggio sta
+  prima del ritiro, poi decide l'id. L'id è casuale: senza la regola, con lo stesso orario il ritiro poteva finire
+  davanti al salvataggio dello stesso turno (decisione dell'utente su ICH-259). Nello store le domande del recall non
+  ci sono (spec del recall §1).
 - **Forma:**
 
   ```ts
@@ -518,7 +522,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   }
   ```
 
-- **Memorie da ritirare:** i candidati di `contradicted` con `id` non vuoto, nell'ordine degli indici.
+- **Memorie da ritirare:** i candidati di `contradicted` con `id` non vuoto, nell'ordine degli indici, cioè quello
+  della lista `contradicted` del gate (decisione dell'utente su ICH-259). `bank` è il bank del candidato e `bankUrl` il
+  suo URL, veri come nella domanda di salvataggio.
 - **Context iniziale: decisione dell'utente del 2026-10-26 (D2), ADR 0020.** La UI lo mostra in un campo modificabile:
   1. il context del gate, se non è vuoto → `contextSource` `gate`;
   2. altrimenti la proposta del modello (sotto), se non è vuota → `proposal`;
@@ -553,7 +559,8 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 - **Scrittura:** dopo la scrittura la mod chiama `RetainUiPort.changed()` ed eventi `retain_question` o
   `invalidate_question`. Se la scrittura fallisce, la domanda salta: evento `retain_skip` o `invalidate_skip` con
   `reason: no_pending` ed `error`, come oggi senza pending. La domanda si scrive con lo stato della sessione, nella
-  coda delle sue chiavi; un orologio che rifiuta dà lo stesso `no_pending` (decisione dell'utente su ICH-257).
+  coda delle sue chiavi; un orologio che rifiuta dà lo stesso `no_pending` (decisione dell'utente su ICH-257). Lo
+  stesso vale per la domanda di ritiro, con `invalidate_skip` (decisione dell'utente su ICH-259).
 - **Testi per la UI** (la spec della UI decide dove):
   - salvataggio: `Vuoi che salvi questa memoria?`, con la preview e il campo del context;
   - ritiro di una memoria: `Ritiro la memoria contraddetta?`; di più memorie: `Ritiro le memorie contraddette?`; poi, per
@@ -562,7 +569,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   l'avviso su `/exit` usano il loro numero (spec della UI). Una chiave `s:<sessionId>:q:` con una forma diversa da quella
   sopra (un campo che manca o con un tipo sbagliato, per esempio dopo un cambio della forma tra due versioni della mod)
   non entra nella lista: la mod la cancella e scrive `retain_error` con `where: questions` e l'id (ADR 0018). Così la UI
-  conta e disegna le stesse domande.
+  conta e disegna le stesse domande. Una domanda di ritiro senza memorie, o con una memoria senza `id`, non è valida:
+  l'errore è `format: <primo campo sbagliato>`, con i campi delle memorie scritti `memories.id`, `memories.text`,
+  `memories.bank`, `memories.bankUrl` (decisione dell'utente su ICH-259).
 - **Fine sessione:** la fondamenta cancella le chiavi `s:<sessionId>:` (§9), quindi le domande si scartano; avvisi e
   conteggi delle sessioni morte: fondamenta e spec della UI (ADR 0007).
 - Una domanda di un gate ancora in volo dopo `/clear`, `session.end` o un reload non si scrive: lo stato della
@@ -607,6 +616,12 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   - tutte riuscite → una riga del §14 per memoria, evento `invalidate_consent` con `action: invalidated`;
   - un errore ferma le PATCH dopo; le memorie non ritirate tornano nella domanda con lo stesso id, riga del §14 ed evento
     con `action: error`, `error`, gli id ritirati e `restored` (vettore `seconda_fallita`).
+  - Decisioni dell'utente su ICH-259. Una PATCH è riuscita con uno stato 2xx, anche con un corpo non JSON; gli errori
+    hanno la forma della POST (`timeout`, `network`, `http <stato>`, `invalid`), e una porta che lancia vale come PATCH
+    fallita. Dopo un ritiro parziale esce solo la riga del ritiro fallito: le memorie già ritirate stanno in quella
+    riga, senza le righe «memoria ritirata». Se la domanda non può tornare nello store: `restored: false`, la riga senza
+    l'ultima frase e un `retain_error` con `where: questions`; le memorie non ritirate escono dalla fila. Chiave
+    assente, lettura che non riesce e forma non valida valgono come per il salvataggio.
 - La risposta funziona anche se nel frattempo `retain_mode` è cambiato: la persona ha chiesto un'azione esplicita. La
   POST e la riga ci sono anche con `shadow` o `off`; l'evento porta il `retain_mode` del momento della risposta
   (decisione dell'utente su ICH-258).
@@ -679,7 +694,13 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     ICH-258);
   - `invalidate_question`: `id`, `ids`, `reason` (primi 300 code point); `invalidate_consent`: `id`, `answer`,
     `action` (`invalidated`, `error`, `discarded`), `ids`, `error`, `restored`, `wait_ms`; `invalidate_skip`: `reason`
-    tra `keep`, `no_ui`, `no_pending`.
+    tra `keep`, `no_ui`, `no_pending`. Decisioni dell'utente su ICH-259: `invalidate_consent` ha sempre tutti e sette
+    i campi, con `null` dove il campo non si applica; `ids` sono gli id ritirati da questa risposta (tutti con
+    `invalidated`, i soli riusciti con `error`, lista vuota con No) e `wait_ms` vale come in `retain_consent`;
+    `invalidate_skip` con `no_pending` porta anche `error`; in `shadow` `keep` e `no_ui` danno `invalidate_skip`, mentre
+    con `ask` esce solo `retain_gate` con `invalidate: ask`; `retain_gate` esce prima della POST, quindi porta
+    `invalidate` anche quando la POST poi fallisce; se `bankEvent` nasconde lo slug, `reason` di `invalidate_question`
+    ha il segnaposto al posto dello slug, mentre lo store, la PATCH e le righe del §14 hanno il testo vero.
 - Sostituiscono `retain_pending` (`saved`, `discarded`, `error`) e `invalidate_pending` (`saved`, `deferred`, `asked`);
   `retain_deferred` e i motivi `disabled` ed `expired` non servono più. Il log redige ogni stringa (fondamenta §10).
 - Il debug nel contesto (`retain_debug_in_context`) non esiste più (ADR 0009); il log ha gli stessi dati.

@@ -298,8 +298,8 @@ file.
   (review #1): `redact` non riconosce le credenziali in uno slug come `repo?token=abc`, quindi ogni testo nuovo che
   porta lo slug e finisce nel log passa da `bankEvent` (vale per ICH-258 e ICH-260). Senza stato (`state` assente) `no_pending` prima della proposta, così nessuna richiesta a OpenAI va
   sprecata; con lo stato sigillato la proposta parte lo stesso (manca un lettore di `closed`, review #2). `openQuestions` (per la UI, senza chiamanti fino a ICH-260):
-  legge lo store, ordina per `createdAt` e id, riconosce solo `kind: save` (il ritiro con ICH-259), ricostruisce la
-  domanda con i soli campi della forma; una forma sbagliata dà `retain_error` `where: questions` (`format: <campo>`,
+  legge lo store, ordina per `createdAt`, poi salvataggio prima del ritiro, poi id (ICH-259), riconosce `kind: save` e
+  `kind: invalidate`, ricostruisce la domanda con i soli campi della forma; una forma sbagliata dà `retain_error` `where: questions` (`format: <campo>`,
   campi dell'item col punto, `item.tags`) e si cancella; `undefined` da `get` (chiave tolta da una risposta) si salta.
   Decisioni 1–8 dell'utente sul piano (`project_decisioni-prese.md`). Test: `tests/unit/retain-questions.spec.ts`
   (vettori `post` e `context_di_ripiego`, costanti confrontate col testo di `spec/retain/spec.md`, matrice del consenso
@@ -336,6 +336,27 @@ file.
   chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain-questions.spec.ts` (due Sì insieme, POST fallita e ripristino, context, righe esatte, slug
   nascosto), `tests/unit/session-state.spec.ts` (`take`).
+- Ritiro delle memorie smentite (§10 punto 5, §12, §13, §14, ICH-259). `retainGate` ricava i candidati smentiti dagli
+  indici `contradicted` del gate, nell'ordine della lista, con `id` non vuoto; con un errore del gate o di Jev nessuno.
+  La decisione (`keep`, `no_ui`, `ask`) va in `retain_gate.invalidate`, assente senza contraddizioni; `available()` si
+  chiede una volta sola per gate, anche quando serve al salvataggio e al ritiro. Dopo il ramo del salvataggio: `keep` e
+  `no_ui` → `invalidate_skip`, anche in `shadow`; `ask` in `live` → `askToInvalidate` (`retain-questions.ts`), in
+  `shadow` niente. `saveMemory` restituisce falso quando la memoria non arriva al server (POST fallita, orologio che
+  rifiuta): allora `retainGate` esce senza eventi sul ritiro. Il ritiro si chiede anche dopo `consent_drop`, `no_ui` o
+  `no_pending` del salvataggio. `askToInvalidate`: una lettura di `clock.now()` per `createdAt`, `state.set('q:<id>')`
+  con `memories` (`id`, `text`, `bank` e `bankUrl` del candidato), `changed()`, `invalidate_question` (`id`, `ids`,
+  `reason` a 300 code point, con `hideSlug` se `bankEvent` nasconde lo slug); orologio che rifiuta, stato assente o
+  scrittura rifiutata → `invalidate_skip` `no_pending` con `error`. `answerQuestion` sulla forma `invalidate`: No →
+  `invalidate_consent` `discarded`; Sì → `invalidateMemory` (`retain-post.ts`) per ogni memoria nell'ordine, cioè
+  `callHindsight` con `patch` su `/memories/{memory_id}`, corpo `{state: 'invalidated', reason}`, 10 s; `callHindsight`
+  codifica l'id come i nomi dei bank e rifiuta `.` e `..` con `invalid`. 2xx, anche con corpo non JSON, vale come
+  ritirata; il primo errore (anche una porta che lancia) ferma le altre. Tutte riuscite → una riga per memoria ed evento
+  `invalidated`. Errore → `state.set` della domanda con le sole memorie non ritirate, `changed()` se è tornata, una
+  riga sola (con «Già ritirate» e con l'invito a riprovare solo quando si applicano), evento `error` con `ids` (le
+  ritirate) e `restored`. `invalidate_consent` ha sempre i sette campi. Nella mod `available()` è falso fino a ICH-260,
+  quindi una contraddizione dà `invalidate_skip` `no_ui`. Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
+  Test: `tests/unit/retain.spec.ts` (matrice dei tre `consent_*`), `tests/unit/retain-questions.spec.ts` (vettori
+  `post` con contraddizione e `ritiri`, ordine in fila, righe esatte).
 - Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con
   `retain_jev_enabled`; chiave `typesafe_api_key` con trim, vuota → `jev: missing_key` senza richiesta. Finestra intera
   (sha256 uguale a `sha256_finestra_jev` per le 200 finestre di `jev2`, anche le 3 che il gate taglia). Errori con i
