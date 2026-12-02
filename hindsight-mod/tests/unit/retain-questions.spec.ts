@@ -379,6 +379,15 @@ describe('domanda di ritiro', () => {
     expect([w.changed(), w.patched(), w.lines]).toEqual([1, [], []])
   })
 
+  test('un segreto a cavallo dei 300 code point del motivo: redatto prima del taglio nel log, vero nello store', async () => {
+    // Tagliato a 300 resta ghp_ con 10 caratteri, che la redazione del log non riconosce più.
+    const reason = `${'a'.repeat(285)} ghp_${'A'.repeat(30)}`
+    const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: reason } })
+    await w.run()
+    expect(last(w.events)?.fields.reason).toBe(`${'a'.repeat(285)} [REDACTED]`)
+    expect(w.stored().reason).toBe(reason)
+  })
+
   test('bank e URL veri di ogni candidato, nell ordine della lista contradicted del gate', async () => {
     const recall = { 'hindsight-mod': [{ id: 'a', text: 'Uno' }], 'trinity-project': [{ id: 'b', text: 'Due' }] }
     const w = await world({ gate: { ...CONTRADICTED, contradicted: [1, 0] }, recall })
