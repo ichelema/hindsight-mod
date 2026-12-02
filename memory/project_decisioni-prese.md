@@ -485,4 +485,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `invalidate_skip` `no_pending` porta `error`; orologio che rifiuta o stato assente danno `no_pending`. 11: in
   `shadow` `keep` e `no_ui` danno `invalidate_skip`, con `ask` esce solo `retain_gate`. 12: con lo slug nascosto da
   `bankEvent`, `reason` di `invalidate_question` ha il segnaposto; store, PATCH e righe hanno il testo vero. Nessuna
-  ADR nuova (ADR 0006, 0007, 0011). Commento su ICH-259.
+  ADR nuova (ADR 0006, 0007, 0011). Commento su ICH-259. **Dopo la review (stesso giorno, l'utente ha scelto di
+  correggere i 5 finding):** la domanda di ritiro prende il `createdAt` della domanda di salvataggio dello stesso
+  turno (completa la decisione 1: l'ordine regge anche con un orologio che arretra, senza orari finti); per il ritiro
+  una porta `available()` che rifiuta o lancia vale `no_ui` e non ferma un salvataggio diretto; un orologio che lancia
+  in modo sincrono alla creazione di una domanda dà `no_pending`; `reason` di `invalidate_question` si redige intero
+  prima del taglio a 300 code point; la riga «memoria ritirata» usa il `clip` del §5 con l'ellissi.

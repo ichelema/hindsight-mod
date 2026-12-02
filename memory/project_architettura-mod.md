@@ -354,7 +354,12 @@ file.
   `invalidated`. Errore → `state.set` della domanda con le sole memorie non ritirate, `changed()` se è tornata, una
   riga sola (con «Già ritirate» e con l'invito a riprovare solo quando si applicano), evento `error` con `ids` (le
   ritirate) e `restored`. `invalidate_consent` ha sempre i sette campi. Nella mod `available()` è falso fino a ICH-260,
-  quindi una contraddizione dà `invalidate_skip` `no_ui`. Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
+  quindi una contraddizione dà `invalidate_skip` `no_ui`. Dalla review: per il ritiro un `available()` che rifiuta o
+  lancia vale `no_ui` e non ferma la POST diretta; `askToSave` restituisce il `createdAt` della domanda scritta e
+  `askToInvalidate` lo riusa, così l'ordine regge con un orologio che arretra; `createdNow` copre anche l'orologio che
+  lancia in modo sincrono (`no_pending`); `reason` di `invalidate_question` passa da `redact` prima del taglio; la riga
+  «memoria ritirata» usa il `clip` del §5 (299 code point più `…`), diverso dal `clip` degli eventi (primi 300).
+  Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain.spec.ts` (matrice dei tre `consent_*`), `tests/unit/retain-questions.spec.ts` (vettori
   `post` con contraddizione e `ritiri`, ordine in fila, righe esatte).
 - Jev (§9, ICH-255, `src/core/retain-jev.ts`): `confirmWithJev` chiama TypeSafe solo su un `retain` del gate con
