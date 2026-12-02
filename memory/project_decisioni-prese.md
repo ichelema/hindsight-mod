@@ -467,3 +467,32 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   del gate o della proposta mandato alla POST senza `redact`, e a ICH-260 il consumo di una domanda da due stati della
   stessa sessione dopo un reload. Ha approvato di allargare la spec §16: lo slug nascosto si toglie dal `context` di
   `retain` e di `retain_question` per ogni origine, non solo dalla riga di ripiego.
+- **2026-12-02 (ICH-259, ritiro delle memorie smentite, spec retain §10, §12, §13, §14, §16):** l'utente ha approvato
+  il piano con i casi che la issue e la spec non scrivono. 1: **ordine della fila** a parità di `createdAt`: prima il
+  salvataggio, poi il ritiro, poi l'id. Perché: l'id è casuale, quindi con lo stesso orario il ritiro poteva finire
+  davanti al salvataggio dello stesso turno. Scartato: spostare di 1 ms l'orario della domanda di ritiro (orario
+  finto). 2: dopo una POST diretta fallita nessun evento sul ritiro, nemmeno `invalidate_skip`; vale come POST fallita
+  anche l'orologio che rifiuta prima della POST; `retain_gate` porta comunque `invalidate`, perché esce prima. 3: il
+  ritiro si chiede anche quando il salvataggio salta per `consent_drop`, `no_ui` o `no_pending`; dopo un errore del gate
+  o di Jev no. 4: le memorie stanno nell'ordine della lista `contradicted` del gate. 5: PATCH riuscita con uno stato
+  2xx, anche con corpo non JSON; errori nella forma della mod (`timeout`, `network`, `http <stato>`, `invalid`), quindi
+  `seconda_fallita` dà `http 500`; una porta che lancia vale come PATCH fallita. 6: dopo un ritiro parziale esce solo
+  la riga «NON riuscito» del §14, senza le righe «memoria ritirata» e senza il comando di ripristino per le memorie già
+  ritirate. 7: `invalidate_consent` ha sempre i sette campi, con `null`; `ids` sono gli id ritirati da quella risposta
+  (lista vuota con No). 8: domanda che non torna nello store → `restored: false`, riga senza l'ultima frase, un
+  `retain_error`; chiave assente, lettura rifiutata e forma non valida come per il salvataggio. 9: una domanda di
+  ritiro con `memories` vuota o con un `id` vuoto non è valida (`format: memories`, `format: memories.id`, …). 10:
+  `invalidate_skip` `no_pending` porta `error`; orologio che rifiuta o stato assente danno `no_pending`. 11: in
+  `shadow` `keep` e `no_ui` danno `invalidate_skip`, con `ask` esce solo `retain_gate`. 12: con lo slug nascosto da
+  `bankEvent`, `reason` di `invalidate_question` ha il segnaposto; store, PATCH e righe hanno il testo vero. Nessuna
+  ADR nuova (ADR 0006, 0007, 0011). Commento su ICH-259. **Dopo la review (stesso giorno, l'utente ha scelto di
+  correggere i 5 finding):** la domanda di ritiro prende il `createdAt` della domanda di salvataggio dello stesso
+  turno (completa la decisione 1: l'ordine regge anche con un orologio che arretra, senza orari finti); per il ritiro
+  una porta `available()` che rifiuta o lancia vale `no_ui` e non ferma un salvataggio diretto; un orologio che lancia
+  in modo sincrono alla creazione di una domanda dà `no_pending`; `reason` di `invalidate_question` si redige intero
+  prima del taglio a 300 code point; la riga «memoria ritirata» usa il `clip` del §5 con l'ellissi. **PR #51 unita
+  con la seconda review aperta (stesso giorno):** l'utente ha unito la PR senza sapere dei 3 finding della review
+  mirata e ha scelto il revert del merge su `master`, come per ICH-255 (scartato: lasciare il merge e aprire una PR con
+  i soli fix). Fix della seconda review: con lo slug nascosto il motivo di `invalidate_question` va nel log solo se i
+  due ordini di redazione concordano, altrimenti il solo segnaposto; una porta `available()` che rifiuta o lancia vale
+  `no_ui` anche per la domanda di salvataggio (prima dava `retain_error` `where: gate`).
