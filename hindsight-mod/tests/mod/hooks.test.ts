@@ -2732,9 +2732,8 @@ const ROWS = [
 // hold: http.fetch risponde quando hold() finisce, e clock.sleep non risponde mai (nessun timeout prima).
 // gate: il testo della risposta di OpenAI (senza, '{}': errore json del gate); TypeSafe dà sempre RETAIN_JEV. post: lo
 // stato della POST a /memories (200 senza), posts i suoi corpi. runs: gli argv di process.run, inits le sue opzioni; run
-// la sua risposta. refuse: le chiavi che lo store rifiuta. recall: il testo della risposta del recall dei candidati
-// (senza, nessun candidato).
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string }) {
+// la sua risposta. refuse: le chiavi che lo store rifiuta.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean }) {
   fakeFs(on, o.files)
   fakeStore(on, o.store, o.ops, o.refuse)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
@@ -2747,7 +2746,6 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
     const reply = (status: number, text: string) => ({ value: { status, ok: status >= 200 && status < 300, text } }) as never
     if (e.url === OPENAI_URL && o.gate) return reply(200, o.gate)
     if (e.url === TYPESAFE_URL) return reply(200, RETAIN_JEV)
-    if (e.url.endsWith('/memories/recall') && o.recall) return reply(200, o.recall)
     if (e.url.endsWith('/memories') && e.init?.method === 'POST') {
       o.posts?.push(typeof e.init.body === 'string' ? e.init.body : '')
       return reply(o.post ?? 200, '{"success":true}')
@@ -2912,22 +2910,6 @@ test('shadow: memoria sicura, evento retain senza POST, senza process.run e senz
     ['retain', 'shadow', undefined],
   ])
   expect([w.posts, w.runs, w.lines]).toEqual([[], [], []])
-})
-
-// ICH-259: nella mod available() è falso fino alla UI (ICH-260), quindi il ritiro di una memoria smentita salta.
-test('live: il gate smentisce un candidato del recall: retain_gate con invalidate no_ui, poi invalidate_skip no_ui, nessuna PATCH e nessuna domanda', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
-  const w = retainWorld()
-  const recall = JSON.stringify({ results: [{ id: 'mem-1', text: 'Un fatto vecchio' }] })
-  fakeRetain(on, { ...w, recall, gate: retainVerdict({ contradicted: [0], contradiction_reason: 'Ora vale il contrario' }) })
-  await $.turn.complete(TURN as never)
-  await until(() => events(w.files).some(e => e.event === 'invalidate_skip'))
-  const evs = events(w.files).filter(e => /^(retain|invalidate)/.test(String(e.event)))
-  expect(evs.map(e => e.event)).toEqual(['retain_gate', 'retain', 'retain_result', 'invalidate_skip'])
-  expect(evs[0]).toMatchObject({ mode: 'live', candidates: 1, decision: 'save', invalidate: 'no_ui' })
-  expect(evs[3]).toMatchObject({ session: 'abcdef12', mode: 'live', reason: 'no_ui' })
-  expect(w.fetched.filter(f => f.startsWith('PATCH'))).toEqual([])
-  expect([...w.store.keys()].filter(k => k.includes(':q:'))).toEqual([])
-  expect(w.lines).toEqual([])
 })
 
 test('live con failcheck live: POST 500 → retain_error con where post e chiave fc:local: con il testo esatto', { options: { retain_mode: 'live', failcheck_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
