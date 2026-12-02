@@ -25,6 +25,10 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   un `rm -rf` su `~/.claude/tmp/…` dentro un comando composto è finito in coda. Non mettere un `rm`
   insieme ad altri passi; se un comando è in coda e lo rifai in un altro modo, chiedi all'utente di
   rispondere «No».
+- **`gpt-bridge:reviewer` fermo senza report** (2026-12-02, terza review di ICH-258): il subagente si è fermato dopo
+  circa un minuto e 10 chiamate senza consegnare il report, e lo stesso dopo un `SendMessage` che gli chiedeva di
+  riprendere. Non insistere: rimuovi il worktree `review+<nome>` lasciato a metà e rilancia una sola volta con
+  `trinity:reviewer`, come dice `3_independent-review`. Le due review prima, nella stessa sessione, erano arrivate.
 - **Bash dei subagenti `gpt-bridge:*` in auto mode** (verificato il 2026-10-21, Claude Code
   2.1.306): la mod risponde da sola al `turn.step` (curl a LiteLLM), quindi il classificatore
   server-side non vede le loro tool call e le nega (`server_not_requested`: «the request that

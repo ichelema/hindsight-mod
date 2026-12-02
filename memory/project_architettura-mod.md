@@ -328,7 +328,7 @@ file.
   rimandato intatto diventa `explicit` quando `redact` cambia il context della domanda, perché il confronto è tra
   testo redatto e context non redatto (da decidere con ICH-633); un Sì arrivato durante la scrittura che crea la
   domanda si perde senza eventi (commento su ICH-260). **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
-  `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR); la regola «una volta
+  `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR: ICH-633); la regola «una volta
   sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
   volo) possono leggere la stessa domanda: `$.store` non ha una cancellazione condizionale (ADR 0011), da decidere
   quando ICH-260 collega i bottoni. Limite: una
