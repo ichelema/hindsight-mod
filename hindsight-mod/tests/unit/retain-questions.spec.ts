@@ -130,6 +130,12 @@ async function world(o: Options = {}) {
   const patches = [...(o.patch ?? [])]
   const ids = [...(o.ids ?? [])]
   const isProposal = (init: HttpInit | undefined) => JSON.parse(init?.body ?? '{}').response_format?.json_schema?.name === 'retain_context_proposal'
+  // La risposta finta di una richiesta: network lancia, timeout non risponde mai.
+  const respond = async (p: Reply) => {
+    if (p === 'network') throw new Error('rete giù')
+    if (p === 'timeout') return new Promise<never>(() => {})
+    return { ...p, ok: p.status >= 200 && p.status < 300 }
+  }
   const ports: GatePorts = {
     http: {
       fetch: async (url, init) => {
@@ -139,28 +145,16 @@ async function world(o: Options = {}) {
         if (patching) {
           const p = patches.shift() ?? { status: 200, text: '{"success":true}' }
           expired = p === 'timeout'
-          if (p === 'network') throw new Error('rete giù')
-          if (p === 'timeout') return new Promise(() => {})
-          return { ...p, ok: p.status >= 200 && p.status < 300 }
+          return respond(p)
         }
-        if (proposing) {
-          const p = o.propose ?? reply({ context: 'dominio proposto' })
-          if (p === 'network') throw new Error('rete giù')
-          if (p === 'timeout') return new Promise(() => {})
-          return { ...p, ok: p.status >= 200 && p.status < 300 }
-        }
+        if (proposing) return respond(o.propose ?? reply({ context: 'dominio proposto' }))
         if (url === OPENAI) return { ...reply(o.gate ?? UNCERTAIN), ok: true }
         if (url === TYPESAFE) return { status: 200, ok: true, text: PASS }
         if (url.endsWith('/memories/recall')) {
           const bank = decodeURIComponent(url.split('/').at(-3) ?? '')
           return { status: 200, ok: true, text: JSON.stringify({ results: o.recall ? (o.recall[bank] ?? []) : [{ id: 'mem-c', text: 'Fatto vecchio' }] }) }
         }
-        if (url.endsWith('/memories')) {
-          const p = (await posts.shift()) ?? { status: 200, text: '{"success":true}' }
-          if (p === 'network') throw new Error('rete giù')
-          if (p === 'timeout') return new Promise(() => {})
-          return { ...p, ok: p.status >= 200 && p.status < 300 }
-        }
+        if (url.endsWith('/memories')) return respond((await posts.shift()) ?? { status: 200, text: '{"success":true}' })
         return { status: 404, ok: false, text: '' }
       },
     },
