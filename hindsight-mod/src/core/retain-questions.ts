@@ -7,12 +7,13 @@ import { redact } from './redact'
 import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import { askOpenAi } from './retain-gate'
 import type { Judged } from './retain-jev'
-import { clip, draftItem, eventLog, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
+import type { Candidate } from './retain-candidates'
+import { clip, draftItem, eventLog, invalidateMemory, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
 import type { SessionState } from './session-state'
 
-// Domande di salvataggio (spec/retain/spec.md §12, §13, ADR 0007, 0011, 0020): una chiave s:<sessionId>:q:<id> per
-// domanda, con l'item pronto della POST e il context iniziale; openQuestions le dà alla UI in fila, answerQuestion le
-// consuma una volta sola.
+// Domande di salvataggio e di ritiro (spec/retain/spec.md §12, §13, ADR 0007, 0011, 0020): una chiave
+// s:<sessionId>:q:<id> per domanda, con l'item pronto della POST e il context iniziale, oppure con le memorie da
+// ritirare; openQuestions le dà alla UI in fila, answerQuestion le consuma una volta sola.
 
 export const PROPOSE_PROMPT =
   'You read a window of a conversation between a developer and the Claude Code coding assistant. Propose ONE short descriptive line for the technical domain of this window (subject and project, e.g. "architettura del recall automatico Hindsight nel plugin Trinity"; never a bare category), in the language of the conversation. Put the line in the "context" field.'
@@ -35,6 +36,13 @@ export type SaveQuestion = {
   // va il segnaposto (§16). Alla risposta l'identità del remote non c'è più, quindi lo ricorda la domanda.
   slugHidden?: true
 }
+export type InvalidateQuestion = {
+  kind: 'invalidate'
+  createdAt: string
+  reason: string
+  memories: { id: string; text: string; bank: string; bankUrl: string }[]
+}
+export type Question = SaveQuestion | InvalidateQuestion
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -137,6 +145,46 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   })
 }
 
+// Domanda di ritiro delle memorie smentite, solo in live con la UI (§10 punto 5, §12): bank e URL di ogni candidato,
+// scrittura con lo stato della sessione, poi changed() e invalidate_question. Una scrittura rifiutata, lo stato assente
+// o un orologio che rifiuta danno invalidate_skip no_pending con l'errore. Un'eccezione delle porte la cattura
+// retainGate.
+export async function askToInvalidate(
+  ports: Pick<GatePorts, 'clock' | 'state' | 'ui' | 'id'>,
+  cfg: Pick<Config, 'api_base'>,
+  sessionId: string,
+  reason: string,
+  contradicted: readonly Candidate[],
+  banks: Banks,
+  log: Log,
+): Promise<void> {
+  const skip = (error: string) => log('invalidate_skip', { reason: 'no_pending', error })
+  const at = await ports.clock
+    .now()
+    .then(t => ({ createdAt: new Date(t).toISOString() }))
+    .catch((e: unknown) => ({ error: message(e) }))
+  if ('error' in at) return skip(at.error)
+  const id = ports.id()
+  const name = `q:${id}`
+  if (!ports.state) return skip(`set s:${sessionId}:${name}: no session state`)
+  const question: InvalidateQuestion = {
+    kind: 'invalidate',
+    createdAt: at.createdAt,
+    reason,
+    memories: contradicted.map(c => ({ id: c.id, text: c.text, bank: c.bank, bankUrl: bankUrl(cfg.api_base, c.bank) })),
+  }
+  const r = await ports.state.set(name, question)
+  if (!r.ok) return skip(`${r.op} ${r.key}: ${r.error}`)
+  try {
+    ports.ui.changed()
+  } catch {
+    // la domanda è già nello store: una UI che lancia non ferma il lavoro staccato
+  }
+  // Il motivo è testo del modello e può ripetere lo slug che bankEvent nasconde (§16): nel log non lo porta.
+  const hidden = banks.slug !== null && bankEvent(banks).slug !== banks.slug ? banks.slug : ''
+  log('invalidate_question', { id, ids: question.memories.map(m => m.id), reason: clip(hidden ? hideSlug(reason, hidden) : reason) })
+}
+
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(s => typeof s === 'string')
 
 // L'item di una domanda letta dallo store, o il primo campo sbagliato.
@@ -154,12 +202,33 @@ function itemOf(v: unknown): ReadyItem | string {
   return { content, context, tags, observation_scopes, timestamp, metadata: Object.fromEntries(meta), document_id }
 }
 
-// Una domanda letta dallo store, o il primo campo sbagliato. Per ora solo kind save (il ritiro arriva con ICH-259);
-// le chiavi in più restano fuori.
-function questionOf(v: unknown): SaveQuestion | string {
+const isDate = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v))
+
+// Una domanda di ritiro letta dallo store, o il primo campo sbagliato: almeno una memoria, ognuna con un id.
+function invalidateOf(v: Record<string, unknown>): InvalidateQuestion | string {
+  const { createdAt, reason, memories } = v
+  if (!isDate(createdAt)) return 'createdAt'
+  if (typeof reason !== 'string') return 'reason'
+  if (!Array.isArray(memories) || memories.length === 0) return 'memories'
+  const out: InvalidateQuestion['memories'] = []
+  for (const m of memories) {
+    if (!isObject(m)) return 'memories'
+    const { id, text, bank, bankUrl } = m
+    if (typeof id !== 'string' || id === '') return 'memories.id'
+    if (typeof text !== 'string') return 'memories.text'
+    if (typeof bank !== 'string') return 'memories.bank'
+    if (typeof bankUrl !== 'string') return 'memories.bankUrl'
+    out.push({ id, text, bank, bankUrl })
+  }
+  return { kind: 'invalidate', createdAt, reason, memories: out }
+}
+
+// Una domanda letta dallo store, di salvataggio o di ritiro, o il primo campo sbagliato; le chiavi in più restano fuori.
+function questionOf(v: unknown): Question | string {
+  if (isObject(v) && v.kind === 'invalidate') return invalidateOf(v)
   if (!isObject(v) || v.kind !== 'save') return 'kind'
   const { createdAt, why, preview, context, contextSource, bank } = v
-  if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) return 'createdAt'
+  if (!isDate(createdAt)) return 'createdAt'
   if (!oneOf(WHY, why)) return 'why'
   if (typeof preview !== 'string') return 'preview'
   if (typeof context !== 'string') return 'context'
@@ -172,9 +241,12 @@ function questionOf(v: unknown): SaveQuestion | string {
   return { kind: 'save', createdAt, why, preview, context, contextSource, bank, bankUrl: v.bankUrl, item, ...(v.slugHidden ? { slugHidden: true } : {}) }
 }
 
-export type OpenQuestion = { id: string; question: SaveQuestion }
+export type OpenQuestion = { id: string; question: Question }
 
-// Le domande aperte della sessione (§12), in fila: createdAt, a parità l'id. Una domanda fuori forma non entra nella
+const rank = (q: Question) => (q.kind === 'save' ? 0 : 1)
+
+// Le domande aperte della sessione (§12), in fila: createdAt, a parità il salvataggio prima del ritiro, poi l'id: così
+// il ritiro sta dopo il salvataggio dello stesso turno anche con lo stesso orario. Una domanda fuori forma non entra nella
 // lista, dà retain_error con where questions e si cancella (ADR 0018); una keys, get o delete che rifiuta dà un altro
 // retain_error, e una chiave che non si legge resta nello store. Non lancia mai, nemmeno con un log che lancia.
 export async function openQuestions(
@@ -216,18 +288,21 @@ export async function openQuestions(
       fail({ id, error: `delete ${key}: ${message(e)}` })
     }
   }
-  return out.sort((a, b) => Date.parse(a.question.createdAt) - Date.parse(b.question.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return out.sort(
+    (a, b) => Date.parse(a.question.createdAt) - Date.parse(b.question.createdAt) || rank(a.question) - rank(b.question) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
 }
 
 const LABELS = { explicit: 'indicato da te', proposal: 'proposto dal modello', fallback: 'ricavato da repo/branch' } as const
 
 type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: Pick<SessionState, 'take' | 'set'> | undefined }
 
-// Risposta a una domanda di salvataggio (§13, §14, §16; ADR 0011): la domanda si legge e si cancella nella coda della
-// sua chiave, quindi un secondo Sì trova la chiave assente e non fa niente. No scarta in silenzio. Sì fa la POST del
-// §11 sul bank della domanda con il context scelto; se la POST fallisce la domanda torna nello store con lo stesso id e
-// il context scelto, senza marker del failcheck. Vale con qualunque retain_mode: la persona ha chiesto un'azione
-// esplicita. Non lancia mai, nemmeno con un log che lancia.
+// Risposta a una domanda (§13, §14, §16; ADR 0011): la domanda si legge e si cancella nella coda della sua chiave,
+// quindi un secondo Sì trova la chiave assente e non fa niente. No scarta in silenzio. Sì a un salvataggio fa la POST
+// del §11 sul bank della domanda con il context scelto; se la POST fallisce la domanda torna nello store con lo stesso
+// id e il context scelto, senza marker del failcheck. Sì a un ritiro fa una PATCH reversibile per memoria; dopo un
+// errore le memorie non ritirate tornano nella domanda. Vale con qualunque retain_mode: la persona ha chiesto
+// un'azione esplicita. Non lancia mai, nemmeno con un log che lancia.
 export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'retain_mode'>, sessionId: string, id: string, answer: 'yes' | 'no', context?: string): Promise<void> {
   const log = eventLog(ports.log, sessionId, cfg.retain_mode)
   const fail = (error: string) => log('retain_error', { id, error, where: 'questions' })
@@ -262,6 +337,35 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
 
   const at = await arrived
   const wait_ms = at === null ? null : at - Date.parse(q.createdAt)
+
+  if (q.kind === 'invalidate') {
+    // ids: le memorie ritirate da questa risposta.
+    const consent = (action: 'invalidated' | 'error' | 'discarded', ids: string[], o: { error?: string; restored?: boolean } = {}) =>
+      log('invalidate_consent', { id, answer, action, ids, error: o.error ?? null, restored: o.restored ?? null, wait_ms })
+    if (answer === 'no') return consent('discarded', [])
+    // Una PATCH per memoria, nell'ordine; il primo errore ferma le altre. Una porta che lancia vale come PATCH fallita.
+    let done = 0
+    let error: string | undefined
+    for (const m of q.memories) {
+      error = (await invalidateMemory(ports, m.bankUrl, m.id, q.reason).catch((e: unknown) => ({ error: message(e) }))).error
+      if (error !== undefined) break
+      done++
+    }
+    const retired = q.memories.slice(0, done)
+    const ids = retired.map(m => m.id)
+    if (error === undefined) {
+      for (const m of retired) say(`Hindsight: memoria ritirata — «${clip(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`)
+      return consent('invalidated', ids)
+    }
+    // Le memorie non ritirate tornano nella domanda, con lo stesso id.
+    const back = await state.set(name, { ...q, memories: q.memories.slice(done) })
+    if (back.ok) changed()
+    else fail(`${back.op} ${back.key}: ${back.error}`)
+    const already = done === 0 ? '' : ` Già ritirate: ${retired.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`
+    say(`Hindsight: ritiro della memoria NON riuscito — ${error}.${already}${back.ok ? ' La domanda resta aperta per le altre: rispondi Sì per riprovare.' : ''}`)
+    return consent('error', ids, { error, restored: back.ok })
+  }
+
   type Outcome = { status?: number; context?: string; context_source?: string; error?: string; restored?: boolean }
   const consent = (action: 'saved' | 'error' | 'discarded', o: Outcome = {}) =>
     log('retain_consent', {

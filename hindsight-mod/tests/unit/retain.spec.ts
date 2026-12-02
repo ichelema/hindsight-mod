@@ -188,12 +188,14 @@ type GateOptions = {
   post?: Post
   available?: boolean
   now?: () => Promise<number>
+  memories?: readonly { id: string; text: string }[]
 }
 
-// Fuori dal repo (o.repo): i bank auto e core valgono tutti e due il core. Il recall dà MEMORIES, OpenAI la risposta
-// `gate`, TypeSafe la risposta `o.jev` (stato 200, o `o.jevStatus`), /memories `o.post` (200 di default). Lo sleep
-// scade solo con i 10 s della POST, così la scadenza non tocca gate e Jev. Contatore come in world(); lines: le righe di
-// RetainUiPort; notArrived: i messaggi della porta; session: le chiamate a cwd() e git().
+// Fuori dal repo (o.repo): i bank auto e core valgono tutti e due il core. Il recall dà `o.memories` (MEMORIES di
+// default), OpenAI la risposta `gate`, TypeSafe la risposta `o.jev` (stato 200, o `o.jevStatus`), /memories `o.post`
+// (200 di default). Lo sleep scade solo con i 10 s della POST, così la scadenza non tocca gate e Jev. Contatore come in
+// world(); lines: le righe di RetainUiPort; notArrived: i messaggi della porta; session: le chiamate a cwd() e git();
+// asked: le chiamate ad available(); patches: le PATCH; gli id delle domande sono q1, q2, …
 function gateWorld(gate: string, o: GateOptions = {}, more: Partial<GatePorts> = {}) {
   const events: RetainEvent[] = []
   const calls: { url: string; init: HttpInit | undefined }[] = []
@@ -203,13 +205,15 @@ function gateWorld(gate: string, o: GateOptions = {}, more: Partial<GatePorts> =
   const session: string[] = []
   const counter = world({ stored: o.stored, fail: o.fail, noState: o.noState })
   let changed = 0
+  let asked = 0
+  let n = 0
   const ports: GatePorts = {
     http: {
       fetch: async (url, init) => {
         calls.push({ url, init })
         if (url === OPENAI) return { status: 200, ok: true, text: gate }
         if (url === TYPESAFE) return { status: o.jevStatus ?? 200, ok: (o.jevStatus ?? 200) === 200, text: o.jev ?? PASS }
-        if (url.endsWith('/memories/recall')) return { status: 200, ok: true, text: JSON.stringify({ results: MEMORIES }) }
+        if (url.endsWith('/memories/recall')) return { status: 200, ok: true, text: JSON.stringify({ results: o.memories ?? MEMORIES }) }
         if (url.endsWith('/memories')) {
           const p = o.post ?? { status: 200, text: '{"success":true}' }
           if (p === 'network') throw new Error('connection refused')
@@ -237,14 +241,15 @@ function gateWorld(gate: string, o: GateOptions = {}, more: Partial<GatePorts> =
       git: async () => (session.push('git'), o.git ?? { branch: '', commit: '' }),
     },
     state: counter.state,
-    ui: { available: async () => o.available ?? false, log: line => void lines.push(line), changed: () => void changed++ },
+    ui: { available: async () => (asked++, o.available ?? false), log: line => void lines.push(line), changed: () => void changed++ },
     log: ev => void events.push(ev),
     notArrived: msg => void notArrived.push(msg),
-    id: () => 'q1',
+    id: () => `q${++n}`,
     ...more,
   }
   const posts = () => calls.filter(c => c.url.endsWith('/memories'))
-  return { ports, events, calls, lines, notArrived, sleeps, session, posts, sets: counter.sets, changed: () => changed, value: counter.value, urls: () => calls.map(c => c.url) }
+  const patches = () => calls.filter(c => c.init?.method === 'PATCH')
+  return { ports, events, calls, lines, notArrived, sleeps, session, posts, patches, sets: counter.sets, changed: () => changed, asked: () => asked, value: counter.value, urls: () => calls.map(c => c.url) }
 }
 
 describe('lavoro staccato', () => {
@@ -461,32 +466,108 @@ function postBody(w: ReturnType<typeof gateWorld>) {
 }
 
 describe('decisione e consenso', () => {
-  const SURE = verdict({})
-  const UNCERTAIN = verdict({ action: 'uncertain', reason: 'borderline' })
-  const NO_CONTEXT = verdict({ context: '  ' })
-  const SKIP = verdict({ action: 'skip', reason: 'trivial_or_ephemeral', preview: '' })
-  // Esito del gate → [decisione, evento dopo retain_gate] per consent_retain_sure e consent_retain_uncertain.
-  const cases: [string, string, string, string, string, string][] = []
-  for (const sure of ['save', 'ask'])
-    for (const uncertain of ['ask', 'drop']) {
-      cases.push(['sicura', SURE, sure, uncertain, sure === 'save' ? 'save' : 'no_ui', sure === 'save' ? 'retain' : 'no_ui'])
-      for (const [label, gate] of [['uncertain', UNCERTAIN], ['retain senza context', NO_CONTEXT]])
-        cases.push([label as string, gate as string, sure, uncertain, uncertain === 'drop' ? 'drop' : 'no_ui', uncertain === 'drop' ? 'consent_drop' : 'no_ui'])
-      cases.push(['skip', SKIP, sure, uncertain, 'skip', 'gate_trivial_or_ephemeral'])
-      cases.push(['errore', '<html>', sure, uncertain, 'error', 'gate_error'])
-    }
+  const OUTCOMES = {
+    sicura: {},
+    uncertain: { action: 'uncertain', reason: 'borderline' },
+    'retain senza context': { context: '  ' },
+    skip: { action: 'skip', reason: 'trivial_or_ephemeral', preview: '' },
+  }
+  const SURE = verdict(OUTCOMES.sicura)
+  const UNCERTAIN = verdict(OUTCOMES.uncertain)
+  const NO_CONTEXT = verdict(OUTCOMES['retain senza context'])
+  // Il gate smentisce il secondo candidato del recall (MEMORIES).
+  const CONTRADICTED = { contradicted: [1], contradiction_reason: 'ora vale il contrario' }
+  const CORE = { bank: 'trinity-project', bankUrl: 'http://127.0.0.1:8888/v1/default/banks/trinity-project' }
+  const label = (e: RetainEvent) => (e.name.endsWith('_skip') ? `${e.name} ${e.fields.reason}` : e.name)
+  const consents = (['save', 'ask'] as const).flatMap(sure => (['ask', 'drop'] as const).flatMap(uncertain => (['ask', 'keep'] as const).map(invalidate => ({ sure, uncertain, invalidate }))))
 
-  for (const [label, gate, sure, uncertain, decision, next] of cases)
-    test(`${label}, sure ${sure}, uncertain ${uncertain}, senza UI: ${decision} poi ${next}`, async () => {
-      let asked = 0
-      const w = gateWorld(gate)
-      const ports = { ...w.ports, ui: { ...w.ports.ui, available: async () => (asked++, false) } }
-      await retainGate(ports, cfg({ ...KEYS, retain_mode: 'live', consent_retain_sure: sure, consent_retain_uncertain: uncertain }), ID, WINDOW)
-      expect(w.events[0]?.fields.decision).toBe(decision)
-      expect(w.events[1]?.name === 'retain_skip' ? w.events[1].fields.reason : w.events[1]?.name).toBe(next)
-      // La UI si chiede solo per una domanda.
-      expect(asked).toBe(decision === 'no_ui' ? 1 : 0)
-      expect(w.posts()).toHaveLength(decision === 'save' ? 1 : 0)
+  // Ogni combinazione dei tre consent_* con esito sicuro, incerto e skip, con e senza una contraddizione, con e senza
+  // UI, in live e in shadow (§10): decision e invalidate di retain_gate, poi gli eventi del salvataggio e del ritiro.
+  for (const mode of ['live', 'shadow'] as const)
+    for (const available of [true, false])
+      for (const { sure, uncertain, invalidate: consent } of consents)
+        for (const [outcome, gate] of Object.entries(OUTCOMES))
+          for (const contradiction of [false, true]) {
+            const live = mode === 'live'
+            const choice = outcome === 'skip' ? 'skip' : outcome === 'sicura' ? sure : uncertain
+            const decision = choice === 'ask' && !available ? 'no_ui' : choice
+            const invalidate = !contradiction ? undefined : consent === 'keep' ? 'keep' : available ? 'ask' : 'no_ui'
+            const saving = {
+              skip: ['retain_skip gate_trivial_or_ephemeral'],
+              no_ui: ['retain_skip no_ui'],
+              drop: ['retain_skip consent_drop'],
+              save: live ? ['retain', 'retain_result'] : ['retain'],
+              ask: live ? ['retain_question'] : [],
+            }[decision]
+            const retiring = invalidate === undefined ? [] : invalidate !== 'ask' ? [`invalidate_skip ${invalidate}`] : live ? ['invalidate_question'] : []
+            // Le domande scritte, solo in live: il salvataggio prima del ritiro.
+            const kinds = live ? [...(decision === 'ask' ? ['save'] : []), ...(invalidate === 'ask' ? ['invalidate'] : [])] : []
+            test(`${mode}, UI ${available}, sure ${sure}, uncertain ${uncertain}, invalidate ${consent}, ${outcome}${contradiction ? ' con una contraddizione' : ''}: ${decision}, ritiro ${invalidate ?? 'assente'}`, async () => {
+              const w = gateWorld(verdict({ ...gate, ...(contradiction ? CONTRADICTED : {}) }), { available })
+              await retainGate(w.ports, cfg({ ...KEYS, retain_mode: mode, consent_retain_sure: sure, consent_retain_uncertain: uncertain, consent_invalidate_contradicted: consent }), ID, WINDOW)
+              const fields = w.events[0]?.fields ?? {}
+              expect([w.events[0]?.name, fields.decision, fields.invalidate]).toEqual(['retain_gate', decision, invalidate])
+              expect('invalidate' in fields).toBe(contradiction)
+              expect(w.events.slice(1).map(label)).toEqual([...saving, ...retiring])
+              if (invalidate === 'keep' || invalidate === 'no_ui') expect(w.events.at(-1)).toEqual({ name: 'invalidate_skip', fields: { session: 'abcdef12', mode, reason: invalidate } })
+              // La UI si chiede solo per una domanda, e una volta sola anche per due.
+              expect(w.asked()).toBe(choice === 'ask' || (contradiction && consent === 'ask') ? 1 : 0)
+              expect(w.posts()).toHaveLength(decision === 'save' && live ? 1 : 0)
+              expect([...w.sets]).toEqual(kinds.map((kind, i) => [`q:q${i + 1}`, expect.objectContaining({ kind })]))
+              expect([w.changed(), w.lines, w.patches()]).toEqual([kinds.length, [], []])
+            })
+          }
+
+  // Errore del gate o di Jev (§10 punto 1): nessun ritiro, nemmeno con una contraddizione nel verdetto del gate.
+  for (const [name, gate, o, error] of [
+    ['errore del gate', '<html>', {}, 'json'],
+    ['errore di Jev con una contraddizione', verdict(CONTRADICTED), { jev: 'busy', jevStatus: 503 }, 'jev: http 503'],
+  ] as const)
+    for (const { sure, uncertain, invalidate } of consents)
+      test(`${name}, sure ${sure}, uncertain ${uncertain}, invalidate ${invalidate}: error poi gate_error, invalidate assente e nessun evento sul ritiro`, async () => {
+        const w = gateWorld(gate, { ...o, available: true })
+        await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', consent_retain_sure: sure, consent_retain_uncertain: uncertain, consent_invalidate_contradicted: invalidate }), ID, WINDOW)
+        expect(w.events[0]?.fields).toMatchObject({ decision: 'error', error })
+        expect(w.events[0]?.fields).not.toHaveProperty('invalidate')
+        expect(w.events.slice(1).map(label)).toEqual(['retain_skip gate_error'])
+        expect([w.asked(), w.posts(), [...w.sets], w.changed(), w.patches()]).toEqual([0, [], [], 0, []])
+      })
+
+  // Dopo una POST diretta fallita la memoria nuova non c'è (§10 punto 5): retain_gate esce prima della POST e porta
+  // invalidate, poi nessun evento sul ritiro, nemmeno invalidate_skip.
+  for (const [name, o, posts] of [
+    ['http 500', { post: { status: 500, text: 'boom' } }, 1],
+    ['network', { post: 'network' }, 1],
+    ['timeout', { post: 'timeout' }, 1],
+    ['orologio che rifiuta prima della POST', { now: () => Promise.reject(new Error('orologio fermo')) }, 0],
+  ] as const)
+    for (const [consent, available, invalidate] of [['ask', true, 'ask'], ['ask', false, 'no_ui'], ['keep', true, 'keep']] as const)
+      test(`POST diretta fallita (${name}), invalidate ${invalidate}: nessun evento sul ritiro e nessuna domanda`, async () => {
+        const w = gateWorld(verdict(CONTRADICTED), { ...o, available })
+        await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', consent_invalidate_contradicted: consent }), ID, WINDOW)
+        expect(w.events[0]?.fields).toMatchObject({ decision: 'save', invalidate })
+        expect(w.events.map(e => [e.name, e.fields.where])).toEqual([['retain_gate', undefined], ['retain', undefined], ['retain_error', 'post']])
+        expect(w.posts()).toHaveLength(posts)
+        expect([[...w.sets], w.changed(), w.lines, w.patches()]).toEqual([[], 0, [], []])
+      })
+
+  test('le memorie da ritirare stanno nell ordine della lista contradicted del gate, con bank e URL del candidato; un candidato senza id non entra', async () => {
+    const memories = [{ id: 'm1', text: 'Fatto uno' }, { id: '', text: 'Fatto senza id' }, { id: 'm2', text: 'Fatto due' }]
+    const w = gateWorld(verdict({ ...OUTCOMES.skip, contradicted: [2, 1, 0], contradiction_reason: 'ora vale il contrario' }), { memories, available: true })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(w.events.map(label)).toEqual(['retain_gate', 'retain_skip gate_trivial_or_ephemeral', 'invalidate_question'])
+    expect(w.events[2]).toEqual({ name: 'invalidate_question', fields: { session: 'abcdef12', mode: 'live', id: 'q1', ids: ['m2', 'm1'], reason: 'ora vale il contrario' } })
+    const memoriesInOrder = [{ id: 'm2', text: 'Fatto due', ...CORE }, { id: 'm1', text: 'Fatto uno', ...CORE }]
+    expect([...w.sets]).toEqual([['q:q1', { kind: 'invalidate', createdAt: '1970-01-01T00:00:00.000Z', reason: 'ora vale il contrario', memories: memoriesInOrder }]])
+  })
+
+  for (const consent of ['ask', 'keep'])
+    test(`nessun candidato smentito con un id, invalidate ${consent}: nessuna contraddizione, invalidate assente`, async () => {
+      const w = gateWorld(verdict(CONTRADICTED), { memories: [{ id: 'm1', text: 'Fatto uno' }, { id: '', text: 'Fatto senza id' }], available: true })
+      await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', consent_invalidate_contradicted: consent }), ID, WINDOW)
+      expect(w.events[0]?.fields).not.toHaveProperty('invalidate')
+      expect(w.events.map(label)).toEqual(['retain_gate', 'retain', 'retain_result'])
+      expect([w.asked(), [...w.sets], w.changed()]).toEqual([0, [], 0])
     })
 
   test('con la UI in live una domanda dà decision ask, poi la domanda di salvataggio e nessuna POST', async () => {
@@ -524,6 +605,7 @@ type PostCase = {
   richieste: { method: string; url: string; timeout_s: number; body: { items?: { timestamp?: string; metadata: { cwd: string } }[]; async?: boolean } }[]
   finestra_grezza: string
   document_id_atteso: string
+  pending_del_legacy: { ritiro?: unknown[] }
 }
 const VETTORI = JSON.parse(readFileSync(new URL('../../../fixtures/retain/vettori-legacy.json', import.meta.url), 'utf8'))
 const POST_CASES = (VETTORI.post.casi as PostCase[]).filter(c => c.richieste.some(r => r.url.endsWith('/memories')))
@@ -573,7 +655,11 @@ describe('POST del salvataggio, vettori post', () => {
       expect(item.document_id).toBe(c.document_id_atteso)
 
       const doc_id = c.document_id_atteso
-      expect(names(w.events)).toEqual(['retain_gate', 'retain', failed ? 'retain_error' : 'retain_result'])
+      // Il ritiro del vettore: qui la UI non c'è, quindi salta con no_ui (la domanda sta in retain-questions.spec.ts).
+      const contradicted = c.pending_del_legacy.ritiro !== undefined
+      expect(names(w.events)).toEqual(['retain_gate', 'retain', failed ? 'retain_error' : 'retain_result', ...(contradicted ? ['invalidate_skip'] : [])])
+      expect(w.events[0]?.fields.invalidate).toBe(contradicted ? 'no_ui' : undefined)
+      if (contradicted) expect(w.events[3]?.fields).toEqual({ session: c.session_id.slice(0, 8), mode: 'live', reason: 'no_ui' })
       expect(w.events[2]?.fields).toMatchObject(failed ? { doc_id, error: 'http 500', where: 'post' } : { doc_id, status: 200, response: '{"success":true}' })
       expect(w.notArrived).toEqual(failed ? ['non arrivato al server — http 500'] : [])
       expect(w.lines).toEqual([])

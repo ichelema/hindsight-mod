@@ -7,7 +7,7 @@ import { candidateQuery, findCandidates } from './retain-candidates'
 import { askGate } from './retain-gate'
 import { confirmWithJev, type Judged } from './retain-jev'
 import { eventLog, saveMemory } from './retain-post'
-import { askToSave } from './retain-questions'
+import { askToInvalidate, askToSave } from './retain-questions'
 import { retainWindow, type Window } from './retain-window'
 import type { SessionState, StoreFailure } from './session-state'
 
@@ -15,7 +15,10 @@ import type { SessionState, StoreFailure } from './session-state'
 // contatore) gira prima di next(e); il lavoro staccato (candidati, gate, Jev, consenso, POST e domande, §7–§12) dopo,
 // senza attesa.
 
-export type RetainEvent = { name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result' | 'retain_question' | 'retain_consent'; fields: Record<string, unknown> }
+export type RetainEvent = {
+  name: 'retain_skip' | 'retain_error' | 'retain_gate' | 'retain' | 'retain_result' | 'retain_question' | 'retain_consent' | 'invalidate_question' | 'invalidate_consent' | 'invalidate_skip'
+  fields: Record<string, unknown>
+}
 // state: lo stato della sessione, assente se la scheda non è nello store; log: una porta che non lancia, in ordine.
 export type RetainPorts = {
   messages: () => Promise<readonly SessionRow[]>
@@ -92,8 +95,10 @@ export type Log = (name: RetainEvent['name'], fields: Record<string, unknown>) =
 // retain_gate (§16), poi l'esito. Con la chiave vuota i candidati si chiedono lo stesso (decisione A4 di ICH-254). Un
 // errore del gate o di Jev passa dal contatore (§6, §10 punto 1); uno skip dà retain_skip con gate_<reason> (§10 punto
 // 2); save fa la POST (§11) con il bank di scrittura risolto qui; drop e no_ui danno retain_skip; ask scrive la domanda
-// di salvataggio (§12) in live, in shadow nient'altro. Ogni errore imprevisto dà retain_error con where gate. Non lancia
-// mai, nemmeno con un log che lancia.
+// di salvataggio (§12) in live, in shadow nient'altro. Poi le memorie smentite (§10 punto 5), anche dopo uno skip: keep
+// e no_ui danno invalidate_skip, ask scrive la domanda di ritiro in live, dopo quella di salvataggio; niente dopo un
+// errore del gate o una POST diretta fallita. Ogni errore imprevisto dà retain_error con where gate. Non lancia mai,
+// nemmeno con un log che lancia.
 export async function retainGate(ports: GatePorts, cfg: Config, sessionId: string, window: RetainGate): Promise<void> {
   const mode = cfg.retain_mode
   if (mode === 'off') return
@@ -104,7 +109,13 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
     const candidates = await findCandidates({ http, clock }, cfg, banks.recall_banks, candidateQuery(window.turns))
     const g = await askGate({ http, clock }, cfg, window.content, candidates.map(c => c.text))
     const v = await confirmWithJev({ http, clock }, cfg, window.content, g)
-    const d = await decide(ports.ui, cfg, v)
+    // available() si chiede al massimo una volta, per il salvataggio e per il ritiro.
+    let ui: Promise<boolean> | undefined
+    const available = () => (ui ??= ports.ui.available())
+    const d = await decide(available, cfg, v)
+    // I candidati smentiti con un id, nell'ordine del gate.
+    const contradicted = v.error !== null ? [] : v.contradicted.flatMap(i => candidates[i] ?? []).filter(c => c.id !== '')
+    const invalidate = contradicted.length === 0 ? undefined : cfg.consent_invalidate_contradicted === 'keep' ? 'keep' : (await available()) ? 'ask' : 'no_ui'
     log('retain_gate', {
       action: v.action,
       reason: v.reason,
@@ -117,13 +128,18 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
       preview: cp(v.preview).slice(0, 300).join(''),
       candidates: candidates.length,
       decision: d,
+      ...(invalidate === undefined ? {} : { invalidate }),
     })
-    if (v.error !== null) await gateError(ports, cfg, sessionId, v.error, log)
-    else if (d === 'skip') log('retain_skip', { reason: `gate_${v.reason}` })
+    if (v.error !== null) return await gateError(ports, cfg, sessionId, v.error, log)
+    if (d === 'skip') log('retain_skip', { reason: `gate_${v.reason}` })
     else if (d === 'no_ui') log('retain_skip', { reason: 'no_ui' })
     else if (d === 'drop') log('retain_skip', { reason: 'consent_drop' })
-    else if (d === 'save') await saveMemory(ports, cfg, sessionId, window, v, banks, log)
-    else if (d === 'ask' && mode === 'live') await askToSave(ports, cfg, sessionId, window, v, banks, log)
+    else if (d === 'save') {
+      // Una POST fallita non chiede il ritiro: la memoria nuova non c'è.
+      if (!(await saveMemory(ports, cfg, sessionId, window, v, banks, log))) return
+    } else if (d === 'ask' && mode === 'live') await askToSave(ports, cfg, sessionId, window, v, banks, log)
+    if (invalidate === 'keep' || invalidate === 'no_ui') log('invalidate_skip', { reason: invalidate })
+    else if (invalidate === 'ask' && mode === 'live') await askToInvalidate(ports, cfg, sessionId, v.contradiction_reason, contradicted, banks, log)
   } catch (e) {
     log('retain_error', { error: message(e), where: 'gate' })
   }
@@ -131,11 +147,11 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
 
 // Decisione del §10: sicura = retain con context (il gate lo ha già ripulito), incerta = uncertain o retain senza
 // context. available() si chiede solo per una domanda; la stessa decisione in live e in shadow.
-async function decide(ui: RetainUiPort, cfg: Config, v: Judged): Promise<'error' | 'skip' | 'save' | 'ask' | 'drop' | 'no_ui'> {
+async function decide(available: () => Promise<boolean>, cfg: Config, v: Judged): Promise<'error' | 'skip' | 'save' | 'ask' | 'drop' | 'no_ui'> {
   if (v.error !== null) return 'error'
   if (v.action === 'skip') return 'skip'
   const choice = v.action === 'retain' && v.context !== '' ? cfg.consent_retain_sure : cfg.consent_retain_uncertain
-  return choice === 'ask' && !(await ui.available()) ? 'no_ui' : choice
+  return choice === 'ask' && !(await available()) ? 'no_ui' : choice
 }
 
 // Errore del gate o di Jev (§6): il contatore torna indietro di uno, così la valutazione dopo rivede 3 dei 4 turni, e il

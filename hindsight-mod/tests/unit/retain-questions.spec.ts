@@ -5,27 +5,39 @@ import { type Config, resolveConfig } from '../../src/core/config'
 import { type GatePorts, type RetainEvent, type RetainGate, retainGate } from '../../src/core/retain'
 import { JEV_QUESTIONS, type Judged } from '../../src/core/retain-jev'
 import { redact } from '../../src/core/redact'
-import { answerQuestion, askToSave, fallbackContext, openQuestions, PROPOSE_PROMPT, PROPOSE_SCHEMA, type SaveQuestion } from '../../src/core/retain-questions'
+import { answerQuestion, askToSave, fallbackContext, type InvalidateQuestion, openQuestions, PROPOSE_PROMPT, PROPOSE_SCHEMA, type SaveQuestion } from '../../src/core/retain-questions'
 import { openSession } from '../../src/core/session-state'
 import type { GitInfo, HttpInit, SessionRepo, StorePort } from '../../src/ports/ports'
 
-// Domande di salvataggio (spec/retain/spec.md §10, §12, §16, «Decisioni sui test», domande e context): scrittura con lo
-// stato della sessione su uno store finto, context iniziale, proposta del modello, openQuestions. Niente rete.
+// Domande di salvataggio e di ritiro (spec/retain/spec.md §10, §12, §13, §14, §16, «Decisioni sui test», domande e
+// context): scrittura con lo stato della sessione su uno store finto, context iniziale, proposta del modello,
+// openQuestions, risposte. Niente rete.
 
 type Pending = { api_url: string; preview: string; payload: { items: Record<string, unknown>[] } }
+type Memory = { id: string; text: string }
+type VectorMemory = Memory & { bank_url: string }
 type PostCase = {
   nome: string
   session_id: string
   git: { repo: string; branch: string; commit: string }
   bank_di_scrittura: string
-  risposta_gate: Record<string, unknown>
-  pending_del_legacy: { retain?: Pending[] }
+  risposta_gate: Record<string, unknown> & { contradicted: number[] }
+  pending_del_legacy: { retain?: Pending[]; ritiro?: (VectorMemory & { reason: string })[] }
   finestra_grezza?: string
+}
+type Ritiro = {
+  nome: string
+  memorie: VectorMemory[]
+  motivo: string
+  richieste: { method: string; url: string; timeout_s: number; headers: Record<string, string>; body: Record<string, string> }[]
+  esito: { action: string; memories: VectorMemory[]; invalidated?: VectorMemory[]; restored?: boolean }
+  tornate_in_attesa: VectorMemory[] | null
 }
 const ROOT = new URL('../../../', import.meta.url)
 const VETTORI = JSON.parse(readFileSync(new URL('fixtures/retain/vettori-legacy.json', ROOT), 'utf8'))
 const POST: PostCase[] = VETTORI.post.casi
 const RIPIEGO: { metadata: Record<string, string>; context: string }[] = VETTORI.context_di_ripiego
+const RITIRI: Ritiro[] = VETTORI.ritiri
 const SPEC = readFileSync(new URL('spec/retain/spec.md', ROOT), 'utf8')
 
 const OPENAI = 'https://api.openai.com/v1/chat/completions'
@@ -68,24 +80,33 @@ type Options = {
   repo?: SessionRepo | null
   git?: GitInfo
   now?: () => Promise<number>
-  setFails?: boolean
+  setFails?: boolean | string
   noState?: boolean
-  changed?: () => void
+  // Al posto del contatore; riceve le chiavi delle domande che lo store ha in quel momento.
+  changed?: (open: string[]) => void
   // Risposte di POST /memories, una per richiesta nell'ordine; finite quelle, 200.
   post?: (Reply | Promise<Reply>)[]
+  // Risposte delle PATCH del ritiro, una per richiesta nell'ordine; finite quelle, 200.
+  patch?: Reply[]
+  // Candidati del recall per bank (un bank che manca non ne ha); senza, ogni bank dà la stessa memoria.
+  recall?: Record<string, Memory[]>
+  // Gli id delle domande, nell'ordine; finiti quelli, q1, q2, …
+  ids?: string[]
   uiLog?: (line: string) => void
 }
 
 // Store finto in memoria con lo stato vero della sessione sopra. OpenAI dà `o.gate` al gate e `o.propose` alla proposta
-// (di default una proposta valida); lo sleep scade solo dopo la richiesta della proposta con `o.propose` timeout.
+// (di default una proposta valida); lo sleep scade solo dopo la richiesta della proposta con `o.propose` timeout, o dopo
+// una PATCH con la risposta timeout.
 async function world(o: Options = {}) {
   const data = new Map<string, unknown>()
-  // set: la scrittura di una domanda rifiuta; hold: la scrittura di una domanda aspetta questa promessa.
-  const fails: { set: boolean; hold?: Promise<void> } = { set: o.setFails ?? false }
+  // set: la scrittura di una domanda rifiuta (con una stringa, solo la chiave che finisce così); hold: la scrittura di
+  // una domanda aspetta questa promessa.
+  const fails: { set: boolean | string; hold?: Promise<void> } = { set: o.setFails ?? false }
   const store: StorePort = {
     get: async k => data.get(k),
     set: async (k, v) => {
-      if (fails.set && k.includes(':q:')) throw new Error('store pieno')
+      if (k.includes(':q:') && (typeof fails.set === 'string' ? k.endsWith(fails.set) : fails.set)) throw new Error('store pieno')
       if (k.includes(':q:')) await fails.hold
       data.set(k, v)
     },
@@ -96,18 +117,32 @@ async function world(o: Options = {}) {
   const events: RetainEvent[] = []
   const calls: { url: string; init: HttpInit | undefined }[] = []
   const proposalSleeps: number[] = []
+  const patchSleeps: number[] = []
   let proposing = false
+  // patching: l'ultima richiesta è una PATCH; expired: la sua risposta è timeout.
+  let patching = false
+  let expired = false
   let changed = 0
   let n = 0
   let notArrived = 0
   const lines: string[] = []
   const posts = [...(o.post ?? [])]
+  const patches = [...(o.patch ?? [])]
+  const ids = [...(o.ids ?? [])]
   const isProposal = (init: HttpInit | undefined) => JSON.parse(init?.body ?? '{}').response_format?.json_schema?.name === 'retain_context_proposal'
   const ports: GatePorts = {
     http: {
       fetch: async (url, init) => {
         calls.push({ url, init })
         proposing = url === OPENAI && isProposal(init)
+        patching = init?.method === 'PATCH'
+        if (patching) {
+          const p = patches.shift() ?? { status: 200, text: '{"success":true}' }
+          expired = p === 'timeout'
+          if (p === 'network') throw new Error('rete giù')
+          if (p === 'timeout') return new Promise(() => {})
+          return { ...p, ok: p.status >= 200 && p.status < 300 }
+        }
         if (proposing) {
           const p = o.propose ?? reply({ context: 'dominio proposto' })
           if (p === 'network') throw new Error('rete giù')
@@ -116,7 +151,10 @@ async function world(o: Options = {}) {
         }
         if (url === OPENAI) return { ...reply(o.gate ?? UNCERTAIN), ok: true }
         if (url === TYPESAFE) return { status: 200, ok: true, text: PASS }
-        if (url.endsWith('/memories/recall')) return { status: 200, ok: true, text: JSON.stringify({ results: [{ id: 'mem-c', text: 'Fatto vecchio' }] }) }
+        if (url.endsWith('/memories/recall')) {
+          const bank = decodeURIComponent(url.split('/').at(-3) ?? '')
+          return { status: 200, ok: true, text: JSON.stringify({ results: o.recall ? (o.recall[bank] ?? []) : [{ id: 'mem-c', text: 'Fatto vecchio' }] }) }
+        }
         if (url.endsWith('/memories')) {
           const p = (await posts.shift()) ?? { status: 200, text: '{"success":true}' }
           if (p === 'network') throw new Error('rete giù')
@@ -129,6 +167,10 @@ async function world(o: Options = {}) {
     clock: {
       now: o.now ?? (async () => NOW),
       sleep: ms => {
+        if (patching) {
+          patchSleeps.push(ms)
+          return expired ? Promise.resolve() : new Promise(() => {})
+        }
         if (!proposing) return new Promise(() => {})
         proposalSleeps.push(ms)
         return o.propose === 'timeout' ? Promise.resolve() : new Promise(() => {})
@@ -144,16 +186,17 @@ async function world(o: Options = {}) {
       git: async () => o.git ?? { branch: 'master', commit: '69cbc89a1b2c' },
     },
     state: o.noState ? undefined : opened.state,
-    ui: { available: async () => o.available ?? true, log: o.uiLog ?? (line => void lines.push(line)), changed: o.changed ?? (() => void changed++) },
+    ui: { available: async () => o.available ?? true, log: o.uiLog ?? (line => void lines.push(line)), changed: () => (o.changed ? o.changed(questions()) : void changed++) },
     log: ev => void events.push(ev),
     notArrived: () => void notArrived++,
-    id: () => `q${++n}`,
+    id: () => ids.shift() ?? `q${++n}`,
   }
   const run = (c: Config = cfg()) => retainGate(ports, c, ID, WINDOW)
   // La risposta della persona alla domanda `id`, con lo stato vero della sessione.
   const answer = (id: string, a: 'yes' | 'no', context?: string, c: Pick<Config, 'retain_mode'> = cfg()) =>
     answerQuestion({ ...ports, state: o.noState ? undefined : opened.state }, c, ID, id, a, context)
   const memories = () => calls.filter(c => c.url.endsWith('/memories'))
+  const patched = () => calls.filter(c => c.init?.method === 'PATCH')
   const openai = () => calls.filter(c => c.url === OPENAI)
   const proposals = () => openai().filter(c => isProposal(c.init))
   // La domanda come sta nello store, con l'ordine delle chiavi.
@@ -175,6 +218,8 @@ async function world(o: Options = {}) {
     run,
     answer,
     memories,
+    patched,
+    patchSleeps,
     lines,
     changed: () => changed,
     notArrived: () => notArrived,
@@ -195,7 +240,8 @@ describe('domanda di salvataggio, vettori post', () => {
       if (!pending) throw new Error('vettore senza POST pronta')
       const w = await world({ gate: c.risposta_gate, git: { branch: c.git.branch, commit: c.git.commit } })
       await w.run(cfg({ retain_bank: c.bank_di_scrittura }))
-      expect(w.questions()).toEqual([`s:${c.session_id}:q:q1`])
+      // Con una contraddizione la domanda di ritiro sta dopo, con la sua chiave.
+      expect(w.questions()).toEqual([`s:${c.session_id}:q:q1`, ...(c.pending_del_legacy.ritiro ? [`s:${c.session_id}:q:q2`] : [])])
       const q = w.stored()
       expect(Object.keys(q)).toEqual(['kind', 'createdAt', 'why', 'preview', 'context', 'contextSource', 'bank', 'bankUrl', 'item'])
       expect([q.kind, q.createdAt, q.why, q.preview, q.context, q.contextSource, q.bank, q.bankUrl]).toEqual(['save', AT, why, pending.preview, context, source, c.bank_di_scrittura, pending.api_url])
@@ -280,6 +326,145 @@ describe('domanda di salvataggio', () => {
     await w.run()
     expect(last(w.events)?.fields).toEqual({ session: SHORT, mode: 'live', reason: 'no_pending', error: 'orologio fermo' })
     expect([w.proposals(), w.questions(), w.changed()]).toEqual([[], [], 0])
+  })
+})
+
+// Uno skip del gate che smentisce il candidato 0, e un uncertain che lo smentisce: domanda di salvataggio e di ritiro.
+const CONTRADICTED = caseOf('skip_con_contraddizione').risposta_gate
+const BOTH = caseOf('uncertain_con_contraddizione').risposta_gate
+const CORE_URL = 'http://127.0.0.1:9/v1/default/banks/trinity-project'
+// Il nome del bank di un URL del vettore: l'ultimo segmento.
+const bankOf = (url: string) => decodeURIComponent(url.slice(url.lastIndexOf('/') + 1))
+const names = (events: RetainEvent[]) => events.map(e => e.name)
+
+describe('domanda di ritiro, vettori post', () => {
+  const cases = [
+    ['retain_con_contraddizione', 'q1', ['retain_gate', 'retain', 'retain_result', 'invalidate_question']],
+    ['skip_con_contraddizione', 'q1', ['retain_gate', 'retain_skip', 'invalidate_question']],
+    ['uncertain_con_contraddizione', 'q2', ['retain_gate', 'retain_question', 'invalidate_question']],
+  ] as const
+
+  test('i casi con una contraddizione sono 3', () => {
+    expect(POST.filter(c => c.pending_del_legacy.ritiro).map(c => c.nome)).toEqual(cases.map(c => c[0]))
+  })
+
+  for (const [nome, id, events] of cases)
+    test(`${nome}: memorie da ritirare e motivo del legacy, nella forma del §12 con le chiavi in ordine`, async () => {
+      const c = caseOf(nome)
+      const want = c.pending_del_legacy.ritiro ?? []
+      const reason = want[0]?.reason
+      const bank = bankOf(want[0]?.bank_url ?? '')
+      // Il vettore non registra la risposta del recall: agli indici di contradicted stanno le sue memorie.
+      const at = c.risposta_gate.contradicted
+      const candidates = Array.from({ length: Math.max(...at) + 1 }, (_, i) => {
+        const m = want[at.indexOf(i)]
+        return m ? { id: m.id, text: m.text } : { id: `altra-${i}`, text: `Un altro fatto ${i}` }
+      })
+      const w = await world({ gate: c.risposta_gate, git: { branch: c.git.branch, commit: c.git.commit }, recall: { [bank]: candidates } })
+      await w.run(cfg({ retain_bank: c.bank_di_scrittura }))
+      expect(names(w.events)).toEqual([...events])
+      expect(w.events[0]?.fields.invalidate).toBe('ask')
+      expect(w.questions().at(-1)).toBe(`s:${c.session_id}:q:${id}`)
+      const q = w.stored(id)
+      expect([Object.keys(q), q.memories.map(Object.keys)]).toEqual([['kind', 'createdAt', 'reason', 'memories'], want.map(() => ['id', 'text', 'bank', 'bankUrl'])])
+      expect(q).toEqual({ kind: 'invalidate', createdAt: AT, reason, memories: want.map(m => ({ id: m.id, text: m.text, bank, bankUrl: m.bank_url })) })
+      expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id, ids: want.map(m => m.id), reason } })
+    })
+})
+
+describe('domanda di ritiro', () => {
+  const skipOf = (error: string): RetainEvent => ({ name: 'invalidate_skip', fields: { session: SHORT, mode: 'live', reason: 'no_pending', error } })
+
+  test('evento invalidate_question con i campi esatti, reason ai primi 300 code point; changed() una volta; nessuna PATCH e nessuna riga', async () => {
+    const reason = '😀'.repeat(400)
+    const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: reason } })
+    await w.run()
+    expect(names(w.events)).toEqual(['retain_gate', 'retain_skip', 'invalidate_question'])
+    expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id: 'q1', ids: ['mem-c'], reason: '😀'.repeat(300) } })
+    expect(w.stored()).toEqual({ kind: 'invalidate', createdAt: AT, reason, memories: [{ id: 'mem-c', text: 'Fatto vecchio', bank: 'hindsight-mod', bankUrl: BANK_URL }] })
+    expect([w.changed(), w.patched(), w.lines]).toEqual([1, [], []])
+  })
+
+  test('bank e URL veri di ogni candidato, nell ordine della lista contradicted del gate', async () => {
+    const recall = { 'hindsight-mod': [{ id: 'a', text: 'Uno' }], 'trinity-project': [{ id: 'b', text: 'Due' }] }
+    const w = await world({ gate: { ...CONTRADICTED, contradicted: [1, 0] }, recall })
+    await w.run()
+    expect(w.stored().memories).toEqual([
+      { id: 'b', text: 'Due', bank: 'trinity-project', bankUrl: CORE_URL },
+      { id: 'a', text: 'Uno', bank: 'hindsight-mod', bankUrl: BANK_URL },
+    ])
+    expect(last(w.events)?.fields.ids).toEqual(['b', 'a'])
+  })
+
+  test('un changed() che lancia non ferma il lavoro: la domanda resta e invalidate_question esce', async () => {
+    const w = await world({
+      gate: CONTRADICTED,
+      changed: () => {
+        throw new Error('ui rotta')
+      },
+    })
+    expect(await w.run()).toBeUndefined()
+    expect(w.questions()).toHaveLength(1)
+    expect(last(w.events)?.name).toBe('invalidate_question')
+  })
+
+  for (const [label, o, error] of [
+    ['store che rifiuta', { setFails: true }, `set s:${ID}:q:q1: store pieno`],
+    ['senza stato della sessione', { noState: true }, `set s:${ID}:q:q1: no session state`],
+    ['un orologio che rifiuta', { now: () => Promise.reject(new Error('orologio fermo')) }, 'orologio fermo'],
+  ] as const)
+    test(`scrittura fallita (${label}): invalidate_skip no_pending con l errore, nessuna domanda, changed() mai`, async () => {
+      const w = await world({ ...o, gate: CONTRADICTED })
+      await w.run()
+      expect(names(w.events)).toEqual(['retain_gate', 'retain_skip', 'invalidate_skip'])
+      expect(last(w.events)).toEqual(skipOf(error))
+      expect([w.questions(), w.changed()]).toEqual([[], 0])
+    })
+
+  test('sessione chiusa (/clear, session.end, reload): invalidate_skip no_pending con session closed', async () => {
+    const w = await world({ gate: CONTRADICTED })
+    await w.state?.seal()
+    await w.run()
+    expect(last(w.events)).toEqual(skipOf(`set s:${ID}:q:q1: session closed`))
+    expect([w.questions(), w.changed()]).toEqual([[], 0])
+  })
+
+  test('stesso turno: la domanda di salvataggio prima e quella di ritiro dopo, anche con lo stesso orario e un id che viene prima', async () => {
+    const w = await world({ gate: BOTH, ids: ['z', 'a'] })
+    await w.run()
+    expect(w.events.map(e => [e.name, e.fields.id])).toEqual([['retain_gate', undefined], ['retain_question', 'z'], ['invalidate_question', 'a']])
+    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    expect(open.map(q => [q.id, q.question.kind, q.question.createdAt])).toEqual([['z', 'save', AT], ['a', 'invalidate', AT]])
+    expect(w.changed()).toBe(2)
+  })
+
+  // Decisione dell'utente su ICH-259: il ritiro si chiede anche quando il salvataggio salta.
+  for (const [reason, o, more, id] of [
+    ['no_pending', { setFails: ':q:q1' }, {}, 'q2'],
+    ['consent_drop', {}, { consent_retain_uncertain: 'drop' }, 'q1'],
+  ] as const)
+    test(`salvataggio saltato per ${reason}: la domanda di ritiro si scrive lo stesso`, async () => {
+      const w = await world({ ...o, gate: BOTH })
+      await w.run(cfg(more))
+      expect(w.events.map(e => [e.name, e.name === 'retain_skip' ? e.fields.reason : e.fields.id])).toEqual([['retain_gate', undefined], ['retain_skip', reason], ['invalidate_question', id]])
+      expect([w.questions(), w.stored(id).kind, w.changed()]).toEqual([[qk(id)], 'invalidate', 1])
+    })
+
+  test('in shadow nessuna domanda di ritiro: retain_gate dice invalidate ask e nient altro', async () => {
+    const w = await world({ gate: CONTRADICTED })
+    await w.run(cfg({ retain_mode: 'shadow' }))
+    expect(w.events.map(e => [e.name, e.fields.mode, e.fields.invalidate])).toEqual([['retain_gate', 'shadow', 'ask'], ['retain_skip', 'shadow', undefined]])
+    expect([w.questions(), w.changed(), w.patched(), w.lines]).toEqual([[], 0, [], []])
+  })
+
+  test('remote con credenziali, slug ripetuto dal gate nel motivo: nel log di invalidate_question il segnaposto, nello store il motivo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const reason = 'ora il bank è repo?token=abc123secretvalue'
+    const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: reason }, repo: { root: '/w/repo', remote } })
+    await w.run()
+    expect(w.stored().reason).toBe(reason)
+    expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id: 'q1', ids: ['mem-c'], reason: 'ora il bank è [REDACTED]' } })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 })
 
@@ -462,6 +647,9 @@ const question = (at: string, more: Record<string, unknown> = {}): SaveQuestion 
   item: { content: 'x', context: '', tags: ['claude-code'], observation_scopes: [['claude-code']], timestamp: at, metadata: { source: 'claude-code-hook' }, document_id: 'd' },
   ...more,
 })
+// Una domanda di ritiro valida con createdAt `at`.
+const MEMORY = { id: 'm1', text: 't', bank: 'b', bankUrl: 'http://h/v1/default/banks/b' }
+const invalidation = (at: string, more: Record<string, unknown> = {}): InvalidateQuestion & Record<string, unknown> => ({ kind: 'invalidate', createdAt: at, reason: 'r', memories: [MEMORY], ...more })
 
 function storeOf(entries: Record<string, unknown>, fail: Partial<Record<'keys' | 'get' | 'delete', string>> = {}) {
   const data = new Map(Object.entries(entries))
@@ -511,7 +699,7 @@ describe('openQuestions', () => {
   const item = question(AT).item
   for (const [field, value] of [
     ['kind', null],
-    ['kind', { ...question(AT), kind: 'invalidate' }],
+    ['kind', { ...question(AT), kind: 'altro' }],
     ['createdAt', { ...question(AT), createdAt: 'ieri' }],
     ['createdAt', { ...question(AT), createdAt: 5 }],
     ['why', { ...question(AT), why: 'boh' }],
@@ -583,6 +771,49 @@ describe('openQuestions', () => {
     expect(await s.list()).toEqual([{ id: 'a', question: question(AT, { slugHidden: true }) }])
     expect(s.events).toEqual([])
   })
+
+  test('le due forme nella stessa fila: createdAt, a parità il salvataggio prima del ritiro, poi l id', async () => {
+    const s = storeOf({
+      [qk('a')]: invalidation('2026-12-01T10:00:01.000Z'),
+      [qk('z')]: question('2026-12-01T10:00:01.000Z'),
+      [qk('b')]: invalidation('2026-12-01T10:00:01.000Z'),
+      [qk('y')]: question('2026-12-01T10:00:01.000Z'),
+      [qk('c')]: invalidation('2026-12-01T10:00:00.000Z'),
+    })
+    const open = await s.list()
+    expect(open.map(q => q.id)).toEqual(['c', 'y', 'z', 'a', 'b'])
+    expect(open[0]).toEqual({ id: 'c', question: invalidation('2026-12-01T10:00:00.000Z') })
+    expect(s.events).toEqual([])
+  })
+
+  test('chiavi in più tollerate nella domanda di ritiro e nelle sue memorie: restano fuori', async () => {
+    const s = storeOf({ [qk('a')]: invalidation(AT, { futura: 1, memories: [{ ...MEMORY, futura: 2 }, { ...MEMORY, id: 'm2' }] }) })
+    expect(await s.list()).toEqual([{ id: 'a', question: invalidation(AT, { memories: [MEMORY, { ...MEMORY, id: 'm2' }] }) }])
+    expect(s.events).toEqual([])
+  })
+
+  for (const [field, label, value] of [
+    ['kind', 'kind sconosciuto', { ...invalidation(AT), kind: 'altro' }],
+    ['createdAt', 'non una data', { ...invalidation(AT), createdAt: 'ieri' }],
+    ['createdAt', 'non stringa, prima di reason', { ...invalidation(AT), createdAt: 5, reason: 5 }],
+    ['reason', 'non stringa', { ...invalidation(AT), reason: null }],
+    ['reason', 'assente, prima di memories', { kind: 'invalidate', createdAt: AT }],
+    ['memories', 'non lista', { ...invalidation(AT), memories: 'm1' }],
+    ['memories', 'lista vuota', { ...invalidation(AT), memories: [] }],
+    ['memories', 'elemento non oggetto', { ...invalidation(AT), memories: [MEMORY, 'm2'] }],
+    ['memories.id', 'non stringa', { ...invalidation(AT), memories: [{ ...MEMORY, id: 7 }] }],
+    ['memories.id', 'vuoto, nella seconda memoria', { ...invalidation(AT), memories: [MEMORY, { ...MEMORY, id: '' }] }],
+    ['memories.id', 'assente, prima di text', { ...invalidation(AT), memories: [{ bank: 'b' }] }],
+    ['memories.text', 'non stringa', { ...invalidation(AT), memories: [{ ...MEMORY, text: 1 }] }],
+    ['memories.bank', 'null', { ...invalidation(AT), memories: [{ ...MEMORY, bank: null }] }],
+    ['memories.bankUrl', 'assente', { ...invalidation(AT), memories: [{ id: 'm1', text: 't', bank: 'b' }] }],
+  ] as const)
+    test(`domanda di ritiro con forma non valida (${field}, ${label}): fuori dalla lista, cancellata, retain_error`, async () => {
+      const s = storeOf({ [qk('a')]: invalidation(AT), [qk('bad')]: value })
+      expect((await s.list()).map(q => q.id)).toEqual(['a'])
+      expect([...s.data.keys()]).toEqual([qk('a')])
+      expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'bad', error: `format: ${field}`, where: 'questions' } }])
+    })
 })
 
 // Risposte (spec/retain/spec.md §13, §14, §16): la domanda scritta dal gate vero, poi answerQuestion con lo stato vero
@@ -599,9 +830,9 @@ const consentOf = (fields: Record<string, unknown> = {}): RetainEvent => ({
 })
 const questionError = (error: string): RetainEvent => ({ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'q1', error, where: 'questions' } })
 // Una domanda aperta (q1) e gli eventi venuti dopo.
-async function asked(o: Options = {}) {
+async function asked(o: Options = {}, c?: Config) {
   const w = await world(o)
-  await w.run()
+  await w.run(c)
   const before = w.events.length
   return { ...w, after: () => w.events.slice(before) }
 }
@@ -777,14 +1008,16 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
 
   for (const [field, value] of [
     ['createdAt', { kind: 'save' }],
-    ['kind', { kind: 'invalidate', createdAt: AT, reason: 'r', memories: [] }],
+    ['kind', { kind: 'altro', createdAt: AT, reason: 'r', memories: [] }],
+    ['memories', { kind: 'invalidate', createdAt: AT, reason: 'r', memories: [] }],
+    ['memories.id', invalidation(AT, { memories: [{ ...MEMORY, id: '' }] })],
   ] as const)
-    test(`domanda con forma non valida (${field}): resta cancellata, retain_error, nessuna POST`, async () => {
+    test(`domanda con forma non valida (${field}): resta cancellata, retain_error, nessuna POST e nessuna PATCH`, async () => {
       const w = await world()
       w.data.set(QKEY, value)
       await w.answer('q1', 'yes')
       expect(w.events).toEqual([questionError(`format: ${field}`)])
-      expect([w.memories(), w.lines, w.questions(), w.changed()]).toEqual([[], [], [], 1])
+      expect([w.memories(), w.patched(), w.lines, w.questions(), w.changed()]).toEqual([[], [], [], [], 1])
     })
 
   for (const mode of ['shadow', 'off'] as const)
@@ -938,5 +1171,230 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(w.questions()).toEqual([QKEY])
     expect(w.after()).toEqual([consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'porta rotta', restored: true })])
     expect(w.lines).toEqual(['Hindsight: salvataggio della memoria in attesa NON riuscito — porta rotta. La domanda resta aperta: rispondi Sì per riprovare.'])
+  })
+})
+
+// Risposte a una domanda di ritiro (spec/retain/spec.md §13, §14, §16; decisioni dell'utente su ICH-259).
+type BankMemory = Memory & { bank: string }
+const OK: Reply = { status: 200, text: '{"success":true}' }
+const retireOf = (fields: Record<string, unknown> = {}): RetainEvent => ({
+  name: 'invalidate_consent',
+  fields: { session: SHORT, mode: 'live', id: 'q1', answer: 'yes', action: 'invalidated', ids: [], error: null, restored: null, wait_ms: 0, ...fields },
+})
+// Le righe del §14. done: le memorie già ritirate; open: la domanda è tornata nello store.
+const retiredLine = (m: BankMemory) => `Hindsight: memoria ritirata — «${m.text}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`
+const failedLine = (error: string, done: readonly BankMemory[], open: boolean) =>
+  `Hindsight: ritiro della memoria NON riuscito — ${error}.` +
+  (done.length === 0 ? '' : ` Già ritirate: ${done.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`) +
+  (open ? ' La domanda resta aperta per le altre: rispondi Sì per riprovare.' : '')
+// I testi tra backtick di una riga della tabella del §14.
+function specRow(label: string) {
+  const row: string = SPEC.split('\n').find((l: string) => l.startsWith(`| ${label} |`)) ?? ''
+  return Array.from(row.matchAll(/`([^`]*)`/g), m => m[1] ?? '')
+}
+const lower = (headers: Record<string, string> = {}) => Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]))
+
+// Una domanda di ritiro aperta (q1) per queste memorie, scritta dal gate vero con uno skip che le smentisce tutte. Le
+// memorie di uno stesso bank vanno date vicine: i candidati escono bank per bank.
+function retiring(memories: readonly BankMemory[], o: Options = {}, reason = 'Motivo del ritiro') {
+  const recall: Record<string, Memory[]> = {}
+  for (const m of memories) (recall[m.bank] ??= []).push({ id: m.id, text: m.text })
+  const gate = { ...CONTRADICTED, contradicted: memories.map((_, i) => i), contradiction_reason: reason }
+  return asked({ ...o, gate, recall }, cfg({ recall_banks: Object.keys(recall) }))
+}
+
+describe('ritiro, vettori ritiri', () => {
+  test('i casi sono 3', () => {
+    expect(RITIRI.map(c => c.nome)).toEqual(['una_memoria', 'id_da_codificare', 'seconda_fallita'])
+  })
+
+  for (const c of RITIRI)
+    test(`${c.nome}: PATCH (metodo, URL, corpo, header, timeout) ed esito come il legacy`, async () => {
+      const of = (m: VectorMemory) => ({ id: m.id, text: m.text, bank: bankOf(m.bank_url) })
+      const stored = (m: VectorMemory) => ({ ...of(m), bankUrl: m.bank_url })
+      const failed = c.esito.action === 'error'
+      // In seconda_fallita la seconda PATCH risponde 500.
+      const w = await retiring(c.memorie.map(of), { patch: failed ? [OK, { status: 500, text: 'Internal Server Error' }] : [] }, c.motivo)
+      const q = w.stored()
+      expect([q.reason, q.memories]).toEqual([c.motivo, c.memorie.map(stored)])
+      await w.answer('q1', 'yes')
+      // JSON.stringify confronta anche l'ordine delle chiavi del corpo; il vettore scrive l'header Content-type.
+      expect(w.patched().map(p => [p.init?.method, p.url, p.init?.body, lower(p.init?.headers)])).toEqual(c.richieste.map(r => [r.method, r.url, JSON.stringify(r.body), lower(r.headers)]))
+      expect(w.patchSleeps).toEqual(c.richieste.map(r => r.timeout_s * 1000))
+      const done = c.esito.invalidated ?? c.esito.memories
+      // L'errore ha la forma della mod (http <stato>), non il testo Python del vettore.
+      expect(w.after()).toEqual([retireOf({ action: c.esito.action, ids: done.map(m => m.id), error: failed ? 'http 500' : null, restored: c.esito.restored ?? null })])
+      expect(w.lines).toEqual(failed ? [failedLine('http 500', done.map(of), c.esito.restored === true)] : done.map(of).map(retiredLine))
+      const back = c.tornate_in_attesa
+      expect(w.questions()).toEqual(back ? [QKEY] : [])
+      // Le memorie rimaste, nella stessa domanda: JSON.stringify confronta anche l'ordine delle chiavi.
+      if (back) expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, memories: back.map(stored) }))
+    })
+})
+
+describe('risposta a una domanda di ritiro (answerQuestion)', () => {
+  const M1 = { id: 'm1', text: 'Fatto uno', bank: 'hindsight-mod' }
+  const M2 = { id: 'm2', text: 'Fatto due', bank: 'hindsight-mod' }
+  const M3 = { id: 'm3', text: 'Fatto tre', bank: 'trinity-project' }
+
+  test('le righe del ritiro sono quelle della tabella del §14 della spec', () => {
+    const [failed = '', already = '', open = ''] = specRow('Sì, ritiro fallito')
+    expect(specRow('Sì, memoria ritirata')).toEqual([retiredLine({ id: '<id>', text: '<testo, clip a 300>', bank: '<bank>' })])
+    expect(failed).toBe(failedLine('<errore>', [], false))
+    // Nella spec la lista delle memorie già ritirate continua con «, …».
+    expect(failed + already.replace(', …', '') + open).toBe(failedLine('<errore>', [{ id: '<id>', text: '', bank: '<bank>' }], true))
+  })
+
+  test('Sì: una PATCH per memoria nell ordine, sul bank di ognuna; una riga per memoria, invalidate_consent invalidated, chiave cancellata', async () => {
+    const w = await retiring([M1, M2, M3])
+    await w.answer('q1', 'yes')
+    expect(w.patched().map(p => p.url)).toEqual([`${BANK_URL}/memories/m1`, `${BANK_URL}/memories/m2`, `${CORE_URL}/memories/m3`])
+    for (const p of w.patched()) expect(p.init).toEqual({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"state":"invalidated","reason":"Motivo del ritiro"}' })
+    expect(w.patchSleeps).toEqual([10_000, 10_000, 10_000])
+    expect(w.lines).toEqual([
+      'Hindsight: memoria ritirata — «Fatto uno» (bank hindsight-mod, id m1). Per ripristinarla: invalidate_memory con restore=true.',
+      'Hindsight: memoria ritirata — «Fatto due» (bank hindsight-mod, id m2). Per ripristinarla: invalidate_memory con restore=true.',
+      'Hindsight: memoria ritirata — «Fatto tre» (bank trinity-project, id m3). Per ripristinarla: invalidate_memory con restore=true.',
+    ])
+    expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2', 'm3'] })])
+    expect(Object.keys(w.after()[0]?.fields ?? {})).toEqual(['session', 'mode', 'id', 'answer', 'action', 'ids', 'error', 'restored', 'wait_ms'])
+    expect([w.questions(), w.changed(), w.memories(), w.notArrived()]).toEqual([[], 2, [], 0])
+  })
+
+  test('No: nessuna richiesta e nessuna riga, invalidate_consent discarded, chiave cancellata', async () => {
+    const w = await retiring([M1, M2])
+    await w.answer('q1', 'no')
+    expect([w.patched(), w.lines, w.questions(), w.changed()]).toEqual([[], [], [], 2])
+    expect(w.after()).toEqual([retireOf({ answer: 'no', action: 'discarded' })])
+  })
+
+  test('due Sì insieme sulla stessa domanda, e altri dopo: le PATCH una volta sola, un evento', async () => {
+    const w = await retiring([M1, M2])
+    await Promise.all([w.answer('q1', 'yes'), w.answer('q1', 'yes')])
+    await w.answer('q1', 'yes')
+    await w.answer('q1', 'no')
+    expect([w.patched().length, w.lines.length, w.after().length, w.changed()]).toEqual([2, 2, 1, 2])
+  })
+
+  test('la riga porta il testo della memoria tagliato a 300 code point; nella domanda resta intero', async () => {
+    const text = '😀'.repeat(400)
+    const w = await retiring([{ ...M1, text }])
+    expect(w.stored().memories[0].text).toBe(text)
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([retiredLine({ ...M1, text: '😀'.repeat(300) })])
+  })
+
+  test('una PATCH con uno stato 2xx vale come riuscita anche con un corpo non JSON', async () => {
+    const w = await retiring([M1, M2], { patch: [{ status: 204, text: '' }, { status: 200, text: '<html>' }] })
+    await w.answer('q1', 'yes')
+    expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2'] })])
+    expect([w.lines, w.questions()]).toEqual([[retiredLine(M1), retiredLine(M2)], []])
+  })
+
+  test('ritiro parziale: l errore ferma le PATCH dopo, le memorie non ritirate tornano nella domanda con lo stesso id, esce solo la riga del ritiro fallito; un altro Sì riprova quelle', async () => {
+    const seen: string[][] = []
+    const w = await retiring([M1, M2, M3], { patch: [OK, { status: 503, text: 'busy' }], changed: open => void seen.push(open) })
+    const q = w.stored()
+    await w.answer('q1', 'yes')
+    expect(w.patched().map(p => p.url)).toEqual([`${BANK_URL}/memories/m1`, `${BANK_URL}/memories/m2`])
+    expect(w.questions()).toEqual([QKEY])
+    // JSON.stringify confronta anche l'ordine delle chiavi.
+    expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, memories: q.memories.slice(1) }))
+    expect(w.lines).toEqual(['Hindsight: ritiro della memoria NON riuscito — http 503. Già ritirate: m1 (bank hindsight-mod). La domanda resta aperta per le altre: rispondi Sì per riprovare.'])
+    expect(w.after()).toEqual([retireOf({ action: 'error', ids: ['m1'], error: 'http 503', restored: true })])
+    // changed(): dopo la scrittura della domanda, dopo che la risposta la toglie e dopo che torna nello store.
+    expect(seen).toEqual([[QKEY], [], [QKEY]])
+    await w.answer('q1', 'yes')
+    expect(w.patched().slice(2).map(p => p.url)).toEqual([`${BANK_URL}/memories/m2`, `${CORE_URL}/memories/m3`])
+    expect(w.lines.slice(1)).toEqual([retiredLine(M2), retiredLine(M3)])
+    expect(last(w.events)).toEqual(retireOf({ ids: ['m2', 'm3'] }))
+    expect([w.questions(), seen.length]).toEqual([[], 4])
+  })
+
+  test('ritiro parziale con due memorie già ritirate: la riga le elenca tutte e resta la terza', async () => {
+    const w = await retiring([M1, M2, M3], { patch: [OK, OK, 'network'] })
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([
+      'Hindsight: ritiro della memoria NON riuscito — network. Già ritirate: m1 (bank hindsight-mod), m2 (bank hindsight-mod). La domanda resta aperta per le altre: rispondi Sì per riprovare.',
+    ])
+    expect(w.after()).toEqual([retireOf({ action: 'error', ids: ['m1', 'm2'], error: 'network', restored: true })])
+    expect(w.stored().memories).toEqual([{ ...M3, bankUrl: CORE_URL }])
+  })
+
+  for (const [label, reply, error] of [
+    ['http 500', { status: 500, text: 'boom' }, 'http 500'],
+    ['rete', 'network', 'network'],
+    ['scadenza dei 10 s', 'timeout', 'timeout'],
+  ] as const)
+    test(`Sì con la prima PATCH fallita (${label}): nessuna PATCH dopo, la domanda torna com era, riga senza memorie già ritirate`, async () => {
+      const w = await retiring([M1, M2], { patch: [reply] })
+      const q = w.stored()
+      await w.answer('q1', 'yes')
+      expect(w.patched().map(p => p.url)).toEqual([`${BANK_URL}/memories/m1`])
+      expect(JSON.stringify(w.stored())).toBe(JSON.stringify(q))
+      expect(w.lines).toEqual([`Hindsight: ritiro della memoria NON riuscito — ${error}. La domanda resta aperta per le altre: rispondi Sì per riprovare.`])
+      expect(w.after()).toEqual([retireOf({ action: 'error', error, restored: true })])
+      expect([w.questions(), w.changed(), w.notArrived()]).toEqual([[QKEY], 3, 0])
+    })
+
+  for (const id of ['.', '..'])
+    test(`memoria con id «${id}»: errore invalid, nessuna richiesta`, async () => {
+      const w = await retiring([{ ...M1, id }, M2])
+      await w.answer('q1', 'yes')
+      expect(w.patched()).toEqual([])
+      expect(w.after()).toEqual([retireOf({ action: 'error', error: 'invalid', restored: true })])
+      expect(w.lines).toEqual([failedLine('invalid', [], true)])
+    })
+
+  test('una http.fetch che lancia vale come PATCH fallita (network): la domanda torna nello store', async () => {
+    const w = await retiring([M1])
+    const http = {
+      fetch: () => {
+        throw new Error('porta rotta')
+      },
+    }
+    expect(await answerQuestion({ ...w.ports, state: w.state, http }, cfg(), ID, 'q1', 'yes')).toBeUndefined()
+    expect(w.questions()).toEqual([QKEY])
+    expect(w.after()).toEqual([retireOf({ action: 'error', error: 'network', restored: true })])
+    expect(w.lines).toEqual([failedLine('network', [], true)])
+  })
+
+  test('ritiro parziale e store che rifiuta il ripristino: restored false, riga senza l ultima frase, retain_error; le memorie non ritirate escono dalla fila', async () => {
+    const w = await retiring([M1, M2], { patch: [OK, { status: 500, text: '' }] })
+    w.fails.set = true
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual(['Hindsight: ritiro della memoria NON riuscito — http 500. Già ritirate: m1 (bank hindsight-mod).'])
+    expect(w.after()).toEqual([questionError(`set ${QKEY}: store pieno`), retireOf({ action: 'error', ids: ['m1'], error: 'http 500', restored: false })])
+    expect([w.questions(), w.changed()]).toEqual([[], 2])
+  })
+
+  for (const mode of ['shadow', 'off'] as const)
+    test(`retain_mode passato a ${mode} dopo la domanda: la PATCH e la riga ci sono lo stesso, l evento porta ${mode}`, async () => {
+      const w = await retiring([M1])
+      await w.answer('q1', 'yes', undefined, cfg({ retain_mode: mode }))
+      expect([w.patched().length, w.lines]).toEqual([1, [retiredLine(M1)]])
+      expect(w.after()).toEqual([retireOf({ mode, ids: ['m1'] })])
+    })
+
+  test('wait_ms: i millisecondi dalla creazione della domanda alla risposta', async () => {
+    let t = NOW
+    const w = await retiring([M1], { now: async () => t })
+    t = NOW + 4200
+    await w.answer('q1', 'no')
+    expect(w.after()).toEqual([retireOf({ answer: 'no', action: 'discarded', wait_ms: 4200 })])
+  })
+
+  test('un orologio che rifiuta alla risposta: wait_ms null e la PATCH parte lo stesso', async () => {
+    let broken = false
+    const w = await retiring([M1], {
+      now: async () => {
+        if (broken) throw new Error('orologio rotto')
+        return NOW
+      },
+    })
+    broken = true
+    await w.answer('q1', 'yes')
+    expect(w.patched()).toHaveLength(1)
+    expect(w.after()).toEqual([retireOf({ ids: ['m1'], wait_ms: null })])
   })
 })
