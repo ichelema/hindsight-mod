@@ -1,7 +1,7 @@
 import type { StorePort } from '../ports/ports'
 import { type Banks, bankEvent, bankUrl, hideSlug } from './banks'
 import type { Config } from './config'
-import { squeeze, strip } from './knowledge-page'
+import { cp, squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
 import { redact } from './redact'
 import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
@@ -63,6 +63,12 @@ const notify = (ui: GatePorts['ui']) => {
   } catch {
     // niente da fare: la UI ridisegna alla prossima occasione
   }
+}
+
+// clip(testo, 300) del §5, per la riga di una memoria ritirata: oltre 300 code point, i primi 299 più «…».
+const ellipsize = (text: string) => {
+  const c = cp(text)
+  return c.length > 300 ? `${c.slice(0, 299).join('')}…` : text
 }
 
 // La riga di ripiego da repo e branch dei metadata dell'item (vettore context_di_ripiego).
@@ -353,7 +359,7 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
     const retired = q.memories.slice(0, done)
     const ids = retired.map(m => m.id)
     if (error === undefined) {
-      for (const m of retired) say(`Hindsight: memoria ritirata — «${clip(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`)
+      for (const m of retired) say(`Hindsight: memoria ritirata — «${ellipsize(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`)
       return consent('invalidated', ids)
     }
     // Le memorie non ritirate tornano nella domanda, con lo stesso id.

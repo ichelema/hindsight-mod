@@ -1270,13 +1270,15 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     expect([w.patched().length, w.lines.length, w.after().length, w.changed()]).toEqual([2, 2, 1, 2])
   })
 
-  test('la riga porta il testo della memoria tagliato a 300 code point; nella domanda resta intero', async () => {
-    const text = '😀'.repeat(400)
-    const w = await retiring([{ ...M1, text }])
-    expect(w.stored().memories[0].text).toBe(text)
-    await w.answer('q1', 'yes')
-    expect(w.lines).toEqual([retiredLine({ ...M1, text: '😀'.repeat(300) })])
-  })
+  // clip del §5: oltre 300 code point, i primi 299 più «…»; fino a 300 il testo com'è.
+  for (const [n, shown] of [[300, '😀'.repeat(300)], [301, `${'😀'.repeat(299)}…`]] as const)
+    test(`la riga porta il testo della memoria con clip a 300: ${n} code point; nella domanda resta intero`, async () => {
+      const text = '😀'.repeat(n)
+      const w = await retiring([{ ...M1, text }])
+      expect(w.stored().memories[0].text).toBe(text)
+      await w.answer('q1', 'yes')
+      expect(w.lines).toEqual([retiredLine({ ...M1, text: shown })])
+    })
 
   test('una PATCH con uno stato 2xx vale come riuscita anche con un corpo non JSON', async () => {
     const w = await retiring([M1, M2], { patch: [{ status: 204, text: '' }, { status: 200, text: '<html>' }] })
