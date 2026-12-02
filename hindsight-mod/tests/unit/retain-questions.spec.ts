@@ -513,6 +513,19 @@ describe('domanda di ritiro', () => {
     expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id: 'q1', ids: ['mem-c'], reason: 'ora il bank è [REDACTED]' } })
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
+
+  // Lo slug nascosto finisce con il nome di una chiave: la maschera dello slug toglie la chiave e redact non riconosce
+  // più il valore; redact per primo toglie solo un pezzo dello slug. I due ordini non concordano: resta il segnaposto.
+  test('slug nascosto che fa da chiave di un segreto nel motivo: nel log solo il segnaposto, né valore né slug; nello store il motivo vero', async () => {
+    const remote = 'https://git.example.com/org/repo?password'
+    const reason = 'ora vale repo?password=abcdefgh1234 e non altro'
+    const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: reason }, repo: { root: '/w/repo', remote } })
+    await w.run()
+    expect(w.stored().reason).toBe(reason)
+    expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id: 'q1', ids: ['mem-c'], reason: '[REDACTED]' } })
+    const logged = JSON.stringify(w.events)
+    expect([logged.includes('abcdefgh1234'), logged.includes('repo?password')]).toEqual([false, false])
+  })
 })
 
 describe('decisione e consenso con le domande', () => {

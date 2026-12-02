@@ -1,5 +1,5 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl, hideSlug } from './banks'
+import { type Banks, bankEvent, bankUrl, hideSlug, REDACTED } from './banks'
 import type { Config } from './config'
 import { cp, squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
@@ -197,11 +197,19 @@ export async function askToInvalidate(
   const r = await ports.state.set(name, question)
   if (!r.ok) return skip(`${r.op} ${r.key}: ${r.error}`)
   notify(ports.ui)
-  // Il motivo è testo del modello e può ripetere lo slug che bankEvent nasconde (§16): nel log non lo porta. Viene dai
-  // candidati, che non sono redatti: si redige intero prima del taglio, che può spezzare un segreto e lasciarne un pezzo
-  // che il log non riconosce più.
-  const hidden = hiddenSlug(banks)
-  log('invalidate_question', { id, ids: question.memories.map(m => m.id), reason: clip(redact(hidden ? hideSlug(reason, hidden) : reason)) })
+  log('invalidate_question', { id, ids: question.memories.map(m => m.id), reason: loggedReason(reason, hiddenSlug(banks)) })
+}
+
+// Il motivo del ritiro per il log (§16). È testo del modello e viene dai candidati, che non sono redatti: si redige
+// intero prima del taglio, che può spezzare un segreto e lasciarne un pezzo che il log non riconosce più. Può ripetere
+// anche lo slug che bankEvent nasconde. Le due redazioni si disturbano: la maschera dello slug può togliere la chiave
+// che fa riconoscere un segreto, e redact può togliere solo un pezzo dello slug. Se i due ordini danno lo stesso
+// testo, quel testo non ha né lo slug né il segreto; altrimenti nel log va solo il segnaposto.
+function loggedReason(reason: string, hidden: string): string {
+  if (!hidden) return clip(redact(reason))
+  const slugFirst = redact(hideSlug(reason, hidden))
+  const secretFirst = hideSlug(redact(reason), hidden, redact(hidden))
+  return slugFirst === secretFirst ? clip(slugFirst) : REDACTED
 }
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(s => typeof s === 'string')
