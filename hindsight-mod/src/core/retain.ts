@@ -133,15 +133,17 @@ export async function retainGate(ports: GatePorts, cfg: Config, sessionId: strin
       ...(invalidate === undefined ? {} : { invalidate }),
     })
     if (v.error !== null) return await gateError(ports, cfg, sessionId, v.error, log)
+    // Il createdAt della domanda di salvataggio scritta in questo turno: la domanda di ritiro prende lo stesso.
+    let savedAt: string | undefined
     if (d === 'skip') log('retain_skip', { reason: `gate_${v.reason}` })
     else if (d === 'no_ui') log('retain_skip', { reason: 'no_ui' })
     else if (d === 'drop') log('retain_skip', { reason: 'consent_drop' })
     else if (d === 'save') {
       // Una POST fallita non chiede il ritiro: la memoria nuova non c'è.
       if (!(await saveMemory(ports, cfg, sessionId, window, v, banks, log))) return
-    } else if (d === 'ask' && mode === 'live') await askToSave(ports, cfg, sessionId, window, v, banks, log)
+    } else if (d === 'ask' && mode === 'live') savedAt = await askToSave(ports, cfg, sessionId, window, v, banks, log)
     if (invalidate === 'keep' || invalidate === 'no_ui') log('invalidate_skip', { reason: invalidate })
-    else if (invalidate === 'ask' && mode === 'live') await askToInvalidate(ports, cfg, sessionId, v.contradiction_reason, contradicted, banks, log)
+    else if (invalidate === 'ask' && mode === 'live') await askToInvalidate(ports, cfg, sessionId, v.contradiction_reason, contradicted, banks, log, savedAt)
   } catch (e) {
     log('retain_error', { error: message(e), where: 'gate' })
   }

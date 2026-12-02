@@ -119,14 +119,14 @@ type AskConfig = ProposeConfig & Pick<Config, 'api_base' | 'core_bank'>
 // Domanda di salvataggio, solo in live con la UI (§10, §12): item della POST con context vuoto e timestamp del gate,
 // context iniziale, scrittura con lo stato della sessione, poi changed() e retain_question. Una scrittura rifiutata,
 // lo stato assente o un orologio che rifiuta danno retain_skip no_pending con l'errore. banks: quelli del gate.
-// Un'eccezione delle porte la cattura retainGate.
-export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: string, window: RetainGate, v: Judged, banks: Banks, log: Log): Promise<void> {
+// Un'eccezione delle porte la cattura retainGate. Restituisce il createdAt della domanda scritta, altrimenti undefined.
+export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: string, window: RetainGate, v: Judged, banks: Banks, log: Log): Promise<string | undefined> {
   const [draft, metadata, at] = await Promise.all([
     draftItem(cfg, sessionId, window, v, banks),
     metadataOf(ports.session, sessionId, banks.slug),
     createdNow(ports.clock),
   ])
-  if ('error' in at) return log('retain_skip', { reason: 'no_pending', error: at.error })
+  if ('error' in at) return void log('retain_skip', { reason: 'no_pending', error: at.error })
 
   const item = readyItem(draft, '', at.createdAt, metadata)
   const why = v.action === 'uncertain' ? 'uncertain' : v.context === '' ? 'no_context' : 'ask'
@@ -134,7 +134,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
   const name = `q:${id}`
   // Senza stato la domanda non si scriverà: nessuna proposta da pagare.
   const state = ports.state
-  if (!state) return log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
+  if (!state) return void log('retain_skip', { reason: 'no_pending', error: `set s:${sessionId}:${name}: no session state` })
   const { context, contextSource, error } = await initialContext(ports, cfg, window.content, v, metadata)
   // La domanda ricorda lo slug nascosto, perché alla risposta l'identità del remote non c'è più.
   const hidden = hiddenSlug(banks)
@@ -151,7 +151,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     ...(hidden ? { slugHidden: true } : {}),
   }
   const r = await state.set(name, question)
-  if (!r.ok) return log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
+  if (!r.ok) return void log('retain_skip', { reason: 'no_pending', error: `${r.op} ${r.key}: ${r.error}` })
   notify(ports.ui)
   log('retain_question', {
     id,
@@ -163,6 +163,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     ...(error === undefined ? {} : { proposal_error: error }),
     preview: clip(v.preview),
   })
+  return at.createdAt
 }
 
 // Domanda di ritiro delle memorie smentite, solo in live con la UI (§10 punto 5, §12): bank e URL di ogni candidato,
@@ -177,9 +178,12 @@ export async function askToInvalidate(
   contradicted: readonly Candidate[],
   banks: Banks,
   log: Log,
+  savedAt: string | undefined,
 ): Promise<void> {
   const skip = (error: string) => log('invalidate_skip', { reason: 'no_pending', error })
-  const at = await createdNow(ports.clock)
+  // Dopo una domanda di salvataggio dello stesso turno prende il suo createdAt: a parità la fila mette prima il
+  // salvataggio, anche se tra le due letture l'orologio è tornato indietro.
+  const at = savedAt === undefined ? await createdNow(ports.clock) : { createdAt: savedAt }
   if ('error' in at) return skip(at.error)
   const id = ports.id()
   const name = `q:${id}`

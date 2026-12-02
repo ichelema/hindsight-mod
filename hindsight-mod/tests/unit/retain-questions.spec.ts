@@ -476,6 +476,15 @@ describe('domanda di ritiro', () => {
     expect(w.changed()).toBe(2)
   })
 
+  test('stesso turno con un orologio che torna indietro a ogni lettura: il ritiro prende il createdAt del salvataggio e resta dopo', async () => {
+    let t = NOW
+    const w = await world({ gate: BOTH, ids: ['z', 'a'], now: async () => t-- })
+    await w.run()
+    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    expect(open.map(q => [q.id, q.question.kind])).toEqual([['z', 'save'], ['a', 'invalidate']])
+    expect(open[1]?.question.createdAt).toBe(open[0]?.question.createdAt)
+  })
+
   // Decisione dell'utente su ICH-259: il ritiro si chiede anche quando il salvataggio salta.
   for (const [reason, o, more, id] of [
     ['no_pending', { setFails: ':q:q1' }, {}, 'q2'],
