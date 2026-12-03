@@ -319,11 +319,12 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
 async function end($: EngineInterface, sessionId: string, deadline: Promise<number | undefined>) {
   ended = sessionId
   // Le domande della sessione si scartano qui: il pannello, che resta dopo /clear, non deve restare vuoto (decisione A3
-  // su ICH-260). Senza attesa e senza righe: il log si sta chiudendo, e un pannello rimasto non fa danni. Se un evento
-  // della sessione nuova è arrivato prima di questo session.end, il pannello è già suo: lo decide la sua rilettura, che
-  // lo tiene con le sue domande e lo chiude senza.
+  // su ICH-260). Senza attesa e senza righe: il log si sta chiudendo, e un pannello rimasto non fa danni. La chiusura
+  // sta nella coda delle riletture: un'apertura già partita finisce prima e non lascia il pannello aperto e vuoto. Se un
+  // evento della sessione nuova è arrivato prima di questo session.end, il pannello è già suo: lo decide la sua
+  // rilettura, che lo tiene con le sue domande e lo chiude senza.
   if (current && current.id !== sessionId) repaint($, current)
-  else void closePane($).catch(() => undefined)
+  else void painted(() => closePane($)).catch(() => undefined)
   const { store, clock } = ports($)
   const at = await deadline
   const until: Until | undefined = at === undefined ? undefined : { clock, deadline: at }

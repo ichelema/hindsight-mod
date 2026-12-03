@@ -3711,6 +3711,34 @@ test('un Sì da un disegno fatto mentre la risposta toglie il ritiro, elaborato 
   await desktop.unmount()
 })
 
+// Review mirata di ICH-260, #3. Un'apertura chiesta dal comando è ancora in volo quando arriva session.end: la chiusura
+// della mod aspetta quell'apertura, altrimenti l'apertura arriverebbe dopo e il pannello resterebbe aperto e vuoto.
+test('session.end con un apertura ancora in volo: la mod chiude il pannello dopo l apertura', async ($, on) => {
+  let release = () => {}
+  const held = new Promise<void>(r => (release = r))
+  // Le chiusure già chieste quando l'apertura del comando finisce.
+  let closedBefore = -1
+  const closed: unknown[] = []
+  const opening = async () => {
+    await held
+    closedBefore = closed.length
+  }
+  const w = questionsWorld(on, { a: saveQuestion() }, { opening })
+  w.closed = closed
+  await $.session.start(startTerminal as never)
+  const ran = runQuestions($)
+  await until(() => w.opened.length > 0)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+  await wait(30)
+  expect(closed).toEqual([])
+  release()
+  await ran
+  await until(() => closed.length > 0)
+  expect(closedBefore).toBe(0)
+  expect(closed).toEqual([QUESTIONS_CLOSE])
+  expect(openKeys(w.store)).toEqual([])
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)
