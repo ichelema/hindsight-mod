@@ -3576,6 +3576,9 @@ test('stile comune: il pannello del recall e quello delle domande hanno la stess
   const common = { title: { type: 'Text', props: { bold: true }, children: ['Hindsight'] }, buttons: [['Sì', 's'], ['No', 'n']] }
   expect(await style(recall)).toEqual(common)
   expect(await style(questions)).toEqual(common)
+  // Le righe di aiuto sono testo secondario (§3) in tutti e due i pannelli.
+  expect((await recall.find({ type: 'Text', text: 'Senza risposta entro 60 s il prompt parte senza memorie.' }))?.props).toMatchObject({ dimColor: true })
+  expect((await questions.find({ type: 'Text', text: QUESTIONS_FOOTER }))?.props).toMatchObject({ dimColor: true })
   await questions.unmount()
   await recall.press({ key: 'recall-no' })
   await submitted

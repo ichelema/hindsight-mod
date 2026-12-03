@@ -803,7 +803,7 @@ export const register: Register = (on, opts) => {
         Text({ bold: true, children: PANE_TITLE }),
         Text({ wrap: 'wrap', children: 'Ho delle memorie che potrebbero essere utili, le vuoi usare?' }),
         ...cur.memories.map(m => Text({ wrap: 'wrap', children: line(m) })),
-        Text({ wrap: 'wrap', children: 'Senza risposta entro 60 s il prompt parte senza memorie.' }),
+        Text({ wrap: 'wrap', dimColor: true, children: 'Senza risposta entro 60 s il prompt parte senza memorie.' }),
         Box({
           flexDirection: 'row',
           children: [
