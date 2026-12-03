@@ -187,6 +187,14 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `{ type, props, children }`, e `{ type: 'engine', ref }` quando la mod restituisce `next(e)` senza un disegno sotto;
   `ui.findAll({ type: 'Text' })` elenca anche i `Text` annidati, il più esterno per primo, e `ui.find` dà il più
   esterno. Gli hook finti di `ui.open` e `ui.close` che lanciano arrivano alla mod come rifiuto.
+  **Dalla review mirata di ICH-260 (stesso giorno):** `import { register } from '../../hooks/register'` nel file di
+  test dà un'altra istanza del modulo, non quella che il kit ha caricato (provato: una seconda chiamata non azzera lo
+  stato della mod), quindi un reload sullo stesso modulo non si prova nel kit nemmeno così: la logica va nel core. Il
+  kit non mette in fila i disegni di un pannello: un primo disegno di `$.ui.mount` che finisce in ritardo (lettura
+  dello store trattenuta) resta l'ultimo disegnato anche se nel frattempo c'è stato un `invalidate`, e `press` preme i
+  suoi bottoni; serve a provare un disegno superato. `$.command.run` rifiuta con `HooksError: no implementation for
+  command.run` quando il gestore della mod restituisce `next(e)`. `fakeStore` ha il gancio `reading(key)` sulle
+  `store.get`: se lancia la lettura rifiuta, se dà una promessa la lettura aspetta.
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

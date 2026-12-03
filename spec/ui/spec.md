@@ -178,7 +178,9 @@ superficie collegata; mobile non ha `Input` né `Select`.
 
   La risposta porta `isTextDisplayOnly: true`: è per la persona e resta fuori dalle richieste al modello (ADR 0006,
   review di ICH-260). Lettura delle domande e apertura del pannello stanno nella stessa coda delle riletture del §4:
-  la chiusura per un'ultima risposta arrivata insieme al comando viene dopo l'apertura.
+  la chiusura per un'ultima risposta arrivata insieme al comando viene dopo l'apertura. Se lo store rifiuta una lettura
+  (`keys` o una `get`), il comando non ha un conteggio da dare: scrive `ui_error` con `where: command`, non apre il
+  pannello e lascia passare l'evento, come per ogni altro suo errore (§15; review mirata di ICH-260).
 
   La mod registra i comandi al primo `session.start` o `prompt.submit` dopo ogni caricamento: all'avvio della REPL
   `session.start` può non arrivare (ICH-573). Un rifiuto di `$.command.register` va in `ui_error` (§15) e l'evento dopo
@@ -204,10 +206,13 @@ superficie collegata; mobile non ha `Input` né `Select`.
   chiamano `$.ui.open` con `focus: true` dentro il comando o la pressione. Il pannello compare a ogni larghezza e Claude
   Code porta la soglia di questo id a 110 colonne anche nelle sessioni dopo (`pluginPanes.asked`).
 - **Chiusura della mod:** quando `openQuestions` è vuoto dopo una risposta, la mod chiama `$.ui.close`. Così la persona
-  non lo chiude a mano e Claude Code non dimentica la soglia di 110 colonne (ADR 0008). Per lo stesso motivo la mod
-  chiude il pannello a `session.end`, quindi anche a `/clear` (**decisione dell'utente del 2026-12-03, ICH-260**): le
-  domande della sessione si scartano lì, e il pannello, che resta dopo `/clear`, sarebbe vuoto. Questa chiusura non
-  aspetta e un suo rifiuto non scrive niente: il log si sta chiudendo. Se un evento della sessione nuova è arrivato
+  non lo chiude a mano e Claude Code non dimentica la soglia di 110 colonne (ADR 0008). La lista vale come vuota solo
+  con una lettura completa: se `keys` o una `get` dello store rifiutano, la mod lascia il pannello com'è, tiene come
+  già viste le domande che aveva visto e scrive `ui_error` con `where: changed` (review mirata di ICH-260). Per lo
+  stesso motivo della soglia la mod chiude il pannello a `session.end`, quindi anche a `/clear` (**decisione
+  dell'utente del 2026-12-03, ICH-260**): le domande della sessione si scartano lì, e il pannello, che resta dopo `/clear`, sarebbe vuoto. Questa chiusura non
+  aspetta e un suo rifiuto non scrive niente: il log si sta chiudendo. Sta nella coda delle riletture: un'apertura già
+  partita finisce prima e non lascia il pannello aperto e vuoto. Se un evento della sessione nuova è arrivato
   prima del `session.end` della vecchia, il pannello è già della sessione nuova: lo decide la sua rilettura, che lo
   tiene con le sue domande e lo chiude senza (review di ICH-260).
 - **Chiusura della persona** (crocetta o Ctrl+X X, `ui.close` con origine `person`), **decisione dell'utente del
@@ -326,9 +331,11 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
   domanda dallo store prima della POST, quindi la UI mostra subito la domanda dopo.
 - Una seconda pressione sulla stessa domanda non fa niente: la chiave non c'è più (spec del retain §13). Vale anche
   quando una richiesta fallita ha già rimesso la domanda: un disegno vale una sola pressione per domanda. Il bottone
-  porta il numero di pressioni che la mod aveva accettato per quella domanda al momento del disegno; una pressione con
-  un numero vecchio, dallo stesso disegno o da un'altra superficie, non fa niente. Per riprovare serve il disegno
-  nuovo, che la mod chiede alla fine di ogni pressione accettata (review di ICH-260).
+  porta il numero di tentativi della domanda, che il disegno legge prima dello store: una pressione accettata conta
+  per uno, e così la domanda rimessa, che può tornare cambiata (un ritiro con le sole memorie rimaste). Una pressione
+  con un numero vecchio, dallo stesso disegno o da un'altra superficie, non fa niente: la persona non ha visto la
+  domanda com'è ora. Per riprovare serve il disegno nuovo, che la mod chiede alla fine di ogni pressione accettata
+  (ICH-260 e le sue due review).
 - Dopo ogni risposta la UI ridisegna, aggiorna la riga di stato e chiude il pannello se non restano domande (§4).
 - Gli esiti (memoria salvata, ritirata, errore) sono le righe del §14 della spec del retain, con `$.ui.log`.
 - Una POST o PATCH fallita rimette la domanda nello store e chiama `changed()`: la domanda torna prima nella fila, perché
@@ -339,6 +346,11 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
   reload, rifiuta le risposte nuove (`retain_error` `where: questions`, la domanda resta). Prima di rispondere lo stato
   nuovo aspetta le operazioni che ogni stato lasciato dallo stesso id aveva già accettato, anche dopo due reload di
   fila: una risposta presa da uno stato vecchio ha già tolto la chiave, quindi una sola risposta prende la domanda.
+  Una risposta che lo stato vecchio aveva già preso va fino in fondo: dopo la richiesta l'esito va alla sessione aperta
+  in quel momento con lo stesso id, che la mod apre, come fa una pressione, se nessun evento l'ha ancora aperta. In
+  quella sessione torna la domanda dopo una richiesta fallita, e lì vanno la riga e l'evento (review mirata di ICH-260).
+  Dopo `/clear` o `session.end` nessuna sessione la continua: vale il limite della spec del retain §13, la domanda non
+  torna.
   Limite: se Claude Code ricarica il modulo da zero, la mod nuova non vede le operazioni di quella vecchia, e due
   pressioni sulla stessa domanda a cavallo del reload, dentro i pochi millisecondi di una lettura dello store, danno
   due richieste con lo stesso `document_id` (il server tiene una memoria sola). La porta dello store della mod non ha
@@ -519,7 +531,12 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   guardia fa uscire. Eccezione (review di ICH-260): `ui_error` va nel log della sessione aperta nella mod. Un disegno
   che fallisce dopo un reload, prima di ogni evento, non ha ancora quella sessione: restituisce il disegno di `next(e)`
   senza riga, perché il disegno non apre una sessione e non scrive nel log di un'altra. Un errore alla pressione di un
-  bottone, compresa l'apertura della sessione che la pressione fa, scrive `ui_error` con `where: press`.
+  bottone, compresa l'apertura della sessione che la pressione fa, scrive `ui_error` con `where: press`. Stessa
+  eccezione per la prima pressione dopo un reload, se è l'apertura della sessione a rifiutare: la mod non ha ancora un
+  log, quindi nessuna riga; la domanda resta nello store e la pressione dopo riprova (review mirata di ICH-260).
+- Una lettura dello store rifiutata non vale come «nessuna domanda»: `retain_error` con `where: questions` dice la
+  chiave, e la UI scrive `ui_error` con `where: changed` (la mod non chiude il pannello, §4) o `where: command` (il
+  comando non dà un conteggio, §3). Il disegno mostra le domande lette.
 - Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
   chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del

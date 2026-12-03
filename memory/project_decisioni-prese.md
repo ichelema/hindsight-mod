@@ -519,4 +519,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   la persona, con `isTextDisplayOnly` (#8); la riga di aiuto del pannello del recall è attenuata (#9). **La premessa
   di A1 era superata (#5):** i tipi 2.1.335 di `$.store` hanno lettura con versione e `set` e `delete` con
   `ifVersion`. A1 resta com'è; usare la cancellazione condizionale per togliere il limite tra due caricamenti del
-  modulo chiede di rivedere l'ADR 0011 e una prova dal vivo: decisione ancora da prendere.
+  modulo chiede di rivedere l'ADR 0011 e una prova dal vivo: decisione ancora da prendere. **Dopo la review mirata
+  (stesso giorno, 6 finding sullo SHA `ba2e4dc`, l'utente ha scelto di nuovo di correggerli tutti):** una risposta già
+  presa prima di un reload va fino in fondo nella sessione aperta con lo stesso id, con domanda rimessa, riga ed evento
+  (#1, estende A1; dopo `/clear` o `session.end` resta il limite del retain §13); il bottone vale solo per il contenuto
+  che il disegno ha letto, e la domanda rimessa conta come un tentativo (#2); la chiusura di `session.end` sta nella
+  coda delle aperture (#3); una lettura dello store rifiutata non vale come fila vuota, quindi niente chiusura del
+  pannello e niente «nessuna domanda aperta.» dal comando, che scrive `ui_error` e lascia passare l'evento (#4).
+  **Scelte di Claude Code dentro i fix, da confermare se non vanno bene:** per #5 l'eccezione scritta nella spec §15
+  (la prima pressione dopo un reload, se l'apertura della sessione rifiuta, non lascia `ui_error`), come per il #6
+  della prima review; per #4 il comando non ha una risposta nuova per la lettura rifiutata. Nessuna ADR: nessuno di
+  questi punti cambia la logica presa dal legacy.
