@@ -25,7 +25,8 @@ let readProjectFile = projectFileReader()
 // stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
 // startedAt: l'inizio della sessione su cui sta il file del log. beat: il battito, che c'è solo insieme a state.
 // asked: le domande aperte all'ultima rilettura del pannello (repaint); un id fuori da qui è una domanda nuova o rimessa.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer; asked: Set<string> }
+// tries: per id di domanda, quante pressioni la mod ha accettato; un disegno porta il numero che ha letto (answerOn).
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer; asked: Set<string>; tries: Map<string, number> }
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
@@ -209,7 +210,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const born = await bornState(store, port, id, now, main, (await engine) ?? now)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
-  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set() }
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set(), tries: new Map() }
   retire(current)
   current?.beat?.cancel()
   // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
@@ -570,13 +571,20 @@ async function questions($: EngineInterface): Promise<{ id: string; open: OpenQu
 // evento. Prima della risposta aspetta le operazioni che lo stato lasciato dallo stesso id aveva già accettato
 // (decisione A1 su ICH-260): una risposta presa dallo stato vecchio ha già tolto la chiave. Tra due caricamenti del
 // modulo la mod non vede le operazioni dell'altro: $.store non ha una cancellazione condizionale (ADR 0011).
-// Non lancia mai.
-async function answerOn($: EngineInterface, sessionId: string, id: string, answer: 'yes' | 'no') {
+// attempt: il numero di pressioni accettate per la domanda quando il bottone è stato disegnato. Un disegno vale una
+// pressione sola: una seconda pressione dello stesso disegno, o di un disegno più vecchio su un'altra superficie, non
+// fa niente, nemmeno se arriva dopo che una richiesta fallita ha rimesso la domanda (§9). Per riprovare serve il
+// disegno nuovo, che la mod chiede alla fine anche quando la domanda non è uscita dallo store. Non lancia mai.
+async function answerOn($: EngineInterface, sessionId: string, id: string, attempt: number, answer: 'yes' | 'no') {
   let cur: Current | undefined
+  let accepted = false
   try {
     cur = await serial(async () => (await ensure($), current))
     // Un bottone disegnato per un'altra sessione (/clear) non risponde nella nuova.
     if (cur?.id !== sessionId) return
+    if ((cur.tries.get(id) ?? 0) !== attempt) return
+    cur.tries.set(id, attempt + 1)
+    accepted = true
     await sealed.get(cur.id)
     const { http, clock } = ports($)
     const session = cur
@@ -590,6 +598,8 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, answe
     await answerQuestion({ http, clock, ui: { ...retainUi($, cur), changed }, log: retainLog(cur), state: cur.state }, cur.config, cur.id, id, answer)
   } catch (e) {
     uiError(cur ?? current, 'press', e)
+  } finally {
+    if (accepted) redraw($)
   }
 }
 
@@ -798,7 +808,8 @@ export const register: Register = (on, opts) => {
       const view = questionView(open)
       if (!view) return next(e)
       const { Box, Text, Button } = $.ui.resolve(e)
-      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, a)
+      const attempt = (current?.id === id ? current.tries.get(view.id) : undefined) ?? 0
+      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, a)
       return Box({
         flexDirection: 'column',
         children: [
