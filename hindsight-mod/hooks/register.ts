@@ -213,7 +213,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   retire(current)
   current?.beat?.cancel()
   // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
-  if (current) invalidateBand($)
+  if (current) redraw($)
   current = cur
   // Senza scheda nello store la sessione ancora aperta la riconosce il log: dopo il suo session_start lo store ha
   // rifiutato la scheda (store pieno, poi un reload; ICH-587). Una sessione chiusa senza session_end non ha quel rifiuto.
@@ -335,7 +335,7 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   current = undefined
   cur.beat?.cancel()
   // La fascia non mostra più gli avvisi della sessione chiusa (/clear: start() dopo non vede una sessione da lasciare).
-  invalidateBand($)
+  redraw($)
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
   const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
@@ -411,7 +411,7 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
     const deliver = (text: string) =>
       band
         .add(store, cur.id, text, texts => (cur.state ? cur.state.set(OPEN, texts) : Promise.resolve({ ok: false, op: 'set', key: openKey(cur.id), error: 'no session state' } as const)))
-        .then(r => (r.ok && invalidateBand($), r))
+        .then(r => (r.ok && redraw($), r))
     const r = await failcheck({ http, clock, session, store, deliver, sessionId: cur.id }, config)
     if (!r) return
     // Come la knowledge page: niente righe dopo session_end, controllo e scrittura in coda.
@@ -535,7 +535,7 @@ function repaint($: EngineInterface, cur: Current) {
       cur.asked = new Set(open.map(q => q.id))
       if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
       else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
-      invalidateBand($)
+      redraw($)
     })
     .catch(e => uiError(cur, 'changed', e))
 }
@@ -628,12 +628,13 @@ async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, windo
   }
 }
 
-// Fascia del failcheck (§8). Un nuovo disegno non lancia mai: senza superficie non c'è niente da disegnare.
-function invalidateBand($: EngineInterface) {
+// Nuovo disegno della fascia del failcheck (§8) e del pannello delle domande. Non lancia mai: senza superficie non c'è
+// niente da disegnare.
+function redraw($: EngineInterface) {
   try {
     $.ui.invalidate('ui.render')
   } catch {
-    // niente fascia
+    // niente da disegnare
   }
 }
 
@@ -651,7 +652,7 @@ async function closeBand($: EngineInterface) {
   try {
     const id = await $.session.id()
     const error = await band.close(ports($).store, id)
-    invalidateBand($)
+    redraw($)
     if (error)
       await serial(async () => {
         if (current?.id === id) await logStore(current, [error])
