@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, questionsReply, questionView } from '../src/core/ui'
+import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -893,7 +893,8 @@ export const register: Register = (on, opts) => {
     }
   })
   // /hindsight-domande (§3, §4): lo chiede la persona, quindi il pannello si apre con il focus e a ogni larghezza. Senza
-  // superfici e senza domande nessun pannello. Un'apertura rifiutata va in ui_error e il comando risponde lo stesso.
+  // superfici e senza domande nessun pannello. Un'apertura rifiutata va in ui_error e il comando risponde lo stesso; con
+  // una lettura dello store rifiutata risponde che le domande non sono state lette, e scrive ui_error.
   // Lettura e apertura stanno nella coda delle riletture: la chiusura per un'ultima risposta arrivata insieme al
   // comando viene dopo l'apertura, e non resta un pannello vuoto.
   on('command.run', { command: QUESTIONS_COMMAND }, async ($, e, next) => {
@@ -902,11 +903,15 @@ export const register: Register = (on, opts) => {
       if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true }
       const n = await painted(async () => {
         const { open, complete } = await questions($)
-        // Senza una lettura completa non c'è un conteggio da dare: è un errore del comando (§15).
-        if (!complete) throw new Error(INCOMPLETE)
+        // Senza una lettura completa non c'è un conteggio da dare, e nessun pannello.
+        if (!complete) return null
         if (open.length > 0) await openPane($, true).catch(err => uiError(current, 'open', err))
         return open.length
       })
+      if (n === null) {
+        uiError(current, 'command', new Error(INCOMPLETE))
+        return { text: QUESTIONS_UNREAD, isTextDisplayOnly: true }
+      }
       return { text: questionsReply(n), isTextDisplayOnly: true }
     } catch (err) {
       uiError(current, 'command', err)

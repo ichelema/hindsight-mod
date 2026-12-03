@@ -3767,17 +3767,12 @@ test('store.get che rifiuta per la domanda rimasta dopo una risposta: la mod non
   await again.unmount()
 })
 
-test('/hindsight-domande con una lettura dello store rifiutata: ui_error con where command, nessun conteggio e nessun pannello', async ($, on) => {
+test('/hindsight-domande con una lettura dello store rifiutata: «domande non lette: riprova.» solo per la persona, ui_error con where command e nessun pannello', async ($, on) => {
   const r = refusing(qKey('a'))
   const w = questionsWorld(on, { a: saveQuestion() }, { reading: r.reading })
   await $.session.start(startTerminal as never)
   r.broken = true
-  // Il comando lascia passare l'evento con next(e), come per ogni suo errore: nel kit sotto la mod non c'è niente.
-  const text = await runQuestions($).then(
-    out => out?.text,
-    () => undefined,
-  )
-  expect(text).toBeUndefined()
+  expect(await runQuestions($)).toMatchObject({ text: 'domande non lette: riprova.', isTextDisplayOnly: true })
   await until(() => uiErrors(w.files).some(e => e.where === 'command'))
   expect(uiErrors(w.files)).toMatchObject([{ where: 'command', error: 'lettura delle domande incompleta' }])
   expect(w.opened).toEqual([])

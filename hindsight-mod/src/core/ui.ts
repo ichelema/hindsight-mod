@@ -48,3 +48,5 @@ export function questionView(open: readonly OpenQuestion[]): QuestionView | unde
 
 // La risposta di /hindsight-domande (§3): Claude Code ci mette davanti il nome della mod.
 export const questionsReply = (n: number) => (n === 0 ? 'nessuna domanda aperta.' : n === 1 ? '1 domanda aperta.' : `${n} domande aperte.`)
+// La risposta quando lo store rifiuta una lettura e non c'è un conteggio da dare (decisione dell'utente del 2026-12-03).
+export const QUESTIONS_UNREAD = 'domande non lette: riprova.'

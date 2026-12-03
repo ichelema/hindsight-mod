@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, questionsReply, questionView } from '../../src/core/ui'
+import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -30,6 +30,10 @@ describe('costanti della UI', () => {
 describe('risposta di /hindsight-domande', () => {
   test('nessuna, una, più domande', () => {
     expect([0, 1, 2, 12].map(questionsReply)).toEqual(['nessuna domanda aperta.', '1 domanda aperta.', '2 domande aperte.', '12 domande aperte.'])
+  })
+
+  test('lettura dello store rifiutata', () => {
+    expect(QUESTIONS_UNREAD).toBe('domande non lette: riprova.')
   })
 })
 
