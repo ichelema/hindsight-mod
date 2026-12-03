@@ -56,6 +56,10 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 - `hindsight-mod/.claude-plugin/types/` è ignorato da git: un worktree nuovo, anche di review, non lo ha;
   copialo dal checkout di `master`.
 - Il reviewer GPT non lancia `mise run test-mod` (riscrive i tipi): ne esegue le quattro fasi a mano.
+- Il test della mod «il battito riscrive seenAt ogni 60 s; session.end lo ferma» aspetta a colpi di 2 ms ed è
+  instabile sotto carico: il 2026-12-03 (macchina Linux locale, ICH-260) è fallito una volta su una decina di giri
+  (`Expected: [60000, 60000]`, `Received: [60000]`) con un diff che non tocca il battito, e i due giri dopo sono
+  passati. Se fallisce solo lui, rilancia `claude plugin test .` prima di indagare.
 
 ## Benchmark del legacy
 

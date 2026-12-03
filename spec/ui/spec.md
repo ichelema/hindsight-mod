@@ -171,7 +171,7 @@ superficie collegata; mobile non ha `Input` né `Select`.
   | Comando | `description` | Cosa fa | Risposta |
   |---|---|---|---|
   | `/hindsight` | `Impostazioni della memoria Hindsight` | apre `hindsight-impostazioni` (§13) | `impostazioni aperte.` |
-  | `/hindsight-domande` | `Domande aperte della memoria Hindsight` | apre `hindsight-domande` con `focus: true` se ci sono domande | `<N> domande aperte.` / `1 domanda aperta.` / `nessuna domanda aperta.` |
+  | `/hindsight-domande` | `Domande aperte della memoria Hindsight` | apre `hindsight-domande` con `focus: true` se ci sono domande | `<N> domande aperte.` / `1 domanda aperta.` / `nessuna domanda aperta.` / `domande non lette: riprova.` |
   | `/hindsight-debug` | `Eventi di debug della memoria Hindsight` | apre `hindsight-debug` (§12) | `debug aperto.` |
 
   Senza superfici la risposta è `nessuna interfaccia in questa sessione.` e nessun pannello si apre.
@@ -179,8 +179,10 @@ superficie collegata; mobile non ha `Input` né `Select`.
   La risposta porta `isTextDisplayOnly: true`: è per la persona e resta fuori dalle richieste al modello (ADR 0006,
   review di ICH-260). Lettura delle domande e apertura del pannello stanno nella stessa coda delle riletture del §4:
   la chiusura per un'ultima risposta arrivata insieme al comando viene dopo l'apertura. Se lo store rifiuta una lettura
-  (`keys` o una `get`), il comando non ha un conteggio da dare: scrive `ui_error` con `where: command`, non apre il
-  pannello e lascia passare l'evento, come per ogni altro suo errore (§15; review mirata di ICH-260).
+  (`keys` o una `get`), il comando non ha un conteggio da dare: risponde `domande non lette: riprova.`, anche questo
+  solo per la persona, scrive `ui_error` con `where: command` e non apre il pannello (**decisione dell'utente del
+  2026-12-03**, terza review di ICH-260; scartati un testo più lungo e il solo `next(e)`, che mostra il messaggio di
+  Claude Code per un comando senza risposta).
 
   La mod registra i comandi al primo `session.start` o `prompt.submit` dopo ogni caricamento: all'avvio della REPL
   `session.start` può non arrivare (ICH-573). Un rifiuto di `$.command.register` va in `ui_error` (§15) e l'evento dopo
@@ -347,7 +349,8 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
   nuovo aspetta le operazioni che ogni stato lasciato dallo stesso id aveva già accettato, anche dopo due reload di
   fila: una risposta presa da uno stato vecchio ha già tolto la chiave, quindi una sola risposta prende la domanda.
   Una risposta che lo stato vecchio aveva già preso va fino in fondo: dopo la richiesta l'esito va alla sessione aperta
-  in quel momento con lo stesso id, che la mod apre, come fa una pressione, se nessun evento l'ha ancora aperta. In
+  in quel momento con lo stesso id, che la mod apre, come fa una pressione, se nessun evento l'ha ancora aperta: solo
+  se l'id di Claude Code è ancora quello della risposta e il suo `session.end` non è arrivato (terza review). In
   quella sessione torna la domanda dopo una richiesta fallita, e lì vanno la riga e l'evento (review mirata di ICH-260).
   Dopo `/clear` o `session.end` nessuna sessione la continua: vale il limite della spec del retain §13, la domanda non
   torna.
@@ -536,7 +539,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   log, quindi nessuna riga; la domanda resta nello store e la pressione dopo riprova (review mirata di ICH-260).
 - Una lettura dello store rifiutata non vale come «nessuna domanda»: `retain_error` con `where: questions` dice la
   chiave, e la UI scrive `ui_error` con `where: changed` (la mod non chiude il pannello, §4) o `where: command` (il
-  comando non dà un conteggio, §3). Il disegno mostra le domande lette.
+  comando non dà un conteggio e risponde `domande non lette: riprova.`, §3). Il disegno mostra le domande lette.
 - Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
   chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del

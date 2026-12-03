@@ -526,7 +526,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   che il disegno ha letto, e la domanda rimessa conta come un tentativo (#2); la chiusura di `session.end` sta nella
   coda delle aperture (#3); una lettura dello store rifiutata non vale come fila vuota, quindi niente chiusura del
   pannello e niente «nessuna domanda aperta.» dal comando, che scrive `ui_error` e lascia passare l'evento (#4).
-  **Scelte di Claude Code dentro i fix, da confermare se non vanno bene:** per #5 l'eccezione scritta nella spec §15
+  **Scelta di Claude Code dentro i fix, da confermare se non va bene:** per #5 l'eccezione scritta nella spec §15
   (la prima pressione dopo un reload, se l'apertura della sessione rifiuta, non lascia `ui_error`), come per il #6
-  della prima review; per #4 il comando non ha una risposta nuova per la lettura rifiutata. Nessuna ADR: nessuno di
-  questi punti cambia la logica presa dal legacy.
+  della prima review; la terza review l'ha giudicata giusta nel merito. Nessuna ADR: nessuno di questi punti cambia
+  la logica presa dal legacy. **Terza review (stesso giorno, su Opus perché la quota di GPT era finita; APPROVABILE
+  CON RISERVE, 2 finding LOW, l'utente ha scelto di correggerli):** `/hindsight-domande` con una lettura dello store
+  rifiutata risponde `domande non lette: riprova.`, solo per la persona (**decisione dell'utente**; scartati
+  `lettura delle domande non riuscita: riprova.` e il solo `next(e)`, che mostra il messaggio di Claude Code per un
+  comando senza risposta); l'esito di una risposta non riapre una sessione chiusa né quella di un'altra conversazione.

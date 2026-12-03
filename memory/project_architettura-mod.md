@@ -478,6 +478,9 @@ ICH-261 … ICH-264.
   la POST o le PATCH; da lì in poi righe, eventi e domanda rimessa vanno alla sessione che `after` dà. In `answerOn` la
   dà `heir`: `cur` se è ancora la sessione aperta; dopo un reload la sessione aperta con lo stesso id, aperta con
   `ensure` in coda se nessun evento l'ha ancora aperta; mai dopo il `session.end` dell'id (`ended`) e mai un altro id.
+  I controlli stanno dentro la coda `serial`, dietro un `session.end` già accodato, e chiedono che `$.session.id()` sia
+  ancora l'id della risposta (terza review, #1): prima, con due `session.end` durante una POST in volo, `ensure`
+  riapriva la sessione nuova già chiusa (`session_start` dopo `session_end`, scheda riscritta; test nel kit).
   Prima lo stato sigillato rifiutava la `set` e i filtri `current === cur` scartavano riga ed evento: domanda persa in
   silenzio. La logica sta nel core perché il kit non ricarica la mod (test in `retain-questions.spec.ts`); `heir` e il
   collegamento in `answerOn` restano senza test. Il lavoro staccato del gate non usa `after`.
@@ -485,7 +488,9 @@ ICH-261 … ICH-264.
   caricamento (flag `commanded`; un rifiuto lo riazzera e l'evento dopo riprova). Il gestore di `command.run` risponde
   senza superfici `nessuna interfaccia in questa sessione.`; con domande apre il pannello con `focus: true`. Lettura e
   apertura stanno nella coda `painting` (review #12) e la risposta ha `isTextDisplayOnly: true` (review #8). Con una
-  lettura incompleta il comando non dà un conteggio: `ui_error` `where: command`, nessun pannello e `next(e)`.
+  lettura incompleta il comando non dà un conteggio: risponde `domande non lette: riprova.` (`QUESTIONS_UNREAD` in
+  `src/core/ui.ts`, decisione dell'utente dopo la terza review), scrive `ui_error` `where: command` e non apre il
+  pannello. Un errore prima della lettura (`$.session.id()` che rifiuta) dà ancora `ui_error` e `next(e)`.
 - **Fine sessione:** `end()` chiama `$.ui.close` del pannello, senza attesa e senza righe (decisione A3), nella coda
   `painting`: un `ui.open` già partito finisce prima e non lascia il pannello aperto e vuoto (seconda review, #3). Se la
   sessione corrente ha un altro id (un evento della sessione nuova prima del `session.end` della vecchia) chiama
