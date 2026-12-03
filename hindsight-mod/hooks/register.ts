@@ -32,14 +32,17 @@ let current: Current | undefined
 let ended: string | undefined
 // Sessioni lasciate prima del loro session.end (/clear o reload, ICH-579): il loro stato non scrive più, e
 // session.end aspetta le scritture già in volo (un battito) prima di cancellare le chiavi. La voce resta solo finché
-// quelle scritture sono in volo, o fino al session.end dell'id.
+// quelle scritture sono in volo, o fino al session.end dell'id. Con due stati lasciati dallo stesso id (due reload di
+// fila) la voce aspetta anche le scritture del più vecchio: chi risponde a una domanda le aspetta tutte (answerOn).
 const sealed = new Map<string, Promise<void>>()
 // L'attesa di session.end, dentro il suo budget di 1,5 s: una scrittura che non risponde non ferma la coda degli eventi
 // della sessione nuova. Una scheda scritta dopo la toglie la ricerca delle sessioni morte.
 const SEALED_WAIT_MS = 1000
 function retire(cur: Current | undefined) {
   if (!cur?.state) return
-  const done = cur.state.seal()
+  const before = sealed.get(cur.id)
+  const sealing = cur.state.seal()
+  const done = before ? Promise.all([before, sealing]).then(() => undefined) : sealing
   sealed.set(cur.id, done)
   void done.then(() => sealed.get(cur.id) === done && sealed.delete(cur.id))
 }
@@ -315,8 +318,11 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
 async function end($: EngineInterface, sessionId: string, deadline: Promise<number | undefined>) {
   ended = sessionId
   // Le domande della sessione si scartano qui: il pannello, che resta dopo /clear, non deve restare vuoto (decisione A3
-  // su ICH-260). Senza attesa e senza righe: il log si sta chiudendo, e un pannello rimasto non fa danni.
-  void closePane($).catch(() => undefined)
+  // su ICH-260). Senza attesa e senza righe: il log si sta chiudendo, e un pannello rimasto non fa danni. Se un evento
+  // della sessione nuova è arrivato prima di questo session.end, il pannello è già suo: lo decide la sua rilettura, che
+  // lo tiene con le sue domande e lo chiude senza.
+  if (current && current.id !== sessionId) repaint($, current)
+  else void closePane($).catch(() => undefined)
   const { store, clock } = ports($)
   const at = await deadline
   const until: Until | undefined = at === undefined ? undefined : { clock, deadline: at }

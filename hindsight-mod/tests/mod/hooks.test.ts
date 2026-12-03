@@ -1742,6 +1742,8 @@ test('session.end con un id diverso dalla sessione corrente cancella le chiavi d
   fakeFs(on, files)
   fakeStore(on, store)
   fakeSessionState(on)
+  // Il pannello delle domande è della sessione corrente: la sua rilettura lo chiude, perché non ha domande (ICH-260).
+  on('ui.close', () => ({ value: undefined }) as never)
 
   await $.session.start(startTerminal as never)
   await $.session.end({ sessionId: 'vecchia', reason: 'other' } as never)
@@ -3525,6 +3527,36 @@ test('/hindsight-domande insieme all ultima risposta: la mod chiude il pannello 
   expect(closed).toEqual([QUESTIONS_CLOSE])
   expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
   await ui.unmount()
+})
+
+// Review di ICH-260, #3. Dopo /clear un evento della sessione nuova può arrivare prima del session.end della vecchia.
+const NEW_ID = 'fedcba0987654321'
+test('session.end della sessione vecchia dopo una domanda della nuova: il pannello della sessione nuova resta aperto', { options: ASK_SURE }, async ($, on) => {
+  let id = RETAIN_ID
+  const w = questionsWorld(on, {}, { gate: retainVerdict(), id: () => id })
+  await $.session.start(startTerminal as never)
+  id = NEW_ID
+  await $.prompt.submit(composer as never)
+  await $.turn.complete(TURN as never)
+  await until(() => w.opened.length > 0)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+  await wait(30)
+  expect(w.opened).toEqual([QUESTIONS_OPEN])
+  expect(w.closed).toEqual([])
+  expect([...w.store.keys()].filter(k => k.startsWith(`s:${NEW_ID}:q:`)).length).toBe(1)
+})
+
+test('session.end della sessione vecchia dopo un evento della nuova senza domande: la mod chiude il pannello rimasto', async ($, on) => {
+  let id = RETAIN_ID
+  const w = questionsWorld(on, { a: saveQuestion() }, { id: () => id })
+  await $.session.start(startTerminal as never)
+  id = NEW_ID
+  await $.prompt.submit(composer as never)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+  await until(() => w.closed.length > 0)
+  expect(w.closed).toEqual([QUESTIONS_CLOSE])
+  expect(w.opened).toEqual([])
+  expect(openKeys(w.store)).toEqual([])
 })
 
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
