@@ -3211,26 +3211,27 @@ for (const first of ['session.start', 'prompt.submit'] as const)
     expect(commands).toEqual([QUESTIONS_COMMAND])
   })
 
-// Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande.
+// Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande. La risposta è solo per la persona
+// (isTextDisplayOnly): non entra nelle richieste al modello.
 const runQuestions = ($: Engine) => $.command.run({ command: 'hindsight-domande', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
 
 for (const [n, text] of [[1, '1 domanda aperta.'], [3, '3 domande aperte.']] as const)
   test(`/hindsight-domande con ${n} domande nello store: apre il pannello con il focus e risponde «${text}»`, async ($, on) => {
     const w = questionsWorld(on, Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)])))
-    expect(await runQuestions($)).toEqual({ text })
+    expect(await runQuestions($)).toEqual({ text, isTextDisplayOnly: true })
     expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
     expect(openKeys(w.store).length).toBe(n)
   })
 
 test('/hindsight-domande senza domande: «nessuna domanda aperta.» e nessun pannello', async ($, on) => {
   const w = questionsWorld(on)
-  expect(await runQuestions($)).toEqual({ text: 'nessuna domanda aperta.' })
+  expect(await runQuestions($)).toEqual({ text: 'nessuna domanda aperta.', isTextDisplayOnly: true })
   expect(w.opened).toEqual([])
 })
 
 test('/hindsight-domande senza superfici: «nessuna interfaccia in questa sessione.», nessun pannello e nessuna scrittura nello store', async ($, on) => {
   const w = questionsWorld(on, { a: saveQuestion() }, { surfaces: [] })
-  expect(await runQuestions($)).toEqual({ text: 'nessuna interfaccia in questa sessione.' })
+  expect(await runQuestions($)).toEqual({ text: 'nessuna interfaccia in questa sessione.', isTextDisplayOnly: true })
   expect(w.opened).toEqual([])
   expect(w.ops.filter(op => op.startsWith('set') || op.startsWith('delete'))).toEqual([])
   expect(w.store.get(qKey('a'))).toEqual(saveQuestion())

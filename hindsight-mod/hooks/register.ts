@@ -860,13 +860,14 @@ export const register: Register = (on, opts) => {
   // comando viene dopo l'apertura, e non resta un pannello vuoto.
   on('command.run', { command: QUESTIONS_COMMAND }, async ($, e, next) => {
     try {
-      if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE }
+      // isTextDisplayOnly: la risposta è per la persona e resta fuori dalle richieste al modello (ADR 0006).
+      if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true }
       const n = await painted(async () => {
         const { open } = await questions($)
         if (open.length > 0) await openPane($, true).catch(err => uiError(current, 'open', err))
         return open.length
       })
-      return { text: questionsReply(n) }
+      return { text: questionsReply(n), isTextDisplayOnly: true }
     } catch (err) {
       uiError(current, 'command', err)
       return next(e)
