@@ -6,6 +6,8 @@ import { bandRows, failcheck, OPEN, openBand, openKey, recordRerankDegraded, rec
 import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
+import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
+import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, questionsReply, questionView } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -22,7 +24,8 @@ let readProjectFile = projectFileReader()
 // state: lo stato in $.store, assente finché un evento del loop principale non trova un'interfaccia e una scheda leggibile.
 // stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
 // startedAt: l'inizio della sessione su cui sta il file del log. beat: il battito, che c'è solo insieme a state.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer }
+// asked: le domande aperte all'ultima rilettura del pannello (repaint); un id fuori da qui è una domanda nuova o rimessa.
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer; asked: Set<string> }
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
@@ -206,7 +209,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const born = await bornState(store, port, id, now, main, (await engine) ?? now)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
-  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt }
+  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set() }
   retire(current)
   current?.beat?.cancel()
   // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
@@ -310,6 +313,9 @@ async function logLeft($: EngineInterface, id: string, errors: StoreFailure[], a
 // l'orologio ha rifiutato, e allora niente scadenza.
 async function end($: EngineInterface, sessionId: string, deadline: Promise<number | undefined>) {
   ended = sessionId
+  // Le domande della sessione si scartano qui: il pannello, che resta dopo /clear, non deve restare vuoto (decisione A3
+  // su ICH-260). Senza attesa e senza righe: il log si sta chiudendo, e un pannello rimasto non fa danni.
+  void closePane($).catch(() => undefined)
   const { store, clock } = ports($)
   const at = await deadline
   const until: Until | undefined = at === undefined ? undefined : { clock, deadline: at }
@@ -439,7 +445,7 @@ async function askRecall($: EngineInterface, e: PromptSubmitInput, memories: rea
   const cur: Asking = { memories }
   asking = cur
   try {
-    const opened = await $.ui.open({ id: RECALL_PANE, title: 'Hindsight', focus: true, closeOnEscape: true })
+    const opened = await $.ui.open({ id: RECALL_PANE, title: PANE_TITLE, focus: true, closeOnEscape: true })
     if (!opened.isPlaced) cur.answer = 'no_ui'
     const t0 = await $.clock.now()
     // Un sleep che esce con un errore (per esempio senza i decimali) vale come un rifiuto: senza pausa il ciclo girerebbe
@@ -490,6 +496,105 @@ function retainLog(cur: Current) {
   return (ev: RetainEvent) => void serial(async () => current === cur && (await cur.log.event(ev.name, ev.fields)))
 }
 
+// Errore della UI (spec/ui/spec.md §15): ui_error con where nel log, in coda, solo se la sessione è ancora aperta.
+// Senza sessione (un disegno dopo un reload, prima di ogni evento) l'errore non ha un log. Non lancia mai.
+function uiError(cur: Current | undefined, where: string, e: unknown) {
+  if (cur) void serial(async () => current === cur && (await cur.log.event('ui_error', { where, error: e instanceof Error ? e.message : String(e) })))
+}
+
+// Pannello e comando delle domande di salvataggio e di ritiro (§3, §4). I nomi stanno qui, scritti per esteso: il
+// controllo di claude plugin validate non legge un nome importato.
+const QUESTIONS_PANE = 'hindsight-domande'
+const QUESTIONS_COMMAND = 'hindsight-domande'
+
+// Apertura e chiusura del pannello delle domande (§4). async: una chiamata che lancia prima di dare la promessa torna
+// come rifiuto. Senza focus quando la mod apre da sola, così una lettera del prompt non risponde per errore.
+async function openPane($: EngineInterface, focus?: true) {
+  return $.ui.open({ id: QUESTIONS_PANE, title: PANE_TITLE, ...(focus ? { focus } : {}) })
+}
+async function closePane($: EngineInterface) {
+  await $.ui.close({ id: QUESTIONS_PANE })
+}
+
+// Le riletture del pannello vanno una alla volta: una chiusura decisa su una lista vecchia non arriva dopo l'apertura
+// per una domanda rimessa.
+let painting: Promise<unknown> = Promise.resolve()
+
+// Dopo changed() (§4, §9): rilegge le domande della sessione. Una domanda nuova o rimessa (un id che l'ultima rilettura
+// non aveva) apre il pannello; senza domande la mod lo chiude, così la persona non lo chiude a mano e Claude Code tiene
+// la soglia di 110 colonne (ADR 0008). Poi il nuovo disegno. La mod non apre il pannello in altri momenti: dopo una
+// chiusura della persona o un reload senza pannello aspetta la domanda nuova o il comando (§4, D3). Un errore di
+// $.ui.open o di $.ui.close va in ui_error e le domande restano nello store (§15). Non lancia mai.
+function repaint($: EngineInterface, cur: Current) {
+  painting = painting
+    .then(async () => {
+      if (current !== cur) return
+      const open = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
+      if (current !== cur) return
+      const fresh = open.some(q => !cur.asked.has(q.id))
+      cur.asked = new Set(open.map(q => q.id))
+      if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
+      else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
+      invalidateBand($)
+    })
+    .catch(e => uiError(cur, 'changed', e))
+}
+
+// Adapter di RetainUiPort (spec/ui/spec.md §1): la UI delle domande c'è se la sessione ha una superficie. Le righe e
+// il pannello sono della sessione ancora aperta: mai nella sessione nuova dopo /clear.
+function retainUi($: EngineInterface, cur: Current) {
+  return {
+    available: async () => (await $.session.surfaces()).length > 0,
+    log: (line: string) => {
+      if (current === cur) $.ui.log(line)
+    },
+    changed: () => repaint($, cur),
+  }
+}
+
+// Le domande aperte della sessione corrente di Claude Code, per il disegno e per il comando, anche dopo un reload prima
+// di ogni evento. Gli errori della lettura vanno nel log solo se la sessione è aperta.
+async function questions($: EngineInterface): Promise<{ id: string; open: OpenQuestion[] }> {
+  const id = await $.session.id()
+  const cur = current?.id === id ? current : undefined
+  const open = await openQuestions({ store: ports($).store, log: cur ? retainLog(cur) : () => undefined }, cur?.config ?? { retain_mode: 'off' }, id)
+  return { id, open }
+}
+
+// Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13): senza context, quindi Sì salva con quello della
+// domanda. La UI non aspetta la POST: answerQuestion toglie la domanda dallo store e chiama changed() prima. Lo stato
+// è quello della sessione aperta al momento della pressione, che dopo un reload apre la sessione come ogni altro
+// evento. Prima della risposta aspetta le operazioni che lo stato lasciato dallo stesso id aveva già accettato
+// (decisione A1 su ICH-260): una risposta presa dallo stato vecchio ha già tolto la chiave. Tra due caricamenti del
+// modulo la mod non vede le operazioni dell'altro: $.store non ha una cancellazione condizionale (ADR 0011).
+// Non lancia mai.
+async function answerOn($: EngineInterface, sessionId: string, id: string, answer: 'yes' | 'no') {
+  let cur: Current | undefined
+  try {
+    cur = await serial(async () => (await ensure($), current))
+    // Un bottone disegnato per un'altra sessione (/clear) non risponde nella nuova.
+    if (cur?.id !== sessionId) return
+    await sealed.get(cur.id)
+    const { http, clock } = ports($)
+    await answerQuestion({ http, clock, ui: retainUi($, cur), log: retainLog(cur), state: cur.state }, cur.config, cur.id, id, answer)
+  } catch (e) {
+    uiError(cur ?? current, 'press', e)
+  }
+}
+
+// I comandi della mod (§3), al primo evento dopo ogni caricamento. Un rifiuto va in ui_error e l'evento dopo riprova.
+let commanded = false
+async function commands($: EngineInterface, cur: Current | undefined) {
+  if (commanded) return
+  commanded = true
+  try {
+    await $.command.register({ name: QUESTIONS_COMMAND, description: 'Domande aperte della memoria Hindsight' })
+  } catch (e) {
+    commanded = false
+    uiError(cur, 'command', e)
+  }
+}
+
 // Retain a fine turno (spec/retain/spec.md §3): la parte veloce gira prima di next(e), fuori dalla coda, così la
 // finestra è quella di questo turno anche se la persona manda subito un altro prompt. Solo nel loop principale di una
 // sessione interattiva; con off niente, nemmeno il log. Restituisce la finestra con la config del turno quando il gate
@@ -510,22 +615,13 @@ async function retainOn($: EngineInterface, e: TurnCompleteInput, cur: Current):
 // POST. Un gate in volo non si ferma per un turno nuovo (ADR 0010); fuori dalla coda, così una richiesta lenta non ferma
 // gli eventi dopo. Lo stato chiuso da /clear o session.end rifiuta il decremento, e l'avviso, come gli eventi, esce solo
 // se la sessione è ancora aperta: mai una riga nella sessione nuova. La POST invece parte anche a sessione chiusa, e il
-// marker di una POST fallita si scrive lo stesso: è di tutti i progetti (decisione dell'utente su ICH-256). Fino alla UI
-// (ICH-260) available() è falso, quindi nessuna domanda. Non lancia mai.
+// marker di una POST fallita si scrive lo stesso: è di tutti i progetti (decisione dell'utente su ICH-256). Non lancia mai.
 async function retainGateOn($: EngineInterface, cur: Current, cfg: Config, window: RetainGate) {
   const log = retainLog(cur)
-  const ui = {
-    available: async () => false,
-    log: (line: string) => {
-      if (current === cur) $.ui.log(line)
-    },
-    // la UI arriva con ICH-260
-    changed: () => {},
-  }
   try {
     const { http, clock, session, store } = ports($)
     const notArrived = (msg: string) => logMarker(cur, recordRetainNotArrived({ store, clock, session }, cfg, msg))
-    await retainGate({ http, clock, session, state: cur.state, ui, log, notArrived, id: () => crypto.randomUUID() }, cfg, cur.id, window)
+    await retainGate({ http, clock, session, state: cur.state, ui: retainUi($, cur), log, notArrived, id: () => crypto.randomUUID() }, cfg, cur.id, window)
   } catch (e) {
     // il lavoro staccato non lascia promesse rifiutate (§3)
     log({ name: 'retain_error', fields: { session: cur.id.slice(0, 8), mode: cfg.retain_mode, error: e instanceof Error ? e.message : String(e), where: 'gate' } })
@@ -588,9 +684,13 @@ export const register: Register = (on, opts) => {
   sweepDead = sweeper()
   band = openBand()
   asking = undefined
+  painting = Promise.resolve()
+  commanded = false
 
   on('session.start', async ($, e, next) => {
-    void sweep($, await serial(async () => (await ensure($), current)))
+    const cur = await serial(async () => (await ensure($), current))
+    void sweep($, cur)
+    void commands($, cur)
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
@@ -598,6 +698,8 @@ export const register: Register = (on, opts) => {
     // La sessione aperta da questo evento, letta in coda: se ensure rifiuta resta undefined, mai quella di prima.
     const cur = await serial(async () => (await ensure($, session), current))
     void sweep($, cur)
+    // All'avvio della REPL session.start può non arrivare (ICH-573): il primo prompt registra i comandi.
+    void commands($, cur)
     if (cur) {
       void failcheckOn($, e, cur, session)
       // In live il prompt aspetta il recall e il blocco va in fondo al context (§3, §13); in shadow next(e) parte subito.
@@ -654,7 +756,7 @@ export const register: Register = (on, opts) => {
     return Box({
       flexDirection: 'column',
       children: [
-        Text({ bold: true, children: 'Hindsight' }),
+        Text({ bold: true, children: PANE_TITLE }),
         Text({ wrap: 'wrap', children: 'Ho delle memorie che potrebbero essere utili, le vuoi usare?' }),
         ...cur.memories.map(m => Text({ wrap: 'wrap', children: line(m) })),
         Text({ wrap: 'wrap', children: 'Senza risposta entro 60 s il prompt parte senza memorie.' }),
@@ -673,6 +775,51 @@ export const register: Register = (on, opts) => {
   on('ui.close', { id: RECALL_PANE }, (_, e, next) => {
     if (e.origin.kind === 'person' && asking) asking.answer ??= 'no'
     return next(e)
+  })
+  // Pannello delle domande di salvataggio e di ritiro (spec/ui/spec.md §3, §5): la prima della fila, letta dallo store a
+  // ogni disegno, anche dopo un reload. Stesso titolo e stessi bottoni del pannello del recall. Senza domande, o con un
+  // errore (ui_error), il disegno è quello di next(e). La chiusura della persona non ha un gestore: la domanda resta
+  // nello store e la mod non riapre il pannello da sola (repaint).
+  on('ui.render', { component: 'Pane', requestId: QUESTIONS_PANE }, async ($, e, next) => {
+    try {
+      const { id, open } = await questions($)
+      const view = questionView(open)
+      if (!view) return next(e)
+      const { Box, Text, Button } = $.ui.resolve(e)
+      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, a)
+      return Box({
+        flexDirection: 'column',
+        children: [
+          Text({ bold: true, children: PANE_TITLE }),
+          // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
+          ...view.rows.map(row => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })),
+          Box({
+            flexDirection: 'row',
+            children: [
+              Button({ key: 'question-yes', label: 'Sì', hotkey: 's', onPress: answer('yes') }),
+              Button({ key: 'question-no', label: 'No', hotkey: 'n', onPress: answer('no') }),
+            ],
+          }),
+          Text({ wrap: 'wrap', dimColor: true, children: QUESTIONS_FOOTER }),
+        ],
+      })
+    } catch (err) {
+      uiError(current, 'render', err)
+      return next(e)
+    }
+  })
+  // /hindsight-domande (§3, §4): lo chiede la persona, quindi il pannello si apre con il focus e a ogni larghezza. Senza
+  // superfici e senza domande nessun pannello. Un'apertura rifiutata va in ui_error e il comando risponde lo stesso.
+  on('command.run', { command: QUESTIONS_COMMAND }, async ($, e, next) => {
+    try {
+      if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE }
+      const { open } = await questions($)
+      if (open.length > 0) await openPane($, true).catch(err => uiError(current, 'open', err))
+      return { text: questionsReply(open.length) }
+    } catch (err) {
+      uiError(current, 'command', err)
+      return next(e)
+    }
   })
   // La riga della mod va in fondo alla fascia (decisione dell'utente del 2026-11-23, review di ICH-244): un avviso alto
   // scorre sotto blast-radius e le altre mod, che restano in vista. L'ordine delle altre righe non cambia.

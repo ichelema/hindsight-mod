@@ -175,6 +175,10 @@ superficie collegata; mobile non ha `Input` né `Select`.
 
   Senza superfici la risposta è `nessuna interfaccia in questa sessione.` e nessun pannello si apre.
 
+  La mod registra i comandi al primo `session.start` o `prompt.submit` dopo ogni caricamento: all'avvio della REPL
+  `session.start` può non arrivare (ICH-573). Un rifiuto di `$.command.register` va in `ui_error` (§15) e l'evento dopo
+  riprova.
+
 ### 4. Pannello delle domande: apertura e chiusura
 
 - **Id:** `hindsight-domande`, diverso da `hindsight-recall` (spec del recall §12). I due pannelli possono stare aperti
@@ -183,13 +187,19 @@ superficie collegata; mobile non ha `Input` né `Select`.
   `$.ui.open({ id: "hindsight-domande", title: "Hindsight" })` senza `focus`. Nessuna azione della persona sta dietro
   l'apertura, quindi il pannello compare da 144 colonne, da 110 se la persona l'ha aperto almeno una volta (ADR 0008).
   Sotto la soglia il pannello resta aperto in attesa (`isPlaced: false`) e la domanda va nella fascia (§8).
+  Una domanda è nuova o rimessa quando il suo id non era tra le domande aperte alla rilettura prima: una domanda
+  rimessa esce dalla lista con la risposta e ci torna dopo la richiesta fallita. Le riletture vanno una alla volta,
+  così una chiusura decisa su una lista vecchia non arriva dopo l'apertura per una domanda rimessa (ICH-260).
 - **Senza focus:** la mod non dà mai il focus al pannello quando lo apre da sola, così una lettera del prompt non risponde
   per errore. I tasti `s` e `n` valgono dopo un clic o Ctrl+X Tab.
 - **Apertura della persona:** `/hindsight-domande`, «Apri il pannello» nella fascia e la guardia di `/exit` (§11)
   chiamano `$.ui.open` con `focus: true` dentro il comando o la pressione. Il pannello compare a ogni larghezza e Claude
   Code porta la soglia di questo id a 110 colonne anche nelle sessioni dopo (`pluginPanes.asked`).
 - **Chiusura della mod:** quando `openQuestions` è vuoto dopo una risposta, la mod chiama `$.ui.close`. Così la persona
-  non lo chiude a mano e Claude Code non dimentica la soglia di 110 colonne (ADR 0008).
+  non lo chiude a mano e Claude Code non dimentica la soglia di 110 colonne (ADR 0008). Per lo stesso motivo la mod
+  chiude il pannello a `session.end`, quindi anche a `/clear` (**decisione dell'utente del 2026-12-03, ICH-260**): le
+  domande della sessione si scartano lì, e il pannello, che resta dopo `/clear`, sarebbe vuoto. Questa chiusura non
+  aspetta e un suo rifiuto non scrive niente: il log si sta chiudendo.
 - **Chiusura della persona** (crocetta o Ctrl+X X, `ui.close` con origine `person`), **decisione dell'utente del
   2026-10-27 (D3):** chiudere vuol dire «dopo». La domanda resta aperta e va nella fascia; la riga di stato la conta; la
   mod non apre di nuovo il pannello fino alla domanda nuova o a un'apertura della persona. Claude Code torna alla soglia
@@ -198,7 +208,9 @@ superficie collegata; mobile non ha `Input` né `Select`.
 - **Reload:** se `$.ui.panes()` elenca ancora il pannello, il modulo nuovo lo ridisegna dallo store. Se il pannello non
   c'è più, la mod non lo riapre da sola, come dopo una chiusura (D3): la domanda va nella fascia e la riga di stato la
   conta. I tipi dicono che un modulo ricaricato ritrova il pannello rimasto aperto, ma non che il pannello resti: da
-  provare.
+  provare. La mod non chiama `$.ui.panes()` e non ha un gestore di `ui.close` per questo pannello (ICH-260): il disegno
+  legge lo store a ogni `ui.render`, anche prima del primo evento dopo il reload, e la mod apre il pannello solo per
+  una domanda nuova o rimessa e per un'apertura della persona.
 - **Origine `unload`:** nessuna azione; le domande restano nello store.
 
 ### 5. Pannello delle domande: contenuto
@@ -221,6 +233,9 @@ Le domande senza risposta si scartano a fine sessione.          dim
 
 - Etichette (spec del retain §14): `explicit` → `indicato da te`; `proposal` → `proposto dal modello`; `fallback` →
   `ricavato da repo/branch`.
+- Dove il context è testo (su mobile, e su ogni superficie finché ICH-261 non porta il campo) la riga
+  `Context: <context>` sta in dim e mostra il context su una riga: ogni sequenza di `\r` e `\n` diventa uno spazio
+  solo sullo schermo, la POST usa il context intero della domanda (**decisione dell'utente del 2026-12-03, ICH-260**).
 
 **Ritiro:**
 
@@ -304,6 +319,19 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
 - Gli esiti (memoria salvata, ritirata, errore) sono le righe del §14 della spec del retain, con `$.ui.log`.
 - Una POST o PATCH fallita rimette la domanda nello store e chiama `changed()`: la domanda torna prima nella fila, perché
   ha il suo `createdAt`, e la mod riapre il pannello (§4).
+- **Stato della risposta:** la pressione usa lo stato della sessione aperta in quel momento e, dopo un reload, apre la
+  sessione come ogni altro evento. Un bottone disegnato per un'altra sessione (prima di `/clear`) non risponde.
+- **Risposta durante un reload (decisione dell'utente del 2026-12-03, ICH-260):** lo stato vecchio, sigillato dal
+  reload, rifiuta le risposte nuove (`retain_error` `where: questions`, la domanda resta). Prima di rispondere lo stato
+  nuovo aspetta le operazioni che lo stato vecchio aveva già accettato: una risposta presa dal vecchio ha già tolto la
+  chiave, quindi una sola risposta prende la domanda. Limite: se Claude Code ricarica il modulo da zero, la mod nuova
+  non vede le operazioni di quella vecchia, e due pressioni sulla stessa domanda a cavallo del reload, dentro i pochi
+  millisecondi di una lettura dello store, danno due richieste con lo stesso `document_id` (il server tiene una memoria
+  sola). `$.store` non ha una cancellazione condizionale (ADR 0011). Da provare dal vivo quale dei due casi vale.
+- **Sì durante la scrittura che crea la domanda (decisione dell'utente del 2026-12-03, ICH-260):** quel Sì non fa
+  niente, come ogni risposta arrivata con un'operazione in corso sulla chiave (spec del retain §13); la domanda resta
+  nel pannello e la persona preme di nuovo. Scartato un evento di debug per la risposta ignorata: scriverebbe una riga
+  a ogni doppio clic.
 
 ### 10. Riga di stato
 

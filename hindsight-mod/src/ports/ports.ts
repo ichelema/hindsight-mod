@@ -61,9 +61,9 @@ export type RecallConsentPort = {
   ask: (memories: readonly RecallMemory[]) => Promise<ConsentAnswer>
 }
 
-// Interfaccia del retain (spec/retain/spec.md §1): available() dice se la UI delle domande c'è (falso fino a ICH-260);
-// log è una riga nella conversazione, fuori dal contesto ($.ui.log); changed() dopo ogni domanda aggiunta, tolta o
-// rimessa, così la UI ridisegna.
+// Interfaccia del retain (spec/retain/spec.md §1): available() dice se la UI delle domande c'è (una superficie
+// collegata, spec/ui/spec.md §1); log è una riga nella conversazione, fuori dal contesto ($.ui.log); changed() dopo ogni
+// domanda aggiunta, tolta o rimessa, così la UI ridisegna.
 export type RetainUiPort = {
   available: () => Promise<boolean>
   log: (line: string) => void
