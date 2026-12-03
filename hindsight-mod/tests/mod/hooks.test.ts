@@ -3838,6 +3838,37 @@ test('domanda rimessa con le riletture in coda dietro un apertura in volo: la mo
   await ui.unmount()
 })
 
+// Terza review di ICH-260, #1. Il Sì è della sessione vecchia, con la POST in volo; poi /clear, un prompt apre la
+// sessione nuova e un altro /clear la chiude. La POST torna quando l'id di Claude Code è ancora quello della sessione
+// nuova: l'esito della risposta non la riapre, e non lascia righe in una conversazione che non è la sua.
+for (const post of [200, 500])
+  test(`POST che torna con ${post} dopo due session.end: l esito non riapre la sessione chiusa e non scrive righe`, async ($, on) => {
+    let id = RETAIN_ID
+    // Solo la POST della risposta resta in volo.
+    let holding = true
+    let release = () => {}
+    const held = new Promise<void>(r => (release = r))
+    const w = questionsWorld(on, { a: saveQuestion() }, { post, hold: async () => void (holding && (await held)), id: () => id })
+    await $.session.start(startTerminal as never)
+    const ui = await $.ui.mount(questionsPane())
+    const pressed = ui.press(YES)
+    await until(() => w.fetched.length > 0)
+    holding = false
+    await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+    id = NEW_ID
+    await $.prompt.submit(composer as never)
+    await $.session.end({ sessionId: NEW_ID, reason: 'clear' } as never)
+    const reopened = () => [events(w.files).filter(e => e.event === 'session_start' && e.session_id === NEW_ID).length, w.store.has(`s:${NEW_ID}:meta`)]
+    expect(reopened()).toEqual([1, false])
+    release()
+    await pressed
+    await wait(50)
+    expect(reopened()).toEqual([1, false])
+    expect(w.lines).toEqual([])
+    expect(openKeys(w.store)).toEqual([])
+    await ui.unmount()
+  })
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)

@@ -581,11 +581,16 @@ async function questions($: EngineInterface): Promise<{ id: string; open: OpenQu
 }
 
 // La sessione che continua cur (§9, decisione A1 su ICH-260): cur finché è quella aperta; dopo un reload della mod, la
-// sessione aperta con lo stesso id, che la mod apre come fa una pressione se nessun evento l'ha ancora aperta. Mai
-// dopo il session.end dell'id, e mai una sessione con un altro id (/clear). Non lancia mai: serial inghiotte i rifiuti.
+// sessione aperta con lo stesso id, che la mod apre come fa una pressione se nessun evento l'ha ancora aperta. I
+// controlli stanno in coda, dietro un session.end già arrivato: la mod non apre una sessione chiusa, e nemmeno quella
+// di un'altra conversazione (dopo /clear l'id di Claude Code non è più quello di cur, e può essere di una sessione già
+// chiusa a sua volta). Non lancia mai: serial inghiotte i rifiuti.
 async function heir($: EngineInterface, cur: Current): Promise<Current | undefined> {
   if (current === cur) return cur
-  if (!current && ended !== cur.id) await serial(() => ensure($))
+  if (!current)
+    await serial(async () => {
+      if (!current && ended !== cur.id && (await $.session.id()) === cur.id) await ensure($)
+    })
   return current?.id === cur.id ? current : undefined
 }
 
