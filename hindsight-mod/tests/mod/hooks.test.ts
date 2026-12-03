@@ -3808,6 +3808,36 @@ test('$.session.id() che rifiuta alla prima pressione dopo un reload: nessuna ri
   await ui.unmount()
 })
 
+// Review mirata di ICH-260, #6 (il #1 della prima review). Le riletture restano in coda dietro un'apertura in volo mentre
+// la risposta toglie la domanda e la POST fallita la rimette: nessuna rilettura vede la domanda fuori dallo store. La mod
+// riapre lo stesso il pannello, perché sa dalla risposta che la domanda è tornata.
+test('domanda rimessa con le riletture in coda dietro un apertura in volo: la mod riapre il pannello senza focus', async ($, on) => {
+  let release = () => {}
+  const held = new Promise<void>(r => (release = r))
+  // Solo la prima apertura, quella del comando, resta in volo.
+  let first = true
+  const opening = async () => {
+    if (!first) return
+    first = false
+    await held
+  }
+  const w = questionsWorld(on, { a: saveQuestion() }, { post: 500, opening })
+  const ui = await $.ui.mount(questionsPane())
+  const ran = runQuestions($)
+  await until(() => w.opened.length > 0)
+  await ui.press(YES)
+  await until(() => w.lines.length > 0 && w.store.has(qKey('a')))
+  await wait(30)
+  expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
+  release()
+  await ran
+  await until(() => w.opened.length > 1)
+  expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }, QUESTIONS_OPEN])
+  expect(w.closed).toEqual([])
+  expect(w.lines).toEqual([NOT_SAVED])
+  await ui.unmount()
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)
