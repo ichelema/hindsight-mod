@@ -31,8 +31,14 @@ function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRea
 }
 
 // Store finto in memoria; ops riceve "<op> <chiave>" per ogni chiamata, nell'ordine. refuse: le chiavi che set rifiuta.
-function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean) {
-  on('store.get', (_, e) => (ops.push(`get ${e.key}`), { value: store.get(e.key) }) as never)
+// reading: prima di ogni lettura di una chiave; se lancia la get rifiuta, se dà una promessa la get la aspetta.
+function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean, reading?: (key: string) => void | Promise<void>) {
+  on('store.get', (_, e) => {
+    ops.push(`get ${e.key}`)
+    const value = () => ({ value: store.get(e.key) }) as never
+    const held = reading?.(e.key)
+    return held ? held.then(value) : value()
+  })
   on('store.set', (_, e) => {
     ops.push(`set ${e.key}`)
     if (refuse?.(e.key)) throw new Error('store pieno')
@@ -2750,9 +2756,10 @@ const ROWS = [
 // refuseClose li fanno rifiutare. commands: le richieste di command.register (false: il test mette il suo hook).
 // id: l id della sessione (senza, RETAIN_ID); se lancia, $.session.id() rifiuta. patch: lo stato della PATCH del ritiro
 // per URL (200 senza). placed false: ui.open risponde che il pannello non è collocato. opening: ui.open risponde quando finisce.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void> }) {
+// reading: il gancio delle letture dello store di fakeStore.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; reading?: (key: string) => void | Promise<void> }) {
   fakeFs(on, o.files, false, undefined, o.commands)
-  fakeStore(on, o.store, o.ops, o.refuse)
+  fakeStore(on, o.store, o.ops, o.refuse, o.reading)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
   on('ui.open', async (_, e) => {
     o.opened?.push(e)
@@ -3106,7 +3113,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // Il mondo del retain con ui.open e ui.close raccolti in opened e closed, e sotto la mod il disegno «sotto». questions: le
 // domande già nello store, per id, con la scheda viva della sessione come dopo un reload: senza la scheda la nascita
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
-function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void> } = {}) {
+function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void> } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
   if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
@@ -3611,6 +3618,97 @@ test('ui.open che risponde isPlaced false: la domanda resta nello store, nessuna
   expect(w.closed).toEqual([])
   expect(uiErrors(w.files)).toEqual([])
   expect(openKeys(w.store).length).toBe(1)
+})
+
+// Review mirata di ICH-260, #2. Il disegno del desktop legge il ritiro con due memorie e resta fermo sulla lettura della
+// domanda dopo; intanto il Sì del terminale ritira la prima memoria e rimette la domanda con la sola seconda. Il disegno
+// vecchio non risponde: la persona non ha visto la domanda com'è ora.
+test('un disegno del ritiro letto prima del ritiro parziale non risponde: nessuna PATCH sulla memoria rimasta senza un disegno nuovo', async ($, on) => {
+  const memories = [memoryOf('m1', 'Primo fatto'), memoryOf('m2', 'Secondo fatto')]
+  // La lettura della seconda domanda della fila, dopo quella del ritiro, resta ferma una volta sola.
+  let hold = false
+  let holding = false
+  let release = () => {}
+  const held = new Promise<void>(r => (release = r))
+  const reading = (key: string) => {
+    if (!hold || key !== qKey('b')) return
+    hold = false
+    holding = true
+    return held
+  }
+  const w = questionsWorld(on, { a: invalidateQuestion(memories, 1), b: saveQuestion({}, 2) }, { patch: url => (url.endsWith('/m2') ? 500 : 200), reading })
+  const ui = await $.ui.mount(questionsPane())
+  hold = true
+  const mounting = $.ui.mount(questionsPane('desktop'))
+  await until(() => holding)
+  await ui.press(YES)
+  await until(() => w.lines.length > 0)
+  await wait(30)
+  expect(w.fetched).toEqual(RETIRED_HALF)
+  expect(w.store.get(qKey('a'))).toEqual(invalidateQuestion([memories[1]], 1))
+  // Il primo disegno del desktop finisce ora, con il contenuto letto prima della risposta: nel kit resta l'ultimo
+  // disegnato, e il test ne preme il bottone.
+  release()
+  const desktop = await mounting
+  expect(await head(desktop)).toEqual(['Ritiro le memorie contraddette? (1 di 2)', '«Primo fatto» (bank trinity-project)'])
+  await desktop.press(YES)
+  await wait(30)
+  expect(w.fetched).toEqual(RETIRED_HALF)
+  expect(w.store.get(qKey('a'))).toEqual(invalidateQuestion([memories[1]], 1))
+  await desktop.unmount()
+  // Un disegno nuovo mostra la sola memoria rimasta, e il suo Sì riprova.
+  const again = await $.ui.mount(questionsPane('desktop'))
+  expect(await head(again)).toEqual(['Ritiro la memoria contraddetta? (1 di 2)', '«Secondo fatto» (bank trinity-project)'])
+  await again.press(YES)
+  await until(() => w.fetched.length > 2)
+  expect(w.fetched).toEqual([...RETIRED_HALF, `PATCH ${BANK_URL}/memories/m2`])
+  await again.unmount()
+  await ui.unmount()
+})
+const RETIRED_HALF = [`PATCH ${BANK_URL}/memories/m1`, `PATCH ${BANK_URL}/memories/m2`]
+
+// La stessa regola per un disegno fatto dopo la pressione e prima che la risposta tolga la domanda: porta il numero di
+// tentativo nuovo e il contenuto vecchio. La domanda rimessa conta come un altro tentativo, quindi il Sì di quel
+// disegno, elaborato dopo il ritiro parziale, non risponde.
+test('un Sì da un disegno fatto mentre la risposta toglie il ritiro, elaborato dopo il ritiro parziale: nessuna PATCH sulla memoria rimasta', async ($, on) => {
+  const memories = [memoryOf('m1', 'Primo fatto'), memoryOf('m2', 'Secondo fatto')]
+  // take: la lettura con cui la risposta toglie la domanda; late: la lettura dell'id della seconda pressione.
+  const gate = () => {
+    const g = { armed: false, held: false, release: () => {}, wait: Promise.resolve() }
+    g.wait = new Promise<void>(r => (g.release = r))
+    return g
+  }
+  const take = gate()
+  const late = gate()
+  const stop = (g: ReturnType<typeof gate>) => {
+    if (!g.armed || g.held) return
+    g.held = true
+    return g.wait
+  }
+  const reading = (key: string) => (key === qKey('a') ? stop(take) : undefined)
+  const id = async () => (await stop(late), RETAIN_ID)
+  const w = questionsWorld(on, { a: invalidateQuestion(memories) }, { patch: url => (url.endsWith('/m2') ? 500 : 200), reading, id })
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(questionsPane())
+  take.armed = true
+  const pressed = ui.press(YES)
+  await until(() => take.held)
+  const desktop = await $.ui.mount(questionsPane('desktop'))
+  expect(await head(desktop)).toEqual(['Ritiro le memorie contraddette?', '«Primo fatto» (bank trinity-project)'])
+  late.armed = true
+  const second = desktop.press(YES)
+  await until(() => late.held)
+  take.release()
+  await until(() => w.lines.length > 0 && w.store.has(qKey('a')))
+  await wait(30)
+  late.release()
+  await second
+  await pressed
+  await wait(30)
+  expect(w.fetched).toEqual(RETIRED_HALF)
+  expect(w.store.get(qKey('a'))).toEqual(invalidateQuestion([memories[1]]))
+  await ui.unmount()
+  await desktop.unmount()
 })
 
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {

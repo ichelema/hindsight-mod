@@ -25,7 +25,8 @@ let readProjectFile = projectFileReader()
 // stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
 // startedAt: l'inizio della sessione su cui sta il file del log. beat: il battito, che c'è solo insieme a state.
 // asked: le domande aperte all'ultima rilettura del pannello (repaint); un id fuori da qui è una domanda nuova o rimessa.
-// tries: per id di domanda, quante pressioni la mod ha accettato; un disegno porta il numero che ha letto (answerOn).
+// tries: per id di domanda, quante pressioni la mod ha accettato, più una per ogni volta che la domanda è stata rimessa;
+// un disegno porta il numero letto prima dello store (answerOn).
 type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer; asked: Set<string>; tries: Map<string, number> }
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
@@ -621,12 +622,14 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
     const { http, clock } = ports($)
     const session = cur
     // answerQuestion chiama changed() quando toglie la domanda e, dopo una richiesta fallita, quando l'ha rimessa: la
-    // seconda chiamata è la domanda che torna, e riapre il pannello.
+    // seconda chiamata è la domanda che torna. Riapre il pannello e conta come una pressione accettata: la domanda può
+    // tornare cambiata (un ritiro con le sole memorie rimaste), e un disegno fatto prima non risponde più.
     let taken = false
     const of = (c: Current) => ({
       ui: {
         ...retainUi($, c),
         changed: () => {
+          if (taken) c.tries.set(id, (c.tries.get(id) ?? 0) + 1)
           repaint($, c, taken ? id : undefined)
           taken = true
         },
@@ -849,11 +852,14 @@ export const register: Register = (on, opts) => {
   // nello store e la mod non riapre il pannello da sola (repaint).
   on('ui.render', { component: 'Pane', requestId: QUESTIONS_PANE }, async ($, e, next) => {
     try {
+      // I tentativi si leggono prima dello store: se una risposta toglie o rimette la domanda durante la lettura, questo
+      // disegno porta il numero vecchio e il suo bottone non risponde su un contenuto che la persona non vede (§9).
+      const seen = new Map(current?.tries)
       const { id, open } = await questions($)
       const view = questionView(open)
       if (!view) return next(e)
       const { Box, Text, Button } = $.ui.resolve(e)
-      const attempt = (current?.id === id ? current.tries.get(view.id) : undefined) ?? 0
+      const attempt = seen.get(view.id) ?? 0
       const drawn = open.map(q => q.id)
       const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a)
       return Box({
