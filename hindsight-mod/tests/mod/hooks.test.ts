@@ -1,14 +1,8 @@
 import type { On } from 'claude-code'
 import { type Engine, expect, test } from 'claude-code/testing'
 
-// $.command.register finto: la registrazione di /hindsight-domande riesce (senza, ogni primo evento lascia un ui_error
-// nel log). commands riceve ogni richiesta.
-const fakeCommands = (on: On, commands: unknown[] = []) => on('command.register', (_, e) => (commands.push(e), { value: { command: e.name } }) as never)
-
-// $ finto: file in memoria, nessun fs, rete o store veri. refuseRead: la prima lettura di quel file rifiuta. commands
-// riceve le richieste di $.command.register; con false il test mette il suo hook.
-function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRead?: string, commands: unknown[] | false = []) {
-  if (commands) fakeCommands(on, commands)
+// $ finto: file in memoria, nessun fs, rete o store veri. refuseRead: la prima lettura di quel file rifiuta.
+function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRead?: string) {
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', (_, e) => {
     if (!files.has(e.path)) throw new Error('ENOENT')
@@ -1680,7 +1674,6 @@ test('log spento: alla nascita senza scheda la mod non legge il file del log (IC
 // fs finto senza clock.after (il buffer va nel file solo con un flush): reads registra le letture dei file del log.
 function readsFs(on: On, files: Map<string, string>) {
   const reads: string[] = []
-  fakeCommands(on)
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
   on('fs.read', (_, e) => {
@@ -1770,7 +1763,6 @@ test('dopo un reload il primo evento di un subagente riconosce la sessione nota:
 // fs finto senza clock.after (il buffer va nel file solo con un flush) e con ogni scrittura trattenuta fino a release.
 function heldWriteFs(on: On, files: Map<string, string>) {
   let released = false
-  fakeCommands(on)
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
@@ -1806,7 +1798,6 @@ test('a session.end il log va nel file anche con uno store fermo', async ($, on)
   on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length, mtimeMs: 0, isLink: false } }) as never)
   on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }) as never)
   on('fs.write', (_, e) => (files.set(e.path, e.text), { value: undefined }) as never)
-  fakeCommands(on)
   let release = false
   on('store.get', () => ({ value: undefined }) as never)
   on('store.set', () => ({ value: undefined }) as never)
@@ -1831,7 +1822,6 @@ test('a session.end il log va nel file anche con uno store fermo', async ($, on)
 function stallingFs(on: On, files: Map<string, string>) {
   const h = { hold: false, held: false, release: () => {} }
   const gate = new Promise<void>(r => (h.release = r))
-  fakeCommands(on)
   on('fs.exists', (_, e) => ({ value: files.has(e.path) }) as never)
   on('fs.stat', async (_, e) => {
     if (h.hold && e.path === '/w/hindsight-mod.json') {
@@ -2480,9 +2470,8 @@ const LIVE_MEDIUM = { recall_mode: 'live', recall_banks: 'core', recall_result_f
 const PANE_PROPS = { title: 'Hindsight', isFocused: true, bodyColumns: 60, placement: 'inline', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const recallPane = { plugin: 'hindsight-mod', surface: 'terminal', component: 'Pane', requestId: RECALL_PANE, props: PANE_PROPS as never } as const
 const consentOf = (files: Map<string, string>) => recallLog(files).filter(e => e.event === 'recall_consent')
-// Le chiusure del pannello del recall, e quelle fatte dalla mod: a session.end la mod chiude anche hindsight-domande.
-const recallCloses = (closed: unknown[]) => closed.filter(e => (e as { id: string }).id === RECALL_PANE)
-const modCloses = (closed: unknown[]) => recallCloses(closed).filter(e => (e as { origin: { kind: string } }).origin.kind === 'plugin')
+// Le chiusure del pannello fatte dalla mod.
+const modCloses = (closed: unknown[]) => closed.filter(e => (e as { origin: { kind: string } }).origin.kind === 'plugin')
 // Sole medium con il pannello collocato: il log in files, l'evento che arriva a next in seen, ui.open e ui.close in opened
 // e closed. opts cambia le risposte finte di fakeRecall.
 function mediumWorld(on: On, opts: Parameters<typeof fakeRecall>[2] = {}) {
@@ -2608,7 +2597,7 @@ test('sole medium con un prompt che non viene dal composer: nessun pannello, nes
   await $.prompt.submit(submit as never)
   await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
   expect(opened).toEqual([])
-  expect(recallCloses(closed)).toEqual([])
+  expect(closed).toEqual([])
   expect(seen).toEqual([submit])
   expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
 })
@@ -2619,7 +2608,7 @@ test('sole medium senza superfici (claude -p): nessun pannello, nessun blocco, n
   await $.prompt.submit(recallPrompt as never)
   await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
   expect(opened).toEqual([])
-  expect(recallCloses(closed)).toEqual([])
+  expect(closed).toEqual([])
   expect(seen).toEqual([recallPrompt])
   expect(consentOf(files)).toMatchObject([{ n: 1, answer: 'no_ui' }])
 })
@@ -2744,22 +2733,11 @@ const ROWS = [
 // gate: il testo della risposta di OpenAI (senza, '{}': errore json del gate); TypeSafe dà sempre RETAIN_JEV. post: lo
 // stato della POST a /memories (200 senza), posts i suoi corpi. runs: gli argv di process.run, inits le sue opzioni; run
 // la sua risposta. refuse: le chiavi che lo store rifiuta. recall: il testo della risposta del recall dei candidati
-// (senza, nessun candidato). opened e closed: gli argomenti di ui.open e ui.close, che riescono; refuseOpen e
-// refuseClose li fanno rifiutare. commands: le richieste di command.register (false: il test mette il suo hook).
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false }) {
-  fakeFs(on, o.files, false, undefined, o.commands)
+// (senza, nessun candidato).
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string }) {
+  fakeFs(on, o.files)
   fakeStore(on, o.store, o.ops, o.refuse)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
-  on('ui.open', (_, e) => {
-    o.opened?.push(e)
-    if (o.refuseOpen) throw new Error('ui.open rifiutato')
-    return { value: { isPlaced: true } } as never
-  })
-  on('ui.close', (_, e) => {
-    o.closed?.push(e)
-    if (o.refuseClose) throw new Error('ui.close rifiutato')
-    return { value: undefined } as never
-  })
   const never = new Promise<never>(() => undefined)
   on('http.fetch', async (_, e) => {
     o.order.push('fetch')
@@ -2936,22 +2914,19 @@ test('shadow: memoria sicura, evento retain senza POST, senza process.run e senz
   expect([w.posts, w.runs, w.lines]).toEqual([[], [], []])
 })
 
-// ICH-260: con una superficie la UI delle domande c'è, quindi una memoria smentita dà la domanda di ritiro e il pannello.
-test('live: il gate smentisce un candidato del recall: retain_gate con invalidate ask, poi invalidate_question, la domanda di ritiro nello store, il pannello aperto senza focus e nessuna PATCH', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
-  const w = { ...retainWorld(), opened: [] as unknown[] }
+// ICH-259: nella mod available() è falso fino alla UI (ICH-260), quindi il ritiro di una memoria smentita salta.
+test('live: il gate smentisce un candidato del recall: retain_gate con invalidate no_ui, poi invalidate_skip no_ui, nessuna PATCH e nessuna domanda', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  const w = retainWorld()
   const recall = JSON.stringify({ results: [{ id: 'mem-1', text: 'Un fatto vecchio' }] })
   fakeRetain(on, { ...w, recall, gate: retainVerdict({ contradicted: [0], contradiction_reason: 'Ora vale il contrario' }) })
   await $.turn.complete(TURN as never)
-  await until(() => events(w.files).some(e => e.event === 'invalidate_question') && w.opened.length > 0)
+  await until(() => events(w.files).some(e => e.event === 'invalidate_skip'))
   const evs = events(w.files).filter(e => /^(retain|invalidate)/.test(String(e.event)))
-  expect(evs.map(e => e.event)).toEqual(['retain_gate', 'retain', 'retain_result', 'invalidate_question'])
-  expect(evs[0]).toMatchObject({ mode: 'live', candidates: 1, decision: 'save', invalidate: 'ask' })
-  expect(evs[3]).toMatchObject({ session: 'abcdef12', mode: 'live', ids: ['mem-1'], reason: 'Ora vale il contrario' })
+  expect(evs.map(e => e.event)).toEqual(['retain_gate', 'retain', 'retain_result', 'invalidate_skip'])
+  expect(evs[0]).toMatchObject({ mode: 'live', candidates: 1, decision: 'save', invalidate: 'no_ui' })
+  expect(evs[3]).toMatchObject({ session: 'abcdef12', mode: 'live', reason: 'no_ui' })
   expect(w.fetched.filter(f => f.startsWith('PATCH'))).toEqual([])
-  expect([...w.store].filter(([k]) => k.includes(':q:'))).toEqual([
-    [`s:${RETAIN_ID}:q:${evs[3].id}`, { kind: 'invalidate', createdAt: '2026-11-28T08:00:00.000Z', reason: 'Ora vale il contrario', memories: [{ id: 'mem-1', text: 'Un fatto vecchio', bank: 'trinity-project', bankUrl: 'http://127.0.0.1:8888/v1/default/banks/trinity-project' }] }],
-  ])
-  expect(w.opened).toEqual([{ id: 'hindsight-domande', title: 'Hindsight' }])
+  expect([...w.store.keys()].filter(k => k.includes(':q:'))).toEqual([])
   expect(w.lines).toEqual([])
 })
 
@@ -3071,379 +3046,3 @@ for (const turns of [1, 2])
     expect(w.fetched).toEqual([])
     expect(retainEvents(w.files).map(e => e.reason)).toEqual(Array(turns).fill('throttling'))
   })
-
-// Pannello e comando delle domande del retain (spec/ui/spec.md §3–§5, §9, §15; ICH-260).
-const QUESTIONS_PANE = 'hindsight-domande'
-// ui.open quando la mod apre da sola (senza focus) e ui.close quando chiude.
-const QUESTIONS_OPEN = { id: QUESTIONS_PANE, title: 'Hindsight' }
-const QUESTIONS_CLOSE = { id: QUESTIONS_PANE, origin: { kind: 'plugin' } }
-const QUESTIONS_COMMAND = { name: 'hindsight-domande', description: 'Domande aperte della memoria Hindsight' }
-const QUESTIONS_FOOTER = 'Le domande senza risposta si scartano a fine sessione.'
-const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
-const questionsPane = (surface: (typeof SURFACES)[number] = 'terminal') => ({ plugin: 'hindsight-mod', surface, component: 'Pane', requestId: QUESTIONS_PANE, props: PANE_PROPS as never }) as const
-const YES = { key: 'question-yes' }
-const NO = { key: 'question-no' }
-// L'ora di clock.now in fakeRetain.
-const RETAIN_NOW = Date.UTC(2026, 10, 28, 8)
-const BANK_URL = 'http://127.0.0.1:8888/v1/default/banks/trinity-project'
-const qKey = (id: string) => `s:${RETAIN_ID}:q:${id}`
-// Le domande come le scrive il retain (SaveQuestion e InvalidateQuestion); minute le mette in fila per createdAt.
-const createdAt = (minute: number) => new Date(RETAIN_NOW - 3_600_000 + minute * 60_000).toISOString()
-const QUESTION_ITEM = { content: 'Contenuto', context: '', tags: ['claude-code'], observation_scopes: [['claude-code']], timestamp: '2026-11-28T07:00:00.000Z', metadata: { source: 'claude-code-hook' }, document_id: `${RETAIN_ID}-0123456789ab` }
-const saveQuestion = (o: Record<string, unknown> = {}, minute = 0) => ({ kind: 'save', createdAt: createdAt(minute), why: 'uncertain', preview: 'Anteprima', context: 'dominio del progetto', contextSource: 'gate', bank: 'trinity-project', bankUrl: BANK_URL, item: QUESTION_ITEM, ...o })
-const memoryOf = (id: string, text: string, bank = 'trinity-project') => ({ id, text, bank, bankUrl: `http://127.0.0.1:8888/v1/default/banks/${bank}` })
-const invalidateQuestion = (memories: unknown[], minute = 0) => ({ kind: 'invalidate', createdAt: createdAt(minute), reason: 'Ora vale il contrario', memories })
-const uiErrors = (files: Map<string, string>) => events(files).filter(e => e.event === 'ui_error')
-const SAVED = 'Hindsight: memoria salvata — Anteprima'
-const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito — http 500. La domanda resta aperta: rispondi Sì per riprovare.'
-
-// Il mondo del retain con ui.open e ui.close raccolti in opened e closed, e sotto la mod il disegno «sotto». questions: le
-// domande già nello store, per id, con la scheda viva della sessione come dopo un reload: senza la scheda la nascita
-// della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
-function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false } = {}) {
-  const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
-  if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
-  for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
-  fakeRetain(on, w)
-  below(on)
-  on('session.start', () => ({ cwd: '/w' }) as never)
-  on('prompt.submit', (_, e) => ({ text: e.text }) as never)
-  return w
-}
-const openKeys = (store: Map<string, unknown>) => [...store.keys()].filter(k => k.includes(':q:'))
-
-// Le righe del pannello dall'alto, senza quelle vuote: il testo di ogni figlio del Box esterno, con un bottone scritto
-// «[etichetta/tasto]». Il disegno di sotto dà la sola riga «sotto».
-type Drawn = string | { type: string; props?: Record<string, unknown>; children?: Drawn[] }
-const shown = (el: Drawn): string => (typeof el === 'string' ? el : el.type === 'Button' ? `[${el.props?.label}/${el.props?.hotkey}]` : (el.children ?? []).map(shown).join(''))
-const paneRows = async (ui: { drawn: () => Promise<unknown> }) => (((await ui.drawn()) as Exclude<Drawn, string>).children ?? []).map(shown).filter(r => r.trim() !== '')
-const BUTTONS = '[Sì/s][No/n]'
-const buttonsOf = async (ui: { findAll: (q: { type: string }) => Promise<{ key: string | undefined; props: Record<string, unknown> }[]> }) =>
-  (await ui.findAll({ type: 'Button' })).map(b => [b.key, b.props.label, b.props.hotkey])
-const YES_NO = [['question-yes', 'Sì', 's'], ['question-no', 'No', 'n']]
-
-// Un albero che la superficie non sa disegnare fa rifiutare $.ui.mount: ogni pannello si monta su tutte e quattro.
-const LONG_PREVIEW = `Anteprima ${'molto lunga '.repeat(40)}fino in fondo`
-for (const surface of SURFACES)
-  test(`pannello di salvataggio su ${surface}: titolo, domanda senza «(1 di N)», preview intera, context su una riga con la sua etichetta, Sì e No, riga finale`, async ($, on) => {
-    const w = questionsWorld(on)
-    for (const [contextSource, label] of [['proposal', ['proposto dal modello']], ['fallback', ['ricavato da repo/branch']], ['gate', []]] as const) {
-      w.store.set(qKey('a'), saveQuestion({ preview: LONG_PREVIEW, context: 'dominio\ndel progetto\r\nHindsight', contextSource }))
-      const ui = await $.ui.mount(questionsPane(surface))
-      expect(await paneRows(ui)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', LONG_PREVIEW, 'Context: dominio del progetto Hindsight', ...label, BUTTONS, QUESTIONS_FOOTER])
-      expect((await ui.find({ type: 'Text', text: 'Hindsight' }))?.props).toMatchObject({ bold: true })
-      // Il testo secondario (§3) è attenuato: il Text della riga, o quello annidato del pezzo.
-      const texts = (await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
-      for (const text of ['Context: dominio del progetto Hindsight', ...label, QUESTIONS_FOOTER])
-        expect(texts.some(t => t.props.dimColor === true && (t.children ?? []).join('') === text)).toBe(true)
-      expect(await buttonsOf(ui)).toEqual(YES_NO)
-      await ui.unmount()
-    }
-    // Il disegno non apre e non chiude niente.
-    expect([w.opened, w.closed]).toEqual([[], []])
-  })
-
-// Code point fuori dal piano di base: il taglio conta i code point, non le unità UTF-16.
-const WIDE = '𝒜'
-for (const surface of SURFACES)
-  test(`pannello di ritiro su ${surface}: una memoria e tre, una riga per memoria nell ordine, testo oltre 300 code point tagliato, motivo, Sì e No`, async ($, on) => {
-    const w = questionsWorld(on, { a: invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')]) })
-    const one = await $.ui.mount(questionsPane(surface))
-    expect(await paneRows(one)).toEqual(['Hindsight', 'Ritiro la memoria contraddetta?', '«Un fatto vecchio» (bank trinity-project)', 'Motivo: Ora vale il contrario', BUTTONS, QUESTIONS_FOOTER])
-    await one.unmount()
-
-    w.store.set(qKey('a'), invalidateQuestion([memoryOf('m1', 'Un fatto vecchio'), memoryOf('m2', WIDE.repeat(301), 'altro'), memoryOf('m3', WIDE.repeat(300))]))
-    const three = await $.ui.mount(questionsPane(surface))
-    expect(await paneRows(three)).toEqual([
-      'Hindsight',
-      'Ritiro le memorie contraddette?',
-      '«Un fatto vecchio» (bank trinity-project)',
-      `«${WIDE.repeat(299)}…» (bank altro)`,
-      `«${WIDE.repeat(300)}» (bank trinity-project)`,
-      'Motivo: Ora vale il contrario',
-      BUTTONS,
-      QUESTIONS_FOOTER,
-    ])
-    expect((await three.find({ type: 'Text', text: 'Hindsight' }))?.props).toMatchObject({ bold: true })
-    expect(await buttonsOf(three)).toEqual(YES_NO)
-    await three.unmount()
-  })
-
-const ASK_SURE = { retain_mode: 'live', consent_retain_sure: 'ask', ...RETAIN_KEYS }
-
-test('live: un turno che porta a una domanda di salvataggio apre il pannello da solo e senza focus, e così il turno dopo con una domanda nuova', { options: ASK_SURE }, async ($, on) => {
-  const w = questionsWorld(on, {}, { gate: retainVerdict() })
-  const asked = () => retainEvents(w.files).filter(e => e.event === 'retain_question')
-  await $.turn.complete(TURN as never)
-  await until(() => w.opened.length > 0 && asked().length > 0)
-  expect(w.opened).toEqual([QUESTIONS_OPEN])
-  expect(asked()[0]).toMatchObject({ mode: 'live', why: 'ask', context: 'dominio', context_source: 'gate', preview: 'Anteprima' })
-  expect(w.store.get(qKey(asked()[0].id))).toMatchObject({ kind: 'save', preview: 'Anteprima', context: 'dominio', contextSource: 'gate', bankUrl: BANK_URL })
-  expect(w.posts).toEqual([])
-  const ui = await $.ui.mount(questionsPane())
-  expect(await paneRows(ui)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: dominio', BUTTONS, QUESTIONS_FOOTER])
-  await ui.unmount()
-
-  await $.turn.complete(TURN as never)
-  await until(() => w.opened.length > 1)
-  expect(w.opened).toEqual([QUESTIONS_OPEN, QUESTIONS_OPEN])
-  expect(openKeys(w.store).length).toBe(2)
-  expect(w.closed).toEqual([])
-})
-
-for (const first of ['session.start', 'prompt.submit'] as const)
-  test(`${first} registra /hindsight-domande con nome e descrizione, una volta sola`, async ($, on) => {
-    const commands: unknown[] = []
-    questionsWorld(on, {}, { commands })
-    if (first === 'session.start') await $.session.start(startTerminal as never)
-    else await $.prompt.submit(composer as never)
-    await until(() => commands.length > 0)
-    await $.prompt.submit(composer as never)
-    await wait(20)
-    expect(commands).toEqual([QUESTIONS_COMMAND])
-  })
-
-// Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande.
-const runQuestions = ($: Engine) => $.command.run({ command: 'hindsight-domande', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
-
-for (const [n, text] of [[1, '1 domanda aperta.'], [3, '3 domande aperte.']] as const)
-  test(`/hindsight-domande con ${n} domande nello store: apre il pannello con il focus e risponde «${text}»`, async ($, on) => {
-    const w = questionsWorld(on, Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)])))
-    expect(await runQuestions($)).toEqual({ text })
-    expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
-    expect(openKeys(w.store).length).toBe(n)
-  })
-
-test('/hindsight-domande senza domande: «nessuna domanda aperta.» e nessun pannello', async ($, on) => {
-  const w = questionsWorld(on)
-  expect(await runQuestions($)).toEqual({ text: 'nessuna domanda aperta.' })
-  expect(w.opened).toEqual([])
-})
-
-test('/hindsight-domande senza superfici: «nessuna interfaccia in questa sessione.», nessun pannello e nessuna scrittura nello store', async ($, on) => {
-  const w = questionsWorld(on, { a: saveQuestion() }, { surfaces: [] })
-  expect(await runQuestions($)).toEqual({ text: 'nessuna interfaccia in questa sessione.' })
-  expect(w.opened).toEqual([])
-  expect(w.ops.filter(op => op.startsWith('set') || op.startsWith('delete'))).toEqual([])
-  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
-})
-
-test('fila: tre domande, la più vecchia per prima con «(1 di 3)»; dopo Sì la seconda con «(1 di 2)»; dopo l ultima risposta la mod chiude il pannello', async ($, on) => {
-  // Nello store in ordine sparso: la fila segue createdAt.
-  const w = questionsWorld(on, {
-    z: saveQuestion({ preview: 'la seconda' }, 2),
-    m: saveQuestion({ preview: 'la prima' }, 1),
-    a: invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')], 3),
-  })
-  const head = async (ui: Parameters<typeof paneRows>[0]) => (await paneRows(ui)).slice(1, 3)
-  const ui = await $.ui.mount(questionsPane())
-  expect(await head(ui)).toEqual(['Vuoi che salvi questa memoria? (1 di 3)', 'la prima'])
-
-  await ui.press(YES)
-  await until(() => w.posts.length > 0)
-  // Il pannello montato si ridisegna da solo; un disegno nuovo, su un'altra superficie, mostra la stessa domanda.
-  expect(await head(ui)).toEqual(['Vuoi che salvi questa memoria? (1 di 2)', 'la seconda'])
-  const again = await $.ui.mount(questionsPane('desktop'))
-  expect(await head(again)).toEqual(['Vuoi che salvi questa memoria? (1 di 2)', 'la seconda'])
-  await again.unmount()
-
-  await ui.press(NO)
-  await until(() => !w.store.has(qKey('z')))
-  expect(await head(ui)).toEqual(['Ritiro la memoria contraddetta?', '«Un fatto vecchio» (bank trinity-project)'])
-  expect(w.closed).toEqual([])
-
-  await ui.press(YES)
-  await until(() => w.closed.length > 0)
-  expect(w.closed).toEqual([QUESTIONS_CLOSE])
-  expect(w.fetched).toEqual([`POST ${BANK_URL}/memories`, `PATCH ${BANK_URL}/memories/m1`])
-  expect(openKeys(w.store)).toEqual([])
-  // Senza domande il disegno è quello di next(e).
-  expect(await paneRows(ui)).toEqual(['sotto'])
-  await ui.unmount()
-})
-
-test('No: nessuna http.fetch, la domanda va via dallo store, nessuna riga, retain_consent discarded', async ($, on) => {
-  const w = questionsWorld(on, { a: saveQuestion() })
-  const ui = await $.ui.mount(questionsPane())
-  await ui.press(NO)
-  await until(() => retainEvents(w.files).some(e => e.event === 'retain_consent'))
-  expect(openKeys(w.store)).toEqual([])
-  expect(w.fetched).toEqual([])
-  expect(w.lines).toEqual([])
-  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'no', action: 'discarded' })
-  await ui.unmount()
-})
-
-test('Sì: una POST sul bank della domanda con il context della domanda, e la riga «memoria salvata»', async ($, on) => {
-  // Il bank della domanda non è quello che la sessione risolve ora (trinity-project).
-  const other = 'http://127.0.0.1:8888/v1/default/banks/altro'
-  const w = questionsWorld(on, { a: saveQuestion({ bank: 'altro', bankUrl: other, contextSource: 'proposal' }) })
-  const ui = await $.ui.mount(questionsPane())
-  await ui.press(YES)
-  await until(() => w.lines.length > 0 && retainEvents(w.files).some(e => e.event === 'retain_consent'))
-  expect(w.fetched).toEqual([`POST ${other}/memories`])
-  expect(JSON.parse(w.posts[0] ?? '{}')).toEqual({ items: [{ ...QUESTION_ITEM, context: 'dominio del progetto' }], async: true })
-  expect(w.lines).toEqual([`${SAVED} [context «dominio del progetto», proposto dal modello]`])
-  expect(openKeys(w.store)).toEqual([])
-  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'saved', status: 200, context: 'dominio del progetto', context_source: 'proposal' })
-  await ui.unmount()
-})
-
-test('tre pressioni di Sì sulla stessa domanda, due dal terminale e una dal desktop: una sola POST e una sola riga', async ($, on) => {
-  const w = questionsWorld(on, { a: saveQuestion() })
-  const ui = await $.ui.mount(questionsPane())
-  const desktop = await $.ui.mount(questionsPane('desktop'))
-  // Le pressioni partono insieme, prima di ogni nuovo disegno: tutte e tre arrivano al gestore della stessa domanda.
-  expect(await Promise.all([ui.press(YES), ui.press(YES), desktop.press(YES)])).toEqual([{ element: 'question-yes' }, { element: 'question-yes' }, { element: 'question-yes' }])
-  await until(() => w.lines.length > 0)
-  await wait(30)
-  expect(w.posts.length).toBe(1)
-  expect(w.lines).toEqual([SAVED])
-  expect(retainEvents(w.files).filter(e => e.event === 'retain_consent').length).toBe(1)
-  await ui.unmount()
-  await desktop.unmount()
-})
-
-test('Sì con la POST che risponde 500: la domanda torna nello store ed è di nuovo la prima, riga «NON riuscito», ogni apertura della mod senza focus', async ($, on) => {
-  const first = saveQuestion({ preview: 'la prima', contextSource: 'fallback' }, 1)
-  const w = questionsWorld(on, { b: saveQuestion({ preview: 'la seconda' }, 2), a: first }, { post: 500 })
-  const ui = await $.ui.mount(questionsPane())
-  await ui.press(YES)
-  await until(() => w.lines.length > 0 && w.opened.length > 0 && retainEvents(w.files).some(e => e.event === 'retain_consent'))
-  expect(w.lines).toEqual([NOT_SAVED])
-  expect(w.posts.length).toBe(1)
-  expect(w.store.get(qKey('a'))).toEqual(first)
-  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'error', error: 'http 500', restored: true })
-  await ui.unmount()
-  const again = await $.ui.mount(questionsPane())
-  expect((await paneRows(again)).slice(1, 3)).toEqual(['Vuoi che salvi questa memoria? (1 di 2)', 'la prima'])
-  for (const opened of w.opened) expect(opened).toEqual(QUESTIONS_OPEN)
-  expect(w.closed).toEqual([])
-  await again.unmount()
-})
-
-test('POST che fallisce sull unica domanda: la mod chiude il pannello e lo riapre senza focus per la domanda rimessa; un secondo Sì riprova e salva', async ($, on) => {
-  const w = questionsWorld(on, { a: saveQuestion() }, { post: 500 })
-  const ui = await $.ui.mount(questionsPane())
-  await ui.press(YES)
-  await until(() => w.opened.length > 0)
-  expect(w.closed).toEqual([QUESTIONS_CLOSE])
-  expect(w.opened).toEqual([QUESTIONS_OPEN])
-  expect(w.lines).toEqual([NOT_SAVED])
-  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
-  await ui.unmount()
-
-  w.post = 200
-  const retry = await $.ui.mount(questionsPane())
-  expect((await paneRows(retry)).slice(1, 3)).toEqual(['Vuoi che salvi questa memoria?', 'Anteprima'])
-  await retry.press(YES)
-  await until(() => w.closed.length > 1)
-  expect(w.posts.length).toBe(2)
-  expect(w.lines).toEqual([NOT_SAVED, SAVED])
-  expect(openKeys(w.store)).toEqual([])
-  expect(w.opened).toEqual([QUESTIONS_OPEN])
-  await retry.unmount()
-})
-
-test('ui.open che rifiuta: ui_error con where open nel log, la domanda resta nello store e il pannello la disegna', { options: ASK_SURE }, async ($, on) => {
-  const w = questionsWorld(on, {}, { gate: retainVerdict(), refuseOpen: true })
-  await $.turn.complete(TURN as never)
-  await until(() => uiErrors(w.files).length > 0)
-  expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
-  expect(w.opened).toEqual([QUESTIONS_OPEN])
-  expect(openKeys(w.store).length).toBe(1)
-  const ui = await $.ui.mount(questionsPane())
-  expect((await paneRows(ui)).slice(1, 3)).toEqual(['Vuoi che salvi questa memoria?', 'Anteprima'])
-  await ui.unmount()
-})
-
-test('ui.close che rifiuta dopo l ultima risposta: ui_error con where close; a session.end il rifiuto non scrive niente', async ($, on) => {
-  const w = questionsWorld(on, { a: saveQuestion() }, { refuseClose: true })
-  const ui = await $.ui.mount(questionsPane())
-  await ui.press(NO)
-  await until(() => uiErrors(w.files).length > 0)
-  expect(uiErrors(w.files)).toMatchObject([{ where: 'close' }])
-  expect(openKeys(w.store)).toEqual([])
-  await ui.unmount()
-  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
-  await until(() => w.closed.length > 1)
-  expect(w.closed).toEqual([QUESTIONS_CLOSE, QUESTIONS_CLOSE])
-  expect(uiErrors(w.files).length).toBe(1)
-  expect(events(w.files).at(-1)?.event).toBe('session_end')
-})
-
-test('command.register che rifiuta: ui_error con where command, e l evento dopo riprova una volta sola', async ($, on) => {
-  const w = questionsWorld(on, {}, { commands: false })
-  const asked: unknown[] = []
-  on('command.register', (_, e) => {
-    asked.push(e)
-    if (asked.length === 1) throw new Error('rifiutato')
-    return { value: { command: e.name } } as never
-  })
-  await $.session.start(startTerminal as never)
-  await until(() => uiErrors(w.files).length > 0)
-  expect(uiErrors(w.files)).toMatchObject([{ where: 'command' }])
-  await $.prompt.submit(composer as never)
-  await until(() => asked.length > 1)
-  await $.prompt.submit(composer as never)
-  await wait(20)
-  expect(asked).toEqual([QUESTIONS_COMMAND, QUESTIONS_COMMAND])
-  expect(uiErrors(w.files).length).toBe(1)
-})
-
-// Dopo un reload register riparte da zero e Claude Code può non avere più il pannello: la mod non lo riapre da sola.
-test('reload: il pannello disegna la domanda dello store prima di ogni evento; session.start, prompt.submit e un turno senza domande nuove non lo aprono', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
-  const w = questionsWorld(on, { a: saveQuestion() }, { gate: retainVerdict() })
-  on('ui.panes', () => ({ value: [] }) as never)
-  const rows = ['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: dominio del progetto', BUTTONS, QUESTIONS_FOOTER]
-  const before = await $.ui.mount(questionsPane())
-  expect(await paneRows(before)).toEqual(rows)
-  await before.unmount()
-
-  await $.session.start(startTerminal as never)
-  await $.prompt.submit(composer as never)
-  // Il gate salva da solo (memoria sicura): il turno non porta domande.
-  await $.turn.complete(TURN as never)
-  await until(() => retainEvents(w.files).some(e => e.event === 'retain_result'))
-  await wait(30)
-  expect([w.opened, w.closed]).toEqual([[], []])
-  expect(uiErrors(w.files)).toEqual([])
-  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
-  const after = await $.ui.mount(questionsPane())
-  expect(await paneRows(after)).toEqual(rows)
-  await after.unmount()
-})
-
-for (const started of [true, false])
-  test(`session.end chiude il pannello delle domande${started ? '' : ', anche senza una sessione aperta dalla mod (reload e subito /exit)'}`, async ($, on) => {
-    const w = questionsWorld(on, { a: saveQuestion() })
-    if (started) await $.session.start(startTerminal as never)
-    await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
-    await until(() => w.closed.length > 0)
-    expect(w.closed).toEqual([QUESTIONS_CLOSE])
-    expect(w.opened).toEqual([])
-    expect(openKeys(w.store)).toEqual([])
-  })
-
-test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
-  // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
-  const now = Date.UTC(2026, 10, 24, 8)
-  const store = new Map<string, unknown>([[`s:${RECALL_ID}:meta`, { startedAt: now - 3_600_000, seenAt: now - 60_000, root: '/w' }], [`s:${RECALL_ID}:q:a`, saveQuestion()]])
-  const { opened } = mediumWorld(on, { store })
-  const submitted = $.prompt.submit(recallPrompt as never)
-  await until(() => opened.length > 0)
-  const recall = await $.ui.mount(recallPane)
-  const questions = await $.ui.mount(questionsPane())
-  const style = async (ui: Parameters<typeof paneRows>[0] & Parameters<typeof buttonsOf>[0]) => ({
-    title: ((await ui.drawn()) as Exclude<Drawn, string>).children?.[0],
-    buttons: (await buttonsOf(ui)).map(([, label, hotkey]) => [label, hotkey]),
-  })
-  const common = { title: { type: 'Text', props: { bold: true }, children: ['Hindsight'] }, buttons: [['Sì', 's'], ['No', 'n']] }
-  expect(await style(recall)).toEqual(common)
-  expect(await style(questions)).toEqual(common)
-  await questions.unmount()
-  await recall.press({ key: 'recall-no' })
-  await submitted
-  await recall.unmount()
-  await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
-})

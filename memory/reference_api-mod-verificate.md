@@ -159,27 +159,6 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `/mnt/data/home-offload/claude-tmp/…`). `$.http.fetch`, le righe del log e `$.store.set` dal lavoro staccato dopo il
   ritorno del gestore di `turn.complete` funzionano in una sessione reale. Dopo `/clear` il log della sessione nuova
   nasce al primo prompt (nessun `session.start`, come già noto).
-- **Tipi 2.1.335 per pannelli, comandi e reload (2026-12-03, ICH-260, letti nei tipi, non provati dal vivo):**
-  `session.end` ha anche la ragione `unload`, per i soli hook di una mod che viene spenta: comandi, pannelli e tool sono
-  già andati; «a reload or an update of a plugin that stays on raises nothing». `$.state` tiene valori «that survive a
-  hot reload of the plugin's code»: fa pensare che un reload rilegga il modulo da zero e perda le variabili del modulo,
-  ma non è provato (`project_prove-dal-vivo.md`, ICH-260). Il pannello resta dopo `/clear` («the pane outlasts
-  `/clear`»); `$.ui.close` di un id non aperto non fa niente; un pannello il cui disegno lancia si chiude con origine
-  `unload`. `PaneOpenArgs` ha anche `rows`, `columns`, `placement` (`widget`, `full`) e `wait`. `$.command.register`
-  risponde `{ command, dispose }` e rifiuta il nome di un comando built-in; `CommandRunResult` ha `isTextDisplayOnly`
-  (il testo resta fuori dalle richieste al modello) ed `exitCode`. `Text` e `Button` hanno `dimColor`.
-- **Kit di test, comandi e pannelli (2026-12-03, ICH-260, Claude Code 2.1.335):** senza un hook finto
-  `$.command.register` rifiuta; il finto `on('command.register', (_, e) => ({ value: { command: e.name } }))` riceve il
-  `CommandSpec` intero (`fakeCommands` in `tests/mod/hooks.test.ts`, chiamato da `fakeFs`). `$.command.run({ command,
-  args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })` esegue il gestore
-  `command.run` della mod anche senza registrazione e restituisce `{ text }`. `$.ui.mount` di un `Pane` funziona prima
-  di ogni evento (il gestore `ui.render` gira senza sessione); un secondo mount dello stesso `requestId` sulla stessa
-  superficie rifiuta («is mounted … already; unmount it first»), su un'altra superficie no. Dopo
-  `$.ui.invalidate('ui.render')` il kit ridisegna da solo i pannelli montati. `ui.press` si risolve dopo il lavoro
-  staccato dell'`onPress`; premere un bottone non più disegnato rifiuta («no Button … is drawn»). `ui.drawn()` dà
-  `{ type, props, children }`, e `{ type: 'engine', ref }` quando la mod restituisce `next(e)` senza un disegno sotto;
-  `ui.findAll({ type: 'Text' })` elenca anche i `Text` annidati, il più esterno per primo, e `ui.find` dà il più
-  esterno. Gli hook finti di `ui.open` e `ui.close` che lanciano arrivano alla mod come rifiuto.
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

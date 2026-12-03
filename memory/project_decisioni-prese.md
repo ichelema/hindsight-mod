@@ -496,16 +496,3 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   i soli fix). Fix della seconda review: con lo slug nascosto il motivo di `invalidate_question` va nel log solo se i
   due ordini di redazione concordano, altrimenti il solo segnaposto; una porta `available()` che rifiuta o lancia vale
   `no_ui` anche per la domanda di salvataggio (prima dava `retain_error` `where: gate`).
-- **2026-12-03 (ICH-260, pannello `hindsight-domande`, spec UI §3, §4, §5, §9):** l'utente ha approvato il piano con
-  quattro decisioni. **A1, risposta durante un reload:** lo stato vecchio, sigillato, rifiuta le risposte nuove; lo
-  stato nuovo aspetta le operazioni che il vecchio aveva già accettato (`sealed`) prima di rispondere. Limite
-  accettato: se Claude Code ricarica il modulo da zero la mod nuova non vede quelle operazioni, e due pressioni sulla
-  stessa domanda a cavallo del reload danno due richieste con lo stesso `document_id` (`$.store` non ha una
-  cancellazione condizionale, ADR 0011). **A2, Sì durante la scrittura che crea la domanda:** nessuna modifica alla
-  logica delle domande; la domanda resta nel pannello e la persona preme di nuovo. Scartato l'evento di debug per la
-  risposta ignorata: una riga a ogni doppio clic, contro la decisione di ICH-258. **A3:** la mod chiude il pannello a
-  `session.end`, quindi anche a `/clear`, perché le domande si scartano e il pannello resterebbe vuoto (ADR 0008).
-  **A4:** il context nel pannello sta su una riga, con gli a capo interni cambiati in spazi solo sullo schermo.
-  Scelte tecniche del piano: la mod apre il pannello solo per una domanda nuova o rimessa e dal comando, senza
-  `$.ui.panes()` e senza gestore di `ui.close`; il comando si registra al primo `session.start` o `prompt.submit`.
-  Nessuna ADR nuova (ADR 0006, 0007, 0008). Commento su ICH-260.
