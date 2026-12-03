@@ -581,7 +581,16 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   let cur: Current | undefined
   let accepted = false
   try {
-    cur = await serial(async () => (await ensure($), current))
+    // serial inghiotte un rifiuto: l'errore di ensure torna come valore, così la pressione persa lascia ui_error (§15).
+    const opened = await serial(() =>
+      ensure($).then(
+        () => ({ cur: current }),
+        (error: unknown) => ({ error }),
+      ),
+    )
+    if (!opened) return
+    if ('error' in opened) return uiError(current, 'press', opened.error)
+    cur = opened.cur
     // Un bottone disegnato per un'altra sessione (/clear) non risponde nella nuova.
     if (cur?.id !== sessionId) return
     if ((cur.tries.get(id) ?? 0) !== attempt) return

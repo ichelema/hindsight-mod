@@ -3476,6 +3476,27 @@ test('reload con due domande in fila: la prima risposta mostra la seconda senza 
   await ui.unmount()
 })
 
+// Review di ICH-260, #7. L'id della sessione si legge al disegno e rifiuta alla pressione.
+test('$.session.id() che rifiuta alla pressione: ui_error con where press, nessuna richiesta e la domanda resta', async ($, on) => {
+  let broken = false
+  const id = () => {
+    if (broken) throw new Error('id rifiutato')
+    return RETAIN_ID
+  }
+  const w = questionsWorld(on, { a: saveQuestion() }, { id })
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(questionsPane())
+  broken = true
+  await ui.press(YES)
+  await until(() => uiErrors(w.files).length > 0)
+  broken = false
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'press' }])
+  expect(w.fetched).toEqual([])
+  expect(w.lines).toEqual([])
+  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
+  await ui.unmount()
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)
