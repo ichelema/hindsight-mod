@@ -278,12 +278,14 @@ const rank = (q: Question) => (q.kind === 'save' ? 0 : 1)
 // Le domande aperte della sessione (§12), in fila: createdAt, a parità il salvataggio prima del ritiro, poi l'id: così
 // il ritiro sta dopo il salvataggio dello stesso turno anche con lo stesso orario. Una domanda fuori forma non entra nella
 // lista, dà retain_error con where questions e si cancella (ADR 0018); una keys, get o delete che rifiuta dà un altro
-// retain_error, e una chiave che non si legge resta nello store. Non lancia mai, nemmeno con un log che lancia.
+// retain_error, e una chiave che non si legge resta nello store. complete è false se keys o una get hanno rifiutato: la
+// lista può non avere tutte le domande, e chi la legge non la tratta come una fila vuota. Non lancia mai, nemmeno con
+// un log che lancia.
 export async function openQuestions(
   ports: { store: StorePort; log: (ev: RetainEvent) => void },
   cfg: Pick<Config, 'retain_mode'>,
   sessionId: string,
-): Promise<OpenQuestion[]> {
+): Promise<{ open: OpenQuestion[]; complete: boolean }> {
   const log = eventLog(ports.log, sessionId, cfg.retain_mode)
   const fail = (fields: Record<string, unknown>) => log('retain_error', { ...fields, where: 'questions' })
   const prefix = `s:${sessionId}:q:`
@@ -292,9 +294,10 @@ export async function openQuestions(
     keys = (await ports.store.keys()).filter(k => k.startsWith(prefix))
   } catch (e) {
     fail({ error: `keys ${prefix}*: ${message(e)}` })
-    return []
+    return { open: [], complete: false }
   }
   const out: OpenQuestion[] = []
+  let complete = true
   for (const key of keys) {
     const id = key.slice(prefix.length)
     let value: unknown
@@ -302,6 +305,7 @@ export async function openQuestions(
       value = await ports.store.get(key)
     } catch (e) {
       fail({ id, error: `get ${key}: ${message(e)}` })
+      complete = false
       continue
     }
     // Una risposta data tra keys e get ha già tolto la chiave: niente da dire.
@@ -318,9 +322,10 @@ export async function openQuestions(
       fail({ id, error: `delete ${key}: ${message(e)}` })
     }
   }
-  return out.sort(
+  out.sort(
     (a, b) => Date.parse(a.question.createdAt) - Date.parse(b.question.createdAt) || rank(a.question) - rank(b.question) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   )
+  return { open: out, complete }
 }
 
 export const LABELS = { explicit: 'indicato da te', proposal: 'proposto dal modello', fallback: 'ricavato da repo/branch' } as const

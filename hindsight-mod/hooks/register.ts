@@ -542,19 +542,22 @@ function painted<T>(work: () => Promise<T>): Promise<T> {
 // non apre il pannello in altri momenti: dopo una chiusura della persona o un reload senza pannello aspetta la domanda
 // nuova o il comando (§4, D3). Un errore di $.ui.open o di $.ui.close va in ui_error e le domande restano nello store
 // (§15). back: l'id della domanda che una risposta ha rimesso dopo una richiesta fallita. Vale come nuova anche se due
-// riletture in ritardo non l'hanno vista uscire dallo store. Non lancia mai.
+// riletture in ritardo non l'hanno vista uscire dallo store. Una lettura incompleta (keys o una get rifiutate) non vale
+// come fila vuota: il pannello resta, le domande già viste restano viste, e l'errore va in ui_error. Non lancia mai.
 function repaint($: EngineInterface, cur: Current, back?: string) {
   redraw($)
   void painted(async () => {
     if (current !== cur) return
-    const open = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
+    const { open, complete } = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
     if (current !== cur) return
     const fresh = open.some(q => q.id === back || !cur.asked.has(q.id))
-    cur.asked = new Set(open.map(q => q.id))
+    cur.asked = new Set([...(complete ? [] : cur.asked), ...open.map(q => q.id)])
     if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
-    else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
+    else if (open.length === 0 && complete) await closePane($).catch(e => uiError(cur, 'close', e))
+    if (!complete) throw new Error(INCOMPLETE)
   }).catch(e => uiError(cur, 'changed', e))
 }
+const INCOMPLETE = 'lettura delle domande incompleta'
 
 // Adapter di RetainUiPort (spec/ui/spec.md §1): la UI delle domande c'è se la sessione ha una superficie. Le righe e
 // il pannello sono della sessione ancora aperta: mai nella sessione nuova dopo /clear.
@@ -570,11 +573,10 @@ function retainUi($: EngineInterface, cur: Current) {
 
 // Le domande aperte della sessione corrente di Claude Code, per il disegno e per il comando, anche dopo un reload prima
 // di ogni evento. Gli errori della lettura vanno nel log solo se la sessione è aperta.
-async function questions($: EngineInterface): Promise<{ id: string; open: OpenQuestion[] }> {
+async function questions($: EngineInterface): Promise<{ id: string; open: OpenQuestion[]; complete: boolean }> {
   const id = await $.session.id()
   const cur = current?.id === id ? current : undefined
-  const open = await openQuestions({ store: ports($).store, log: cur ? retainLog(cur) : () => undefined }, cur?.config ?? { retain_mode: 'off' }, id)
-  return { id, open }
+  return { id, ...(await openQuestions({ store: ports($).store, log: cur ? retainLog(cur) : () => undefined }, cur?.config ?? { retain_mode: 'off' }, id)) }
 }
 
 // La sessione che continua cur (§9, decisione A1 su ICH-260): cur finché è quella aperta; dopo un reload della mod, la
@@ -893,7 +895,9 @@ export const register: Register = (on, opts) => {
       // isTextDisplayOnly: la risposta è per la persona e resta fuori dalle richieste al modello (ADR 0006).
       if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true }
       const n = await painted(async () => {
-        const { open } = await questions($)
+        const { open, complete } = await questions($)
+        // Senza una lettura completa non c'è un conteggio da dare: è un errore del comando (§15).
+        if (!complete) throw new Error(INCOMPLETE)
         if (open.length > 0) await openPane($, true).catch(err => uiError(current, 'open', err))
         return open.length
       })

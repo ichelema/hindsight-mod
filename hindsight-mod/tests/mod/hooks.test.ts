@@ -3739,6 +3739,51 @@ test('session.end con un apertura ancora in volo: la mod chiude il pannello dopo
   expect(openKeys(w.store)).toEqual([])
 })
 
+// Review mirata di ICH-260, #4. Lo store rifiuta la lettura di una domanda: la lista letta non è completa e non vale
+// come fila vuota.
+const refusing = (key: string) => {
+  const r = {
+    broken: false,
+    reading: (k: string) => {
+      if (r.broken && k === key) throw new Error('lettura rifiutata')
+    },
+  }
+  return r
+}
+test('store.get che rifiuta per la domanda rimasta dopo una risposta: la mod non chiude il pannello, ui_error con where changed, e la domanda torna al disegno dopo', async ($, on) => {
+  const r = refusing(qKey('b'))
+  const w = questionsWorld(on, { a: saveQuestion({ preview: 'la prima' }, 1), b: saveQuestion({ preview: 'la seconda' }, 2) }, { reading: r.reading })
+  const ui = await $.ui.mount(questionsPane())
+  r.broken = true
+  await ui.press(NO)
+  await until(() => uiErrors(w.files).some(e => e.where === 'changed'))
+  r.broken = false
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'changed', error: 'lettura delle domande incompleta' }])
+  expect([w.opened, w.closed]).toEqual([[], []])
+  expect(openKeys(w.store)).toEqual([qKey('b')])
+  await ui.unmount()
+  const again = await $.ui.mount(questionsPane())
+  expect(await head(again)).toEqual(['Vuoi che salvi questa memoria?', 'la seconda'])
+  await again.unmount()
+})
+
+test('/hindsight-domande con una lettura dello store rifiutata: ui_error con where command, nessun conteggio e nessun pannello', async ($, on) => {
+  const r = refusing(qKey('a'))
+  const w = questionsWorld(on, { a: saveQuestion() }, { reading: r.reading })
+  await $.session.start(startTerminal as never)
+  r.broken = true
+  // Il comando lascia passare l'evento con next(e), come per ogni suo errore: nel kit sotto la mod non c'è niente.
+  const text = await runQuestions($).then(
+    out => out?.text,
+    () => undefined,
+  )
+  expect(text).toBeUndefined()
+  await until(() => uiErrors(w.files).some(e => e.where === 'command'))
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'command', error: 'lettura delle domande incompleta' }])
+  expect(w.opened).toEqual([])
+  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)

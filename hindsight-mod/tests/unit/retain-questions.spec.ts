@@ -273,7 +273,7 @@ describe('domanda di salvataggio', () => {
     await w.run()
     await w.run()
     expect(w.questions()).toEqual([`s:${ID}:q:q1`, `s:${ID}:q:q2`])
-    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    const { open } = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
     expect(open.map(q => q.id)).toEqual(['q1', 'q2'])
     expect(open[0]?.question).toEqual(w.stored('q1'))
   })
@@ -471,7 +471,7 @@ describe('domanda di ritiro', () => {
     const w = await world({ gate: BOTH, ids: ['z', 'a'] })
     await w.run()
     expect(w.events.map(e => [e.name, e.fields.id])).toEqual([['retain_gate', undefined], ['retain_question', 'z'], ['invalidate_question', 'a']])
-    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    const { open } = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
     expect(open.map(q => [q.id, q.question.kind, q.question.createdAt])).toEqual([['z', 'save', AT], ['a', 'invalidate', AT]])
     expect(w.changed()).toBe(2)
   })
@@ -480,7 +480,7 @@ describe('domanda di ritiro', () => {
     let t = NOW
     const w = await world({ gate: BOTH, ids: ['z', 'a'], now: async () => t-- })
     await w.run()
-    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    const { open } = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
     expect(open.map(q => [q.id, q.question.kind])).toEqual([['z', 'save'], ['a', 'invalidate']])
     expect(open[1]?.question.createdAt).toBe(open[0]?.question.createdAt)
   })
@@ -739,8 +739,9 @@ function storeOf(entries: Record<string, unknown>, fail: Partial<Record<'keys' |
     },
   }
   const events: RetainEvent[] = []
-  const list = () => openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
-  return { data, store, events, list }
+  const read = () => openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
+  const list = async () => (await read()).open
+  return { data, store, events, list, read }
 }
 const qk = (id: string, session = ID) => `s:${session}:q:${id}`
 
@@ -796,22 +797,24 @@ describe('openQuestions', () => {
       expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'bad', error: `format: ${field}`, where: 'questions' } }])
     })
 
-  test('keys che rifiuta: lista vuota e retain_error', async () => {
+  test('keys che rifiuta: lista vuota ma non completa, e retain_error', async () => {
     const s = storeOf({ [qk('a')]: question(AT) }, { keys: 'boom' })
-    expect(await s.list()).toEqual([])
+    expect(await s.read()).toEqual({ open: [], complete: false })
     expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', error: `keys s:${ID}:q:*: boom`, where: 'questions' } }])
   })
 
-  test('get che rifiuta: la chiave resta nello store e non entra nella lista, le altre sì', async () => {
+  test('get che rifiuta: la chiave resta nello store e non entra nella lista, le altre sì; la lista non è completa', async () => {
     const s = storeOf({ [qk('a')]: question(AT), [qk('rotta')]: question(AT) }, { get: ':q:rotta' })
-    expect((await s.list()).map(q => q.id)).toEqual(['a'])
+    const r = await s.read()
+    expect(r.open.map(q => q.id)).toEqual(['a'])
+    expect(r.complete).toBe(false)
     expect(s.data.has(qk('rotta'))).toBe(true)
     expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'rotta', error: `get ${qk('rotta')}: lettura rotta`, where: 'questions' } }])
   })
 
-  test('delete che rifiuta: due retain_error (forma e cancellazione), la chiave resta', async () => {
+  test('delete che rifiuta: due retain_error (forma e cancellazione), la chiave resta; la lista è completa', async () => {
     const s = storeOf({ [qk('bad')]: { kind: 'save' } }, { delete: ':q:bad' })
-    expect(await s.list()).toEqual([])
+    expect(await s.read()).toEqual({ open: [], complete: true })
     expect(s.data.has(qk('bad'))).toBe(true)
     expect(s.events.map(e => e.fields)).toEqual([
       { session: SHORT, mode: 'live', id: 'bad', error: 'format: createdAt', where: 'questions' },
@@ -823,7 +826,8 @@ describe('openQuestions', () => {
     const s = storeOf({ [qk('a')]: question(AT) })
     const store: StorePort = { ...s.store, keys: async () => [qk('a'), qk('andata')] }
     const events: RetainEvent[] = []
-    expect((await openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)).map(q => q.id)).toEqual(['a'])
+    const r = await openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
+    expect([r.open.map(q => q.id), r.complete]).toEqual([['a'], true])
     expect(events).toEqual([])
   })
 
@@ -832,7 +836,7 @@ describe('openQuestions', () => {
     const log = () => {
       throw new Error('log rotto')
     }
-    expect(await openQuestions({ store: s.store, log }, cfg(), ID)).toEqual([])
+    expect(await openQuestions({ store: s.store, log }, cfg(), ID)).toEqual({ open: [], complete: true })
     expect(s.data.size).toBe(0)
   })
 
