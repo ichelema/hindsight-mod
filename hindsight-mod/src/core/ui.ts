@@ -9,7 +9,7 @@ export const NO_SURFACE = 'nessuna interfaccia in questa sessione.'
 export const QUESTIONS_FOOTER = 'Le domande senza risposta si scartano a fine sessione.'
 
 // Un pezzo di riga: dim è il testo secondario (§3). Una riga vuota è una lista senza pezzi, come nella fascia.
-export type Part = { text: string; bold?: true; dim?: true }
+export type Part = { text: string; bold?: boolean; dim?: boolean }
 // id: la domanda disegnata, quella a cui rispondono Sì e No. rows: le righe sopra i bottoni, senza il titolo.
 export type QuestionView = { id: string; rows: Part[][] }
 
@@ -22,7 +22,7 @@ export function questionView(open: readonly OpenQuestion[]): QuestionView | unde
   const first = open[0]
   if (!first) return undefined
   const q = first.question
-  const head = (text: string): Part[] => [{ text, bold: true }, ...(open.length > 1 ? [{ text: ` (1 di ${open.length})`, dim: true } as const] : [])]
+  const head = (text: string): Part[] => [{ text, bold: true }, ...(open.length > 1 ? [{ text: ` (1 di ${open.length})`, dim: true }] : [])]
   if (q.kind === 'invalidate')
     return {
       id: first.id,
@@ -40,7 +40,7 @@ export function questionView(open: readonly OpenQuestion[]): QuestionView | unde
       [{ text: q.preview }],
       [],
       [{ text: `Context: ${oneLine(q.context)}`, dim: true }],
-      ...(q.contextSource === 'gate' ? [] : [[{ text: LABELS[q.contextSource], dim: true } as const]]),
+      ...(q.contextSource === 'gate' ? [] : [[{ text: LABELS[q.contextSource], dim: true }]]),
       [],
     ],
   }
