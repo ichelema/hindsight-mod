@@ -18,7 +18,7 @@ file.
 
 | File | Contenuto |
 |---|---|
-| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn`, `retainGateOn` |
+| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn`, `retainGateOn`; UI delle domande (ICH-260): `retainUi`, `repaint`, `answerOn`, `commands`, `uiError` |
 | `src/core/config.ts` | config effettiva (ICH-237): `dotSegment`, `projectFileReader` |
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
@@ -31,6 +31,7 @@ file.
 | `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255, ICH-256): `retainGate`, errori del gate sul contatore e avviso, decisione del consenso (`decide`) |
 | `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11 (`draftItem`, `metadataOf`, `readyItem`, tipo `ReadyItem`, condivisi con le domande da ICH-257), `document_id`, eventi `retain`, `retain_result`, `retain_error` |
 | `src/core/retain-questions.ts` | domande di salvataggio (ICH-257): `askToSave`, `openQuestions`, `fallbackContext`, `PROPOSE_PROMPT`, `PROPOSE_SCHEMA`, tipi `SaveQuestion` e `OpenQuestion` |
+| `src/core/ui.ts` | testi della UI senza `$` (ICH-260): `questionView` (righe del pannello delle domande), `questionsReply`, costanti `PANE_TITLE`, `NO_SURFACE`, `QUESTIONS_FOOTER`. Id del pannello e nome del comando stanno in `hooks/register.ts`: `claude plugin validate` non legge un nome importato (`requestId=?`, «may register what it does not spell») |
 | `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS` |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
@@ -432,6 +433,44 @@ file.
 - Test: `tests/unit/retain-candidates.spec.ts` (vettori `query_candidati` e `candidati`, risposte fuori formato).
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.
+
+## UI: pannello delle domande (ICH-260)
+
+Spec: `spec/ui/spec.md` §1–§5, §9, §15. Fascia, campo del context, riga di stato, `/exit` e domande perse arrivano con
+ICH-261 … ICH-264.
+
+- **Porta del retain** (`retainUi` in `hooks/register.ts`, una per gate e per risposta): `available()` è vero se
+  `$.session.surfaces()` non è vuoto; `log` scrive con `$.ui.log` solo se la sessione è ancora quella aperta;
+  `changed()` chiama `repaint`. Da qui in `live` il retain scrive davvero le domande `s:<id>:q:<uuid>`.
+- **`repaint`** (dopo ogni `changed()`): rilegge `openQuestions`; un id che la rilettura prima non aveva (`asked` nella
+  sessione corrente) è una domanda nuova o rimessa e apre `hindsight-domande` con `$.ui.open` senza `focus`; con la
+  lista vuota chiama `$.ui.close`; poi `$.ui.invalidate('ui.render')`. Le riletture vanno una alla volta (catena
+  `painting`, azzerata da `register`). Niente lavoro se la sessione non è più quella aperta. La mod non apre il
+  pannello in altri momenti: per questo non ha un gestore di `ui.close` e non chiama `$.ui.panes()` (chiusura della
+  persona e reload senza pannello: aspetta la domanda nuova o il comando).
+- **Disegno** (`ui.render` di `Pane` con `requestId` `hindsight-domande`): legge lo store a ogni disegno con
+  `$.session.id()`, anche senza sessione aperta nella mod (dopo un reload, prima di ogni evento); `questionView` dà le
+  righe, il modulo di hook aggiunge il titolo `Hindsight`, i bottoni `question-yes` (`s`) e `question-no` (`n`) e la
+  riga finale. Senza domande o con un errore il disegno è quello di `next(e)`.
+- **Pressione** (`answerOn`, senza attesa): `ensure` in coda (dopo un reload la pressione apre la sessione); un bottone
+  disegnato per un altro id non risponde; poi `await sealed.get(id)` e `answerQuestion` senza `context`. L'attesa di
+  `sealed` chiude la gara tra due stati della stessa sessione dentro lo stesso caricamento del modulo (decisione A1);
+  tra due caricamenti resta il limite scritto nella spec §9.
+- **Comando** `/hindsight-domande`: `commands` lo registra al primo `session.start` o `prompt.submit` dopo ogni
+  caricamento (flag `commanded`; un rifiuto lo riazzera e l'evento dopo riprova). Il gestore di `command.run` risponde
+  senza superfici `nessuna interfaccia in questa sessione.`; con domande apre il pannello con `focus: true`.
+- **Fine sessione:** `end()` chiama `$.ui.close` del pannello per ogni `session.end`, senza attesa e senza righe
+  (decisione A3).
+- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`) ed
+  `error`, in coda e solo con la sessione aperta. Un rifiuto di `$.ui.open` dentro il comando non cambia la risposta.
+- **Limiti noti:** sotto la soglia di 144 o 110 colonne una domanda nuova non si vede finché ICH-262 non la porta
+  nella fascia (serve `/hindsight-domande`); le domande senza risposta si scartano a fine sessione senza avviso fino a
+  ICH-263 e ICH-264; un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2); dopo un
+  reload `asked` riparte vuoto, quindi la prima rilettura chiama `$.ui.open` senza focus anche sul pannello già aperto
+  (per i tipi un id aperto riceve solo il titolo; da provare dal vivo).
+- Test: `tests/unit/ui.spec.ts` (testi esatti), `tests/unit/retain-questions.spec.ts` (due stati della stessa
+  sessione con la lettura trattenuta), `tests/mod/hooks.test.ts` (pannello sulle quattro superfici, apertura, fila,
+  risposte, errori delle porte, comando).
 
 ## Evento `config`
 
