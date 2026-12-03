@@ -10,8 +10,8 @@ Ultimo aggiornamento: 2026-12-03 · Sessione: interattiva-20261203-ich-260-fix-r
 1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
 2. **ICH-260** (pannello `hindsight-domande`): PR #54 aperta, worktree `.claude/worktrees/improvments+ICH-260-fable`,
-   i 13 finding della prima review sono corretti e pushati. L'utente avvia la review mirata:
-   `/trinity:workflow:3_independent-review ICH-260 fable soft`. **La PR #54 non va unita prima del verdetto.**
+   i 13 finding della prima review e i 6 della review mirata sono corretti e pushati. L'utente avvia un'altra review
+   mirata: `/trinity:workflow:3_independent-review ICH-260 fable soft`. **La PR #54 non va unita prima del verdetto.**
    Poi, senza finding BLOCKER o HIGH: `gh pr merge improvments/ICH-260-fable --merge` (lo fa l'utente) e
    `/trinity:workflow:5_remove-worktree improvments+ICH-260-fable`.
 3. **ICH-633** (ADR: il context del gate o della proposta va alla POST senza `redact`), libera: porta le tre
@@ -32,6 +32,10 @@ Ultimo aggiornamento: 2026-12-03 · Sessione: interattiva-20261203-ich-260-fix-r
 
 ## In attesa dell'utente
 
+- Vanno bene due scelte fatte nei fix della review mirata di ICH-260? La prima pressione dopo un reload, se l'apertura
+  della sessione rifiuta, non lascia `ui_error` (eccezione nella spec della UI §15); `/hindsight-domande` con una
+  lettura dello store rifiutata scrive `ui_error` e non risponde con un testo suo (`memory/project_decisioni-prese.md`).
+- Il testo della PR #54 è ancora quello di prima delle due review (conta 194 test della mod): lo aggiorno?
 - Vuoi usare la cancellazione condizionale di `$.store` (`delete` con `ifVersion`, tipi 2.1.335) per togliere il
   limite della decisione A1 tra due caricamenti del modulo? Chiede di rivedere l'ADR 0011 e una prova dal vivo
   (`memory/project_decisioni-prese.md`, ICH-260).
