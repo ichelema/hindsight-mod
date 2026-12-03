@@ -101,6 +101,12 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   sbagliata non parte, e un `git commit --amend` messo in fila riscrive il commit di merge: controlla il soggetto di
   `HEAD` prima di ogni `--amend`); il merge porta la issue in Done e la PR nuova non la riporta indietro, serve
   `issueUpdate`.
+- **Fix della review interrotti a metà** (2026-12-03, ICH-260, macchina Linux locale): il report della review sta solo
+  nella conversazione, non sulla PR né su Linear, e `handoff.md` si riscrive solo a fine sessione. Una sessione nuova
+  trova commit non pushati e file cambiati nel worktree senza l'elenco dei finding. L'elenco e la scelta dell'utente
+  si recuperano dal transcript della sessione del worktree, in
+  `~/.claude/projects/<percorso del worktree con i trattini>/<id>.jsonl`, con `jq` sui messaggi `assistant` e `user`.
+  Prima di ogni altra cosa confronta `git status -sb` del worktree con il remoto e rilancia `mise run test-mod`.
 - **Un commit per fix** (`4_review-fix-loop.md`) con più fix negli stessi file: non riportare il
   worktree indietro con Edit, perché il classificatore dell'auto mode blocca come "Security
   Weaken" una Edit che rimette codice di sicurezza alla versione vecchia (2026-10-10, ICH-173).
