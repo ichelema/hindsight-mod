@@ -3463,6 +3463,19 @@ test('due Sì dallo stesso disegno, il secondo elaborato dopo la POST fallita e 
   await ui.unmount()
 })
 
+// Review di ICH-260, #2. Dopo un reload la mod non ricorda le riletture di prima: le domande già nel pannello non
+// valgono come nuove, quindi la prima risposta non riapre un pannello che la persona può aver chiuso.
+test('reload con due domande in fila: la prima risposta mostra la seconda senza un apertura della mod', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion({ preview: 'la prima' }, 1), b: saveQuestion({ preview: 'la seconda' }, 2) })
+  const ui = await $.ui.mount(questionsPane())
+  await ui.press(NO)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_consent'))
+  await wait(30)
+  expect(await head(ui)).toEqual(['Vuoi che salvi questa memoria?', 'la seconda'])
+  expect([w.opened, w.closed]).toEqual([[], []])
+  await ui.unmount()
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)

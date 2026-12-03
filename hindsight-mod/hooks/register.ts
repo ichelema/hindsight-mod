@@ -574,8 +574,10 @@ async function questions($: EngineInterface): Promise<{ id: string; open: OpenQu
 // attempt: il numero di pressioni accettate per la domanda quando il bottone è stato disegnato. Un disegno vale una
 // pressione sola: una seconda pressione dello stesso disegno, o di un disegno più vecchio su un'altra superficie, non
 // fa niente, nemmeno se arriva dopo che una richiesta fallita ha rimesso la domanda (§9). Per riprovare serve il
-// disegno nuovo, che la mod chiede alla fine anche quando la domanda non è uscita dallo store. Non lancia mai.
-async function answerOn($: EngineInterface, sessionId: string, id: string, attempt: number, answer: 'yes' | 'no') {
+// disegno nuovo, che la mod chiede alla fine anche quando la domanda non è uscita dallo store. drawn: le domande in
+// fila al disegno. La persona le ha già nel pannello, quindi per repaint non sono nuove nemmeno dopo un reload, quando
+// la mod non ricorda più le riletture di prima. Non lancia mai.
+async function answerOn($: EngineInterface, sessionId: string, id: string, attempt: number, drawn: readonly string[], answer: 'yes' | 'no') {
   let cur: Current | undefined
   let accepted = false
   try {
@@ -585,6 +587,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
     if ((cur.tries.get(id) ?? 0) !== attempt) return
     cur.tries.set(id, attempt + 1)
     accepted = true
+    for (const seen of drawn) cur.asked.add(seen)
     await sealed.get(cur.id)
     const { http, clock } = ports($)
     const session = cur
@@ -809,7 +812,8 @@ export const register: Register = (on, opts) => {
       if (!view) return next(e)
       const { Box, Text, Button } = $.ui.resolve(e)
       const attempt = (current?.id === id ? current.tries.get(view.id) : undefined) ?? 0
-      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, a)
+      const drawn = open.map(q => q.id)
+      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a)
       return Box({
         flexDirection: 'column',
         children: [
