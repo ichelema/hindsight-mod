@@ -520,6 +520,12 @@ async function closePane($: EngineInterface) {
 // Le riletture del pannello vanno una alla volta: una chiusura decisa su una lista vecchia non arriva dopo l'apertura
 // per una domanda rimessa.
 let painting: Promise<unknown> = Promise.resolve()
+// Un lavoro in quella coda, dietro le riletture e le aperture già partite; il suo rifiuto torna a chi chiama.
+function painted<T>(work: () => Promise<T>): Promise<T> {
+  const done = painting.then(work)
+  painting = done.catch(() => undefined)
+  return done
+}
 
 // Dopo changed() (§4, §9): il nuovo disegno parte subito, perché il disegno legge lo store da solo e la domanda dopo
 // non aspetta né la richiesta né l'apertura o la chiusura del pannello. Poi, in coda, rilegge le domande della
@@ -531,17 +537,15 @@ let painting: Promise<unknown> = Promise.resolve()
 // riletture in ritardo non l'hanno vista uscire dallo store. Non lancia mai.
 function repaint($: EngineInterface, cur: Current, back?: string) {
   redraw($)
-  painting = painting
-    .then(async () => {
-      if (current !== cur) return
-      const open = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
-      if (current !== cur) return
-      const fresh = open.some(q => q.id === back || !cur.asked.has(q.id))
-      cur.asked = new Set(open.map(q => q.id))
-      if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
-      else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
-    })
-    .catch(e => uiError(cur, 'changed', e))
+  void painted(async () => {
+    if (current !== cur) return
+    const open = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
+    if (current !== cur) return
+    const fresh = open.some(q => q.id === back || !cur.asked.has(q.id))
+    cur.asked = new Set(open.map(q => q.id))
+    if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
+    else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
+  }).catch(e => uiError(cur, 'changed', e))
 }
 
 // Adapter di RetainUiPort (spec/ui/spec.md §1): la UI delle domande c'è se la sessione ha una superficie. Le righe e
@@ -846,12 +850,17 @@ export const register: Register = (on, opts) => {
   })
   // /hindsight-domande (§3, §4): lo chiede la persona, quindi il pannello si apre con il focus e a ogni larghezza. Senza
   // superfici e senza domande nessun pannello. Un'apertura rifiutata va in ui_error e il comando risponde lo stesso.
+  // Lettura e apertura stanno nella coda delle riletture: la chiusura per un'ultima risposta arrivata insieme al
+  // comando viene dopo l'apertura, e non resta un pannello vuoto.
   on('command.run', { command: QUESTIONS_COMMAND }, async ($, e, next) => {
     try {
       if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE }
-      const { open } = await questions($)
-      if (open.length > 0) await openPane($, true).catch(err => uiError(current, 'open', err))
-      return { text: questionsReply(open.length) }
+      const n = await painted(async () => {
+        const { open } = await questions($)
+        if (open.length > 0) await openPane($, true).catch(err => uiError(current, 'open', err))
+        return open.length
+      })
+      return { text: questionsReply(n) }
     } catch (err) {
       uiError(current, 'command', err)
       return next(e)

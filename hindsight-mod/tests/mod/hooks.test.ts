@@ -3497,6 +3497,36 @@ test('$.session.id() che rifiuta alla pressione: ui_error con where press, nessu
   await ui.unmount()
 })
 
+// Review di ICH-260, #12. L'apertura del comando resta in volo mentre l'ultima risposta toglie la domanda: la chiusura
+// della mod aspetta quell'apertura, altrimenti l'apertura arriverebbe dopo e lascerebbe un pannello vuoto.
+test('/hindsight-domande insieme all ultima risposta: la mod chiude il pannello dopo l apertura del comando', async ($, on) => {
+  let release = () => {}
+  const held = new Promise<void>(r => (release = r))
+  // Le chiusure già chieste quando l'apertura del comando finisce.
+  let closedBefore = -1
+  const closed: unknown[] = []
+  const opening = async () => {
+    await held
+    closedBefore = closed.length
+  }
+  const w = questionsWorld(on, { a: saveQuestion() }, { opening })
+  w.closed = closed
+  const ui = await $.ui.mount(questionsPane())
+  const ran = runQuestions($)
+  await until(() => w.opened.length > 0)
+  await ui.press(NO)
+  await until(() => !w.store.has(qKey('a')))
+  await wait(30)
+  expect(closed).toEqual([])
+  release()
+  expect(await ran).toMatchObject({ text: '1 domanda aperta.' })
+  await until(() => closed.length > 0)
+  expect(closedBefore).toBe(0)
+  expect(closed).toEqual([QUESTIONS_CLOSE])
+  expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
+  await ui.unmount()
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)
