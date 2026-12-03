@@ -3117,6 +3117,8 @@ const openKeys = (store: Map<string, unknown>) => [...store.keys()].filter(k => 
 type Drawn = string | { type: string; props?: Record<string, unknown>; children?: Drawn[] }
 const shown = (el: Drawn): string => (typeof el === 'string' ? el : el.type === 'Button' ? `[${el.props?.label}/${el.props?.hotkey}]` : (el.children ?? []).map(shown).join(''))
 const paneRows = async (ui: { drawn: () => Promise<unknown> }) => (((await ui.drawn()) as Exclude<Drawn, string>).children ?? []).map(shown).filter(r => r.trim() !== '')
+// La domanda e la riga dopo, sotto il titolo.
+const head = async (ui: Parameters<typeof paneRows>[0]) => (await paneRows(ui)).slice(1, 3)
 const BUTTONS = '[Sì/s][No/n]'
 const buttonsOf = async (ui: { findAll: (q: { type: string }) => Promise<{ key: string | undefined; props: Record<string, unknown> }[]> }) =>
   (await ui.findAll({ type: 'Button' })).map(b => [b.key, b.props.label, b.props.hotkey])
@@ -3235,7 +3237,6 @@ test('fila: tre domande, la più vecchia per prima con «(1 di 3)»; dopo Sì la
     m: saveQuestion({ preview: 'la prima' }, 1),
     a: invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')], 3),
   })
-  const head = async (ui: Parameters<typeof paneRows>[0]) => (await paneRows(ui)).slice(1, 3)
   const ui = await $.ui.mount(questionsPane())
   expect(await head(ui)).toEqual(['Vuoi che salvi questa memoria? (1 di 3)', 'la prima'])
 
@@ -3316,7 +3317,7 @@ test('Sì con la POST che risponde 500: la domanda torna nello store ed è di nu
   expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'error', error: 'http 500', restored: true })
   await ui.unmount()
   const again = await $.ui.mount(questionsPane())
-  expect((await paneRows(again)).slice(1, 3)).toEqual(['Vuoi che salvi questa memoria? (1 di 2)', 'la prima'])
+  expect(await head(again)).toEqual(['Vuoi che salvi questa memoria? (1 di 2)', 'la prima'])
   for (const opened of w.opened) expect(opened).toEqual(QUESTIONS_OPEN)
   expect(w.closed).toEqual([])
   await again.unmount()
@@ -3335,7 +3336,7 @@ test('POST che fallisce sull unica domanda: la mod chiude il pannello e lo riapr
 
   w.post = 200
   const retry = await $.ui.mount(questionsPane())
-  expect((await paneRows(retry)).slice(1, 3)).toEqual(['Vuoi che salvi questa memoria?', 'Anteprima'])
+  expect(await head(retry)).toEqual(['Vuoi che salvi questa memoria?', 'Anteprima'])
   await retry.press(YES)
   await until(() => w.closed.length > 1)
   expect(w.posts.length).toBe(2)
@@ -3353,7 +3354,7 @@ test('ui.open che rifiuta: ui_error con where open nel log, la domanda resta nel
   expect(w.opened).toEqual([QUESTIONS_OPEN])
   expect(openKeys(w.store).length).toBe(1)
   const ui = await $.ui.mount(questionsPane())
-  expect((await paneRows(ui)).slice(1, 3)).toEqual(['Vuoi che salvi questa memoria?', 'Anteprima'])
+  expect(await head(ui)).toEqual(['Vuoi che salvi questa memoria?', 'Anteprima'])
   await ui.unmount()
 })
 
