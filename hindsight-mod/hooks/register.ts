@@ -526,15 +526,16 @@ let painting: Promise<unknown> = Promise.resolve()
 // mod lo chiude, così la persona non lo chiude a mano e Claude Code tiene la soglia di 110 colonne (ADR 0008). La mod
 // non apre il pannello in altri momenti: dopo una chiusura della persona o un reload senza pannello aspetta la domanda
 // nuova o il comando (§4, D3). Un errore di $.ui.open o di $.ui.close va in ui_error e le domande restano nello store
-// (§15). Non lancia mai.
-function repaint($: EngineInterface, cur: Current) {
+// (§15). back: l'id della domanda che una risposta ha rimesso dopo una richiesta fallita. Vale come nuova anche se due
+// riletture in ritardo non l'hanno vista uscire dallo store. Non lancia mai.
+function repaint($: EngineInterface, cur: Current, back?: string) {
   redraw($)
   painting = painting
     .then(async () => {
       if (current !== cur) return
       const open = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
       if (current !== cur) return
-      const fresh = open.some(q => !cur.asked.has(q.id))
+      const fresh = open.some(q => q.id === back || !cur.asked.has(q.id))
       cur.asked = new Set(open.map(q => q.id))
       if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
       else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
@@ -578,7 +579,15 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, answe
     if (cur?.id !== sessionId) return
     await sealed.get(cur.id)
     const { http, clock } = ports($)
-    await answerQuestion({ http, clock, ui: retainUi($, cur), log: retainLog(cur), state: cur.state }, cur.config, cur.id, id, answer)
+    const session = cur
+    // answerQuestion chiama changed() quando toglie la domanda e, dopo una richiesta fallita, quando l'ha rimessa: la
+    // seconda chiamata è la domanda che torna, e riapre il pannello.
+    let taken = false
+    const changed = () => {
+      repaint($, session, taken ? id : undefined)
+      taken = true
+    }
+    await answerQuestion({ http, clock, ui: { ...retainUi($, cur), changed }, log: retainLog(cur), state: cur.state }, cur.config, cur.id, id, answer)
   } catch (e) {
     uiError(cur ?? current, 'press', e)
   }
