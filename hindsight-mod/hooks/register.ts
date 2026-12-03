@@ -580,7 +580,8 @@ async function questions($: EngineInterface): Promise<{ id: string; open: OpenQu
 // è quello della sessione aperta al momento della pressione, che dopo un reload apre la sessione come ogni altro
 // evento. Prima della risposta aspetta le operazioni che lo stato lasciato dallo stesso id aveva già accettato
 // (decisione A1 su ICH-260): una risposta presa dallo stato vecchio ha già tolto la chiave. Tra due caricamenti del
-// modulo la mod non vede le operazioni dell'altro: $.store non ha una cancellazione condizionale (ADR 0011).
+// modulo la mod non vede le operazioni dell'altro: la porta dello store non ha una cancellazione condizionale (ADR
+// 0011; i tipi 2.1.335 di $.store hanno delete con ifVersion, che la mod non usa e nessuno ha provato dal vivo).
 // attempt: il numero di pressioni accettate per la domanda quando il bottone è stato disegnato. Un disegno vale una
 // pressione sola: una seconda pressione dello stesso disegno, o di un disegno più vecchio su un'altra superficie, non
 // fa niente, nemmeno se arriva dopo che una richiesta fallita ha rimesso la domanda (§9). Per riprovare serve il

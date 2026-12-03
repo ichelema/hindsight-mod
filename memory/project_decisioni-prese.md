@@ -511,4 +511,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Nessuna ADR nuova (ADR 0006, 0007, 0008). Commento su ICH-260. **PR #53 unita dopo il passo 2 (stesso giorno):**
   l'utente ha unito la PR prima di semplificazione, prova dal vivo e review indipendente e, alla domanda, ha scelto il
   revert del merge su `master` (`64abc1a`) e una PR nuova (#54), come per ICH-255 e ICH-259. Scartati: tenere il merge
-  e chiudere la issue; tenere il merge e fare la review dopo, con i finding in issue nuove.
+  e chiudere la issue; tenere il merge e fare la review dopo, con i finding in issue nuove. **Dopo la review (stesso
+  giorno, 13 finding, l'utente ha scelto di correggerli tutti):** un disegno vale una sola pressione per domanda,
+  anche dopo una richiesta fallita che rimette la domanda (#4, riprodotto: 2 POST); la domanda rimessa riapre il
+  pannello anche con le riletture in ritardo (#1); il nuovo disegno non aspetta la coda di apertura e chiusura (#10);
+  `session.end` della sessione vecchia lascia il pannello alla sessione nuova (#3); la risposta del comando è solo per
+  la persona, con `isTextDisplayOnly` (#8); la riga di aiuto del pannello del recall è attenuata (#9). **La premessa
+  di A1 era superata (#5):** i tipi 2.1.335 di `$.store` hanno lettura con versione e `set` e `delete` con
+  `ifVersion`. A1 resta com'è; usare la cancellazione condizionale per togliere il limite tra due caricamenti del
+  modulo chiede di rivedere l'ADR 0011 e una prova dal vivo: decisione ancora da prendere.

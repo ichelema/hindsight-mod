@@ -168,6 +168,13 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `unload`. `PaneOpenArgs` ha anche `rows`, `columns`, `placement` (`widget`, `full`) e `wait`. `$.command.register`
   risponde `{ command, dispose }` e rifiuta il nome di un comando built-in; `CommandRunResult` ha `isTextDisplayOnly`
   (il testo resta fuori dalle richieste al modello) ed `exitCode`. `Text` e `Button` hanno `dimColor`.
+  **`$.store` ha operazioni con versione** (trovato dalla review di ICH-260): `get(key, { isVersioned: true })` dà
+  `{ value, version }` (0 senza chiave; la lettura può scrivere, per dare la versione alla chiave); `set(key, value,
+  { ifVersion })` scrive solo se la chiave è a quella versione e risponde `{ isSet, version }`; `delete(key,
+  { ifVersion })` risponde `{ isDeleted, version }`. Una scrittura tiene il lock dello store e rifiuta se non lo
+  ottiene in tempo. La riga `$.store` della tabella sopra («niente compare-and-set») è delle prove del 2026-10 con
+  2.1.308. La porta `StorePort` della mod non passa queste opzioni e l'ADR 0011 è scritta senza: usarle è una
+  decisione da prendere, dopo una prova dal vivo.
 - **Kit di test, comandi e pannelli (2026-12-03, ICH-260, Claude Code 2.1.335):** senza un hook finto
   `$.command.register` rifiuta; il finto `on('command.register', (_, e) => ({ value: { command: e.name } }))` riceve il
   `CommandSpec` intero (`fakeCommands` in `tests/mod/hooks.test.ts`, chiamato da `fakeFs`). `$.command.run({ command,

@@ -160,7 +160,8 @@ superficie collegata; mobile non ha `Input` né `Select`.
 - **Bottoni del consenso:** `Sì` con il tasto `s`, `No` con il tasto `n`, in quest'ordine, su una riga. Mai cifre (ADR
   0008). Il pannello del recall usa gli stessi bottoni e lo stesso titolo (spec del recall §12, contenuto invariato).
 - **Testo secondario** (context, motivo, righe di aiuto) in `dimColor`. Niente markdown, niente emoji: l'unica emoji è
-  quella dell'avviso del failcheck, che resta come oggi.
+  quella dell'avviso del failcheck, che resta come oggi. Nel pannello del recall la riga di aiuto è `Senza risposta
+  entro 60 s il prompt parte senza memorie.`: stesso testo, attenuato (review di ICH-260).
 - **Tasti nella fascia:** `s`, `n`, `p` («Apri il pannello»), `c` («Chiudi», del failcheck). Valgono dopo un clic o
   Ctrl+X Tab. Replay usa `r` e `h` nella fascia; i suoi `p`, `n` e `c` stanno nel suo pannello e valgono solo con il suo
   focus.
@@ -175,6 +176,10 @@ superficie collegata; mobile non ha `Input` né `Select`.
 
   Senza superfici la risposta è `nessuna interfaccia in questa sessione.` e nessun pannello si apre.
 
+  La risposta porta `isTextDisplayOnly: true`: è per la persona e resta fuori dalle richieste al modello (ADR 0006,
+  review di ICH-260). Lettura delle domande e apertura del pannello stanno nella stessa coda delle riletture del §4:
+  la chiusura per un'ultima risposta arrivata insieme al comando viene dopo l'apertura.
+
   La mod registra i comandi al primo `session.start` o `prompt.submit` dopo ogni caricamento: all'avvio della REPL
   `session.start` può non arrivare (ICH-573). Un rifiuto di `$.command.register` va in `ui_error` (§15) e l'evento dopo
   riprova.
@@ -187,9 +192,12 @@ superficie collegata; mobile non ha `Input` né `Select`.
   `$.ui.open({ id: "hindsight-domande", title: "Hindsight" })` senza `focus`. Nessuna azione della persona sta dietro
   l'apertura, quindi il pannello compare da 144 colonne, da 110 se la persona l'ha aperto almeno una volta (ADR 0008).
   Sotto la soglia il pannello resta aperto in attesa (`isPlaced: false`) e la domanda va nella fascia (§8).
-  Una domanda è nuova o rimessa quando il suo id non era tra le domande aperte alla rilettura prima: una domanda
-  rimessa esce dalla lista con la risposta e ci torna dopo la richiesta fallita. Le riletture vanno una alla volta,
-  così una chiusura decisa su una lista vecchia non arriva dopo l'apertura per una domanda rimessa (ICH-260).
+  Una domanda è nuova quando il suo id non era tra le domande aperte alla rilettura prima, né tra quelle del disegno
+  su cui la persona ha premuto: così dopo un reload le domande già nel pannello non valgono come nuove. Una domanda è
+  rimessa quando la risposta che l'aveva tolta la riscrive dopo la richiesta fallita: la mod lo sa dalla risposta
+  stessa, senza dedurlo da due riletture. Le riletture, con l'apertura o la chiusura che decidono, vanno una alla
+  volta, così una chiusura decisa su una lista vecchia non arriva dopo l'apertura per una domanda rimessa. Il nuovo
+  disegno invece parte subito a ogni `changed()`, fuori da quella coda (ICH-260 e la sua review).
 - **Senza focus:** la mod non dà mai il focus al pannello quando lo apre da sola, così una lettera del prompt non risponde
   per errore. I tasti `s` e `n` valgono dopo un clic o Ctrl+X Tab.
 - **Apertura della persona:** `/hindsight-domande`, «Apri il pannello» nella fascia e la guardia di `/exit` (§11)
@@ -199,7 +207,9 @@ superficie collegata; mobile non ha `Input` né `Select`.
   non lo chiude a mano e Claude Code non dimentica la soglia di 110 colonne (ADR 0008). Per lo stesso motivo la mod
   chiude il pannello a `session.end`, quindi anche a `/clear` (**decisione dell'utente del 2026-12-03, ICH-260**): le
   domande della sessione si scartano lì, e il pannello, che resta dopo `/clear`, sarebbe vuoto. Questa chiusura non
-  aspetta e un suo rifiuto non scrive niente: il log si sta chiudendo.
+  aspetta e un suo rifiuto non scrive niente: il log si sta chiudendo. Se un evento della sessione nuova è arrivato
+  prima del `session.end` della vecchia, il pannello è già della sessione nuova: lo decide la sua rilettura, che lo
+  tiene con le sue domande e lo chiude senza (review di ICH-260).
 - **Chiusura della persona** (crocetta o Ctrl+X X, `ui.close` con origine `person`), **decisione dell'utente del
   2026-10-27 (D3):** chiudere vuol dire «dopo». La domanda resta aperta e va nella fascia; la riga di stato la conta; la
   mod non apre di nuovo il pannello fino alla domanda nuova o a un'apertura della persona. Claude Code torna alla soglia
@@ -314,7 +324,11 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
 - `Sì` e `No`, nel pannello o nella fascia, chiamano `answerQuestion(sessionId, id, "yes" | "no", context?)` con l'id
   della domanda disegnata (§6 per `context`). La UI non aspetta la POST per ridisegnare: `answerQuestion` toglie la
   domanda dallo store prima della POST, quindi la UI mostra subito la domanda dopo.
-- Una seconda pressione sulla stessa domanda non fa niente: la chiave non c'è più (spec del retain §13).
+- Una seconda pressione sulla stessa domanda non fa niente: la chiave non c'è più (spec del retain §13). Vale anche
+  quando una richiesta fallita ha già rimesso la domanda: un disegno vale una sola pressione per domanda. Il bottone
+  porta il numero di pressioni che la mod aveva accettato per quella domanda al momento del disegno; una pressione con
+  un numero vecchio, dallo stesso disegno o da un'altra superficie, non fa niente. Per riprovare serve il disegno
+  nuovo, che la mod chiede alla fine di ogni pressione accettata (review di ICH-260).
 - Dopo ogni risposta la UI ridisegna, aggiorna la riga di stato e chiude il pannello se non restano domande (§4).
 - Gli esiti (memoria salvata, ritirata, errore) sono le righe del §14 della spec del retain, con `$.ui.log`.
 - Una POST o PATCH fallita rimette la domanda nello store e chiama `changed()`: la domanda torna prima nella fila, perché
@@ -323,11 +337,14 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
   sessione come ogni altro evento. Un bottone disegnato per un'altra sessione (prima di `/clear`) non risponde.
 - **Risposta durante un reload (decisione dell'utente del 2026-12-03, ICH-260):** lo stato vecchio, sigillato dal
   reload, rifiuta le risposte nuove (`retain_error` `where: questions`, la domanda resta). Prima di rispondere lo stato
-  nuovo aspetta le operazioni che lo stato vecchio aveva già accettato: una risposta presa dal vecchio ha già tolto la
-  chiave, quindi una sola risposta prende la domanda. Limite: se Claude Code ricarica il modulo da zero, la mod nuova
-  non vede le operazioni di quella vecchia, e due pressioni sulla stessa domanda a cavallo del reload, dentro i pochi
-  millisecondi di una lettura dello store, danno due richieste con lo stesso `document_id` (il server tiene una memoria
-  sola). `$.store` non ha una cancellazione condizionale (ADR 0011). Da provare dal vivo quale dei due casi vale.
+  nuovo aspetta le operazioni che ogni stato lasciato dallo stesso id aveva già accettato, anche dopo due reload di
+  fila: una risposta presa da uno stato vecchio ha già tolto la chiave, quindi una sola risposta prende la domanda.
+  Limite: se Claude Code ricarica il modulo da zero, la mod nuova non vede le operazioni di quella vecchia, e due
+  pressioni sulla stessa domanda a cavallo del reload, dentro i pochi millisecondi di una lettura dello store, danno
+  due richieste con lo stesso `document_id` (il server tiene una memoria sola). La porta dello store della mod non ha
+  una cancellazione condizionale (ADR 0011, scritta sui tipi di allora). I tipi 2.1.335 di `$.store` hanno una lettura
+  con versione e `set` e `delete` con `ifVersion`: la mod non li usa e nessuno li ha provati dal vivo; usarli per
+  togliere questo limite chiede di rivedere l'ADR 0011. Da provare dal vivo quale dei due casi di reload vale.
 - **Sì durante la scrittura che crea la domanda (decisione dell'utente del 2026-12-03, ICH-260):** quel Sì non fa
   niente, come ogni risposta arrivata con un'operazione in corso sulla chiave (spec del retain §13); la domanda resta
   nel pannello e la persona preme di nuovo. Scartato un evento di debug per la risposta ignorata: scriverebbe una riga
@@ -499,7 +516,10 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
 
 - Un errore in un gestore della UI scrive `ui_error` con `where` e lascia passare l'evento (`next(e)`); un disegno che
   fallisce restituisce il disegno di `next(e)`. La UI non blocca mai il prompt, il turno o `/exit`: un errore nella
-  guardia fa uscire.
+  guardia fa uscire. Eccezione (review di ICH-260): `ui_error` va nel log della sessione aperta nella mod. Un disegno
+  che fallisce dopo un reload, prima di ogni evento, non ha ancora quella sessione: restituisce il disegno di `next(e)`
+  senza riga, perché il disegno non apre una sessione e non scrive nel log di un'altra. Un errore alla pressione di un
+  bottone, compresa l'apertura della sessione che la pressione fa, scrive `ui_error` con `where: press`.
 - Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
   chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
