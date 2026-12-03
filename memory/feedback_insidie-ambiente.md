@@ -94,7 +94,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   branch, issue di nuovo In Progress con `issueUpdate`, PR nuova con `Fixes ICH-NNN` e un commento sulla PR vecchia.
   Senza il revert del revert, la PR nuova dallo stesso branch non avrebbe diff. Usata di nuovo per ICH-259
   (2026-12-02, PR #51 → #52): l'utente ha unito la PR mentre la review mirata era ancora in corso. Mentre un reviewer
-  lavora, scrivi nel messaggio che la PR non va unita finché non arriva il verdetto.
+  lavora, scrivi nel messaggio che la PR non va unita finché non arriva il verdetto. Terza volta per ICH-260
+  (2026-12-03, PR #53 → #54): l'utente ha unito la PR subito dopo `2_work-issue`, prima di semplificazione, prova dal
+  vivo e review; alla domanda ha scelto di annullare il merge. Alla fine di `2_work-issue` scrivi accanto al comando
+  del passo dopo che la PR non va ancora unita. Insidie della ricetta: `git revert` non ha `-q` (con un'opzione
+  sbagliata non parte, e un `git commit --amend` messo in fila riscrive il commit di merge: controlla il soggetto di
+  `HEAD` prima di ogni `--amend`); il merge porta la issue in Done e la PR nuova non la riporta indietro, serve
+  `issueUpdate`.
 - **Un commit per fix** (`4_review-fix-loop.md`) con più fix negli stessi file: non riportare il
   worktree indietro con Edit, perché il classificatore dell'auto mode blocca come "Security
   Weaken" una Edit che rimette codice di sicurezza alla versione vecchia (2026-10-10, ICH-173).

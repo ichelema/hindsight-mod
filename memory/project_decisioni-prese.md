@@ -508,4 +508,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   **A4:** il context nel pannello sta su una riga, con gli a capo interni cambiati in spazi solo sullo schermo.
   Scelte tecniche del piano: la mod apre il pannello solo per una domanda nuova o rimessa e dal comando, senza
   `$.ui.panes()` e senza gestore di `ui.close`; il comando si registra al primo `session.start` o `prompt.submit`.
-  Nessuna ADR nuova (ADR 0006, 0007, 0008). Commento su ICH-260.
+  Nessuna ADR nuova (ADR 0006, 0007, 0008). Commento su ICH-260. **PR #53 unita dopo il passo 2 (stesso giorno):**
+  l'utente ha unito la PR prima di semplificazione, prova dal vivo e review indipendente e, alla domanda, ha scelto il
+  revert del merge su `master` (`64abc1a`) e una PR nuova (#54), come per ICH-255 e ICH-259. Scartati: tenere il merge
+  e chiudere la issue; tenere il merge e fare la review dopo, con i finding in issue nuove.
