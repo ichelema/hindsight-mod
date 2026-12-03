@@ -325,7 +325,12 @@ export async function openQuestions(
 
 export const LABELS = { explicit: 'indicato da te', proposal: 'proposto dal modello', fallback: 'ricavato da repo/branch' } as const
 
-type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: Pick<SessionState, 'take' | 'set'> | undefined }
+// Lo stato, la UI e il log di una sessione: dove va l'esito di una risposta.
+type AnswerSession = Pick<GatePorts, 'ui' | 'log'> & { state: Pick<SessionState, 'take' | 'set'> | undefined }
+// after: letta dopo la richiesta, la sessione aperta in quel momento con lo stesso id (decisione A1 su ICH-260). Dopo un
+// reload della mod lo stato della risposta è sigillato e rifiuta la set che rimette la domanda: l'esito va alla
+// sessione che la continua. undefined, un rifiuto o nessuna porta: l'esito resta alla sessione della risposta.
+type AnswerPorts = Pick<GatePorts, 'http' | 'clock'> & AnswerSession & { after?: () => Promise<AnswerSession | undefined> }
 
 // Risposta a una domanda (§13, §14, §16; ADR 0011): la domanda si legge e si cancella nella coda della sua chiave,
 // quindi un secondo Sì trova la chiave assente e non fa niente. No scarta in silenzio. Sì a un salvataggio fa la POST
@@ -334,12 +339,17 @@ type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: P
 // errore le memorie non ritirate tornano nella domanda. Vale con qualunque retain_mode: la persona ha chiesto
 // un'azione esplicita. Non lancia mai, nemmeno con un log che lancia.
 export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'retain_mode'>, sessionId: string, id: string, answer: 'yes' | 'no', context?: string): Promise<void> {
-  const log = eventLog(ports.log, sessionId, cfg.retain_mode)
+  // La sessione che riceve le righe, gli eventi e la domanda rimessa: quella della risposta, poi quella di after.
+  let via: AnswerSession = ports
+  const settle = async () => {
+    if (ports.after) via = (await Promise.resolve().then(ports.after).catch(() => undefined)) ?? via
+  }
+  const log = (name: RetainEvent['name'], fields: Record<string, unknown>) => eventLog(via.log, sessionId, cfg.retain_mode)(name, fields)
   const fail = (error: string) => log('retain_error', { id, error, where: 'questions' })
-  const changed = () => notify(ports.ui)
+  const changed = () => notify(via.ui)
   const say = (line: string) => {
     try {
-      ports.ui.log(line)
+      via.ui.log(line)
     } catch (e) {
       log('retain_error', { error: message(e), where: 'notice' })
     }
@@ -375,6 +385,7 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
       if (error !== undefined) break
       done++
     }
+    await settle()
     const retired = q.memories.slice(0, done)
     const ids = retired.map(m => m.id)
     if (error === undefined) {
@@ -382,7 +393,7 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
       return consent('invalidated', ids)
     }
     // Le memorie non ritirate tornano nella domanda, con lo stesso id.
-    const back = await state.set(name, { ...q, memories: q.memories.slice(done) })
+    const back = await (via.state ?? state).set(name, { ...q, memories: q.memories.slice(done) })
     if (back.ok) changed()
     else fail(`${back.op} ${back.key}: ${back.error}`)
     const already = done === 0 ? '' : ` Già ritirate: ${retired.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`
@@ -419,12 +430,13 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
 
   // Una porta che lancia vale come POST fallita: la domanda, già tolta dallo store, deve poter tornare.
   const r = await postItem(ports, q.bankUrl, { ...q.item, context: chosen.context }).catch((e: unknown) => ({ error: message(e) }))
+  await settle()
   if (!('error' in r)) {
     const source = chosen.contextSource
     say(`Hindsight: memoria salvata — ${q.preview}${source === 'gate' ? '' : ` [context «${chosen.context}», ${LABELS[source]}]`}`)
     return consent('saved', { ...shown, status: r.status })
   }
-  const back = await state.set(name, { ...q, ...chosen })
+  const back = await (via.state ?? state).set(name, { ...q, ...chosen })
   if (back.ok) changed()
   else fail(`${back.op} ${back.key}: ${back.error}`)
   say(`Hindsight: salvataggio della memoria in attesa NON riuscito — ${r.error}.${back.ok ? ' La domanda resta aperta: rispondi Sì per riprovare.' : ''}`)

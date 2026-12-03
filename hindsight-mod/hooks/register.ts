@@ -575,6 +575,15 @@ async function questions($: EngineInterface): Promise<{ id: string; open: OpenQu
   return { id, open }
 }
 
+// La sessione che continua cur (§9, decisione A1 su ICH-260): cur finché è quella aperta; dopo un reload della mod, la
+// sessione aperta con lo stesso id, che la mod apre come fa una pressione se nessun evento l'ha ancora aperta. Mai
+// dopo il session.end dell'id, e mai una sessione con un altro id (/clear). Non lancia mai: serial inghiotte i rifiuti.
+async function heir($: EngineInterface, cur: Current): Promise<Current | undefined> {
+  if (current === cur) return cur
+  if (!current && ended !== cur.id) await serial(() => ensure($))
+  return current?.id === cur.id ? current : undefined
+}
+
 // Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13): senza context, quindi Sì salva con quello della
 // domanda. La UI non aspetta la POST: answerQuestion toglie la domanda dallo store e chiama changed() prima. Lo stato
 // è quello della sessione aperta al momento della pressione, che dopo un reload apre la sessione come ogni altro
@@ -614,11 +623,24 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
     // answerQuestion chiama changed() quando toglie la domanda e, dopo una richiesta fallita, quando l'ha rimessa: la
     // seconda chiamata è la domanda che torna, e riapre il pannello.
     let taken = false
-    const changed = () => {
-      repaint($, session, taken ? id : undefined)
-      taken = true
+    const of = (c: Current) => ({
+      ui: {
+        ...retainUi($, c),
+        changed: () => {
+          repaint($, c, taken ? id : undefined)
+          taken = true
+        },
+      },
+      log: retainLog(c),
+      state: c.state,
+    })
+    // Dopo la richiesta l'esito va alla sessione che continua questa: un reload della mod con la richiesta in volo ha
+    // sigillato lo stato di cur, che rifiuta la domanda rimessa e non scrive più righe.
+    const after = async () => {
+      const c = await heir($, session)
+      return c && of(c)
     }
-    await answerQuestion({ http, clock, ui: { ...retainUi($, cur), changed }, log: retainLog(cur), state: cur.state }, cur.config, cur.id, id, answer)
+    await answerQuestion({ http, clock, ...of(session), after }, cur.config, cur.id, id, answer)
   } catch (e) {
     uiError(cur ?? current, 'press', e)
   } finally {

@@ -907,6 +907,17 @@ async function asked(o: Options = {}, c?: Config) {
   return { ...w, after: () => w.events.slice(before) }
 }
 const sentContext = (c: { init: HttpInit | undefined } | undefined) => JSON.parse(c?.init?.body ?? '{}').items?.[0]?.context
+// La sessione che continua quella di w dopo un reload della mod: uno stato nuovo dello stesso id sullo stesso store, con
+// le sue righe, i suoi eventi e le sue changed().
+const heirOf = async (w: Awaited<ReturnType<typeof asked>>) => {
+  const state = (await openSession(w.store, ID, { startedAt: 0, seenAt: 0, root: null })).state
+  if (!state) throw new Error('stato assente')
+  const lines: string[] = []
+  const events: RetainEvent[] = []
+  const seen = { changed: 0 }
+  const session = { ui: { ...w.ports.ui, log: (line: string) => void lines.push(line), changed: () => void seen.changed++ }, log: (ev: RetainEvent) => void events.push(ev), state }
+  return { session, lines, events, seen }
+}
 
 describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
   test('Sì: POST sul bank della domanda con il suo item e il context, riga, retain_consent saved, chiave cancellata', async () => {
@@ -1088,6 +1099,58 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(w.after()).toEqual([questionError(`set ${QKEY}: session closed`), consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: false })])
     expect(w.questions()).toEqual([])
   })
+
+  // Review mirata di ICH-260, #1. Un reload della mod sigilla lo stato della risposta con la richiesta in volo, e la
+  // sessione riparte con lo stesso id: l'esito va alla sessione che after dà dopo la richiesta.
+  test('reload con la POST in volo, poi fallita: la domanda torna nello stato della sessione che continua, con la riga e l evento; un altro Sì riprova', async () => {
+    let reply: (r: Reply) => void = () => {}
+    const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+    const q = w.stored()
+    const heir = await heirOf(w)
+    const answering = answerQuestion({ ...w.ports, state: w.state, after: async () => heir.session }, cfg(), ID, 'q1', 'yes')
+    await tick()
+    expect([w.memories().length, w.questions()]).toEqual([1, []])
+    await w.state?.seal()
+    reply({ status: 500, text: '' })
+    await answering
+    expect(w.stored()).toEqual(q)
+    expect(heir.lines).toEqual(['Hindsight: salvataggio della memoria in attesa NON riuscito — http 500. La domanda resta aperta: rispondi Sì per riprovare.'])
+    expect(heir.events).toEqual([consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: true })])
+    // La sessione lasciata ha visto solo la domanda tolta: niente righe e niente eventi dopo il reload.
+    expect([w.lines, w.after(), w.changed(), heir.seen.changed]).toEqual([[], [], 2, 1])
+    await answerQuestion({ ...w.ports, ...heir.session }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.questions(), heir.lines.length]).toEqual([2, [], 2])
+  })
+
+  test('reload con la POST in volo, poi riuscita: la riga «memoria salvata» e retain_consent vanno alla sessione che continua', async () => {
+    let reply: (r: Reply) => void = () => {}
+    const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+    const heir = await heirOf(w)
+    const answering = answerQuestion({ ...w.ports, state: w.state, after: async () => heir.session }, cfg(), ID, 'q1', 'yes')
+    await tick()
+    await w.state?.seal()
+    reply({ status: 200, text: '{"success":true}' })
+    await answering
+    expect(heir.lines).toEqual([`Hindsight: memoria salvata — ${PREVIEW}`])
+    expect(heir.events).toEqual([consentOf({ status: 200, context: CTX, context_source: 'gate' })])
+    expect([w.lines, w.after(), w.questions()]).toEqual([[], [], []])
+  })
+
+  for (const [label, after] of [
+    ['senza una sessione che continua', async () => undefined],
+    ['con after che rifiuta', async () => Promise.reject(new Error('id rifiutato'))],
+  ] as const)
+    test(`sessione chiusa durante la POST, poi fallita, ${label}: l esito resta alla sessione della risposta`, async () => {
+      let reply: (r: Reply) => void = () => {}
+      const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+      const answering = answerQuestion({ ...w.ports, state: w.state, after }, cfg(), ID, 'q1', 'yes')
+      await tick()
+      await w.state?.seal()
+      reply({ status: 500, text: '' })
+      await answering
+      expect(w.after()).toEqual([questionError(`set ${QKEY}: session closed`), consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: false })])
+      expect(w.questions()).toEqual([])
+    })
 
   test('sessione già chiusa (/clear, session.end): nessuna POST, la domanda resta, retain_error', async () => {
     const w = await asked()
@@ -1389,6 +1452,20 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     await w.answer('q1', 'yes')
     expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2'] })])
     expect([w.lines, w.questions()]).toEqual([[retiredLine(M1), retiredLine(M2)], []])
+  })
+
+  // Review mirata di ICH-260, #1: come per il salvataggio, dopo un reload della mod con le PATCH in volo.
+  test('reload durante un ritiro parziale: le memorie non ritirate tornano nello stato della sessione che continua, con la riga e l evento', async () => {
+    const w = await retiring([M1, M2], { patch: [OK, { status: 503, text: 'busy' }] })
+    const q = w.stored()
+    const heir = await heirOf(w)
+    // Il reload arriva quando after viene letta: le PATCH sono finite e lo stato della risposta è già sigillato.
+    const after = async () => (await w.state?.seal(), heir.session)
+    await answerQuestion({ ...w.ports, state: w.state, after }, cfg(), ID, 'q1', 'yes')
+    expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, memories: q.memories.slice(1) }))
+    expect(heir.lines).toEqual(['Hindsight: ritiro della memoria NON riuscito — http 503. Già ritirate: m1 (bank hindsight-mod). La domanda resta aperta per le altre: rispondi Sì per riprovare.'])
+    expect(heir.events).toEqual([retireOf({ action: 'error', ids: ['m1'], error: 'http 503', restored: true })])
+    expect([w.lines, w.after(), heir.seen.changed]).toEqual([[], [], 1])
   })
 
   test('ritiro parziale: l errore ferma le PATCH dopo, le memorie non ritirate tornano nella domanda con lo stesso id, esce solo la riga del ritiro fallito; un altro Sì riprova quelle', async () => {
