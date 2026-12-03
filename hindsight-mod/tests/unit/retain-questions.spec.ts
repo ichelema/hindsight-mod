@@ -941,6 +941,34 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect([w.memories().length, w.lines.length, w.after().length, w.changed()]).toEqual([1, 1, 1, 2])
   })
 
+  // Decisione A1 su ICH-260: dopo un reload la mod risponde con lo stato nuovo solo quando seal() dello stato vecchio è
+  // finito. La coda per chiave vale dentro uno stato solo, e $.store non ha una cancellazione condizionale (ADR 0011).
+  test('due stati della stessa sessione, lettura trattenuta: seal() aspetta la risposta presa dal vecchio, poi il nuovo trova la chiave assente e la POST è una', async () => {
+    const w = await asked()
+    let release = () => {}
+    const held = new Promise<void>(r => (release = r))
+    const slow: StorePort = { ...w.store, get: async k => (k === QKEY && (await held), w.store.get(k)) }
+    const card = { startedAt: 0, seenAt: 0, root: null }
+    const old = (await openSession(slow, ID, card)).state
+    const fresh = (await openSession(w.store, ID, card)).state
+    if (!old || !fresh) throw new Error('stato assente')
+    const first = answerQuestion({ ...w.ports, state: old }, cfg(), ID, 'q1', 'yes')
+    let sealed = false
+    const sealing = old.seal().then(() => void (sealed = true))
+    await tick()
+    expect([sealed, w.questions()]).toEqual([false, [QKEY]])
+    release()
+    await sealing
+    expect(w.questions()).toEqual([])
+    await answerQuestion({ ...w.ports, state: fresh }, cfg(), ID, 'q1', 'yes')
+    await first
+    expect([w.memories().length, w.lines.length, w.after().length]).toEqual([1, 1, 1])
+    // Lo stato vecchio, sigillato, rifiuta una risposta nuova e non tocca lo store.
+    w.data.set(QKEY, question(AT))
+    await answerQuestion({ ...w.ports, state: old }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.questions(), last(w.after())]).toEqual([1, [QKEY], questionError(`delete ${QKEY}: session closed`)])
+  })
+
   test('chiave assente: nessuna azione, nessun evento, nessuna riga', async () => {
     const w = await world()
     await w.answer('mai-scritta', 'yes')
