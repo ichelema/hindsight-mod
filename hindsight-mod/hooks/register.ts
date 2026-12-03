@@ -520,12 +520,15 @@ async function closePane($: EngineInterface) {
 // per una domanda rimessa.
 let painting: Promise<unknown> = Promise.resolve()
 
-// Dopo changed() (§4, §9): rilegge le domande della sessione. Una domanda nuova o rimessa (un id che l'ultima rilettura
-// non aveva) apre il pannello; senza domande la mod lo chiude, così la persona non lo chiude a mano e Claude Code tiene
-// la soglia di 110 colonne (ADR 0008). Poi il nuovo disegno. La mod non apre il pannello in altri momenti: dopo una
-// chiusura della persona o un reload senza pannello aspetta la domanda nuova o il comando (§4, D3). Un errore di
-// $.ui.open o di $.ui.close va in ui_error e le domande restano nello store (§15). Non lancia mai.
+// Dopo changed() (§4, §9): il nuovo disegno parte subito, perché il disegno legge lo store da solo e la domanda dopo
+// non aspetta né la richiesta né l'apertura o la chiusura del pannello. Poi, in coda, rilegge le domande della
+// sessione. Una domanda nuova o rimessa (un id che l'ultima rilettura non aveva) apre il pannello; senza domande la
+// mod lo chiude, così la persona non lo chiude a mano e Claude Code tiene la soglia di 110 colonne (ADR 0008). La mod
+// non apre il pannello in altri momenti: dopo una chiusura della persona o un reload senza pannello aspetta la domanda
+// nuova o il comando (§4, D3). Un errore di $.ui.open o di $.ui.close va in ui_error e le domande restano nello store
+// (§15). Non lancia mai.
 function repaint($: EngineInterface, cur: Current) {
+  redraw($)
   painting = painting
     .then(async () => {
       if (current !== cur) return
@@ -535,7 +538,6 @@ function repaint($: EngineInterface, cur: Current) {
       cur.asked = new Set(open.map(q => q.id))
       if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
       else if (open.length === 0) await closePane($).catch(e => uiError(cur, 'close', e))
-      redraw($)
     })
     .catch(e => uiError(cur, 'changed', e))
 }
