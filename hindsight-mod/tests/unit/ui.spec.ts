@@ -1,0 +1,116 @@
+import { describe, expect, test } from 'bun:test'
+import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
+import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, questionsReply, questionView } from '../../src/core/ui'
+
+// Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
+
+const AT = '2026-12-03T10:00:00.000Z'
+const save = (more: Partial<SaveQuestion> = {}): SaveQuestion => ({
+  kind: 'save',
+  createdAt: AT,
+  why: 'uncertain',
+  preview: 'Il recall usa due bank: core e progetto.',
+  context: 'architettura del recall Hindsight',
+  contextSource: 'gate',
+  bank: 'b',
+  bankUrl: 'http://h/v1/default/banks/b',
+  item: { content: 'x', context: '', tags: [], observation_scopes: [], timestamp: AT, metadata: {}, document_id: 'd' },
+  ...more,
+})
+const memory = (n: number, text = `memoria ${n}`) => ({ id: `m${n}`, text, bank: `bank-${n}`, bankUrl: `http://h/v1/default/banks/bank-${n}` })
+const retire = (memories: InvalidateQuestion['memories'], reason = 'la sessione usa due bank'): InvalidateQuestion => ({ kind: 'invalidate', createdAt: AT, reason, memories })
+const open = (...questions: (SaveQuestion | InvalidateQuestion)[]): OpenQuestion[] => questions.map((question, i) => ({ id: `q${i + 1}`, question }))
+
+describe('costanti della UI', () => {
+  test('titolo e testi fissi', () => {
+    expect([PANE_TITLE, NO_SURFACE, QUESTIONS_FOOTER]).toEqual(['Hindsight', 'nessuna interfaccia in questa sessione.', 'Le domande senza risposta si scartano a fine sessione.'])
+  })
+})
+
+describe('risposta di /hindsight-domande', () => {
+  test('nessuna, una, più domande', () => {
+    expect([0, 1, 2, 12].map(questionsReply)).toEqual(['nessuna domanda aperta.', '1 domanda aperta.', '2 domande aperte.', '12 domande aperte.'])
+  })
+})
+
+describe('vista del pannello delle domande', () => {
+  test('senza domande niente da disegnare', () => {
+    expect(questionView([])).toBeUndefined()
+  })
+
+  test('salvataggio con il context del gate: domanda in grassetto, preview intera, context dim, nessuna etichetta', () => {
+    expect(questionView(open(save()))).toEqual({
+      id: 'q1',
+      rows: [
+        [{ text: 'Vuoi che salvi questa memoria?', bold: true }],
+        [{ text: 'Il recall usa due bank: core e progetto.' }],
+        [],
+        [{ text: 'Context: architettura del recall Hindsight', dim: true }],
+        [],
+      ],
+    })
+  })
+
+  for (const [source, label] of [
+    ['explicit', 'indicato da te'],
+    ['proposal', 'proposto dal modello'],
+    ['fallback', 'ricavato da repo/branch'],
+  ] as const)
+    test(`salvataggio con il context ${source}: etichetta «${label}» in dim sotto il context`, () => {
+      expect(questionView(open(save({ contextSource: source })))?.rows.slice(3)).toEqual([
+        [{ text: 'Context: architettura del recall Hindsight', dim: true }],
+        [{ text: label, dim: true }],
+        [],
+      ])
+    })
+
+  test('la preview resta intera, anche lunga e su più righe', () => {
+    const preview = `${'a'.repeat(400)}\nseconda riga`
+    expect(questionView(open(save({ preview })))?.rows[1]).toEqual([{ text: preview }])
+  })
+
+  test('il context sta su una riga: ogni sequenza di a capo diventa uno spazio', () => {
+    expect(questionView(open(save({ context: 'prima\nseconda\r\n\nterza' })))?.rows[3]).toEqual([{ text: 'Context: prima seconda terza', dim: true }])
+  })
+
+  test('con più domande disegna la prima e « (1 di N)» in dim accanto alla domanda', () => {
+    const view = questionView(open(save({ preview: 'la prima' }), save({ preview: 'la seconda' }), retire([memory(1)])))
+    expect(view?.id).toBe('q1')
+    expect(view?.rows.slice(0, 2)).toEqual([
+      [
+        { text: 'Vuoi che salvi questa memoria?', bold: true },
+        { text: ' (1 di 3)', dim: true },
+      ],
+      [{ text: 'la prima' }],
+    ])
+  })
+
+  test('ritiro di una memoria: domanda al singolare, riga della memoria con il bank, motivo in dim', () => {
+    expect(questionView(open(retire([memory(1, 'Il recall usa un solo bank')])))).toEqual({
+      id: 'q1',
+      rows: [[{ text: 'Ritiro la memoria contraddetta?', bold: true }], [{ text: '«Il recall usa un solo bank» (bank bank-1)' }], [{ text: 'Motivo: la sessione usa due bank', dim: true }], []],
+    })
+  })
+
+  test('ritiro di tre memorie: domanda al plurale, una riga per memoria nell ordine, « (1 di N)» con altre domande', () => {
+    expect(questionView(open(retire([memory(1), memory(2), memory(3)]), save()))?.rows).toEqual([
+      [
+        { text: 'Ritiro le memorie contraddette?', bold: true },
+        { text: ' (1 di 2)', dim: true },
+      ],
+      [{ text: '«memoria 1» (bank bank-1)' }],
+      [{ text: '«memoria 2» (bank bank-2)' }],
+      [{ text: '«memoria 3» (bank bank-3)' }],
+      [{ text: 'Motivo: la sessione usa due bank', dim: true }],
+      [],
+    ])
+  })
+
+  test('il testo di una memoria ritirata si taglia a 300 code point: i primi 299 più «…»', () => {
+    const exact = '𝒜'.repeat(300)
+    const long = '𝒜'.repeat(301)
+    const rows = questionView(open(retire([memory(1, exact), memory(2, long)])))?.rows
+    expect(rows?.[1]).toEqual([{ text: `«${exact}» (bank bank-1)` }])
+    expect(rows?.[2]).toEqual([{ text: `«${'𝒜'.repeat(299)}…» (bank bank-2)` }])
+  })
+})

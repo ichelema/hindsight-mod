@@ -67,8 +67,9 @@ const notify = (ui: GatePorts['ui']) => {
   }
 }
 
-// clip(testo, 300) del §5, per la riga di una memoria ritirata: oltre 300 code point, i primi 299 più «…».
-const ellipsize = (text: string) => {
+// clip(testo, 300) del §5, per la riga di una memoria ritirata, nella conversazione e nel pannello: oltre 300 code
+// point, i primi 299 più «…».
+export const ellipsize = (text: string) => {
   const c = cp(text)
   return c.length > 300 ? `${c.slice(0, 299).join('')}…` : text
 }
@@ -322,7 +323,7 @@ export async function openQuestions(
   )
 }
 
-const LABELS = { explicit: 'indicato da te', proposal: 'proposto dal modello', fallback: 'ricavato da repo/branch' } as const
+export const LABELS = { explicit: 'indicato da te', proposal: 'proposto dal modello', fallback: 'ricavato da repo/branch' } as const
 
 type AnswerPorts = Pick<GatePorts, 'http' | 'clock' | 'ui' | 'log'> & { state: Pick<SessionState, 'take' | 'set'> | undefined }
 
