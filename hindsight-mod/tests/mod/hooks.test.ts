@@ -2748,9 +2748,9 @@ const ROWS = [
 // la sua risposta. refuse: le chiavi che lo store rifiuta. recall: il testo della risposta del recall dei candidati
 // (senza, nessun candidato). opened e closed: gli argomenti di ui.open e ui.close, che riescono; refuseOpen e
 // refuseClose li fanno rifiutare. commands: le richieste di command.register (false: il test mette il suo hook).
-// id: l id della sessione (senza, RETAIN_ID); se lancia, $.session.id() rifiuta. patch: lo stato delle PATCH del ritiro
-// (200 senza). placed false: ui.open risponde che il pannello non è collocato. opening: ui.open risponde quando finisce.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: number; placed?: boolean; opening?: () => Promise<void> }) {
+// id: l id della sessione (senza, RETAIN_ID); se lancia, $.session.id() rifiuta. patch: lo stato della PATCH del ritiro
+// per URL (200 senza). placed false: ui.open risponde che il pannello non è collocato. opening: ui.open risponde quando finisce.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void> }) {
   fakeFs(on, o.files, false, undefined, o.commands)
   fakeStore(on, o.store, o.ops, o.refuse)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
@@ -2779,7 +2779,7 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
       o.posts?.push(typeof e.init.body === 'string' ? e.init.body : '')
       return reply(o.post ?? 200, '{"success":true}')
     }
-    if (e.init?.method === 'PATCH') return reply(o.patch ?? 200, '{}')
+    if (e.init?.method === 'PATCH') return reply(o.patch?.(e.url) ?? 200, '{}')
     return reply(200, '{}')
   })
   on('process.run', (_, e) => {
@@ -3106,7 +3106,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // Il mondo del retain con ui.open e ui.close raccolti in opened e closed, e sotto la mod il disegno «sotto». questions: le
 // domande già nello store, per id, con la scheda viva della sessione come dopo un reload: senza la scheda la nascita
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
-function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void> } = {}) {
+function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void> } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
   if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
@@ -3558,6 +3558,59 @@ test('session.end della sessione vecchia dopo un evento della nuova senza domand
   expect(w.closed).toEqual([QUESTIONS_CLOSE])
   expect(w.opened).toEqual([])
   expect(openKeys(w.store)).toEqual([])
+})
+
+// Review di ICH-260, #10 e #11. La risposta della POST e un'apertura chiesta dal comando restano in volo: il pannello
+// montato mostra lo stesso la domanda dopo, perché il nuovo disegno non aspetta né la richiesta né la coda.
+test('la fila avanza con la POST e un apertura ancora in volo: la domanda dopo compare prima dell esito', async ($, on) => {
+  let release = () => {}
+  const held = new Promise<void>(r => (release = r))
+  const w = questionsWorld(on, { a: saveQuestion({ preview: 'la prima' }, 1), b: saveQuestion({ preview: 'la seconda' }, 2) }, { opening: () => held, hold: () => held })
+  const ui = await $.ui.mount(questionsPane())
+  const ran = runQuestions($)
+  await until(() => w.opened.length > 0)
+  const pressed = ui.press(YES)
+  await until(() => w.fetched.length > 0)
+  await wait(30)
+  expect(await head(ui)).toEqual(['Vuoi che salvi questa memoria?', 'la seconda'])
+  expect(w.lines).toEqual([])
+  release()
+  await pressed
+  await ran
+  await until(() => w.lines.length > 0)
+  expect(w.lines).toEqual(['Hindsight: memoria salvata — la prima'])
+  expect(openKeys(w.store)).toEqual([qKey('b')])
+  await ui.unmount()
+})
+
+// Review di ICH-260, #11. Il ritiro parziale passa dai bottoni del pannello: la domanda torna con le sole memorie non
+// ritirate e la mod riapre il pannello.
+test('Sì a un ritiro con la seconda PATCH che fallisce: la domanda torna con la sola memoria rimasta, riga «NON riuscito» e pannello riaperto', async ($, on) => {
+  const memories = [memoryOf('m1', 'Primo fatto'), memoryOf('m2', 'Secondo fatto')]
+  const w = questionsWorld(on, { a: invalidateQuestion(memories) }, { patch: url => (url.endsWith('/m2') ? 500 : 200) })
+  const ui = await $.ui.mount(questionsPane())
+  expect(await head(ui)).toEqual(['Ritiro le memorie contraddette?', '«Primo fatto» (bank trinity-project)'])
+  await ui.press(YES)
+  await until(() => w.lines.length > 0 && w.opened.length > 0)
+  expect(w.fetched).toEqual([`PATCH ${BANK_URL}/memories/m1`, `PATCH ${BANK_URL}/memories/m2`])
+  expect(w.lines).toEqual(['Hindsight: ritiro della memoria NON riuscito — http 500. Già ritirate: m1 (bank trinity-project). La domanda resta aperta per le altre: rispondi Sì per riprovare.'])
+  expect(w.store.get(qKey('a'))).toEqual(invalidateQuestion([memoryOf('m2', 'Secondo fatto')]))
+  expect([w.closed, w.opened]).toEqual([[QUESTIONS_CLOSE], [QUESTIONS_OPEN]])
+  expect(await head(ui)).toEqual(['Ritiro la memoria contraddetta?', '«Secondo fatto» (bank trinity-project)'])
+  await ui.unmount()
+})
+
+// Review di ICH-260, #11. Sotto la soglia di colonne Claude Code tiene il pannello aperto senza disegno: la domanda
+// resta nello store e la mod non chiude il pannello, che compare quando il terminale si allarga (la fascia è di ICH-262).
+test('ui.open che risponde isPlaced false: la domanda resta nello store, nessuna chiusura e nessun ui_error', { options: ASK_SURE }, async ($, on) => {
+  const w = questionsWorld(on, {}, { gate: retainVerdict(), placed: false })
+  await $.turn.complete(TURN as never)
+  await until(() => w.opened.length > 0)
+  await wait(30)
+  expect(w.opened).toEqual([QUESTIONS_OPEN])
+  expect(w.closed).toEqual([])
+  expect(uiErrors(w.files)).toEqual([])
+  expect(openKeys(w.store).length).toBe(1)
 })
 
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
