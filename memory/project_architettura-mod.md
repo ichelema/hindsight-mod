@@ -18,7 +18,7 @@ file.
 
 | File | Contenuto |
 |---|---|
-| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn`, `retainGateOn` |
+| `hooks/register.ts` | gestori degli eventi e coda `serial`: `start`, `ensure`, `engineStart`, `endSoon`, `logLeft`, `failcheckOn`, `recallOn`, `retainOn`, `retainGateOn`; UI delle domande (ICH-260): `retainUi`, `repaint`, `answerOn`, `commands`, `uiError` |
 | `src/core/config.ts` | config effettiva (ICH-237): `dotSegment`, `projectFileReader` |
 | `src/core/banks.ts` | bank (ICH-238): `resolveBanks`, `bankUrl` |
 | `src/core/hindsight.ts`, `src/core/http.ts` | client Hindsight: `callHindsight`, `fetchWithin` |
@@ -31,6 +31,7 @@ file.
 | `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255, ICH-256): `retainGate`, errori del gate sul contatore e avviso, decisione del consenso (`decide`) |
 | `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11 (`draftItem`, `metadataOf`, `readyItem`, tipo `ReadyItem`, condivisi con le domande da ICH-257), `document_id`, eventi `retain`, `retain_result`, `retain_error` |
 | `src/core/retain-questions.ts` | domande di salvataggio (ICH-257): `askToSave`, `openQuestions`, `fallbackContext`, `PROPOSE_PROMPT`, `PROPOSE_SCHEMA`, tipi `SaveQuestion` e `OpenQuestion` |
+| `src/core/ui.ts` | testi della UI senza `$` (ICH-260): `questionView` (righe del pannello delle domande), `questionsReply`, costanti `PANE_TITLE`, `NO_SURFACE`, `QUESTIONS_FOOTER`. Id del pannello e nome del comando stanno in `hooks/register.ts`: `claude plugin validate` non legge un nome importato (`requestId=?`, «may register what it does not spell») |
 | `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS` |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
@@ -330,8 +331,9 @@ file.
   domanda si perde senza eventi (commento su ICH-260). **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
   `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR: ICH-633); la regola «una volta
   sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
-  volo) possono leggere la stessa domanda: `$.store` non ha una cancellazione condizionale (ADR 0011), da decidere
-  quando ICH-260 collega i bottoni. Limite: una
+  volo) possono leggere la stessa domanda: la porta dello store della mod non ha una cancellazione condizionale (ADR
+  0011; i tipi 2.1.335 di `$.store` hanno `delete` con `ifVersion`, che la mod non usa). ICH-260 lo ha deciso con la
+  decisione A1 (attesa di `sealed`, punto «Pressione» più sotto). Limite: una
   risposta arrivata dopo `/clear` o `session.end` non salva (lo stato sigillato rifiuta `take`); una POST in volo alla
   chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain-questions.spec.ts` (due Sì insieme, POST fallita e ripristino, context, righe esatte, slug
@@ -432,6 +434,86 @@ file.
 - Test: `tests/unit/retain-candidates.spec.ts` (vettori `query_candidati` e `candidati`, risposte fuori formato).
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.
+
+## UI: pannello delle domande (ICH-260)
+
+Spec: `spec/ui/spec.md` §1–§5, §9, §15. Fascia, campo del context, riga di stato, `/exit` e domande perse arrivano con
+ICH-261 … ICH-264.
+
+- **Porta del retain** (`retainUi` in `hooks/register.ts`, una per gate e per risposta): `available()` è vero se
+  `$.session.surfaces()` non è vuoto; `log` scrive con `$.ui.log` solo se la sessione è ancora quella aperta;
+  `changed()` chiama `repaint`. Da qui in `live` il retain scrive davvero le domande `s:<id>:q:<uuid>`.
+- **`repaint`** (dopo ogni `changed()`): chiama subito `redraw` (`$.ui.invalidate('ui.render')`), fuori coda, perché
+  il disegno legge lo store da solo e la domanda dopo non aspetta né la richiesta né l'apertura (review #10). Poi, nella
+  coda `painting` (funzione `painted`, azzerata da `register`), rilegge `openQuestions`: un id che non sta in `asked`
+  (le domande della rilettura prima, più quelle del disegno su cui la persona ha premuto) è una domanda nuova e apre
+  `hindsight-domande` con `$.ui.open` senza `focus`; con la lista vuota chiama `$.ui.close`. Una domanda rimessa apre
+  sempre: `answerOn` passa il suo id (`back`) alla seconda `changed()` della stessa risposta, perché due riletture in
+  ritardo possono non vederla uscire dallo store (review #1). Niente lavoro se la sessione non è più quella aperta.
+  **Lettura incompleta** (seconda review, #4): `openQuestions` risponde `{ open, complete }`, con `complete` falso se
+  `keys` o una `get` hanno rifiutato. Senza una lettura completa `repaint` non chiude il pannello, non toglie niente da
+  `asked` e scrive `ui_error` `where: changed`; prima chiudeva il pannello con una domanda ancora nello store.
+  La mod non apre il pannello in altri momenti: per questo non ha un gestore di `ui.close` e non chiama
+  `$.ui.panes()` (chiusura della persona e reload senza pannello: aspetta la domanda nuova o il comando).
+- **Disegno** (`ui.render` di `Pane` con `requestId` `hindsight-domande`): legge lo store a ogni disegno con
+  `$.session.id()`, anche senza sessione aperta nella mod (dopo un reload, prima di ogni evento); `questionView` dà le
+  righe, il modulo di hook aggiunge il titolo `Hindsight`, i bottoni `question-yes` (`s`) e `question-no` (`n`) e la
+  riga finale. Senza domande o con un errore il disegno è quello di `next(e)`.
+- **Pressione** (`answerOn`, senza attesa): `ensure` in coda (dopo un reload la pressione apre la sessione; un suo
+  errore torna come valore e dà `ui_error` `where: press`, review #7); un bottone disegnato per un altro id non
+  risponde. **Un disegno vale una pressione per domanda** (review #4): il bottone porta `attempt`, il numero di
+  pressioni accettate per quella domanda letto al disegno da `tries` della sessione corrente; una pressione con un
+  numero vecchio non fa niente, e la mod chiede un disegno nuovo alla fine di ogni pressione accettata. Senza questa
+  regola una seconda pressione dello stesso disegno, elaborata dopo che una POST fallita aveva rimesso la domanda, la
+  prendeva di nuovo (riprodotto nel kit: 2 POST). Poi le domande del disegno entrano in `asked` (review #2),
+  `await sealed.get(id)` e `answerQuestion` senza `context`. L'attesa di `sealed` chiude la gara tra gli stati della
+  stessa sessione dentro lo stesso caricamento del modulo (decisione A1): `retire` fa aspettare alla voce nuova anche
+  quella vecchia, per due reload di fila (review #13, senza test: il kit non ricarica la mod). Tra due caricamenti
+  resta il limite scritto nella spec §9.
+- **Tentativi e contenuto del disegno** (seconda review, #2): il disegno copia `tries` prima di leggere lo store
+  (`seen`), e la seconda `changed()` di una risposta, quella della domanda rimessa, aggiunge uno a `tries`. Così un
+  disegno che ha letto la domanda prima di una risposta, o tra la pressione e il ripristino, porta un numero vecchio:
+  il suo Sì non agisce su un ritiro tornato con le sole memorie rimaste. Servono tutte e due le regole (due test).
+- **Risposta attraverso un reload** (seconda review, #1): `answerQuestion` ha la porta facoltativa `after`, letta dopo
+  la POST o le PATCH; da lì in poi righe, eventi e domanda rimessa vanno alla sessione che `after` dà. In `answerOn` la
+  dà `heir`: `cur` se è ancora la sessione aperta; dopo un reload la sessione aperta con lo stesso id, aperta con
+  `ensure` in coda se nessun evento l'ha ancora aperta; mai dopo il `session.end` dell'id (`ended`) e mai un altro id.
+  I controlli stanno dentro la coda `serial`, dietro un `session.end` già accodato, e chiedono che `$.session.id()` sia
+  ancora l'id della risposta (terza review, #1): prima, con due `session.end` durante una POST in volo, `ensure`
+  riapriva la sessione nuova già chiusa (`session_start` dopo `session_end`, scheda riscritta; test nel kit).
+  Prima lo stato sigillato rifiutava la `set` e i filtri `current === cur` scartavano riga ed evento: domanda persa in
+  silenzio. La logica sta nel core perché il kit non ricarica la mod (test in `retain-questions.spec.ts`); `heir` e il
+  collegamento in `answerOn` restano senza test. Il lavoro staccato del gate non usa `after`.
+- **Comando** `/hindsight-domande`: `commands` lo registra al primo `session.start` o `prompt.submit` dopo ogni
+  caricamento (flag `commanded`; un rifiuto lo riazzera e l'evento dopo riprova). Il gestore di `command.run` risponde
+  senza superfici `nessuna interfaccia in questa sessione.`; con domande apre il pannello con `focus: true`. Lettura e
+  apertura stanno nella coda `painting` (review #12) e la risposta ha `isTextDisplayOnly: true` (review #8). Con una
+  lettura incompleta il comando non dà un conteggio: risponde `domande non lette: riprova.` (`QUESTIONS_UNREAD` in
+  `src/core/ui.ts`, decisione dell'utente dopo la terza review), scrive `ui_error` `where: command` e non apre il
+  pannello. Un errore prima della lettura (`$.session.id()` che rifiuta) dà ancora `ui_error` e `next(e)`.
+- **Fine sessione:** `end()` chiama `$.ui.close` del pannello, senza attesa e senza righe (decisione A3), nella coda
+  `painting`: un `ui.open` già partito finisce prima e non lascia il pannello aperto e vuoto (seconda review, #3). Se la
+  sessione corrente ha un altro id (un evento della sessione nuova prima del `session.end` della vecchia) chiama
+  invece `repaint` della sessione corrente, che tiene il pannello con le sue domande e lo chiude senza (review #3).
+- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`) ed
+  `error`, in coda e solo con la sessione aperta: un disegno che fallisce prima di ogni evento dopo un reload non
+  lascia righe, e nemmeno la prima pressione se è l'apertura della sessione a rifiutare (spec §15; la domanda resta e
+  la pressione dopo riprova). Un rifiuto di `$.ui.open` dentro il comando non cambia la risposta.
+- **Limiti noti:** sotto la soglia di 144 o 110 colonne una domanda nuova non si vede finché ICH-262 non la porta
+  nella fascia (serve `/hindsight-domande`); le domande senza risposta si scartano a fine sessione senza avviso fino a
+  ICH-263 e ICH-264; un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2). `tries`
+  cresce di una voce per domanda risposta e sparisce con la sessione. Dopo un reload con una richiesta in volo l'esito
+  apre la sessione con `ensure` usando la `$` del disegno di prima del reload: se quella `$` non vale più, la domanda
+  non torna, come prima del fix (da provare dal vivo).
+- Test: `tests/unit/ui.spec.ts` (testi esatti), `tests/unit/retain-questions.spec.ts` (due stati della stessa
+  sessione con la lettura trattenuta), `tests/mod/hooks.test.ts` (pannello sulle quattro superfici, apertura, fila,
+  risposte, errori delle porte, comando; dalla review: seconda pressione trattenuta su `$.session.id()` fino al
+  ripristino, fila che avanza con POST e apertura in volo, ritiro parziale dal pannello, `isPlaced: false`, reload con
+  due domande, comando insieme all'ultima risposta, `session.end` della sessione vecchia dopo un evento della nuova;
+  dalla seconda review: disegno del ritiro letto prima del ritiro parziale, Sì da un disegno fatto tra pressione e
+  ripristino, `session.end` con un'apertura in volo, `store.get` rifiutata dopo una risposta e nel comando, prima
+  pressione a freddo con `$.session.id()` che rifiuta, domanda rimessa con le riletture in coda dietro un'apertura).
+  Ogni test della seconda review fallisce senza il suo fix (provato togliendo i fix uno per gruppo).
 
 ## Evento `config`
 

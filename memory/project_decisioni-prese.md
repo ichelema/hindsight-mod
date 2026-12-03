@@ -496,3 +496,41 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   i soli fix). Fix della seconda review: con lo slug nascosto il motivo di `invalidate_question` va nel log solo se i
   due ordini di redazione concordano, altrimenti il solo segnaposto; una porta `available()` che rifiuta o lancia vale
   `no_ui` anche per la domanda di salvataggio (prima dava `retain_error` `where: gate`).
+- **2026-12-03 (ICH-260, pannello `hindsight-domande`, spec UI §3, §4, §5, §9):** l'utente ha approvato il piano con
+  quattro decisioni. **A1, risposta durante un reload:** lo stato vecchio, sigillato, rifiuta le risposte nuove; lo
+  stato nuovo aspetta le operazioni che il vecchio aveva già accettato (`sealed`) prima di rispondere. Limite
+  accettato: se Claude Code ricarica il modulo da zero la mod nuova non vede quelle operazioni, e due pressioni sulla
+  stessa domanda a cavallo del reload danno due richieste con lo stesso `document_id` (`$.store` non ha una
+  cancellazione condizionale, ADR 0011). **A2, Sì durante la scrittura che crea la domanda:** nessuna modifica alla
+  logica delle domande; la domanda resta nel pannello e la persona preme di nuovo. Scartato l'evento di debug per la
+  risposta ignorata: una riga a ogni doppio clic, contro la decisione di ICH-258. **A3:** la mod chiude il pannello a
+  `session.end`, quindi anche a `/clear`, perché le domande si scartano e il pannello resterebbe vuoto (ADR 0008).
+  **A4:** il context nel pannello sta su una riga, con gli a capo interni cambiati in spazi solo sullo schermo.
+  Scelte tecniche del piano: la mod apre il pannello solo per una domanda nuova o rimessa e dal comando, senza
+  `$.ui.panes()` e senza gestore di `ui.close`; il comando si registra al primo `session.start` o `prompt.submit`.
+  Nessuna ADR nuova (ADR 0006, 0007, 0008). Commento su ICH-260. **PR #53 unita dopo il passo 2 (stesso giorno):**
+  l'utente ha unito la PR prima di semplificazione, prova dal vivo e review indipendente e, alla domanda, ha scelto il
+  revert del merge su `master` (`64abc1a`) e una PR nuova (#54), come per ICH-255 e ICH-259. Scartati: tenere il merge
+  e chiudere la issue; tenere il merge e fare la review dopo, con i finding in issue nuove. **Dopo la review (stesso
+  giorno, 13 finding, l'utente ha scelto di correggerli tutti):** un disegno vale una sola pressione per domanda,
+  anche dopo una richiesta fallita che rimette la domanda (#4, riprodotto: 2 POST); la domanda rimessa riapre il
+  pannello anche con le riletture in ritardo (#1); il nuovo disegno non aspetta la coda di apertura e chiusura (#10);
+  `session.end` della sessione vecchia lascia il pannello alla sessione nuova (#3); la risposta del comando è solo per
+  la persona, con `isTextDisplayOnly` (#8); la riga di aiuto del pannello del recall è attenuata (#9). **La premessa
+  di A1 era superata (#5):** i tipi 2.1.335 di `$.store` hanno lettura con versione e `set` e `delete` con
+  `ifVersion`. A1 resta com'è; usare la cancellazione condizionale per togliere il limite tra due caricamenti del
+  modulo chiede di rivedere l'ADR 0011 e una prova dal vivo: decisione ancora da prendere. **Dopo la review mirata
+  (stesso giorno, 6 finding sullo SHA `ba2e4dc`, l'utente ha scelto di nuovo di correggerli tutti):** una risposta già
+  presa prima di un reload va fino in fondo nella sessione aperta con lo stesso id, con domanda rimessa, riga ed evento
+  (#1, estende A1; dopo `/clear` o `session.end` resta il limite del retain §13); il bottone vale solo per il contenuto
+  che il disegno ha letto, e la domanda rimessa conta come un tentativo (#2); la chiusura di `session.end` sta nella
+  coda delle aperture (#3); una lettura dello store rifiutata non vale come fila vuota, quindi niente chiusura del
+  pannello e niente «nessuna domanda aperta.» dal comando, che scrive `ui_error` e lascia passare l'evento (#4).
+  **Scelta di Claude Code dentro i fix, da confermare se non va bene:** per #5 l'eccezione scritta nella spec §15
+  (la prima pressione dopo un reload, se l'apertura della sessione rifiuta, non lascia `ui_error`), come per il #6
+  della prima review; la terza review l'ha giudicata giusta nel merito. Nessuna ADR: nessuno di questi punti cambia
+  la logica presa dal legacy. **Terza review (stesso giorno, su Opus perché la quota di GPT era finita; APPROVABILE
+  CON RISERVE, 2 finding LOW, l'utente ha scelto di correggerli):** `/hindsight-domande` con una lettura dello store
+  rifiutata risponde `domande non lette: riprova.`, solo per la persona (**decisione dell'utente**; scartati
+  `lettura delle domande non riuscita: riprova.` e il solo `next(e)`, che mostra il messaggio di Claude Code per un
+  comando senza risposta); l'esito di una risposta non riapre una sessione chiusa né quella di un'altra conversazione.

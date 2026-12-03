@@ -273,7 +273,7 @@ describe('domanda di salvataggio', () => {
     await w.run()
     await w.run()
     expect(w.questions()).toEqual([`s:${ID}:q:q1`, `s:${ID}:q:q2`])
-    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    const { open } = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
     expect(open.map(q => q.id)).toEqual(['q1', 'q2'])
     expect(open[0]?.question).toEqual(w.stored('q1'))
   })
@@ -471,7 +471,7 @@ describe('domanda di ritiro', () => {
     const w = await world({ gate: BOTH, ids: ['z', 'a'] })
     await w.run()
     expect(w.events.map(e => [e.name, e.fields.id])).toEqual([['retain_gate', undefined], ['retain_question', 'z'], ['invalidate_question', 'a']])
-    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    const { open } = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
     expect(open.map(q => [q.id, q.question.kind, q.question.createdAt])).toEqual([['z', 'save', AT], ['a', 'invalidate', AT]])
     expect(w.changed()).toBe(2)
   })
@@ -480,7 +480,7 @@ describe('domanda di ritiro', () => {
     let t = NOW
     const w = await world({ gate: BOTH, ids: ['z', 'a'], now: async () => t-- })
     await w.run()
-    const open = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
+    const { open } = await openQuestions({ store: w.store, log: () => {} }, cfg(), ID)
     expect(open.map(q => [q.id, q.question.kind])).toEqual([['z', 'save'], ['a', 'invalidate']])
     expect(open[1]?.question.createdAt).toBe(open[0]?.question.createdAt)
   })
@@ -739,8 +739,9 @@ function storeOf(entries: Record<string, unknown>, fail: Partial<Record<'keys' |
     },
   }
   const events: RetainEvent[] = []
-  const list = () => openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
-  return { data, store, events, list }
+  const read = () => openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
+  const list = async () => (await read()).open
+  return { data, store, events, list, read }
 }
 const qk = (id: string, session = ID) => `s:${session}:q:${id}`
 
@@ -796,22 +797,24 @@ describe('openQuestions', () => {
       expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'bad', error: `format: ${field}`, where: 'questions' } }])
     })
 
-  test('keys che rifiuta: lista vuota e retain_error', async () => {
+  test('keys che rifiuta: lista vuota ma non completa, e retain_error', async () => {
     const s = storeOf({ [qk('a')]: question(AT) }, { keys: 'boom' })
-    expect(await s.list()).toEqual([])
+    expect(await s.read()).toEqual({ open: [], complete: false })
     expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', error: `keys s:${ID}:q:*: boom`, where: 'questions' } }])
   })
 
-  test('get che rifiuta: la chiave resta nello store e non entra nella lista, le altre sì', async () => {
+  test('get che rifiuta: la chiave resta nello store e non entra nella lista, le altre sì; la lista non è completa', async () => {
     const s = storeOf({ [qk('a')]: question(AT), [qk('rotta')]: question(AT) }, { get: ':q:rotta' })
-    expect((await s.list()).map(q => q.id)).toEqual(['a'])
+    const r = await s.read()
+    expect(r.open.map(q => q.id)).toEqual(['a'])
+    expect(r.complete).toBe(false)
     expect(s.data.has(qk('rotta'))).toBe(true)
     expect(s.events).toEqual([{ name: 'retain_error', fields: { session: SHORT, mode: 'live', id: 'rotta', error: `get ${qk('rotta')}: lettura rotta`, where: 'questions' } }])
   })
 
-  test('delete che rifiuta: due retain_error (forma e cancellazione), la chiave resta', async () => {
+  test('delete che rifiuta: due retain_error (forma e cancellazione), la chiave resta; la lista è completa', async () => {
     const s = storeOf({ [qk('bad')]: { kind: 'save' } }, { delete: ':q:bad' })
-    expect(await s.list()).toEqual([])
+    expect(await s.read()).toEqual({ open: [], complete: true })
     expect(s.data.has(qk('bad'))).toBe(true)
     expect(s.events.map(e => e.fields)).toEqual([
       { session: SHORT, mode: 'live', id: 'bad', error: 'format: createdAt', where: 'questions' },
@@ -823,7 +826,8 @@ describe('openQuestions', () => {
     const s = storeOf({ [qk('a')]: question(AT) })
     const store: StorePort = { ...s.store, keys: async () => [qk('a'), qk('andata')] }
     const events: RetainEvent[] = []
-    expect((await openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)).map(q => q.id)).toEqual(['a'])
+    const r = await openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
+    expect([r.open.map(q => q.id), r.complete]).toEqual([['a'], true])
     expect(events).toEqual([])
   })
 
@@ -832,7 +836,7 @@ describe('openQuestions', () => {
     const log = () => {
       throw new Error('log rotto')
     }
-    expect(await openQuestions({ store: s.store, log }, cfg(), ID)).toEqual([])
+    expect(await openQuestions({ store: s.store, log }, cfg(), ID)).toEqual({ open: [], complete: true })
     expect(s.data.size).toBe(0)
   })
 
@@ -907,6 +911,17 @@ async function asked(o: Options = {}, c?: Config) {
   return { ...w, after: () => w.events.slice(before) }
 }
 const sentContext = (c: { init: HttpInit | undefined } | undefined) => JSON.parse(c?.init?.body ?? '{}').items?.[0]?.context
+// La sessione che continua quella di w dopo un reload della mod: uno stato nuovo dello stesso id sullo stesso store, con
+// le sue righe, i suoi eventi e le sue changed().
+const heirOf = async (w: Awaited<ReturnType<typeof asked>>) => {
+  const state = (await openSession(w.store, ID, { startedAt: 0, seenAt: 0, root: null })).state
+  if (!state) throw new Error('stato assente')
+  const lines: string[] = []
+  const events: RetainEvent[] = []
+  const seen = { changed: 0 }
+  const session = { ui: { ...w.ports.ui, log: (line: string) => void lines.push(line), changed: () => void seen.changed++ }, log: (ev: RetainEvent) => void events.push(ev), state }
+  return { session, lines, events, seen }
+}
 
 describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
   test('Sì: POST sul bank della domanda con il suo item e il context, riga, retain_consent saved, chiave cancellata', async () => {
@@ -939,6 +954,34 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     await w.answer('q1', 'yes')
     await w.answer('q1', 'no')
     expect([w.memories().length, w.lines.length, w.after().length, w.changed()]).toEqual([1, 1, 1, 2])
+  })
+
+  // Decisione A1 su ICH-260: dopo un reload la mod risponde con lo stato nuovo solo quando seal() dello stato vecchio è
+  // finito. La coda per chiave vale dentro uno stato solo, e $.store non ha una cancellazione condizionale (ADR 0011).
+  test('due stati della stessa sessione, lettura trattenuta: seal() aspetta la risposta presa dal vecchio, poi il nuovo trova la chiave assente e la POST è una', async () => {
+    const w = await asked()
+    let release = () => {}
+    const held = new Promise<void>(r => (release = r))
+    const slow: StorePort = { ...w.store, get: async k => (k === QKEY && (await held), w.store.get(k)) }
+    const card = { startedAt: 0, seenAt: 0, root: null }
+    const old = (await openSession(slow, ID, card)).state
+    const fresh = (await openSession(w.store, ID, card)).state
+    if (!old || !fresh) throw new Error('stato assente')
+    const first = answerQuestion({ ...w.ports, state: old }, cfg(), ID, 'q1', 'yes')
+    let sealed = false
+    const sealing = old.seal().then(() => void (sealed = true))
+    await tick()
+    expect([sealed, w.questions()]).toEqual([false, [QKEY]])
+    release()
+    await sealing
+    expect(w.questions()).toEqual([])
+    await answerQuestion({ ...w.ports, state: fresh }, cfg(), ID, 'q1', 'yes')
+    await first
+    expect([w.memories().length, w.lines.length, w.after().length]).toEqual([1, 1, 1])
+    // Lo stato vecchio, sigillato, rifiuta una risposta nuova e non tocca lo store.
+    w.data.set(QKEY, question(AT))
+    await answerQuestion({ ...w.ports, state: old }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.questions(), last(w.after())]).toEqual([1, [QKEY], questionError(`delete ${QKEY}: session closed`)])
   })
 
   test('chiave assente: nessuna azione, nessun evento, nessuna riga', async () => {
@@ -1060,6 +1103,58 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(w.after()).toEqual([questionError(`set ${QKEY}: session closed`), consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: false })])
     expect(w.questions()).toEqual([])
   })
+
+  // Review mirata di ICH-260, #1. Un reload della mod sigilla lo stato della risposta con la richiesta in volo, e la
+  // sessione riparte con lo stesso id: l'esito va alla sessione che after dà dopo la richiesta.
+  test('reload con la POST in volo, poi fallita: la domanda torna nello stato della sessione che continua, con la riga e l evento; un altro Sì riprova', async () => {
+    let reply: (r: Reply) => void = () => {}
+    const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+    const q = w.stored()
+    const heir = await heirOf(w)
+    const answering = answerQuestion({ ...w.ports, state: w.state, after: async () => heir.session }, cfg(), ID, 'q1', 'yes')
+    await tick()
+    expect([w.memories().length, w.questions()]).toEqual([1, []])
+    await w.state?.seal()
+    reply({ status: 500, text: '' })
+    await answering
+    expect(w.stored()).toEqual(q)
+    expect(heir.lines).toEqual(['Hindsight: salvataggio della memoria in attesa NON riuscito — http 500. La domanda resta aperta: rispondi Sì per riprovare.'])
+    expect(heir.events).toEqual([consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: true })])
+    // La sessione lasciata ha visto solo la domanda tolta: niente righe e niente eventi dopo il reload.
+    expect([w.lines, w.after(), w.changed(), heir.seen.changed]).toEqual([[], [], 2, 1])
+    await answerQuestion({ ...w.ports, ...heir.session }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.questions(), heir.lines.length]).toEqual([2, [], 2])
+  })
+
+  test('reload con la POST in volo, poi riuscita: la riga «memoria salvata» e retain_consent vanno alla sessione che continua', async () => {
+    let reply: (r: Reply) => void = () => {}
+    const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+    const heir = await heirOf(w)
+    const answering = answerQuestion({ ...w.ports, state: w.state, after: async () => heir.session }, cfg(), ID, 'q1', 'yes')
+    await tick()
+    await w.state?.seal()
+    reply({ status: 200, text: '{"success":true}' })
+    await answering
+    expect(heir.lines).toEqual([`Hindsight: memoria salvata — ${PREVIEW}`])
+    expect(heir.events).toEqual([consentOf({ status: 200, context: CTX, context_source: 'gate' })])
+    expect([w.lines, w.after(), w.questions()]).toEqual([[], [], []])
+  })
+
+  for (const [label, after] of [
+    ['senza una sessione che continua', async () => undefined],
+    ['con after che rifiuta', async () => Promise.reject(new Error('id rifiutato'))],
+  ] as const)
+    test(`sessione chiusa durante la POST, poi fallita, ${label}: l esito resta alla sessione della risposta`, async () => {
+      let reply: (r: Reply) => void = () => {}
+      const w = await asked({ post: [new Promise<Reply>(r => (reply = r))] })
+      const answering = answerQuestion({ ...w.ports, state: w.state, after }, cfg(), ID, 'q1', 'yes')
+      await tick()
+      await w.state?.seal()
+      reply({ status: 500, text: '' })
+      await answering
+      expect(w.after()).toEqual([questionError(`set ${QKEY}: session closed`), consentOf({ action: 'error', context: CTX, context_source: 'gate', error: 'http 500', restored: false })])
+      expect(w.questions()).toEqual([])
+    })
 
   test('sessione già chiusa (/clear, session.end): nessuna POST, la domanda resta, retain_error', async () => {
     const w = await asked()
@@ -1361,6 +1456,20 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     await w.answer('q1', 'yes')
     expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2'] })])
     expect([w.lines, w.questions()]).toEqual([[retiredLine(M1), retiredLine(M2)], []])
+  })
+
+  // Review mirata di ICH-260, #1: come per il salvataggio, dopo un reload della mod con le PATCH in volo.
+  test('reload durante un ritiro parziale: le memorie non ritirate tornano nello stato della sessione che continua, con la riga e l evento', async () => {
+    const w = await retiring([M1, M2], { patch: [OK, { status: 503, text: 'busy' }] })
+    const q = w.stored()
+    const heir = await heirOf(w)
+    // Il reload arriva quando after viene letta: le PATCH sono finite e lo stato della risposta è già sigillato.
+    const after = async () => (await w.state?.seal(), heir.session)
+    await answerQuestion({ ...w.ports, state: w.state, after }, cfg(), ID, 'q1', 'yes')
+    expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, memories: q.memories.slice(1) }))
+    expect(heir.lines).toEqual(['Hindsight: ritiro della memoria NON riuscito — http 503. Già ritirate: m1 (bank hindsight-mod). La domanda resta aperta per le altre: rispondi Sì per riprovare.'])
+    expect(heir.events).toEqual([retireOf({ action: 'error', ids: ['m1'], error: 'http 503', restored: true })])
+    expect([w.lines, w.after(), heir.seen.changed]).toEqual([[], [], 1])
   })
 
   test('ritiro parziale: l errore ferma le PATCH dopo, le memorie non ritirate tornano nella domanda con lo stesso id, esce solo la riga del ritiro fallito; un altro Sì riprova quelle', async () => {
