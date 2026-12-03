@@ -3784,6 +3784,30 @@ test('/hindsight-domande con una lettura dello store rifiutata: ui_error con whe
   expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
 })
 
+// Review mirata di ICH-260, #5. Dopo un reload, prima di ogni evento, è la pressione ad aprire la sessione: se l'apertura
+// rifiuta la mod non ha ancora un log, quindi nessun ui_error (spec della UI §15). La domanda resta alla pressione dopo.
+test('$.session.id() che rifiuta alla prima pressione dopo un reload: nessuna richiesta e nessuna riga, la domanda resta e la pressione dopo risponde', async ($, on) => {
+  let broken = false
+  const id = () => {
+    if (broken) throw new Error('id rifiutato')
+    return RETAIN_ID
+  }
+  const w = questionsWorld(on, { a: saveQuestion() }, { id })
+  const ui = await $.ui.mount(questionsPane())
+  broken = true
+  await ui.press(YES)
+  await wait(30)
+  broken = false
+  expect([w.fetched, w.lines]).toEqual([[], []])
+  expect(uiErrors(w.files)).toEqual([])
+  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
+  await ui.press(YES)
+  await until(() => w.lines.length > 0)
+  expect(w.lines).toEqual([SAVED])
+  expect(uiErrors(w.files)).toEqual([])
+  await ui.unmount()
+})
+
 test('stile comune: il pannello del recall e quello delle domande hanno la stessa prima riga «Hindsight» in grassetto e gli stessi bottoni Sì/s e No/n', { options: LIVE_MEDIUM }, async ($, on) => {
   // La scheda viva e una domanda nella sessione del recall (l'orologio di fakeRecall).
   const now = Date.UTC(2026, 10, 24, 8)

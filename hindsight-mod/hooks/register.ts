@@ -506,7 +506,8 @@ function retainLog(cur: Current) {
 }
 
 // Errore della UI (spec/ui/spec.md §15): ui_error con where nel log, in coda, solo se la sessione è ancora aperta.
-// Senza sessione (un disegno dopo un reload, prima di ogni evento) l'errore non ha un log. Non lancia mai.
+// Senza sessione (dopo un reload, prima di ogni evento: un disegno, o una pressione che non riesce ad aprirla) l'errore
+// non ha un log. Non lancia mai.
 function uiError(cur: Current | undefined, where: string, e: unknown) {
   if (cur) void serial(async () => current === cur && (await cur.log.event('ui_error', { where, error: e instanceof Error ? e.message : String(e) })))
 }
