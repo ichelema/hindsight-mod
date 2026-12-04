@@ -534,3 +534,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   rifiutata risponde `domande non lette: riprova.`, solo per la persona (**decisione dell'utente**; scartati
   `lettura delle domande non riuscita: riprova.` e il solo `next(e)`, che mostra il messaggio di Claude Code per un
   comando senza risposta); l'esito di una risposta non riapre una sessione chiusa né quella di un'altra conversazione.
+- **2026-12-04 (ICH-261, campo del context nel pannello, spec UI §2, §5, §6, §15):** prima del piano l'utente ha
+  deciso con `AskUserQuestion` che **Sì con il campo non cambiato** salva come senza campo (fascia, mobile): niente
+  `context` ad `answerQuestion`, quindi la POST usa il context intero della domanda con la sua etichetta. Il campo è
+  «non cambiato» senza bozza o con la bozza che, su una riga, è il context della domanda su una riga. Motivo: la
+  lettera della §6 (sempre il testo del campo su una riga) contraddiceva A4 di ICH-260, e un context su più righe non
+  toccato sarebbe arrivato su una riga marcato `indicato da te`. Scartata «sempre il testo del campo». Un context con
+  un segreto resta come su mobile e nella fascia: lo decide ICH-633. Assunzioni approvate con il piano (commento su
+  ICH-261): il campo mostra il context su una riga (A4 esteso al campo); la bozza si perde quando la risposta prende la
+  domanda, non con una pressione che non fa niente; un `{ deny }` di `$.ui.focus` non fa niente e un rifiuto dà
+  `ui_error` `where: focus`; su mobile resta il testo anche se i tipi 2.1.335 hanno `Input` nella sua tabella. Nessuna
+  ADR: la UI non ha righe del legacy (spec §16).

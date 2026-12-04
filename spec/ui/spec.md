@@ -138,7 +138,9 @@ con `retain_mode: live`. I comandi esistono sempre, anche con le funzioni `off`.
 ### 2. Superfici
 
 Dai tipi 2.1.310: la fascia (`AbovePrompt`) esiste solo sul terminale e sul desktop; il pannello (`Pane`) su ogni
-superficie collegata; mobile non ha `Input` né `Select`.
+superficie collegata; mobile non ha `Input` né `Select`. Nei tipi 2.1.335 la tabella di mobile ha `Input`, ma un'app
+che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo: su mobile il context resta testo
+(ICH-261).
 
 | Superficie | Fascia | Pannello | Campo del context |
 |---|---|---|---|
@@ -250,9 +252,9 @@ Le domande senza risposta si scartano a fine sessione.          dim
 
 - Etichette (spec del retain §14): `explicit` → `indicato da te`; `proposal` → `proposto dal modello`; `fallback` →
   `ricavato da repo/branch`.
-- Dove il context è testo (su mobile, e su ogni superficie finché ICH-261 non porta il campo) la riga
-  `Context: <context>` sta in dim e mostra il context su una riga: ogni sequenza di `\r` e `\n` diventa uno spazio
-  solo sullo schermo, la POST usa il context intero della domanda (**decisione dell'utente del 2026-12-03, ICH-260**).
+- Dove il context è testo (su mobile) la riga `Context: <context>` sta in dim e mostra il context su una riga: ogni
+  sequenza di `\r` e `\n` diventa uno spazio solo sullo schermo, la POST usa il context intero della domanda
+  (**decisione dell'utente del 2026-12-03, ICH-260**). Il campo mostra il context su una riga allo stesso modo (§6).
 
 **Ritiro:**
 
@@ -273,15 +275,20 @@ Le domande senza risposta si scartano a fine sessione.          dim
 ### 6. Campo del context
 
 - `Input` con `key` `context`, `label` `Context: `, una riga (`rows` assente), `value` = la bozza della domanda, se c'è,
-  altrimenti `context` della domanda.
-- **Bozza:** ogni `onInput` salva il testo come bozza della domanda, in memoria del modulo, per id. Un reload o una
-  risposta perdono la bozza; dopo una POST fallita la domanda torna con il context scelto (spec del retain §13), quindi il
-  campo mostra il testo della persona.
+  altrimenti `context` della domanda su una riga (§5).
+- **Bozza:** ogni `onInput` salva il testo come bozza della domanda, in memoria del modulo, per id. Un reload perde la
+  bozza; una risposta la perde quando prende la domanda dallo store, mentre una pressione che non fa niente (disegno
+  vecchio, Sì durante la scrittura che crea la domanda, §9) la lascia. Dopo una POST fallita la domanda torna con il
+  context scelto (spec del retain §13), quindi il campo mostra il testo della persona.
 - **Invio** (`onSubmit`, tasto Invio nel campo): la mod salva la bozza e porta il focus su `Sì` con `$.ui.focus`. Invio
-  non salva la memoria: serve `Sì`.
-- **Sì nel pannello** con il campo disegnato: `answerQuestion(sessionId, id, "yes", testo)`, dove `testo` è la bozza (o
-  il context della domanda se la persona non l'ha toccata) con ogni sequenza di `\r` e `\n` sostituita da uno spazio. Il
-  retain toglie gli spazi ai bordi, redige e decide se il context è `explicit` (spec del retain §13).
+  non salva la memoria: serve `Sì`. Un `{ deny }` di `$.ui.focus` non cambia niente; un rifiuto va in `ui_error` con
+  `where: focus` (§15).
+- **Sì nel pannello** con il campo disegnato e cambiato: `answerQuestion(sessionId, id, "yes", testo)`, dove `testo` è
+  la bozza con ogni sequenza di `\r` e `\n` sostituita da uno spazio. Il retain toglie gli spazi ai bordi, redige e
+  decide se il context è `explicit` (spec del retain §13). Con il campo non cambiato, cioè senza bozza o con la bozza
+  che su una riga è il context della domanda su una riga, Sì risponde come senza campo: la POST usa il context intero
+  della domanda, con la sua etichetta (**decisione dell'utente del 2026-12-04, ICH-261**: un context su più righe non
+  toccato non arriva su una riga marcato `indicato da te`, come vuole la decisione A4 del §5).
 - **Sì senza campo** (fascia, mobile): `answerQuestion(sessionId, id, "yes")`, senza `context`.
 - **Ritiro:** nessun campo.
 
@@ -542,6 +549,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   comando non dà un conteggio e risponde `domande non lette: riprova.`, §3). Il disegno mostra le domande lette.
 - Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
   chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
+- Un rifiuto di `$.ui.focus` dopo Invio nel campo finisce in `ui_error` con `where: focus`; la bozza resta (§6).
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
   §11.
 
@@ -574,7 +582,9 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   - **risposte:** Sì con il campo cambiato manda la POST con il testo della persona (redatto dal retain) e un a capo
     diventato spazio; Sì nella fascia e su mobile senza `context`; No senza richieste; due pressioni di Sì danno una
     POST; POST finta che fallisce: la domanda torna prima nella fila e il pannello si riapre, con la riga di `$.ui.log`;
-  - **Invio nel campo:** nessuna POST, focus su Sì;
+  - **Invio nel campo:** nessuna POST, focus su Sì. Il kit 2.1.336 non implementa `$.ui.focus` chiamato da un plugin
+    (rifiuta con `no implementation for ui.focus` senza passare dagli hook del test): il test vede la chiamata dal suo
+    rifiuto in `ui_error`, e il focus su Sì è una prova dal vivo (ICH-261);
   - **fascia:** con `ui.open` finto `isPlaced: false`, su `terminal` e `desktop` la fascia ha il disegno di una mod finta
     più interna (`next(e)`) sopra la domanda; quattro righe e i tasti `s`, `n`, `p`; con `hasSurvey` solo il disegno di
     `next(e)`; con il pannello in vista nessuna domanda nella fascia; ordine domanda, avvisi del failcheck, avviso delle

@@ -435,10 +435,9 @@ file.
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.
 
-## UI: pannello delle domande (ICH-260)
+## UI: pannello delle domande (ICH-260, ICH-261)
 
-Spec: `spec/ui/spec.md` §1–§5, §9, §15. Fascia, campo del context, riga di stato, `/exit` e domande perse arrivano con
-ICH-261 … ICH-264.
+Spec: `spec/ui/spec.md` §1–§6, §9, §15. Fascia, riga di stato, `/exit` e domande perse arrivano con ICH-262 … ICH-264.
 
 - **Porta del retain** (`retainUi` in `hooks/register.ts`, una per gate e per risposta): `available()` è vero se
   `$.session.surfaces()` non è vuoto; `log` scrive con `$.ui.log` solo se la sessione è ancora quella aperta;
@@ -458,7 +457,7 @@ ICH-261 … ICH-264.
 - **Disegno** (`ui.render` di `Pane` con `requestId` `hindsight-domande`): legge lo store a ogni disegno con
   `$.session.id()`, anche senza sessione aperta nella mod (dopo un reload, prima di ogni evento); `questionView` dà le
   righe, il modulo di hook aggiunge il titolo `Hindsight`, i bottoni `question-yes` (`s`) e `question-no` (`n`) e la
-  riga finale. Senza domande o con un errore il disegno è quello di `next(e)`.
+  riga finale; la riga del context segnata `field` diventa il campo, tranne su `mobile` (punto «Campo del context»). Senza domande o con un errore il disegno è quello di `next(e)`.
 - **Pressione** (`answerOn`, senza attesa): `ensure` in coda (dopo un reload la pressione apre la sessione; un suo
   errore torna come valore e dà `ui_error` `where: press`, review #7); un bottone disegnato per un altro id non
   risponde. **Un disegno vale una pressione per domanda** (review #4): il bottone porta `attempt`, il numero di
@@ -466,7 +465,7 @@ ICH-261 … ICH-264.
   numero vecchio non fa niente, e la mod chiede un disegno nuovo alla fine di ogni pressione accettata. Senza questa
   regola una seconda pressione dello stesso disegno, elaborata dopo che una POST fallita aveva rimesso la domanda, la
   prendeva di nuovo (riprodotto nel kit: 2 POST). Poi le domande del disegno entrano in `asked` (review #2),
-  `await sealed.get(id)` e `answerQuestion` senza `context`. L'attesa di `sealed` chiude la gara tra gli stati della
+  `await sealed.get(id)` e `answerQuestion` con il `context` del campo, se c'è (punto «Campo del context»). L'attesa di `sealed` chiude la gara tra gli stati della
   stessa sessione dentro lo stesso caricamento del modulo (decisione A1): `retire` fa aspettare alla voce nuova anche
   quella vecchia, per due reload di fila (review #13, senza test: il kit non ricarica la mod). Tra due caricamenti
   resta il limite scritto nella spec §9.
@@ -484,6 +483,17 @@ ICH-261 … ICH-264.
   Prima lo stato sigillato rifiutava la `set` e i filtri `current === cur` scartavano riga ed evento: domanda persa in
   silenzio. La logica sta nel core perché il kit non ricarica la mod (test in `retain-questions.spec.ts`); `heir` e il
   collegamento in `answerOn` restano senza test. Il lavoro staccato del gate non usa `after`.
+- **Campo del context** (ICH-261, spec §6): su `terminal`, `desktop` e `vscode` la riga del context è un `Input`
+  (`key` `context`, `label` `CONTEXT_LABEL`, senza `rows`), con `value` la bozza o il context su una riga
+  (`questionView` dà `context` già su una riga). Su `mobile` resta testo: nei tipi 2.1.335 un'app che non ha nominato
+  `Input` riceve un Box vuoto e l'hook non lo sa. Le bozze stanno nella mappa di modulo `drafts`, per id (UUID),
+  riassegnata da `register`: `onInput` la scrive, `onSubmit` la scrive e chiama `submitDraft` → `$.ui.focus` su
+  `question-yes` (un rifiuto dà `ui_error` `where: focus`; un `{ deny }` niente). Sì legge la bozza alla pressione e
+  passa ad `answerOn` `fieldContext(bozza, context)`: il testo su una riga, oppure niente se il campo non è cambiato,
+  così la POST usa il context intero con la sua etichetta (decisione dell'utente del 2026-12-04). No e Sì su `mobile`
+  non passano `context`. La bozza si cancella alla prima `changed()` della risposta, cioè quando la risposta prende la
+  domanda: una pressione ignorata o una `take` che fallisce la lasciano. Dopo una POST fallita la domanda torna con il
+  testo della persona, redatto, e `contextSource` `explicit`, quindi il campo lo mostra senza bozza.
 - **Comando** `/hindsight-domande`: `commands` lo registra al primo `session.start` o `prompt.submit` dopo ogni
   caricamento (flag `commanded`; un rifiuto lo riazzera e l'evento dopo riprova). Il gestore di `command.run` risponde
   senza superfici `nessuna interfaccia in questa sessione.`; con domande apre il pannello con `focus: true`. Lettura e
@@ -495,7 +505,7 @@ ICH-261 … ICH-264.
   `painting`: un `ui.open` già partito finisce prima e non lascia il pannello aperto e vuoto (seconda review, #3). Se la
   sessione corrente ha un altro id (un evento della sessione nuova prima del `session.end` della vecchia) chiama
   invece `repaint` della sessione corrente, che tiene il pannello con le sue domande e lo chiude senza (review #3).
-- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`) ed
+- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`, `focus`) ed
   `error`, in coda e solo con la sessione aperta: un disegno che fallisce prima di ogni evento dopo un reload non
   lascia righe, e nemmeno la prima pressione se è l'apertura della sessione a rifiutare (spec §15; la domanda resta e
   la pressione dopo riprova). Un rifiuto di `$.ui.open` dentro il comando non cambia la risposta.
@@ -513,7 +523,12 @@ ICH-261 … ICH-264.
   dalla seconda review: disegno del ritiro letto prima del ritiro parziale, Sì da un disegno fatto tra pressione e
   ripristino, `session.end` con un'apertura in volo, `store.get` rifiutata dopo una risposta e nel comando, prima
   pressione a freddo con `$.session.id()` che rifiuta, domanda rimessa con le riletture in coda dietro un'apertura).
-  Ogni test della seconda review fallisce senza il suo fix (provato togliendo i fix uno per gruppo).
+  Ogni test della seconda review fallisce senza il suo fix (provato togliendo i fix uno per gruppo). Campo del context
+  (ICH-261): `fieldContext` e la riga segnata in `ui.spec.ts`; nel kit campo sulle tre superfici e testo su `mobile`, Sì
+  con il testo cambiato (redatto, a capo diventato spazio) su tre superfici, campo non cambiato con un context su più
+  righe, Sì su `mobile` dopo una bozza del terminale, Invio, `take` rifiutata che lascia la bozza, POST 500 con il
+  testo della persona nel campo. Senza test: il reload che perde la bozza e il focus su Sì (il kit non ricarica la mod e
+  non implementa `$.ui.focus` di un plugin).
 
 ## Evento `config`
 
