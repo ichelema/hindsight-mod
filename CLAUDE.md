@@ -39,10 +39,10 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 ## Workflow delle issue
 
 - Una issue, una sessione, un branch (`PLAYBOOK.md` §10).
-- I command li avvia solo l'utente: `/trinity:workflow:1_create-worktree master ICH-NNN fable` crea worktree e branch; `/trinity:issue-cycle` e i suoi step `/trinity:workflow:*` portano avanti il ciclo (hanno `disable-model-invocation`). Scrivi il comando e fermati: non rifare il ciclo a mano.
-- Branch `<prefisso>/ICH-NNN-<modello>` (prefisso `bug` o `improvments`), worktree `.claude/worktrees/<prefisso>+ICH-NNN-<modello>`, PR con `Fixes ICH-NNN`. Il merge lo fa solo l'utente.
+- I command li avvia solo l'utente: `/trinity:workflow:1_create-worktree master ICH-NNN` crea worktree e branch; `/trinity:issue-cycle` e i suoi step `/trinity:workflow:*` portano avanti il ciclo (hanno `disable-model-invocation`). Scrivi il comando e fermati: non rifare il ciclo a mano.
+- Branch `<prefisso>/ICH-NNN` (prefisso `bug` o `improvments`), worktree `.claude/worktrees/<prefisso>+ICH-NNN`, PR con `Fixes ICH-NNN`. Il merge lo fa solo l'utente.
 - Unisci `master` nel branch prima che l'utente faccia il merge, mai mentre lo fa: un push dopo il merge ricrea il branch remoto.
-- Dopo il merge l'utente avvia `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-<modello>`, che la review propone insieme al merge: il comando rimuove worktree e branch, poi esegue la «Chiusura dopo il merge».
+- Dopo il merge l'utente avvia `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN`, che la review propone insieme al merge: il comando rimuove worktree e branch, poi esegue la «Chiusura dopo il merge».
 - Una issue si chiude solo con il merge di una PR con `Fixes`; a mano solo su decisione dell'utente, con un commento (`docs/agents/issue-tracker.md`).
 - Chiedi le decisioni all'utente con `AskUserQuestion`: comportamenti e non funzioni, una domanda per dialogo, la scelta consigliata per prima (`memory/feedback_decisioni-utente.md`). Nel loop la domanda va in `handoff.md` e sulla issue.
 - **Prima di una domanda all'utente** cerca la risposta in `memory/project_decisioni-prese.md`, nella pagina «Decisions» del bank e con un recall sul tema. Se una decisione dell'utente o un'ADR risponde già per questo caso, applicala e dillo all'utente in una riga, con la fonte. Se la memoria non risponde, o il caso è diverso da quello deciso, chiedi e scrivi nella domanda cosa hai trovato, oppure «niente in memoria». Uno scostamento dal legacy richiede comunque un'ADR approvata dall'utente (`memory/feedback_regole-porting.md`).
@@ -58,14 +58,14 @@ La regola vale anche quando il command dice di non proporlo, per esempio dopo i 
 
 | Passo | Comando | Cosa fa |
 |---|---|---|
-| 1 | `/trinity:workflow:1_create-worktree master ICH-NNN fable` | Crea worktree e branch |
-| 2 | `/trinity:workflow:2_work-issue ICH-NNN fable` | Piano, implementazione e PR, senza merge |
-| 3 | `/trinity:workflow:2_work-simplify ICH-NNN fable` | Semplifica il codice della PR |
-| 4 | `/trinity:workflow:2_work-verify ICH-NNN fable` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
-| 5 | `/trinity:workflow:3_independent-review ICH-NNN fable soft` | Review in sola lettura: reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
-| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN fable` | Al posto della review mirata, se l'utente lo sceglie |
+| 1 | `/trinity:workflow:1_create-worktree master ICH-NNN` | Crea worktree e branch |
+| 2 | `/trinity:workflow:2_work-issue ICH-NNN` | Piano, implementazione e PR, senza merge |
+| 3 | `/trinity:workflow:2_work-simplify ICH-NNN` | Semplifica il codice della PR |
+| 4 | `/trinity:workflow:2_work-verify ICH-NNN` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
+| 5 | `/trinity:workflow:3_independent-review ICH-NNN soft` | Review in sola lettura: reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW |
+| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN` | Al posto della review mirata, se l'utente lo sceglie |
 | 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, dopo aver unito `master` nel branch e senza finding BLOCKER o HIGH aperti |
-| 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN-fable` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
+| 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
 
 ## Chiusura dopo il merge
 

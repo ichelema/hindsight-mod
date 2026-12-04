@@ -11,7 +11,7 @@ Ultimo aggiornamento: 2026-12-03 · Sessione: interattiva-20261203-ich-260 · Mi
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
 2. ICH-260 è unita: ora sono libere **ICH-261** (campo del context nel pannello), ICH-262 (domanda nella fascia),
    ICH-263 (riga di stato e primo `/exit`) e ICH-501 (salvataggi e ritiri su un bank usa-e-getta). La prima in ordine:
-   l'utente avvia `/trinity:workflow:1_create-worktree master ICH-261 fable`. Prima del codice leggi in
+   l'utente avvia `/trinity:workflow:1_create-worktree master ICH-261`. Prima del codice leggi in
    `memory/project_architettura-mod.md` i punti sul pannello delle domande («Pressione», «Tentativi», «Risposta
    attraverso un reload»).
 3. **ICH-633** (ADR: il context del gate o della proposta va alla POST senza `redact`), libera: porta le tre
