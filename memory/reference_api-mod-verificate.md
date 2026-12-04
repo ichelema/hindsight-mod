@@ -214,6 +214,19 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   e poi la riga della mod, quindi un blocco della mod non è un figlio diretto della radice. La `key` di un Box sta in
   `props`, e `ui.find({ key })` trova il Box con i suoi figli. `$.ui.panes()` si finge con
   `on('ui.panes', () => ({ value: [{ id, title, isShown, isFocused, isPlaced }] }))`.
+- **Kit di test, `$.ui.status` e `/exit` (2026-12-04, ICH-263, Claude Code 2.1.336):** `$.ui.status(text)` restituisce
+  `void` (tipi), quindi la mod non riceve mai un rifiuto. Senza un hook finto il kit scarta la chiamata
+  (`$.ui.status dropped: HooksError: no implementation for ui.status`, riga che compare solo nel resoconto di un test
+  fallito) e il test passa lo stesso; con `on('ui.status', (_, e) => ({ value: undefined }))` il test legge `e.text`,
+  `undefined` quando la mod toglie la riga. Un hook finto di `ui.status` che lancia non arriva alla mod: il kit lo
+  salta e scarta la chiamata, quindi un errore di `$.ui.status` non si prova nel kit. In generale un hook finto che
+  lancia viene saltato («hook was skipped») e la mod riceve il rifiuto `no implementation for <evento>`, non il
+  messaggio del test: non confrontare il testo dell'errore. `$.command.run({ command: 'exit', … })` esegue il gestore
+  `command.run` della mod con il matcher `exit`, senza registrazione; perché `next(e)` della mod non rifiuti serve un
+  hook finto sotto, `on('command.run', (_, e) => ({}))`, che riceve solo i comandi lasciati passare. `claude plugin
+  validate` elenca il gestore tra i «gating hook without .catch», come gli altri `command.run`: è un'informazione,
+  non un errore. Dal vivo restano da provare gli alias di `/exit` (`e.command` è il nome con «aliases and folds
+  resolved», dai tipi) e la riga di stato sulle superfici diverse dal terminale (`project_prove-dal-vivo.md`).
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

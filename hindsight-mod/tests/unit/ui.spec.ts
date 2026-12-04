@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import { bandView, CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
+import { bandView, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, statusLine } from '../../src/core/ui'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -34,6 +34,54 @@ describe('risposta di /hindsight-domande', () => {
 
   test('lettura dello store rifiutata', () => {
     expect(QUESTIONS_UNREAD).toBe('domande non lette: riprova.')
+  })
+})
+
+describe('riga di stato', () => {
+  test('nessuna riga a 0, poi una o più domande', () => {
+    expect([0, 1, 2, 12].map(statusLine)).toEqual([undefined, 'Hindsight: 1 domanda aperta', 'Hindsight: 2 domande aperte', 'Hindsight: 12 domande aperte'])
+  })
+})
+
+// Guardia di /exit (§11, ADR 0007).
+describe('guardia di /exit', () => {
+
+  test('testo al singolare e al plurale', () => {
+    expect([1, 2, 12].map(exitReply)).toEqual([
+      '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.',
+      '2 domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.',
+      '12 domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.',
+    ])
+  })
+
+  test('chiave dell avviso nello stato della sessione', () => {
+    expect([EXIT, exitKey('abc')]).toEqual(['ui:exit', 's:abc:ui:exit'])
+  })
+
+  test('senza domande l uscita passa, con o senza avviso', () => {
+    expect([exitStop([], undefined), exitStop([], ['q1'])]).toEqual([undefined, undefined])
+  })
+
+  test('nessun avviso: l uscita si ferma e salva gli id delle domande aperte, in fila', () => {
+    expect(exitStop(open(save(), save(), retire([memory(1)])), undefined)).toEqual(['q1', 'q2', 'q3'])
+  })
+
+  test('avviso senza una delle domande aperte: l uscita si ferma di nuovo e salva tutti gli id', () => {
+    expect(exitStop(open(save(), save()), ['q1'])).toEqual(['q1', 'q2'])
+  })
+
+  // Review di ICH-263, #2: il ritiro dello stesso turno ha il createdAt del salvataggio.
+  test('una domanda nuova con lo stesso createdAt di una già avvisata ferma di nuovo', () => {
+    expect(exitStop(open(save(), retire([memory(1)])), ['q1'])).toEqual(['q1', 'q2'])
+  })
+
+  test('avviso che copre tutte le domande: l uscita passa, anche con id di domande già risposte', () => {
+    expect(exitStop(open(save(), save()), ['q1', 'q2'])).toBeUndefined()
+    expect(exitStop(open(save()), ['q0', 'q1', 'q2'])).toBeUndefined()
+  })
+
+  test('un avviso che non è un elenco vale come nessun avviso', () => {
+    expect([42, 'q1', null, { q1: true }, AT].map(warned => exitStop(open(save()), warned))).toEqual([['q1'], ['q1'], ['q1'], ['q1'], ['q1']])
   })
 })
 

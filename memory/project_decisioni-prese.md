@@ -560,3 +560,25 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   «pannello collocato» lo cambiano solo il disegno del pannello, le chiusure e un'apertura non collocata, mai la
   fascia, così il pannello non ridisegna sé stesso all'infinito. Limite accettato: con il terminale stretto e poi
   allargato dopo che il pannello era collocato, la domanda può restare anche nella fascia fino al ridisegno dopo.
+- **2026-12-04 (ICH-263, riga di stato e guardia di `/exit`, spec UI §10, §11, §15):** assunzioni approvate con il
+  piano (commento su ICH-263). Riga di stato: con una lettura dello store incompleta la riga resta com'è e la mod
+  scrive `ui_error` (`where: changed` dopo un `changed()`, `where: status` all'apertura della sessione), come per il
+  pannello e per il comando; a `session.end` la riga sparisce subito, insieme al pannello, perché dopo `/clear`
+  resterebbe fino al primo evento dell'id nuovo. Guardia: ogni rifiuto fa uscire con `ui_error` `where: exit` e senza
+  `ui_exit` (lettura incompleta, lettura o scrittura dell'avviso, apertura della sessione); se la scrittura
+  dell'avviso rifiuta la mod non ferma, perché senza l'avviso salvato ogni `/exit` si fermerebbe; `$.ui.open`
+  rifiutato dà `ui_error` `where: open` e l'uscita si ferma lo stesso (l'avviso è salvato, la domanda sta nella
+  fascia), senza il ripiego «chiudi e riapri» di ICH-262; la risposta ha `isTextDisplayOnly: true` (ADR 0006);
+  `ui_exit` si scrive a ogni `/exit` con una superficie, anche con 0 domande. Limite accettato: la guardia non ha
+  una scadenza, e una chiamata `$` che non risponde ferma `/exit` come ferma un prompt. Scelta tecnica: nessuna porta
+  nuova, perché il retain chiama già `changed()`; la riga si legge solo per una sessione con lo stato nello store
+  (una superficie, loop principale), così la mod non legge lo store senza superfici né nel turno di un subagente.
+- **2026-12-04 (ICH-263, review della PR #57, finding #2): l'avviso di `/exit` ricorda quali domande ha mostrato.**
+  `s:<sessionId>:ui:exit` contiene gli id delle domande aperte all'ultimo avviso, non più il `createdAt` della più
+  recente, e `/exit` si ferma se una domanda aperta non è tra quegli id. Perché: il ritiro dello stesso turno prende
+  il `createdAt` del salvataggio (decisione del 2026-12-02, ICH-259); scritto subito dopo l'avviso non era «più
+  recente» e il secondo `/exit` lo scartava senza che la persona lo avesse visto. Gli id reggono anche un orologio che
+  torna indietro. La decisione sostituisce due criteri di accettazione di ICH-263 (commento sulla issue) e cambia la
+  spec UI §11 e §14; la stessa regola (`exitStop`) vale per il conteggio a `session.end` di ICH-264 (commento sulla
+  issue). Scartati: tenere il `createdAt` e scrivere il limite; salvare `createdAt` e numero delle domande, che
+  sbaglia se tra i due `/exit` la persona risponde a una domanda e ne arriva un'altra con la stessa ora.

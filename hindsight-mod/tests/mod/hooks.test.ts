@@ -1919,7 +1919,9 @@ test('una seconda ricerca entro un minuto non parte; con un minuto in più al pr
   fakeSessionState(on, { now: () => now })
 
   await $.session.start(startTerminal as never)
-  await until(() => ops.includes('keys'))
+  // Due keys a session.start: la ricerca e la lettura delle domande per la riga di stato (ICH-263).
+  const keys = () => ops.filter(op => op === 'keys').length
+  await until(() => keys() === 2)
   store.set('s:morta:meta', deadMeta)
   now = NOW + 59_999
   await $.prompt.submit(composer as never)
@@ -1929,7 +1931,7 @@ test('una seconda ricerca entro un minuto non parte; con un minuto in più al pr
   await $.prompt.submit(composer as never)
   await until(() => !store.has('s:morta:meta'))
   expect(store.has('s:morta:meta')).toBe(false)
-  expect(ops.filter(op => op === 'keys').length).toBe(2)
+  expect(keys()).toBe(3)
 })
 
 // Commento della review di ICH-240 su ICH-241: claude --resume dopo un crash riusa l'id.
@@ -3106,6 +3108,8 @@ const QUESTION_ITEM = { content: 'Contenuto', context: '', tags: ['claude-code']
 const saveQuestion = (o: Record<string, unknown> = {}, minute = 0) => ({ kind: 'save', createdAt: createdAt(minute), why: 'uncertain', preview: 'Anteprima', context: 'dominio del progetto', contextSource: 'gate', bank: 'trinity-project', bankUrl: BANK_URL, item: QUESTION_ITEM, ...o })
 const memoryOf = (id: string, text: string, bank = 'trinity-project') => ({ id, text, bank, bankUrl: `http://127.0.0.1:8888/v1/default/banks/${bank}` })
 const invalidateQuestion = (memories: unknown[], minute = 0) => ({ kind: 'invalidate', createdAt: createdAt(minute), reason: 'Ora vale il contrario', memories })
+// n domande di salvataggio in fila, q0 la più vecchia.
+const queue = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)]))
 const uiErrors = (files: Map<string, string>) => events(files).filter(e => e.event === 'ui_error')
 const SAVED = 'Hindsight: memoria salvata — Anteprima'
 const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito — http 500. La domanda resta aperta: rispondi Sì per riprovare.'
@@ -3113,7 +3117,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // Il mondo del retain con ui.open e ui.close raccolti in opened e closed, e sotto la mod il disegno «sotto». questions: le
 // domande già nello store, per id, con la scheda viva della sessione come dopo un reload: senza la scheda la nascita
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
-function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void> } = {}) {
+function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
   if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
@@ -3230,11 +3234,12 @@ for (const first of ['session.start', 'prompt.submit'] as const)
 
 // Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande. La risposta è solo per la persona
 // (isTextDisplayOnly): non entra nelle richieste al modello.
-const runQuestions = ($: Engine) => $.command.run({ command: 'hindsight-domande', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
+const runCommand = ($: Engine, command: string) => $.command.run({ command, args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
+const runQuestions = ($: Engine) => runCommand($, 'hindsight-domande')
 
 for (const [n, text] of [[1, '1 domanda aperta.'], [3, '3 domande aperte.']] as const)
   test(`/hindsight-domande con ${n} domande nello store: apre il pannello con il focus e risponde «${text}»`, async ($, on) => {
-    const w = questionsWorld(on, Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)])))
+    const w = questionsWorld(on, queue(n))
     expect(await runQuestions($)).toEqual({ text, isTextDisplayOnly: true })
     expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
     expect(openKeys(w.store).length).toBe(n)
@@ -3895,7 +3900,11 @@ test('store.get che rifiuta per la domanda rimasta dopo una risposta: la mod non
   await ui.press(NO)
   await until(() => uiErrors(w.files).some(e => e.where === 'changed'))
   r.broken = false
-  expect(uiErrors(w.files)).toMatchObject([{ where: 'changed', error: 'lettura delle domande incompleta' }])
+  // La pressione apre la sessione con la lettura già rifiutata: anche la riga di stato resta senza conteggio (ICH-263).
+  expect(uiErrors(w.files)).toMatchObject([
+    { where: 'status', error: 'lettura delle domande incompleta' },
+    { where: 'changed', error: 'lettura delle domande incompleta' },
+  ])
   expect([w.opened, w.closed]).toEqual([[], []])
   expect(openKeys(w.store)).toEqual([qKey('b')])
   await ui.unmount()
@@ -4275,4 +4284,222 @@ test('il pannello chiede un ridisegno della fascia solo al passaggio a collocato
   const third = await $.ui.mount(questionsPane('vscode'))
   expect(invalidated).toBe(before + 1)
   await third.unmount()
+})
+
+// Riga di stato e guardia di /exit (spec/ui/spec.md §10, §11; ICH-263). statuses: ogni testo passato a $.ui.status,
+// nell'ordine. exits: i comandi arrivati sotto la mod, cioè i /exit che la guardia lascia passare con next(e): senza
+// questo hook il kit rifiuta $.command.run quando la mod risponde next(e).
+function statusWorld(on: On, questions: Record<string, unknown> = {}, o: Parameters<typeof questionsWorld>[2] = {}) {
+  // Lo stesso oggetto di questionsWorld: un test cambia surfaces a test avviato.
+  const w = Object.assign(questionsWorld(on, questions, o), { statuses: [] as (string | undefined)[], exits: [] as string[] })
+  on('ui.status', (_, e) => (w.statuses.push(e.text), { value: undefined }) as never)
+  on('command.run', (_, e) => (w.exits.push(e.command), {}) as never)
+  return w
+}
+const runExit = ($: Engine) => runCommand($, 'exit')
+const exitEvents = (files: Map<string, string>) => events(files).filter(e => e.event === 'ui_exit').map(e => ({ outcome: e.outcome, n: e.n }))
+const EXIT_KEY = `s:${RETAIN_ID}:ui:exit`
+const STATUS = ['', 'Hindsight: 1 domanda aperta', 'Hindsight: 2 domande aperte', 'Hindsight: 3 domande aperte']
+const exitText = (n: number) =>
+  n === 1 ? '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.' : `${n} domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`
+
+for (const n of [1, 3])
+  test(`riga di stato: a session.start con ${n === 1 ? 'una domanda' : `${n} domande`} già nello store (reload) «${STATUS[n]}», e il pannello non si apre da solo`, async ($, on) => {
+    const w = statusWorld(on, queue(n))
+    await $.session.start(startTerminal as never)
+    await until(() => w.statuses.length > 0)
+    await wait(20)
+    expect(w.statuses).toEqual([STATUS[n]])
+    expect(w.opened).toEqual([])
+  })
+
+test('riga di stato: senza domande $.ui.status(undefined), nessuna riga', async ($, on) => {
+  const w = statusWorld(on)
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length > 0)
+  await $.prompt.submit(composer as never)
+  await wait(20)
+  expect(w.statuses).toEqual([undefined])
+})
+
+test('riga di stato: dopo ogni risposta il conteggio scende, e dopo l ultima la riga sparisce', async ($, on) => {
+  const w = statusWorld(on, queue(2))
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length === 1)
+  const ui = await $.ui.mount(questionsPane())
+  await ui.press(NO)
+  await until(() => w.statuses.length === 2)
+  await ui.press(NO)
+  await until(() => w.statuses.length === 3)
+  expect(w.statuses).toEqual([STATUS[2], STATUS[1], undefined])
+  await ui.unmount()
+})
+
+test('riga di stato: un turno che porta a una domanda (changed) la conta', { options: ASK_SURE }, async ($, on) => {
+  const w = statusWorld(on, {}, { gate: retainVerdict() })
+  await $.turn.complete(TURN as never)
+  await until(() => w.statuses.length === 2)
+  expect(w.statuses).toEqual([undefined, STATUS[1]])
+})
+
+test('riga di stato: il primo evento di un id nuovo (dopo /clear) la riporta a 0', async ($, on) => {
+  let id = RETAIN_ID
+  const w = statusWorld(on, queue(1), { id: () => id })
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length === 1)
+  id = NEW_ID
+  await $.prompt.submit(composer as never)
+  await until(() => w.statuses.length === 2)
+  expect(w.statuses).toEqual([STATUS[1], undefined])
+})
+
+test('riga di stato: una superficie che si collega dopo l avvio (desktop) porta la riga al primo evento che fa nascere lo stato', async ($, on) => {
+  const w = statusWorld(on, queue(1), { surfaces: [] })
+  await $.session.start(startTerminal as never)
+  await wait(20)
+  expect(w.statuses).toEqual([])
+  w.surfaces = ['desktop']
+  await $.prompt.submit(composer as never)
+  await until(() => w.statuses.length > 0)
+  expect(w.statuses).toEqual([STATUS[1]])
+})
+
+test('riga di stato: a session.end la riga sparisce subito, insieme al pannello', async ($, on) => {
+  const w = statusWorld(on, queue(1))
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length === 1)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+  await until(() => w.closed.length > 0)
+  expect(w.statuses).toEqual([STATUS[1], undefined])
+})
+
+test('riga di stato: con una lettura dello store rifiutata la riga resta com è, ui_error con where status', async ($, on) => {
+  const r = refusing(qKey('q0'))
+  r.broken = true
+  const w = statusWorld(on, queue(1), { reading: r.reading })
+  await $.session.start(startTerminal as never)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'status', error: 'lettura delle domande incompleta' }])
+  expect(w.statuses).toEqual([])
+})
+
+// Un rifiuto di $.ui.status non si prova nel kit 2.1.336: la chiamata non dà una promessa, e il kit scarta l'errore di un
+// hook finto («$.ui.status dropped») senza farlo arrivare alla mod.
+
+test('senza superfici: nessuna riga di stato, nessuna lettura delle domande, e /exit passa senza scritture nello store', async ($, on) => {
+  const w = statusWorld(on, queue(1), { surfaces: [] })
+  await $.session.start(startTerminal as never)
+  await $.prompt.submit(composer as never)
+  await runExit($)
+  await wait(30)
+  expect(w.statuses).toEqual([])
+  expect(w.exits).toEqual(['exit'])
+  expect(w.opened).toEqual([])
+  expect(w.ops.filter(op => op === 'keys' || op.startsWith('set') || op.startsWith('delete'))).toEqual([])
+  expect(exitEvents(w.files)).toEqual([])
+})
+
+for (const n of [1, 3])
+  test(`/exit con ${n === 1 ? 'una domanda aperta' : `${n} domande aperte`}: nessun next, il testo esatto, il pannello aperto con il focus e l avviso salvato; il secondo /exit passa`, async ($, on) => {
+    // Senza eventi prima: come dopo un reload, la guardia apre la sessione.
+    const w = statusWorld(on, queue(n))
+    expect(await runExit($)).toEqual({ text: exitText(n), isTextDisplayOnly: true })
+    expect(w.exits).toEqual([])
+    expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
+    expect(w.store.get(EXIT_KEY)).toEqual(Object.keys(queue(n)))
+    expect(openKeys(w.store).length).toBe(n)
+
+    await runExit($)
+    expect(w.exits).toEqual(['exit'])
+    expect(w.opened.length).toBe(1)
+    await until(() => exitEvents(w.files).length === 2)
+    expect(exitEvents(w.files)).toEqual([{ outcome: 'stopped', n }, { outcome: 'passed', n }])
+  })
+
+test('/exit: una domanda nuova dopo l avviso ferma di nuovo, con il conteggio nuovo; poi passa', async ($, on) => {
+  const w = statusWorld(on, queue(1))
+  expect(await runExit($)).toMatchObject({ text: exitText(1) })
+  w.store.set(qKey('nuova'), saveQuestion({}, 5))
+  expect(await runExit($)).toMatchObject({ text: exitText(2) })
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0', 'nuova'])
+  expect(w.exits).toEqual([])
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  await until(() => exitEvents(w.files).length === 3)
+  expect(exitEvents(w.files)).toEqual([{ outcome: 'stopped', n: 1 }, { outcome: 'stopped', n: 2 }, { outcome: 'passed', n: 2 }])
+})
+
+// Review di ICH-263, #2. Il ritiro dello stesso turno ha il createdAt del salvataggio: con l'avviso che salvava
+// quell'ora, scritto dopo l'avviso non fermava il secondo /exit.
+test('/exit: il ritiro dello stesso turno scritto dopo l avviso, con lo stesso createdAt del salvataggio, ferma di nuovo', async ($, on) => {
+  const w = statusWorld(on, queue(1))
+  expect(await runExit($)).toMatchObject({ text: exitText(1) })
+  w.store.set(qKey('ritiro'), invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')], 0))
+  expect(await runExit($)).toMatchObject({ text: exitText(2) })
+  expect(w.exits).toEqual([])
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0', 'ritiro'])
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+})
+
+test('/exit senza domande passa: nessun pannello, nessun avviso nello store, ui_exit passed con n 0', async ($, on) => {
+  const w = statusWorld(on)
+  await $.session.start(startTerminal as never)
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  expect(w.opened).toEqual([])
+  expect(w.store.has(EXIT_KEY)).toBe(false)
+  await until(() => exitEvents(w.files).length > 0)
+  expect(exitEvents(w.files)).toEqual([{ outcome: 'passed', n: 0 }])
+})
+
+test('/exit con una lettura dello store rifiutata: la guardia fa uscire, ui_error con where exit e nessun ui_exit', async ($, on) => {
+  const r = refusing(qKey('q0'))
+  const w = statusWorld(on, queue(1), { reading: r.reading })
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length > 0)
+  r.broken = true
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'exit', error: 'lettura delle domande incompleta' }])
+  expect([w.opened, w.store.has(EXIT_KEY), exitEvents(w.files)]).toEqual([[], false, []])
+})
+
+test('/exit con la scrittura dell avviso rifiutata: la guardia fa uscire, senza pannello', async ($, on) => {
+  const w = statusWorld(on, queue(1), { refuse: key => key === EXIT_KEY })
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  await until(() => uiErrors(w.files).length > 0)
+  // Il kit sostituisce il messaggio di un hook finto che lancia: conta la chiave rifiutata.
+  expect(uiErrors(w.files).map(e => [e.where, String(e.error).startsWith(`set ${EXIT_KEY}: `)])).toEqual([['exit', true]])
+  expect([w.opened, exitEvents(w.files)]).toEqual([[], []])
+})
+
+test('/exit con $.session.id() che rifiuta: la guardia fa uscire', async ($, on) => {
+  const w = statusWorld(on, queue(1), {
+    id: () => {
+      throw new Error('id rifiutato')
+    },
+  })
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  expect([w.opened, w.store.has(EXIT_KEY)]).toEqual([[], false])
+})
+
+test('/exit con ui.open che rifiuta: ui_error con where open, e l uscita si ferma lo stesso con l avviso salvato', async ($, on) => {
+  const w = statusWorld(on, queue(1), { refuseOpen: true })
+  expect(await runExit($)).toEqual({ text: exitText(1), isTextDisplayOnly: true })
+  expect(w.exits).toEqual([])
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0'])
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
+})
+
+test('session.end cancella l avviso di /exit con le altre chiavi della sessione', async ($, on) => {
+  const w = statusWorld(on, queue(1))
+  await runExit($)
+  expect(w.store.has(EXIT_KEY)).toBe(true)
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'prompt_input_exit' } as never)
+  expect([...w.store.keys()].filter(k => k.startsWith(`s:${RETAIN_ID}:`))).toEqual([])
 })

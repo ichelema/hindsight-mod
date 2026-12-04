@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { bandView, CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../src/core/ui'
+import { bandView, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, statusLine } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -220,6 +220,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
   if (current) redraw($)
   current = cur
+  restatus($, cur)
   // Senza scheda nello store la sessione ancora aperta la riconosce il log: dopo il suo session_start lo store ha
   // rifiutato la scheda (store pieno, poi un reload; ICH-587). Una sessione chiusa senza session_end non ha quel rifiuto.
   const open = born.absent && openWithoutCard((await log.lastEvents()) ?? [], id)
@@ -262,6 +263,7 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
     await logStore(cur, born.errors)
     await bornSwept(cur, born.swept)
     await beating($, cur, born.known)
+    restatus($, cur)
   } else if (main && cur.state) {
     // Anche un evento del loop principale vale come battito, se quello nello store ha più di BEAT_MS (ICH-578): un
     // periodo di $.clock.every rifiutato chiude l'intervallo senza dirlo. Senza await: uno store lento non ferma la coda.
@@ -322,9 +324,14 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   // su ICH-260). Senza attesa e senza righe: il log si sta chiudendo, e un pannello rimasto non fa danni. La chiusura
   // sta nella coda delle riletture: un'apertura già partita finisce prima e non lascia il pannello aperto e vuoto. Se un
   // evento della sessione nuova è arrivato prima di questo session.end, il pannello è già suo: lo decide la sua
-  // rilettura, che lo tiene con le sue domande e lo chiude senza.
+  // rilettura, che lo tiene con le sue domande e lo chiude senza. Con il pannello va via la riga di stato, che conta
+  // quelle domande (decisione dell'utente del 2026-12-04, ICH-263): dopo /clear non aspetta il primo evento dell'id nuovo.
   if (current && current.id !== sessionId) repaint($, current)
-  else void painted(() => closePane($)).catch(() => undefined)
+  else
+    void painted(() => {
+      showStatus($, undefined, 0)
+      return closePane($)
+    }).catch(() => undefined)
   const { store, clock } = ports($)
   const at = await deadline
   const until: Until | undefined = at === undefined ? undefined : { clock, deadline: at }
@@ -575,7 +582,8 @@ function painted<T>(work: () => Promise<T>): Promise<T> {
 // di $.ui.close va in ui_error e le domande restano nello store (§15). back: l'id della domanda che una risposta ha
 // rimesso dopo una richiesta fallita. Vale come nuova anche se due
 // riletture in ritardo non l'hanno vista uscire dallo store. Una lettura incompleta (keys o una get rifiutate) non vale
-// come fila vuota: il pannello resta, le domande già viste restano viste, e l'errore va in ui_error. Non lancia mai.
+// come fila vuota: il pannello resta, le domande già viste restano viste, la riga di stato resta com'è, e l'errore va
+// in ui_error. La riga di stato (§10) segue ogni lettura completa, prima dell'apertura o della chiusura. Non lancia mai.
 function repaint($: EngineInterface, cur: Current, back?: string) {
   redraw($)
   void painted(async () => {
@@ -584,12 +592,80 @@ function repaint($: EngineInterface, cur: Current, back?: string) {
     if (current !== cur) return
     const fresh = open.some(q => q.id === back || !cur.asked.has(q.id))
     cur.asked = new Set([...(complete ? [] : cur.asked), ...open.map(q => q.id)])
+    if (complete) showStatus($, cur, open.length)
     if (fresh) await openPane($).catch(e => uiError(cur, 'open', e))
     else if (open.length === 0 && complete) await closePane($).catch(e => uiError(cur, 'close', e))
     if (!complete) throw new Error(INCOMPLETE)
   }).catch(e => uiError(cur, 'changed', e))
 }
 const INCOMPLETE = 'lettura delle domande incompleta'
+
+// La riga di stato (§10): quante domande aperte ha la sessione; a 0 la riga sparisce. Un rifiuto di $.ui.status va in
+// ui_error (§15). Non lancia mai.
+function showStatus($: EngineInterface, cur: Current | undefined, n: number) {
+  try {
+    $.ui.status(statusLine(n))
+  } catch (e) {
+    uiError(cur, 'status', e)
+  }
+}
+
+// La riga di stato quando la sessione ha il suo stato (§10): session.start, il primo evento dopo un reload e quello di
+// un id nuovo (dopo /clear la riga torna a 0). Senza stato niente: lo stato c'è solo con una superficie e dal loop
+// principale, quindi senza superfici la mod non legge lo store e non scrive la riga. Solo la riga: per le domande già
+// nello store la mod non apre il pannello da sola (§4). In coda con le riletture, così una lettura vecchia non scrive
+// sopra un conteggio nuovo. Una lettura incompleta lascia la riga com'è e va in ui_error (decisione dell'utente del
+// 2026-12-04, ICH-263). Non lancia mai.
+function restatus($: EngineInterface, cur: Current) {
+  if (!cur.state) return
+  void painted(async () => {
+    if (current !== cur) return
+    const { open, complete } = await openQuestions({ store: ports($).store, log: retainLog(cur) }, cur.config, cur.id)
+    if (current !== cur) return
+    if (!complete) throw new Error(INCOMPLETE)
+    showStatus($, cur, open.length)
+  }).catch(e => uiError(cur, 'status', e))
+}
+
+// Guardia di /exit (§11, ADR 0007): con una domanda aperta che l'ultimo avviso non ha mostrato l'uscita si ferma. La mod
+// salva l'avviso, apre il pannello con il focus (apertura della persona, §4) e risponde quante domande si scartano; il
+// /exit dopo esce, e una domanda nuova ferma di nuovo. Restituisce il numero delle domande se l'uscita si ferma,
+// undefined se passa. Lettura, avviso e apertura stanno nella coda delle riletture, come /hindsight-domande. Dopo un
+// reload apre la sessione come ogni altro evento, perché l'avviso sta nel suo stato. La UI non blocca mai /exit (§15):
+// ogni rifiuto fa uscire, con ui_error e senza ui_exit, anche la lettura incompleta e la scrittura dell'avviso, perché
+// senza l'avviso salvato ogni /exit si fermerebbe. Solo un $.ui.open rifiutato non fa uscire: l'avviso è salvato e la
+// domanda sta nella fascia (decisioni dell'utente del 2026-12-04, ICH-263). Senza superfici niente. Non lancia mai.
+const EXIT_COMMAND = 'exit'
+async function exitGuard($: EngineInterface): Promise<number | undefined> {
+  let cur: Current | undefined
+  try {
+    if ((await $.session.surfaces()).length === 0) return undefined
+    const opened = await entered($)
+    if (!opened) return undefined
+    if ('error' in opened) throw opened.error
+    const session = opened.cur
+    if (!session) return undefined
+    cur = session
+    const { store } = ports($)
+    const { n, stopped } = await painted(async () => {
+      const { open, complete } = await openQuestions({ store, log: retainLog(session) }, session.config, session.id)
+      if (!complete) throw new Error(INCOMPLETE)
+      const mark = open.length > 0 ? exitStop(open, await store.get(exitKey(session.id))) : undefined
+      if (mark !== undefined) {
+        if (!session.state) throw new Error('no session state')
+        const saved = await session.state.set(EXIT, mark)
+        if (!saved.ok) throw new Error(`${saved.op} ${saved.key}: ${saved.error}`)
+        await openPane($, true).catch(err => uiError(session, 'open', err))
+      }
+      return { n: open.length, stopped: mark !== undefined }
+    })
+    void serial(async () => current === session && (await session.log.event('ui_exit', { outcome: stopped ? 'stopped' : 'passed', n })))
+    return stopped ? n : undefined
+  } catch (err) {
+    uiError(cur ?? current, 'exit', err)
+    return undefined
+  }
+}
 
 // Adapter di RetainUiPort (spec/ui/spec.md §1): la UI delle domande c'è se la sessione ha una superficie. Le righe e
 // il pannello sono della sessione ancora aperta: mai nella sessione nuova dopo /clear.
@@ -625,6 +701,18 @@ async function heir($: EngineInterface, cur: Current): Promise<Current | undefin
   return current?.id === cur.id ? current : undefined
 }
 
+// La sessione aperta nella mod per un'azione della persona (una pressione, /exit), che dopo un reload la apre come ogni
+// altro evento. In coda; serial inghiotte un rifiuto, quindi l'errore di ensure torna come valore: chi chiama lo
+// scrive in ui_error (§15).
+function entered($: EngineInterface) {
+  return serial(() =>
+    ensure($).then(
+      () => ({ cur: current }),
+      (error: unknown) => ({ error }),
+    ),
+  )
+}
+
 // Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13). context: il testo del campo che Sì manda (§6); senza,
 // Sì salva con il context della domanda. La bozza della domanda si cancella quando la risposta la prende, al primo
 // changed(): una pressione che non fa niente la lascia. La UI non aspetta la POST: answerQuestion toglie la domanda
@@ -643,13 +731,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   let cur: Current | undefined
   let accepted = false
   try {
-    // serial inghiotte un rifiuto: l'errore di ensure torna come valore, così la pressione persa lascia ui_error (§15).
-    const opened = await serial(() =>
-      ensure($).then(
-        () => ({ cur: current }),
-        (error: unknown) => ({ error }),
-      ),
-    )
+    const opened = await entered($)
     if (!opened) return
     if ('error' in opened) return uiError(current, 'press', opened.error)
     cur = opened.cur
@@ -1060,6 +1142,12 @@ export const register: Register = (on, opts) => {
       uiError(current, 'command', err)
       return next(e)
     }
+  })
+  // Guardia di /exit (§11): la risposta senza next(e) tiene aperta la sessione (spike ICH-191 §7), ed è solo per la
+  // persona, come quelle dei comandi della mod (ADR 0006).
+  on('command.run', { command: EXIT_COMMAND }, async ($, e, next) => {
+    const n = await exitGuard($)
+    return n === undefined ? next(e) : { text: exitReply(n), isTextDisplayOnly: true }
   })
   // La riga della mod va in fondo alla fascia (decisione dell'utente del 2026-11-23, review di ICH-244): un avviso alto
   // scorre sotto blast-radius e le altre mod, che restano in vista. L'ordine delle altre righe non cambia.

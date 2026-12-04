@@ -79,3 +79,27 @@ export function bandView(open: readonly OpenQuestion[], inView: boolean): Questi
 export const questionsReply = (n: number) => (n === 0 ? 'nessuna domanda aperta.' : n === 1 ? '1 domanda aperta.' : `${n} domande aperte.`)
 // La risposta quando lo store rifiuta una lettura e non c'è un conteggio da dare (decisione dell'utente del 2026-12-03).
 export const QUESTIONS_UNREAD = 'domande non lette: riprova.'
+
+// La riga di stato (§10, ADR 0007): solo il numero delle domande aperte; a 0 undefined, e la riga sparisce (D2).
+export const statusLine = (n: number) => (n === 0 ? undefined : n === 1 ? 'Hindsight: 1 domanda aperta' : `Hindsight: ${n} domande aperte`)
+
+// L'ultimo avviso della guardia di /exit (§11, §14): il nome per lo stato di sessione e la chiave nello store.
+export const EXIT = 'ui:exit'
+export const exitKey = (id: string) => `s:${id}:${EXIT}`
+
+// La regola di /exit (§11, ADR 0007): l'uscita si ferma se c'è una domanda aperta che l'ultimo avviso non ha mostrato.
+// warned: il valore di exitKey, gli id delle domande aperte all'ultimo avviso; assente o non un elenco vale come
+// nessun avviso. Restituisce gli id da salvare quando l'uscita si ferma, altrimenti undefined. Gli id e non il
+// createdAt più recente (decisione dell'utente del 2026-12-04, review di ICH-263): il ritiro dello stesso turno ha il
+// createdAt del salvataggio, e scritto dopo l'avviso non sarebbe più recente. Una domanda rimessa dopo una richiesta
+// fallita tiene il suo id: non ferma di nuovo.
+export function exitStop(open: readonly OpenQuestion[], warned: unknown): string[] | undefined {
+  const shown = new Set<unknown>(Array.isArray(warned) ? warned : [])
+  return open.some(q => !shown.has(q.id)) ? open.map(q => q.id) : undefined
+}
+
+// La risposta della guardia quando ferma /exit (§11): Claude Code ci mette davanti il nome della mod.
+export const exitReply = (n: number) =>
+  n === 1
+    ? '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.'
+    : `${n} domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`
