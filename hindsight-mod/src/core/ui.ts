@@ -1,5 +1,5 @@
 import { strip } from './knowledge-page'
-import { ellipsize, LABELS, type OpenQuestion } from './retain-questions'
+import { ellipsize, LABELS, type OpenQuestion, type Question } from './retain-questions'
 
 // Interfaccia della mod (spec/ui/spec.md §3, §5): cosa disegnare dalle domande aperte, senza $. Il modulo di hook
 // traduce le righe in elementi e ci mette i bottoni.
@@ -32,28 +32,24 @@ export function fieldContext(typed: string | undefined, context: string): string
   return strip(text) === strip(context) ? undefined : text
 }
 
+// La domanda, uguale nel pannello e nella fascia (§5, §8): il ritiro al singolare o al plurale.
+const ask = (q: Question) =>
+  q.kind === 'save' ? 'Vuoi che salvi questa memoria?' : q.memories.length > 1 ? 'Ritiro le memorie contraddette?' : 'Ritiro la memoria contraddetta?'
+const memoryRow = (m: { text: string; bank: string }): Part[] => [{ text: `«${ellipsize(m.text)}» (bank ${m.bank})` }]
+
 // La prima domanda della fila (§5), che openQuestions dà già in ordine; undefined senza domande. «(1 di N)» solo con
 // più domande. L'etichetta del context solo se non viene dal gate.
 export function questionView(open: readonly OpenQuestion[]): QuestionView | undefined {
   const first = open[0]
   if (!first) return undefined
   const q = first.question
-  const head = (text: string): Part[] => [{ text, bold: true }, ...(open.length > 1 ? [{ text: ` (1 di ${open.length})`, dim: true }] : [])]
-  if (q.kind === 'invalidate')
-    return {
-      id: first.id,
-      rows: [
-        head(q.memories.length > 1 ? 'Ritiro le memorie contraddette?' : 'Ritiro la memoria contraddetta?'),
-        ...q.memories.map(m => [{ text: `«${ellipsize(m.text)}» (bank ${m.bank})` }]),
-        [{ text: `Motivo: ${q.reason}`, dim: true }],
-        [],
-      ],
-    }
+  const head: Part[] = [{ text: ask(q), bold: true }, ...(open.length > 1 ? [{ text: ` (1 di ${open.length})`, dim: true }] : [])]
+  if (q.kind === 'invalidate') return { id: first.id, rows: [head, ...q.memories.map(memoryRow), [{ text: `Motivo: ${q.reason}`, dim: true }], []] }
   const context = oneLine(q.context)
   return {
     id: first.id,
     rows: [
-      head('Vuoi che salvi questa memoria?'),
+      head,
       [{ text: q.preview }],
       [],
       [{ text: `${CONTEXT_LABEL}${context}`, dim: true, field: true }],
@@ -62,6 +58,20 @@ export function questionView(open: readonly OpenQuestion[]): QuestionView | unde
     ],
     context,
   }
+}
+
+// La domanda nella fascia (§7, §8): la prima della fila, solo se il pannello non è in vista (inView: hindsight-domande
+// collocato in $.ui.panes()). Tre righe di testo sopra i bottoni: il titolo con «Hindsight» in grassetto e « · 1 di N»
+// solo con più domande; la preview, o la prima memoria del ritiro; in dim il context con l'etichetta (non per il gate),
+// che dice cosa salva Sì perché nella fascia il campo non c'è, o il motivo del ritiro.
+export function bandView(open: readonly OpenQuestion[], inView: boolean): QuestionView | undefined {
+  const first = open[0]
+  if (!first || inView) return undefined
+  const q = first.question
+  const title: Part[] = [{ text: PANE_TITLE, bold: true }, { text: `${open.length > 1 ? ` · 1 di ${open.length}` : ''} — ${ask(q)}` }]
+  if (q.kind === 'invalidate') return { id: first.id, rows: [title, ...q.memories.slice(0, 1).map(memoryRow), [{ text: `Motivo: ${q.reason}`, dim: true }]] }
+  const label = q.contextSource === 'gate' ? '' : ` (${LABELS[q.contextSource]})`
+  return { id: first.id, rows: [title, [{ text: q.preview }], [{ text: `${CONTEXT_LABEL}${oneLine(q.context)}${label}`, dim: true }]] }
 }
 
 // La risposta di /hindsight-domande (§3): Claude Code ci mette davanti il nome della mod.

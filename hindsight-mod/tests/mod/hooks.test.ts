@@ -4026,3 +4026,219 @@ test('stile comune: il pannello del recall e quello delle domande hanno la stess
   await recall.unmount()
   await $.session.end({ sessionId: RECALL_ID, reason: 'exit' } as never)
 })
+
+// Domanda nella fascia sotto la soglia del pannello (spec/ui/spec.md §7, §8, §9, §15; ICH-262). La fascia c'è solo su
+// terminal e desktop (§2): $.ui.mount rifiuta un albero che la superficie non sa disegnare.
+const BAND_SURFACES = ['terminal', 'desktop'] as const
+const questionsBand = (surface: (typeof BAND_SURFACES)[number] = 'terminal', props: Record<string, unknown> = {}) =>
+  ({ plugin: 'hindsight-mod', surface, component: 'AbovePrompt', props: { ...BAND_PROPS, ...props } as never }) as const
+// $.ui.panes() finto: placed() dice se hindsight-domande è collocato, undefined se il pannello non c'è; shown falso è un
+// pannello dietro un'altra scheda.
+const fakePanes = (on: On, placed: () => boolean | undefined, shown = true) =>
+  on('ui.panes', () => {
+    const isPlaced = placed()
+    return { value: isPlaced === undefined ? [] : [{ id: QUESTIONS_PANE, title: 'Hindsight', isShown: shown, isFocused: false, isPlaced }] } as never
+  })
+// Le righe del blocco della domanda nella fascia, dall'alto, con i bottoni «[etichetta/tasto]»; [] senza il blocco. Il
+// kit impila le righe dei plugin, quindi il blocco non è un figlio diretto della radice.
+const bandQuestionRows = async (ui: { find: (q: { key: string }) => Promise<unknown> }) =>
+  (((await ui.find({ key: 'question' })) as { children?: Drawn[] } | undefined)?.children ?? []).map(shown)
+const BAND_BUTTONS = '[Sì/s][No/n][Apri il pannello/p]'
+const BAND_SAVE = ['Hindsight — Vuoi che salvi questa memoria?', 'Anteprima', 'Context: dominio del progetto', BAND_BUTTONS]
+const BAND_YES = { key: 'band-yes' }
+const BAND_NO = { key: 'band-no' }
+const BAND_OPEN = { key: 'band-open' }
+const QUESTIONS_ASKED = { ...QUESTIONS_OPEN, focus: true }
+
+for (const surface of BAND_SURFACES)
+  test(`fascia su ${surface}: con il pannello in attesa la domanda sta sotto il disegno di next(e), in righe tagliate in fondo dentro bodyColumns, con i tasti s, n e p`, async ($, on) => {
+    const w = questionsWorld(on, { a: saveQuestion({ context: 'dominio\ndel progetto', contextSource: 'proposal' }), b: saveQuestion({}, 1) })
+    fakePanes(on, () => false)
+    const ui = await $.ui.mount(questionsBand(surface))
+    const context = 'Context: dominio del progetto (proposto dal modello)'
+    expect(await bandQuestionRows(ui)).toEqual(['Hindsight · 1 di 2 — Vuoi che salvi questa memoria?', 'Anteprima', context, BAND_BUTTONS])
+    // next(e) resta un nodo del motore, sopra la domanda.
+    const drawn = JSON.stringify(await ui.drawn())
+    expect(drawn.indexOf('"type":"engine"')).toBeGreaterThan(-1)
+    expect(drawn.indexOf('"type":"engine"')).toBeLessThan(drawn.indexOf('"key":"question"'))
+    expect((await ui.find({ key: 'question' }))?.props).toMatchObject({ width: BAND_PROPS.bodyColumns })
+    // Ogni riga di testo è tagliata in fondo; «Hindsight» in grassetto, il context attenuato (§3, §8).
+    const texts = (await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
+    expect(texts.filter(t => t.props.wrap === 'truncate-end').length).toBe(3)
+    expect(texts.some(t => t.props.bold === true && (t.children ?? []).join('') === 'Hindsight')).toBe(true)
+    expect(texts.some(t => t.props.dimColor === true && (t.children ?? []).join('') === context)).toBe(true)
+    expect(await buttonsOf(ui)).toEqual([
+      ['band-yes', 'Sì', 's'],
+      ['band-no', 'No', 'n'],
+      ['band-open', 'Apri il pannello', 'p'],
+    ])
+    // Il disegno non apre e non chiude niente.
+    expect([w.opened, w.closed]).toEqual([[], []])
+    await ui.unmount()
+  })
+
+test('fascia: ritiro di tre memorie al plurale con la prima memoria e il motivo; di una memoria al singolare', async ($, on) => {
+  const w = questionsWorld(on, { a: invalidateQuestion([memoryOf('m1', 'Un fatto vecchio'), memoryOf('m2', 'Un altro', 'altro'), memoryOf('m3', 'Il terzo')]) })
+  fakePanes(on, () => undefined)
+  const three = await $.ui.mount(questionsBand())
+  expect(await bandQuestionRows(three)).toEqual(['Hindsight — Ritiro le memorie contraddette?', '«Un fatto vecchio» (bank trinity-project)', 'Motivo: Ora vale il contrario', BAND_BUTTONS])
+  const texts = (await three.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
+  expect(texts.some(t => t.props.dimColor === true && (t.children ?? []).join('') === 'Motivo: Ora vale il contrario')).toBe(true)
+  await three.unmount()
+  w.store.set(qKey('a'), invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')]))
+  const one = await $.ui.mount(questionsBand())
+  expect((await bandQuestionRows(one))[0]).toBe('Hindsight — Ritiro la memoria contraddetta?')
+  await one.unmount()
+})
+
+test('fascia: con un sondaggio di Claude Code solo il disegno di next(e); con il pannello collocato, anche dietro un altra scheda, nessuna domanda', async ($, on) => {
+  questionsWorld(on, { a: saveQuestion() })
+  let placed = false
+  fakePanes(on, () => placed, false)
+  const survey = await $.ui.mount(questionsBand('terminal', { hasSurvey: true }))
+  expect(await survey.drawn()).toMatchObject({ type: 'Text', children: ['sotto'] })
+  await survey.unmount()
+  placed = true
+  const behind = await $.ui.mount(questionsBand())
+  expect(await behind.drawn()).toMatchObject({ type: 'Text', children: ['sotto'] })
+  expect(await behind.find(BAND_YES)).toBeUndefined()
+  await behind.unmount()
+})
+
+test('fascia: sotto next(e) prima la domanda, poi gli avvisi del failcheck con un solo «Chiudi»; la vista della conversazione non cambia niente', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  w.store.set(FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n- a'])
+  fakePanes(on, () => false)
+  for (const view of [{}, { agentId: 'agente-1', isScrolledBack: true }]) {
+    const ui = await $.ui.mount(questionsBand('terminal', { view }))
+    const drawn = JSON.stringify(await ui.drawn())
+    expect(drawn.indexOf('"type":"engine"')).toBeLessThan(drawn.indexOf('"key":"question"'))
+    expect(drawn.indexOf('"key":"question"')).toBeLessThan(drawn.indexOf('"key":"fc"'))
+    expect(await bandQuestionRows(ui)).toEqual(BAND_SAVE)
+    expect((await ui.findAll({ type: 'Button' })).filter(b => b.props.label === 'Chiudi').map(b => [b.key, b.props.hotkey])).toEqual([['fc-close', 'c']])
+    await ui.unmount()
+  }
+})
+
+test('fascia: Sì salva senza context, con il context intero della domanda e la sua etichetta, anche con una bozza nel pannello; dopo l ultima risposta il pannello in attesa si chiude', async ($, on) => {
+  const context = 'dominio\ndel progetto'
+  const w = questionsWorld(on, { a: saveQuestion({ context, contextSource: 'proposal' }) })
+  fakePanes(on, () => false)
+  // Una bozza scritta nel pannello non parte dalla fascia, che mostra il context della domanda (§6).
+  const pane = await $.ui.mount(questionsPane())
+  await pane.input({ key: 'context', text: 'bozza del pannello', kind: 'change' })
+  await pane.unmount()
+  const ui = await $.ui.mount(questionsBand())
+  await ui.press(BAND_YES)
+  await until(consented(w))
+  expect(JSON.parse(w.posts[0] ?? '{}')).toEqual({ items: [{ ...QUESTION_ITEM, context }], async: true })
+  expect(w.lines).toEqual([`${SAVED} [context «${context}», proposto dal modello]`])
+  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'saved', context_source: 'proposal' })
+  await until(() => w.closed.length > 0)
+  expect(w.closed).toEqual([QUESTIONS_CLOSE])
+  expect(w.opened).toEqual([])
+  await ui.unmount()
+})
+
+test('fascia: No non manda richieste e la fascia passa alla domanda dopo, senza aprire il pannello', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion({ preview: 'la prima' }), b: saveQuestion({ preview: 'la seconda' }, 1) })
+  fakePanes(on, () => false)
+  const ui = await $.ui.mount(questionsBand())
+  await ui.press(BAND_NO)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_consent'))
+  await wait(20)
+  expect(w.posts).toEqual([])
+  expect(openKeys(w.store)).toEqual([qKey('b')])
+  await ui.unmount()
+  const next = await $.ui.mount(questionsBand())
+  expect((await bandQuestionRows(next)).slice(0, 2)).toEqual(['Hindsight — Vuoi che salvi questa memoria?', 'la seconda'])
+  await next.unmount()
+  expect([w.opened, w.closed]).toEqual([[], []])
+})
+
+for (const placed of [true, false])
+  test(`fascia: «Apri il pannello» apre hindsight-domande con il focus${placed ? '' : '; se Claude Code non lo colloca, la mod lo chiude e lo riapre una volta'}`, async ($, on) => {
+    const w = questionsWorld(on, { a: saveQuestion() }, { placed })
+    fakePanes(on, () => false)
+    const ui = await $.ui.mount(questionsBand())
+    await ui.press(BAND_OPEN)
+    await until(() => w.opened.length === (placed ? 1 : 2))
+    expect(w.opened).toEqual(placed ? [QUESTIONS_ASKED] : [QUESTIONS_ASKED, QUESTIONS_ASKED])
+    expect(w.closed).toEqual(placed ? [] : [QUESTIONS_CLOSE])
+    expect(w.posts).toEqual([])
+    await ui.unmount()
+  })
+
+test('fascia: «Apri il pannello» dopo che la fila si è svuotata non apre un pannello vuoto', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  fakePanes(on, () => false)
+  const ui = await $.ui.mount(questionsBand())
+  w.store.delete(qKey('a'))
+  await ui.press(BAND_OPEN)
+  await wait(20)
+  expect(w.opened).toEqual([])
+  await ui.unmount()
+})
+
+for (const port of ['open', 'close'] as const)
+  test(`fascia: «Apri il pannello» con ui.${port} che rifiuta: ui_error con where ${port}, un ridisegno, la domanda resta nella fascia`, async ($, on) => {
+    const w = questionsWorld(on, { a: saveQuestion() }, port === 'open' ? { refuseOpen: true } : { refuseClose: true, placed: false })
+    fakePanes(on, () => (port === 'open' ? undefined : false))
+    let invalidated = 0
+    on('ui.invalidate', () => (invalidated++, { value: undefined }) as never)
+    await $.session.start(startTerminal as never)
+    const ui = await $.ui.mount(questionsBand())
+    const before = invalidated
+    await ui.press(BAND_OPEN)
+    await until(() => uiErrors(w.files).length > 0)
+    expect(uiErrors(w.files).map(e => e.where)).toEqual([port])
+    expect(invalidated).toBeGreaterThan(before)
+    expect(w.opened).toEqual([QUESTIONS_ASKED])
+    await ui.unmount()
+    const again = await $.ui.mount(questionsBand())
+    expect(await bandQuestionRows(again)).toEqual(BAND_SAVE)
+    await again.unmount()
+  })
+
+// Dopo una chiusura della persona o un reload senza il pannello, $.ui.panes() non lo elenca più. La chiusura della
+// persona in sé (ui.close con origine person e il suo ridisegno) si prova solo dal vivo: il $ del kit 2.1.336 non ha
+// ui.close, e un hook del test non può chiamare $.ui.close.
+test('pannello non più aperto (reload, chiusura a mano): la domanda sta nella fascia prima di ogni evento e dopo, nessuna risposta, e la mod non riapre il pannello da sola', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() }, { gate: retainVerdict() })
+  fakePanes(on, () => undefined)
+  const before = await $.ui.mount(questionsBand())
+  expect(await bandQuestionRows(before)).toEqual(BAND_SAVE)
+  await before.unmount()
+  await $.session.start(startTerminal as never)
+  await $.prompt.submit(composer as never)
+  // Il gate salva da solo (memoria sicura): il turno non porta domande.
+  await $.turn.complete(TURN as never)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_result'))
+  await wait(30)
+  expect([w.opened, w.closed]).toEqual([[], []])
+  // Nessuna risposta: la domanda resta nello store.
+  expect(w.store.get(qKey('a'))).toEqual(saveQuestion())
+  const after = await $.ui.mount(questionsBand())
+  expect(await bandQuestionRows(after)).toEqual(BAND_SAVE)
+  await after.unmount()
+})
+
+test('il pannello chiede un ridisegno della fascia solo al passaggio a collocato: al primo disegno e al primo dopo una chiusura', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  let invalidated = 0
+  on('ui.invalidate', () => (invalidated++, { value: undefined }) as never)
+  const first = await $.ui.mount(questionsPane())
+  expect(invalidated).toBe(1)
+  const second = await $.ui.mount(questionsPane('desktop'))
+  expect(invalidated).toBe(1)
+  await second.unmount()
+  // Dopo l ultima risposta la mod chiude il pannello: il gestore di ui.close lo segna non collocato.
+  await first.press(NO)
+  await until(() => w.closed.length > 0)
+  await first.unmount()
+  w.store.set(qKey('b'), saveQuestion())
+  const before = invalidated
+  const third = await $.ui.mount(questionsPane('vscode'))
+  expect(invalidated).toBe(before + 1)
+  await third.unmount()
+})
