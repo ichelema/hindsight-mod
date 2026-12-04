@@ -1,4 +1,4 @@
-import type { EngineInterface, PluginOptions, PromptSubmitInput, Register, TurnCompleteInput } from 'claude-code'
+import type { ElementConstructor, EngineInterface, PluginOptions, PromptSubmitInput, Register, TextProps, TurnCompleteInput } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
@@ -786,6 +786,12 @@ function redraw($: EngineInterface) {
   }
 }
 
+// Una riga di pezzi come Text, nel pannello e nella fascia: grassetto e testo secondario (dim, §3) in Text annidati. Una
+// riga vuota con uno spazio: un Text vuoto non occupa una riga.
+function partsText(Text: ElementConstructor<TextProps>, row: readonly Part[], wrap: TextProps['wrap']) {
+  return Text({ wrap, children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
+}
+
 // Gli avvisi aperti della sessione corrente di Claude Code, anche dopo un reload prima di ogni evento.
 async function bandTexts($: EngineInterface): Promise<string[]> {
   try {
@@ -901,7 +907,7 @@ export const register: Register = (on, opts) => {
       // Sì senza context: nella fascia il campo non c'è, e la riga del context dice cosa salva (§6, §9).
       const answer = (a: 'yes' | 'no') => () => void answerOn($, sessionId, view.id, attempt, drawn, a)
       // Quattro righe, ognuna tagliata in fondo dentro bodyColumns (§8).
-      const rows = view.rows.map(row => Text({ wrap: 'truncate-end', children: row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) }))
+      const rows = view.rows.map(row => partsText(Text, row, 'truncate-end'))
       const buttons = Box({
         flexDirection: 'row',
         children: [
@@ -913,8 +919,7 @@ export const register: Register = (on, opts) => {
       children.push(Box({ key: 'question', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, buttons] }))
     }
     if (texts.length > 0) {
-      // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
-      const rows = bandRows(texts).map(row => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold ? Text({ bold: true, children: p.text }) : p.text)) }))
+      const rows = bandRows(texts).map(row => partsText(Text, row, 'wrap'))
       const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
       children.push(Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] }))
     }
@@ -994,8 +999,6 @@ export const register: Register = (on, opts) => {
       }
       const typed = () => (field === undefined ? undefined : fieldContext(shown, field))
       const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a, a === 'yes' ? typed() : undefined)
-      // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
-      const text = (row: Part[]) => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
       return Box({
         flexDirection: 'column',
         children: [
@@ -1012,7 +1015,7 @@ export const register: Register = (on, opts) => {
                     void focusYes($).catch(err => uiError(current, 'focus', err))
                   },
                 })
-              : text(row),
+              : partsText(Text, row, 'wrap'),
           ),
           Box({
             flexDirection: 'row',
