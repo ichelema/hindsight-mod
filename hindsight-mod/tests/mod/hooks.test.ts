@@ -4265,7 +4265,8 @@ test('il pannello chiede un ridisegno della fascia solo al passaggio a collocato
   const second = await $.ui.mount(questionsPane('desktop'))
   expect(invalidated).toBe(1)
   await second.unmount()
-  // Dopo l ultima risposta la mod chiude il pannello: il gestore di ui.close lo segna non collocato.
+  // Dopo l ultima risposta la mod chiude il pannello: closePane lo segna non collocato. Il gestore di ui.close agisce
+  // solo sulla chiusura della persona, che il kit non sa sollevare.
   await first.press(NO)
   await until(() => w.closed.length > 0)
   await first.unmount()
