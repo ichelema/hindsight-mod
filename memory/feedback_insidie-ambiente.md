@@ -39,7 +39,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   vietano `git worktree add --detach`, anche se `subagents/review.md` gli affida quel passo e anche dopo un
   `SendMessage` che citava il command. `3_independent-review` vieta all'orchestratore di creare il worktree, quindi vale
   il ripiego: un solo rilancio su `trinity:reviewer` (Opus), che lo crea. Da sistemare in Trinity (definizione
-  dell'agente o command).
+  dell'agente o command). Ripetuto nella review di ICH-263 (stesso giorno): il subagente si è fermato in 11 secondi
+  anche con un prompt che dichiarava il passo come suo e previsto dalla procedura. Un prompt diverso non serve: la
+  review costa un lancio a vuoto e poi gira su Opus.
 - **`litellm-bridge:reviewer` (fino al 2026-12-04 `gpt-bridge:reviewer`) fermo senza report** (2026-12-02, terza
   review di ICH-258): il subagente si è fermato dopo
   circa un minuto e 10 chiamate senza consegnare il report, e lo stesso dopo un `SendMessage` che gli chiedeva di
