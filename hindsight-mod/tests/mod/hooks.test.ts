@@ -3379,7 +3379,8 @@ test('Sì su mobile, senza campo: nessun context nella risposta, anche con una b
 
 // Il kit (2.1.336) non ha un'implementazione di $.ui.focus chiamato da un plugin: la chiamata rifiuta con «no
 // implementation for ui.focus» senza passare dagli hook ui.focus del test. Il test vede la chiamata dal suo rifiuto,
-// che va in ui_error; che il focus vada su Sì resta una prova dal vivo (ICH-261, «Prove da fare»).
+// che va in ui_error, ma non i suoi argomenti: requestId e key, e che il focus vada su Sì, si controllano solo dal vivo
+// (ICH-261, «Prove da fare»; review #1).
 test('Invio nel campo: nessuna POST, la mod chiama $.ui.focus (un rifiuto va in ui_error con where focus); un nuovo disegno tiene la bozza e Sì la manda', async ($, on) => {
   const w = questionsWorld(on, { a: saveQuestion() })
   await $.session.start(startTerminal as never)
