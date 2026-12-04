@@ -4030,8 +4030,10 @@ test('stile comune: il pannello del recall e quello delle domande hanno la stess
 // Domanda nella fascia sotto la soglia del pannello (spec/ui/spec.md §7, §8, §9, §15; ICH-262). La fascia c'è solo su
 // terminal e desktop (§2): $.ui.mount rifiuta un albero che la superficie non sa disegnare.
 const BAND_SURFACES = ['terminal', 'desktop'] as const
-const questionsBand = (surface: (typeof BAND_SURFACES)[number] = 'terminal', props: Record<string, unknown> = {}) =>
-  ({ plugin: 'hindsight-mod', surface, component: 'AbovePrompt', props: { ...BAND_PROPS, ...props } as never }) as const
+const questionsBand = (surface: (typeof BAND_SURFACES)[number] = 'terminal', props: Record<string, unknown> = {}) => ({ ...band(props), surface }) as const
+// C'è un Text con quella prop vera e quel testo: il Text della riga, o quello annidato del pezzo.
+const styled = async (ui: { findAll: (q: { type: string }) => Promise<unknown[]> }, prop: 'bold' | 'dimColor', text: string) =>
+  ((await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]).some(t => t.props[prop] === true && (t.children ?? []).join('') === text)
 // $.ui.panes() finto: placed() dice se hindsight-domande è collocato, undefined se il pannello non c'è; shown falso è un
 // pannello dietro un'altra scheda.
 const fakePanes = (on: On, placed: () => boolean | undefined, shown = true) =>
@@ -4063,10 +4065,9 @@ for (const surface of BAND_SURFACES)
     expect(drawn.indexOf('"type":"engine"')).toBeLessThan(drawn.indexOf('"key":"question"'))
     expect((await ui.find({ key: 'question' }))?.props).toMatchObject({ width: BAND_PROPS.bodyColumns })
     // Ogni riga di testo è tagliata in fondo; «Hindsight» in grassetto, il context attenuato (§3, §8).
-    const texts = (await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
-    expect(texts.filter(t => t.props.wrap === 'truncate-end').length).toBe(3)
-    expect(texts.some(t => t.props.bold === true && (t.children ?? []).join('') === 'Hindsight')).toBe(true)
-    expect(texts.some(t => t.props.dimColor === true && (t.children ?? []).join('') === context)).toBe(true)
+    expect((await ui.findAll({ type: 'Text' })).filter(t => t.props.wrap === 'truncate-end').length).toBe(3)
+    expect(await styled(ui, 'bold', 'Hindsight')).toBe(true)
+    expect(await styled(ui, 'dimColor', context)).toBe(true)
     expect(await buttonsOf(ui)).toEqual([
       ['band-yes', 'Sì', 's'],
       ['band-no', 'No', 'n'],
@@ -4082,8 +4083,7 @@ test('fascia: ritiro di tre memorie al plurale con la prima memoria e il motivo;
   fakePanes(on, () => undefined)
   const three = await $.ui.mount(questionsBand())
   expect(await bandQuestionRows(three)).toEqual(['Hindsight — Ritiro le memorie contraddette?', '«Un fatto vecchio» (bank trinity-project)', 'Motivo: Ora vale il contrario', BAND_BUTTONS])
-  const texts = (await three.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
-  expect(texts.some(t => t.props.dimColor === true && (t.children ?? []).join('') === 'Motivo: Ora vale il contrario')).toBe(true)
+  expect(await styled(three, 'dimColor', 'Motivo: Ora vale il contrario')).toBe(true)
   await three.unmount()
   w.store.set(qKey('a'), invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')]))
   const one = await $.ui.mount(questionsBand())
