@@ -204,6 +204,16 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   una mod si vede nel kit solo dal rifiuto: dove va il focus è una prova dal vivo. Tipi 2.1.335: la tabella degli
   elementi di `mobile` ha `Input` e `Select`, ma un'app che non li ha nominati in `draws` al suo `ui_attach` riceve un
   Box vuoto e l'hook non può saperlo; il kit accetta un `Input` su `mobile`.
+- **Kit di test, fascia e `ui.close` (2026-12-04, ICH-262, Claude Code 2.1.336):** il `$` del test **non ha ancora
+  `ui.close`** (`TypeError: $.ui.close is not a function`, e `tsc` lo rifiuta), anche se il commento di `EngineNoun`
+  dice che il `$` del test porta ogni evento del nome: la chiusura della persona si prova solo dal vivo. Una
+  `$.ui.close` della mod chiamata dal `$` di un disegno, per esempio dentro una pressione nel pannello, arriva all'hook
+  `on('ui.close')` del test senza far girare il gestore `ui.close` della mod; chiamata dal `$` di `session.end` lo fa
+  girare. Dal vivo non è provato (`project_prove-dal-vivo.md`, ICH-262). `$.ui.mount` di `AbovePrompt` impila le righe
+  dei plugin: la radice di `ui.drawn()` è un Box con la riga dell'hook `ui.render` del test (`part: { plugin: 'test' }`)
+  e poi la riga della mod, quindi un blocco della mod non è un figlio diretto della radice. La `key` di un Box sta in
+  `props`, e `ui.find({ key })` trova il Box con i suoi figli. `$.ui.panes()` si finge con
+  `on('ui.panes', () => ({ value: [{ id, title, isShown, isFocused, isPlaced }] }))`.
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,

@@ -188,7 +188,8 @@ file.
   chiave. Con la lettura rifiutata non scrive: sovrascrivere perderebbe gli avvisi aperti.
 - Fascia: gestore `ui.render` di `AbovePrompt`. Dai tipi 2.1.330 la fascia chiede una riga per plugin
   (`e.plugin`) e `AbovePromptList` le impila, quindi `next(e)` è la catena della riga della mod e
-  blast-radius ha la sua riga. La mod mette sempre gli avvisi sotto `next(e)`; con `hasSurvey`
+  blast-radius ha la sua riga. La mod mette sempre gli avvisi sotto `next(e)`, e da ICH-262 la domanda del
+  pannello sopra gli avvisi (sezione UI); con `hasSurvey`
   restituisce solo `next(e)`. Un gestore di `AbovePromptList` (matcher `plugin: '*'`) mette la riga
   della mod in fondo, riconoscendola da `$.plugin.name` o `<name>@…` (decisione dell'utente,
   review). Le righe vengono da `bandRows` (core), con il tetto `BAND_CHARS` (20.000 caratteri di
@@ -435,9 +436,9 @@ file.
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.
 
-## UI: pannello delle domande (ICH-260, ICH-261)
+## UI: pannello delle domande e fascia (ICH-260, ICH-261, ICH-262)
 
-Spec: `spec/ui/spec.md` §1–§6, §9, §15. Fascia, riga di stato, `/exit` e domande perse arrivano con ICH-262 … ICH-264.
+Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse arrivano con ICH-263 e ICH-264.
 
 - **Porta del retain** (`retainUi` in `hooks/register.ts`, una per gate e per risposta): `available()` è vero se
   `$.session.surfaces()` non è vuoto; `log` scrive con `$.ui.log` solo se la sessione è ancora quella aperta;
@@ -452,8 +453,25 @@ Spec: `spec/ui/spec.md` §1–§6, §9, §15. Fascia, riga di stato, `/exit` e d
   **Lettura incompleta** (seconda review, #4): `openQuestions` risponde `{ open, complete }`, con `complete` falso se
   `keys` o una `get` hanno rifiutato. Senza una lettura completa `repaint` non chiude il pannello, non toglie niente da
   `asked` e scrive `ui_error` `where: changed`; prima chiudeva il pannello con una domanda ancora nello store.
-  La mod non apre il pannello in altri momenti: per questo non ha un gestore di `ui.close` e non chiama
-  `$.ui.panes()` (chiusura della persona e reload senza pannello: aspetta la domanda nuova o il comando).
+  La mod non apre il pannello in altri momenti (chiusura della persona e reload senza pannello: aspetta la domanda
+  nuova, il comando o «Apri il pannello», e intanto la domanda sta nella fascia).
+- **Ridisegni e stato «collocato»** (ICH-262, spec §7): `openPane` e `closePane` chiamano `redraw` dopo ogni esito,
+  anche un rifiuto (`finally`), quindi rilettura, comando, `end()` e bottone della fascia ridisegnano tutti. La
+  variabile di modulo `placed` (azzerata da `register`) diventa vera al primo disegno del pannello, che chiama `redraw`
+  una volta; torna falsa quando `closePane` riesce, quando `openPane` riceve `isPlaced: false` e alla chiusura della
+  persona. La fascia non la cambia, così il pannello non ridisegna sé stesso all'infinito. Il gestore
+  `ui.close` di `hindsight-domande` agisce solo con origine `person`: `placed` falso e `redraw` dopo `next(e)`. Nel kit
+  quel gestore non gira per una chiusura chiesta dal `$` di un disegno (una pressione nel pannello), per questo
+  `closePane` mette `placed` a falso da sé.
+- **Fascia** (ICH-262, spec §7, §8): il gestore `AbovePrompt` del failcheck mette sotto `next(e)` prima il Box `question`,
+  poi il Box `fc`, senza riga vuota tra i due. `bandQuestion` copia `tries`, legge `questions($)`, e solo con domande
+  chiama `$.ui.panes()`. Il blocco c'è se `hindsight-domande` non ha `isPlaced` vero; un pannello collocato dietro
+  un'altra scheda conta come in vista. Le righe vengono da `bandView` (core, tre righe `truncate-end`, poi i bottoni
+  `band-yes` `s`, `band-no` `n`, `band-open` `p`). Sì e No chiamano `answerOn` come il pannello (`attempt`, `drawn`),
+  Sì senza `context`. Un rifiuto nel blocco dà `ui_error` `where: render` e lascia `next(e)` e gli avvisi.
+  «Apri il pannello» (`openAsked`) sta in `painted`, rilegge e con la fila vuota non apre niente. Apre con `focus: true`;
+  con `isPlaced: false` chiude e riapre una volta. Un rifiuto dà `ui_error` `open` o `close`, un errore della lettura
+  `press`. La fascia non guarda `view`.
 - **Disegno** (`ui.render` di `Pane` con `requestId` `hindsight-domande`): legge lo store a ogni disegno con
   `$.session.id()`, anche senza sessione aperta nella mod (dopo un reload, prima di ogni evento); `questionView` dà le
   righe, il modulo di hook aggiunge il titolo `Hindsight`, i bottoni `question-yes` (`s`) e `question-no` (`n`) e la
@@ -513,9 +531,10 @@ Spec: `spec/ui/spec.md` §1–§6, §9, §15. Fascia, riga di stato, `/exit` e d
   `error`, in coda e solo con la sessione aperta: un disegno che fallisce prima di ogni evento dopo un reload non
   lascia righe, e nemmeno la prima pressione se è l'apertura della sessione a rifiutare (spec §15; la domanda resta e
   la pressione dopo riprova). Un rifiuto di `$.ui.open` dentro il comando non cambia la risposta.
-- **Limiti noti:** sotto la soglia di 144 o 110 colonne una domanda nuova non si vede finché ICH-262 non la porta
-  nella fascia (serve `/hindsight-domande`); le domande senza risposta si scartano a fine sessione senza avviso fino a
-  ICH-263 e ICH-264; un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2). `tries`
+- **Limiti noti:** su `vscode` e `mobile` la fascia non c'è: sotto la soglia una domanda nuova aspetta il pannello
+  (serve `/hindsight-domande`). Dopo un terminale stretto e poi allargato con il pannello già collocato, la domanda può
+  restare anche nella fascia fino al ridisegno dopo (`placed` non torna falso). Le domande senza risposta si scartano a
+  fine sessione senza avviso fino a ICH-263 e ICH-264; un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2). `tries`
   cresce di una voce per domanda risposta e sparisce con la sessione. Dopo un reload con una richiesta in volo l'esito
   apre la sessione con `ensure` usando la `$` del disegno di prima del reload: se quella `$` non vale più, la domanda
   non torna, come prima del fix (da provare dal vivo).
@@ -532,7 +551,11 @@ Spec: `spec/ui/spec.md` §1–§6, §9, §15. Fascia, riga di stato, `/exit` e d
   con il testo cambiato (redatto, a capo diventato spazio) su tre superfici, campo non cambiato con un context su più
   righe, Sì su `mobile` dopo una bozza del terminale, Invio, `take` rifiutata che lascia la bozza, POST 500 con il
   testo della persona nel campo. Senza test: il reload che perde la bozza e il focus su Sì (il kit non ricarica la mod e
-  non implementa `$.ui.focus` di un plugin).
+  non implementa `$.ui.focus` di un plugin). Fascia (ICH-262): `bandView` in `ui.spec.ts`; nel kit righe e tasti su
+  `terminal` e `desktop`, ritiro, `hasSurvey`, pannello in vista anche dietro un'altra scheda, ordine con gli avvisi e
+  `view`, Sì senza `context` (anche con una bozza nel pannello), No, «Apri il pannello» con e senza il ripiego, fila
+  vuota, `ui.open`/`ui.close` che rifiutano, pannello non più in `$.ui.panes()`, passaggio a collocato. Senza test: la
+  chiusura della persona (il `$` del kit 2.1.336 non ha `ui.close`).
 
 ## Evento `config`
 
