@@ -284,7 +284,9 @@ Le domande senza risposta si scartano a fine sessione.          dim
   non salva la memoria: serve `Sì`. Un `{ deny }` di `$.ui.focus` non cambia niente; un rifiuto va in `ui_error` con
   `where: focus` (§15).
 - **Sì nel pannello** con il campo disegnato e cambiato: `answerQuestion(sessionId, id, "yes", testo)`, dove `testo` è
-  la bozza con ogni sequenza di `\r` e `\n` sostituita da uno spazio. Il retain toglie gli spazi ai bordi, redige e
+  il testo del campo di quella superficie (la bozza al disegno, poi quello che la persona scrive lì) con ogni sequenza
+  di `\r` e `\n` sostituita da uno spazio. Una bozza scritta su un'altra superficie parte solo da un disegno che la
+  mostra (review di ICH-261, #3). Il retain toglie gli spazi ai bordi, redige e
   decide se il context è `explicit` (spec del retain §13). Con il campo non cambiato, cioè senza bozza o con la bozza
   che su una riga e senza spazi ai bordi è il context della domanda su una riga (gli spazi ai bordi li toglie anche il
   retain; review di ICH-261, #2), Sì risponde come senza campo: la POST usa il context intero

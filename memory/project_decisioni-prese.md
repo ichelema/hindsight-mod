@@ -547,4 +547,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   ADR: la UI non ha righe del legacy (spec §16). **Review (stesso giorno, su Opus perché `litellm-bridge:reviewer` non
   era disponibile; APPROVABILE CON RISERVE, 1 MEDIUM e 2 LOW; l'utente ha scelto di correggerli tutti):** #2, gli
   spazi ai bordi non rendono cambiato il campo, perché li toglie anche il retain; prima un context su più righe con
-  uno spazio finale nel campo arrivava su una riga marcato `indicato da te`.
+  uno spazio finale nel campo arrivava su una riga marcato `indicato da te`. #3, Sì manda il testo del campo della
+  sua superficie, non la bozza scritta su un'altra che quel disegno non mostra; scartato il ridisegno a ogni tasto,
+  che rilegge lo store a ogni carattere e può riscrivere il campo mentre la persona digita. #1 (il focus su Sì dopo
+  Invio non ha prova) resta alla prova dal vivo: il kit non implementa `$.ui.focus` di un plugin.

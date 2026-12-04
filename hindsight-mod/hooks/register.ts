@@ -531,11 +531,10 @@ async function closePane($: EngineInterface) {
 // un'altra domanda.
 let drafts = new Map<string, string>()
 
-// Invio nel campo (§6): la bozza resta e il focus va su Sì; la memoria la salva solo Sì. Un { deny } (la persona ha
-// già spostato il focus, il pannello non ha la tastiera) non cambia niente; un rifiuto va in ui_error. async: una
-// chiamata che lancia prima di dare la promessa torna come rifiuto.
-async function submitDraft($: EngineInterface, id: string, text: string) {
-  drafts.set(id, text)
+// Invio nel campo (§6), dopo aver salvato la bozza: il focus va su Sì; la memoria la salva solo Sì. Un { deny } (la
+// persona ha già spostato il focus, il pannello non ha la tastiera) non cambia niente; un rifiuto va in ui_error.
+// async: una chiamata che lancia prima di dare la promessa torna come rifiuto.
+async function focusYes($: EngineInterface) {
   await $.ui.focus({ requestId: QUESTIONS_PANE, key: 'question-yes' })
 }
 
@@ -889,8 +888,15 @@ export const register: Register = (on, opts) => {
       // Il campo del context (§2, §6), tranne su mobile: un'app mobile che non ha nominato Input riceve un Box vuoto e
       // l'hook non lo sa (tipi 2.1.335), quindi lì il context resta testo e Sì salva con il context della domanda.
       const field = e.surface === 'mobile' ? undefined : view.context
-      // Sì legge la bozza alla pressione: il testo che la persona ha nel campo in quel momento.
-      const typed = () => (field === undefined ? undefined : fieldContext(drafts.get(view.id), field))
+      // Il testo nel campo di questo disegno: la bozza al disegno, poi quello che la persona scrive qui. Sì lo legge alla
+      // pressione, così una bozza scritta su un'altra superficie non parte da un campo che mostra ancora il context;
+      // un disegno nuovo la mostra e la manda (review di ICH-261, #3).
+      let shown = drafts.get(view.id)
+      const keep = (value: string) => {
+        shown = value
+        drafts.set(view.id, value)
+      }
+      const typed = () => (field === undefined ? undefined : fieldContext(shown, field))
       const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a, a === 'yes' ? typed() : undefined)
       // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
       const text = (row: Part[]) => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
@@ -903,9 +909,12 @@ export const register: Register = (on, opts) => {
               ? Input({
                   key: 'context',
                   label: CONTEXT_LABEL,
-                  value: drafts.get(view.id) ?? field,
-                  onInput: value => void drafts.set(view.id, value),
-                  onSubmit: value => void submitDraft($, view.id, value).catch(err => uiError(current, 'focus', err)),
+                  value: shown ?? field,
+                  onInput: keep,
+                  onSubmit: value => {
+                    keep(value)
+                    void focusYes($).catch(err => uiError(current, 'focus', err))
+                  },
                 })
               : text(row),
           ),

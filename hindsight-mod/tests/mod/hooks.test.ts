@@ -3349,6 +3349,20 @@ test('campo del context non cambiato (decisione dell utente del 2026-12-04): Sì
   await ui.unmount()
 })
 
+test('bozza scritta sul desktop: Sì dal terminale, che mostra ancora il context della domanda, salva con quel context (review, #3)', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  const terminal = await $.ui.mount(questionsPane())
+  const desktop = await $.ui.mount(questionsPane('desktop'))
+  await desktop.input({ key: 'context', text: 'scritto sul desktop', kind: 'change' })
+  expect((await terminal.find({ type: 'Input' }))?.props.value).toBe('dominio del progetto')
+  await terminal.press(YES)
+  await until(consented(w))
+  expect(postedContext(w)).toBe('dominio del progetto')
+  expect(w.lines).toEqual([SAVED])
+  await terminal.unmount()
+  await desktop.unmount()
+})
+
 test('Sì su mobile, senza campo: nessun context nella risposta, anche con una bozza scritta sul terminale', async ($, on) => {
   const w = questionsWorld(on, { a: saveQuestion() })
   const terminal = await $.ui.mount(questionsPane())
