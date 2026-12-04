@@ -3126,9 +3126,10 @@ function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { su
 const openKeys = (store: Map<string, unknown>) => [...store.keys()].filter(k => k.includes(':q:'))
 
 // Le righe del pannello dall'alto, senza quelle vuote: il testo di ogni figlio del Box esterno, con un bottone scritto
-// «[etichetta/tasto]». Il disegno di sotto dà la sola riga «sotto».
+// «[etichetta/tasto]» e un campo «etichetta[valore]». Il disegno di sotto dà la sola riga «sotto».
 type Drawn = string | { type: string; props?: Record<string, unknown>; children?: Drawn[] }
-const shown = (el: Drawn): string => (typeof el === 'string' ? el : el.type === 'Button' ? `[${el.props?.label}/${el.props?.hotkey}]` : (el.children ?? []).map(shown).join(''))
+const shown = (el: Drawn): string =>
+  typeof el === 'string' ? el : el.type === 'Button' ? `[${el.props?.label}/${el.props?.hotkey}]` : el.type === 'Input' ? `${el.props?.label}[${el.props?.value}]` : (el.children ?? []).map(shown).join('')
 const paneRows = async (ui: { drawn: () => Promise<unknown> }) => (((await ui.drawn()) as Exclude<Drawn, string>).children ?? []).map(shown).filter(r => r.trim() !== '')
 // La domanda e la riga dopo, sotto il titolo.
 const head = async (ui: Parameters<typeof paneRows>[0]) => (await paneRows(ui)).slice(1, 3)
@@ -3140,16 +3141,23 @@ const YES_NO = [['question-yes', 'Sì', 's'], ['question-no', 'No', 'n']]
 // Un albero che la superficie non sa disegnare fa rifiutare $.ui.mount: ogni pannello si monta su tutte e quattro.
 const LONG_PREVIEW = `Anteprima ${'molto lunga '.repeat(40)}fino in fondo`
 for (const surface of SURFACES)
-  test(`pannello di salvataggio su ${surface}: titolo, domanda senza «(1 di N)», preview intera, context su una riga con la sua etichetta, Sì e No, riga finale`, async ($, on) => {
+  test(`pannello di salvataggio su ${surface}: titolo, domanda senza «(1 di N)», preview intera, context su una riga (campo, su mobile testo) con la sua etichetta, Sì e No, riga finale`, async ($, on) => {
     const w = questionsWorld(on)
+    const field = surface !== 'mobile'
     for (const [contextSource, label] of [['proposal', ['proposto dal modello']], ['fallback', ['ricavato da repo/branch']], ['gate', []]] as const) {
       w.store.set(qKey('a'), saveQuestion({ preview: LONG_PREVIEW, context: 'dominio\ndel progetto\r\nHindsight', contextSource }))
       const ui = await $.ui.mount(questionsPane(surface))
-      expect(await paneRows(ui)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', LONG_PREVIEW, 'Context: dominio del progetto Hindsight', ...label, BUTTONS, QUESTIONS_FOOTER])
+      const context = field ? 'Context: [dominio del progetto Hindsight]' : 'Context: dominio del progetto Hindsight'
+      expect(await paneRows(ui)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', LONG_PREVIEW, context, ...label, BUTTONS, QUESTIONS_FOOTER])
       expect((await ui.find({ type: 'Text', text: 'Hindsight' }))?.props).toMatchObject({ bold: true })
+      // Il campo (§6): una riga, rows assente, con il context della domanda su una riga. Su mobile nessun campo.
+      const inputs = await ui.findAll({ type: 'Input' })
+      if (field) {
+        expect(inputs.map(i => [i.key, i.props.label, i.props.value, i.props.rows])).toEqual([['context', 'Context: ', 'dominio del progetto Hindsight', undefined]])
+      } else expect(inputs).toEqual([])
       // Il testo secondario (§3) è attenuato: il Text della riga, o quello annidato del pezzo.
       const texts = (await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
-      for (const text of ['Context: dominio del progetto Hindsight', ...label, QUESTIONS_FOOTER])
+      for (const text of [...(field ? [] : ['Context: dominio del progetto Hindsight']), ...label, QUESTIONS_FOOTER])
         expect(texts.some(t => t.props.dimColor === true && (t.children ?? []).join('') === text)).toBe(true)
       expect(await buttonsOf(ui)).toEqual(YES_NO)
       await ui.unmount()
@@ -3181,6 +3189,8 @@ for (const surface of SURFACES)
     ])
     expect((await three.find({ type: 'Text', text: 'Hindsight' }))?.props).toMatchObject({ bold: true })
     expect(await buttonsOf(three)).toEqual(YES_NO)
+    // Il ritiro non ha il campo del context (§6).
+    expect(await three.findAll({ type: 'Input' })).toEqual([])
     await three.unmount()
   })
 
@@ -3196,7 +3206,7 @@ test('live: un turno che porta a una domanda di salvataggio apre il pannello da 
   expect(w.store.get(qKey(asked()[0].id))).toMatchObject({ kind: 'save', preview: 'Anteprima', context: 'dominio', contextSource: 'gate', bankUrl: BANK_URL })
   expect(w.posts).toEqual([])
   const ui = await $.ui.mount(questionsPane())
-  expect(await paneRows(ui)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: dominio', BUTTONS, QUESTIONS_FOOTER])
+  expect(await paneRows(ui)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: [dominio]', BUTTONS, QUESTIONS_FOOTER])
   await ui.unmount()
 
   await $.turn.complete(TURN as never)
@@ -3302,6 +3312,133 @@ test('Sì: una POST sul bank della domanda con il context della domanda, e la ri
   expect(openKeys(w.store)).toEqual([])
   expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'saved', status: 200, context: 'dominio del progetto', context_source: 'proposal' })
   await ui.unmount()
+})
+
+// Campo del context (spec/ui/spec.md §6; ICH-261). consented: la risposta è arrivata in fondo, con la riga e l'evento.
+const consented = (w: { lines: string[]; files: Map<string, string> }, n = 1) => () => w.lines.length >= n && retainEvents(w.files).filter(e => e.event === 'retain_consent').length >= n
+const postedContext = (w: { posts: string[] }, i = 0) => JSON.parse(w.posts[i] ?? '{}').items?.[0]?.context
+
+for (const surface of ['terminal', 'desktop', 'vscode'] as const)
+  test(`campo del context su ${surface}: Sì dopo una modifica manda il testo della persona su una riga, redatto dal retain, «indicato da te»`, async ($, on) => {
+    const w = questionsWorld(on, { a: saveQuestion() })
+    const ui = await $.ui.mount(questionsPane(surface))
+    await ui.input({ key: 'context', text: 'mio context\r\ncon password: supersegreto123', kind: 'change' })
+    await ui.press(YES)
+    await until(consented(w))
+    const typed = 'mio context con [REDACTED]'
+    expect(JSON.parse(w.posts[0] ?? '{}')).toEqual({ items: [{ ...QUESTION_ITEM, context: typed }], async: true })
+    expect(w.lines).toEqual([`${SAVED} [context «${typed}», indicato da te]`])
+    expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'saved', context: typed, context_source: 'explicit' })
+    expect(JSON.stringify([...w.files.values()])).not.toContain('supersegreto123')
+    await ui.unmount()
+  })
+
+test('campo del context non cambiato (decisione dell utente del 2026-12-04): Sì salva come senza campo, con il context intero su più righe e la sua etichetta', async ($, on) => {
+  const context = 'dominio\ndel progetto'
+  const w = questionsWorld(on, { a: saveQuestion({ context, contextSource: 'proposal' }) })
+  const ui = await $.ui.mount(questionsPane())
+  expect((await ui.find({ type: 'Input' }))?.props.value).toBe('dominio del progetto')
+  // Una modifica che torna al testo del campo vale come campo non cambiato, anche con uno spazio ai bordi (review, #2).
+  await ui.input({ key: 'context', text: 'dominio del progetto!', kind: 'change' })
+  await ui.input({ key: 'context', text: 'dominio del progetto ', kind: 'change' })
+  await ui.press(YES)
+  await until(consented(w))
+  expect(JSON.parse(w.posts[0] ?? '{}')).toEqual({ items: [{ ...QUESTION_ITEM, context }], async: true })
+  expect(w.lines).toEqual([`${SAVED} [context «${context}», proposto dal modello]`])
+  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', action: 'saved', context, context_source: 'proposal' })
+  await ui.unmount()
+})
+
+test('bozza scritta sul desktop: Sì dal terminale, che mostra ancora il context della domanda, salva con quel context (review, #3)', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  const terminal = await $.ui.mount(questionsPane())
+  const desktop = await $.ui.mount(questionsPane('desktop'))
+  await desktop.input({ key: 'context', text: 'scritto sul desktop', kind: 'change' })
+  expect((await terminal.find({ type: 'Input' }))?.props.value).toBe('dominio del progetto')
+  await terminal.press(YES)
+  await until(consented(w))
+  expect(postedContext(w)).toBe('dominio del progetto')
+  expect(w.lines).toEqual([SAVED])
+  await terminal.unmount()
+  await desktop.unmount()
+})
+
+test('Sì su mobile, senza campo: nessun context nella risposta, anche con una bozza scritta sul terminale', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  const terminal = await $.ui.mount(questionsPane())
+  await terminal.input({ key: 'context', text: 'scritto sul terminale', kind: 'change' })
+  const mobile = await $.ui.mount(questionsPane('mobile'))
+  await mobile.press(YES)
+  await until(consented(w))
+  expect(postedContext(w)).toBe('dominio del progetto')
+  expect(w.lines).toEqual([SAVED])
+  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', action: 'saved', context: 'dominio del progetto', context_source: 'gate' })
+  await terminal.unmount()
+  await mobile.unmount()
+})
+
+// Il kit (2.1.336) non ha un'implementazione di $.ui.focus chiamato da un plugin: la chiamata rifiuta con «no
+// implementation for ui.focus» senza passare dagli hook ui.focus del test. Il test vede la chiamata dal suo rifiuto,
+// che va in ui_error, ma non i suoi argomenti: requestId e key, e che il focus vada su Sì, si controllano solo dal vivo
+// (ICH-261, «Prove da fare»; review #1).
+test('Invio nel campo: nessuna POST, la mod chiama $.ui.focus (un rifiuto va in ui_error con where focus); un nuovo disegno tiene la bozza e Sì la manda', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(questionsPane())
+  await ui.input({ key: 'context', text: 'scelto con Invio' })
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'focus', error: 'no implementation for ui.focus' }])
+  expect(w.fetched).toEqual([])
+  expect(openKeys(w.store)).toEqual([qKey('a')])
+  await ui.unmount()
+  const again = await $.ui.mount(questionsPane('desktop'))
+  expect((await again.find({ type: 'Input' }))?.props.value).toBe('scelto con Invio')
+  await again.press(YES)
+  await until(consented(w))
+  expect(postedContext(w)).toBe('scelto con Invio')
+  expect(uiErrors(w.files).length).toBe(1)
+  await again.unmount()
+})
+
+test('Sì con lo store che rifiuta la lettura della domanda: nessuna POST e la bozza resta nel campo', async ($, on) => {
+  let broken = false
+  const w = questionsWorld(on, { a: saveQuestion() }, {
+    reading: key => {
+      if (broken && key === qKey('a')) throw new Error('store rotto')
+    },
+  })
+  const ui = await $.ui.mount(questionsPane())
+  await ui.input({ key: 'context', text: 'il mio context', kind: 'change' })
+  broken = true
+  await ui.press(YES)
+  await until(() => retainEvents(w.files).some(e => e.event === 'retain_error'))
+  broken = false
+  expect(w.fetched).toEqual([])
+  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_error', id: 'a', where: 'questions' })
+  await ui.unmount()
+  const again = await $.ui.mount(questionsPane())
+  expect((await again.find({ type: 'Input' }))?.props.value).toBe('il mio context')
+  await again.unmount()
+})
+
+test('campo del context e POST che risponde 500: la domanda torna con il testo della persona nel campo e «indicato da te»; Sì senza toccarlo riprova con quel testo', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() }, { post: 500 })
+  const ui = await $.ui.mount(questionsPane())
+  await ui.input({ key: 'context', text: 'il mio\ncontext', kind: 'change' })
+  await ui.press(YES)
+  await until(consented(w))
+  expect(w.lines).toEqual([NOT_SAVED])
+  expect(postedContext(w)).toBe('il mio context')
+  expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', action: 'error', context: 'il mio context', context_source: 'explicit', restored: true })
+  await ui.unmount()
+  const again = await $.ui.mount(questionsPane())
+  expect(await paneRows(again)).toEqual(['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: [il mio context]', 'indicato da te', BUTTONS, QUESTIONS_FOOTER])
+  w.post = 200
+  await again.press(YES)
+  await until(consented(w, 2))
+  expect(postedContext(w, 1)).toBe('il mio context')
+  expect(w.lines.at(-1)).toBe(`${SAVED} [context «il mio context», indicato da te]`)
+  await again.unmount()
 })
 
 test('tre pressioni di Sì sulla stessa domanda, due dal terminale e una dal desktop: una sola POST e una sola riga', async ($, on) => {
@@ -3410,7 +3547,7 @@ test('command.register che rifiuta: ui_error con where command, e l evento dopo 
 test('reload: il pannello disegna la domanda dello store prima di ogni evento; session.start, prompt.submit e un turno senza domande nuove non lo aprono', { options: { retain_mode: 'live', ...RETAIN_KEYS } }, async ($, on) => {
   const w = questionsWorld(on, { a: saveQuestion() }, { gate: retainVerdict() })
   on('ui.panes', () => ({ value: [] }) as never)
-  const rows = ['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: dominio del progetto', BUTTONS, QUESTIONS_FOOTER]
+  const rows = ['Hindsight', 'Vuoi che salvi questa memoria?', 'Anteprima', 'Context: [dominio del progetto]', BUTTONS, QUESTIONS_FOOTER]
   const before = await $.ui.mount(questionsPane())
   expect(await paneRows(before)).toEqual(rows)
   await before.unmount()

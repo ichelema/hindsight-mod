@@ -195,6 +195,15 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   suoi bottoni; serve a provare un disegno superato. `$.command.run` rifiuta con `HooksError: no implementation for
   command.run` quando il gestore della mod restituisce `next(e)`. `fakeStore` ha il gancio `reading(key)` sulle
   `store.get`: se lancia la lettura rifiuta, se dà una promessa la lettura aspetta.
+- **Kit di test, `Input` e `$.ui.focus` (2026-12-04, ICH-261, Claude Code 2.1.336):** `ui.input({ key, text, kind })`
+  esegue `onInput` con `kind: 'change'` e `onSubmit` senza `kind` (Invio) e risolve `{ element, value }`; il kit non
+  ridisegna dopo `onInput`. `ui.findAll({ type: 'Input' })` dà `key` e `props` (`label`, `value`, `rows`); in
+  `ui.drawn()` l'`Input` non ha figli. **`$.ui.focus` chiamato dalla mod rifiuta sempre** con `no implementation for
+  ui.focus`, senza passare dagli hook `on('ui.focus', …)` del test, con qualunque matcher; la stessa chiamata fatta dal
+  `$` del test arriva all'hook senza matcher, con `{ requestId, key }`, e risolve il suo valore. Quindi il focus di
+  una mod si vede nel kit solo dal rifiuto: dove va il focus è una prova dal vivo. Tipi 2.1.335: la tabella degli
+  elementi di `mobile` ha `Input` e `Select`, ma un'app che non li ha nominati in `draws` al suo `ui_attach` riceve un
+  Box vuoto e l'hook non può saperlo; il kit accetta un `Input` su `mobile`.
 - **`$.session.usage().startedAt` dal vivo (2026-11-22, ICH-573, Claude Code 2.1.330, REPL e `claude -p` sulla
   VPS, `spike/ich-573/`):** il valore è l'inizio della sessione in millisecondi di `$.clock.now()`, già pronto al
   primo `classic.SessionStart`. All'avvio è l'ora del lancio del processo (4 s prima del caricamento della mod,
