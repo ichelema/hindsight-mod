@@ -193,6 +193,11 @@ describe('vista della fascia', () => {
     expect(bandView(open(save({ context: 'prima\nseconda\r\n\nterza' })), false)?.rows[2]).toEqual([{ text: 'Context: prima seconda terza', dim: true }])
   })
 
+  test('anche la preview e il testo della memoria ritirata stanno su una riga: la fascia non supera le sue righe (review #2)', () => {
+    expect(bandView(open(save({ preview: 'prima\nseconda\r\nterza' })), false)?.rows[1]).toEqual([{ text: 'prima seconda terza' }])
+    expect(bandView(open(retire([memory(1, 'un fatto\nsu due righe')])), false)?.rows[1]).toEqual([{ text: '«un fatto su due righe» (bank bank-1)' }])
+  })
+
   test('con più domande la prima, con « · 1 di N» dopo «Hindsight»', () => {
     const view = bandView(open(save({ preview: 'la prima' }), save({ preview: 'la seconda' }), retire([memory(1)])), false)
     expect(view?.id).toBe('q1')

@@ -336,6 +336,9 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
 ```
 
 - La domanda del ritiro usa il testo della domanda con una o più memorie, come nel pannello.
+- Preview e testo della memoria stanno su una riga, come il context (§5): ogni sequenza di `\r` e `\n` diventa uno
+  spazio, così un a capo non allunga la fascia oltre le sue quattro righe (review di ICH-262, #2). Il pannello li
+  mostra interi.
 - La riga del context nella fascia è una scelta della spec: l'ADR 0008 elenca inizio della memoria, Sì, No e «Apri il
   pannello»; la riga in più mostra cosa salva Sì, perché nella fascia il campo non c'è.
 - `Apri il pannello` (tasto `p`) chiama `$.ui.open({ id: "hindsight-domande", title: "Hindsight", focus: true })` nella

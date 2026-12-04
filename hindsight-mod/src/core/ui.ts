@@ -69,9 +69,10 @@ export function bandView(open: readonly OpenQuestion[], inView: boolean): Questi
   if (!first || inView) return undefined
   const q = first.question
   const title: Part[] = [{ text: PANE_TITLE, bold: true }, { text: `${open.length > 1 ? ` · 1 di ${open.length}` : ''} — ${ask(q)}` }]
-  if (q.kind === 'invalidate') return { id: first.id, rows: [title, ...q.memories.slice(0, 1).map(memoryRow), [{ text: `Motivo: ${q.reason}`, dim: true }]] }
+  // Ogni riga su una riga, come il context: un a capo nella preview o nella memoria allungherebbe la fascia (review #2).
+  if (q.kind === 'invalidate') return { id: first.id, rows: [title, ...q.memories.slice(0, 1).map(m => memoryRow({ ...m, text: oneLine(m.text) })), [{ text: `Motivo: ${q.reason}`, dim: true }]] }
   const label = q.contextSource === 'gate' ? '' : ` (${LABELS[q.contextSource]})`
-  return { id: first.id, rows: [title, [{ text: q.preview }], [{ text: `${CONTEXT_LABEL}${oneLine(q.context)}${label}`, dim: true }]] }
+  return { id: first.id, rows: [title, [{ text: oneLine(q.preview) }], [{ text: `${CONTEXT_LABEL}${oneLine(q.context)}${label}`, dim: true }]] }
 }
 
 // La risposta di /hindsight-domande (§3): Claude Code ci mette davanti il nome della mod.
