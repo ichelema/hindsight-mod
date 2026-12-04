@@ -544,4 +544,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   ICH-261): il campo mostra il context su una riga (A4 esteso al campo); la bozza si perde quando la risposta prende la
   domanda, non con una pressione che non fa niente; un `{ deny }` di `$.ui.focus` non fa niente e un rifiuto dà
   `ui_error` `where: focus`; su mobile resta il testo anche se i tipi 2.1.335 hanno `Input` nella sua tabella. Nessuna
-  ADR: la UI non ha righe del legacy (spec §16).
+  ADR: la UI non ha righe del legacy (spec §16). **Review (stesso giorno, su Opus perché `litellm-bridge:reviewer` non
+  era disponibile; APPROVABILE CON RISERVE, 1 MEDIUM e 2 LOW; l'utente ha scelto di correggerli tutti):** #2, gli
+  spazi ai bordi non rendono cambiato il campo, perché li toglie anche il retain; prima un context su più righe con
+  uno spazio finale nel campo arrivava su una riga marcato `indicato da te`.

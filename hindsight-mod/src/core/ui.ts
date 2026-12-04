@@ -1,3 +1,4 @@
+import { strip } from './knowledge-page'
 import { ellipsize, LABELS, type OpenQuestion } from './retain-questions'
 
 // Interfaccia della mod (spec/ui/spec.md §3, §5): cosa disegnare dalle domande aperte, senza $. Il modulo di hook
@@ -22,12 +23,13 @@ export const CONTEXT_LABEL = 'Context: '
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ')
 
 // Il context che Sì manda dal campo (§6, decisione dell'utente del 2026-12-04 su ICH-261): il testo della persona su
-// una riga. Senza bozza, o con il testo che su una riga è il context della domanda, niente: Sì salva come senza campo,
-// con il context intero della domanda e la sua etichetta. context: quello della vista, già su una riga.
+// una riga. Senza bozza, o con il testo che su una riga e senza spazi ai bordi è il context della domanda, niente: Sì
+// salva come senza campo, con il context intero della domanda e la sua etichetta. Gli spazi ai bordi non contano
+// perché li toglie anche il retain (review di ICH-261, #2). context: quello della vista, già su una riga.
 export function fieldContext(typed: string | undefined, context: string): string | undefined {
   if (typed === undefined) return undefined
   const text = oneLine(typed)
-  return text === context ? undefined : text
+  return strip(text) === strip(context) ? undefined : text
 }
 
 // La prima domanda della fila (§5), che openQuestions dà già in ordine; undefined senza domande. «(1 di N)» solo con

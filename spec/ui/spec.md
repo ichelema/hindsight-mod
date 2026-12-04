@@ -286,7 +286,8 @@ Le domande senza risposta si scartano a fine sessione.          dim
 - **Sì nel pannello** con il campo disegnato e cambiato: `answerQuestion(sessionId, id, "yes", testo)`, dove `testo` è
   la bozza con ogni sequenza di `\r` e `\n` sostituita da uno spazio. Il retain toglie gli spazi ai bordi, redige e
   decide se il context è `explicit` (spec del retain §13). Con il campo non cambiato, cioè senza bozza o con la bozza
-  che su una riga è il context della domanda su una riga, Sì risponde come senza campo: la POST usa il context intero
+  che su una riga e senza spazi ai bordi è il context della domanda su una riga (gli spazi ai bordi li toglie anche il
+  retain; review di ICH-261, #2), Sì risponde come senza campo: la POST usa il context intero
   della domanda, con la sua etichetta (**decisione dell'utente del 2026-12-04, ICH-261**: un context su più righe non
   toccato non arriva su una riga marcato `indicato da te`, come vuole la decisione A4 del §5).
 - **Sì senza campo** (fascia, mobile): `answerQuestion(sessionId, id, "yes")`, senza `context`.

@@ -3338,9 +3338,9 @@ test('campo del context non cambiato (decisione dell utente del 2026-12-04): Sì
   const w = questionsWorld(on, { a: saveQuestion({ context, contextSource: 'proposal' }) })
   const ui = await $.ui.mount(questionsPane())
   expect((await ui.find({ type: 'Input' }))?.props.value).toBe('dominio del progetto')
-  // Una modifica che torna al testo del campo vale come campo non cambiato.
+  // Una modifica che torna al testo del campo vale come campo non cambiato, anche con uno spazio ai bordi (review, #2).
   await ui.input({ key: 'context', text: 'dominio del progetto!', kind: 'change' })
-  await ui.input({ key: 'context', text: 'dominio del progetto', kind: 'change' })
+  await ui.input({ key: 'context', text: 'dominio del progetto ', kind: 'change' })
   await ui.press(YES)
   await until(consented(w))
   expect(JSON.parse(w.posts[0] ?? '{}')).toEqual({ items: [{ ...QUESTION_ITEM, context }], async: true })

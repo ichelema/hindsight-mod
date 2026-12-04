@@ -489,7 +489,8 @@ Spec: `spec/ui/spec.md` §1–§6, §9, §15. Fascia, riga di stato, `/exit` e d
   `Input` riceve un Box vuoto e l'hook non lo sa. Le bozze stanno nella mappa di modulo `drafts`, per id (UUID),
   riassegnata da `register`: `onInput` la scrive, `onSubmit` la scrive e chiama `submitDraft` → `$.ui.focus` su
   `question-yes` (un rifiuto dà `ui_error` `where: focus`; un `{ deny }` niente). Sì legge la bozza alla pressione e
-  passa ad `answerOn` `fieldContext(bozza, context)`: il testo su una riga, oppure niente se il campo non è cambiato,
+  passa ad `answerOn` `fieldContext(bozza, context)`: il testo su una riga, oppure niente se il campo non è cambiato
+  (uguale su una riga dopo `strip`, review #2),
   così la POST usa il context intero con la sua etichetta (decisione dell'utente del 2026-12-04). No e Sì su `mobile`
   non passano `context`. La bozza si cancella alla prima `changed()` della risposta, cioè quando la risposta prende la
   domanda: una pressione ignorata o una `take` che fallisce la lasciano. Dopo una POST fallita la domanda torna con il

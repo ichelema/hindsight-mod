@@ -146,8 +146,14 @@ describe('context di Sì dal campo', () => {
     expect(fieldContext('mio\ncontext\r\n\rnuovo', 'dominio del progetto')).toBe('mio context nuovo')
   })
 
-  test('spazi e campo vuoto passano così come sono: li toglie e li giudica il retain (spec del retain §13)', () => {
-    expect(fieldContext('  dominio del progetto ', 'dominio del progetto')).toBe('  dominio del progetto ')
+  test('spazi ai bordi: il campo resta non cambiato, anche con un context su più righe (review, #2)', () => {
+    expect(fieldContext('  dominio del progetto ', 'dominio del progetto')).toBeUndefined()
+    const context = questionView(open(save({ context: 'dominio\ndel progetto' })))?.context ?? ''
+    expect(fieldContext('dominio del progetto ', context)).toBeUndefined()
+  })
+
+  test('testo cambiato con spazi ai bordi e campo vuoto passano così come sono: li toglie e li giudica il retain (spec del retain §13)', () => {
+    expect(fieldContext(' mio context ', 'dominio del progetto')).toBe(' mio context ')
     expect(fieldContext('', 'dominio del progetto')).toBe('')
   })
 })
