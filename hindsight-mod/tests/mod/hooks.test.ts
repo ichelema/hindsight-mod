@@ -4180,6 +4180,24 @@ test('fascia: «Apri il pannello» dopo che la fila si è svuotata non apre un p
   await ui.unmount()
 })
 
+test('fascia: «Apri il pannello» con una lettura dello store rifiutata non apre il pannello e scrive ui_error con where press (review #3)', async ($, on) => {
+  let refuse = false
+  const w = questionsWorld(on, { a: saveQuestion() }, {
+    reading: key => {
+      if (refuse && key === qKey('a')) throw new Error('get rifiutata')
+    },
+  })
+  fakePanes(on, () => false)
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(questionsBand())
+  refuse = true
+  await ui.press(BAND_OPEN)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files).map(e => e.where)).toEqual(['press'])
+  expect(w.opened).toEqual([])
+  await ui.unmount()
+})
+
 for (const port of ['open', 'close'] as const)
   test(`fascia: «Apri il pannello» con ui.${port} che rifiuta: ui_error con where ${port}, un ridisegno, la domanda resta nella fascia`, async ($, on) => {
     const w = questionsWorld(on, { a: saveQuestion() }, port === 'open' ? { refuseOpen: true } : { refuseClose: true, placed: false })

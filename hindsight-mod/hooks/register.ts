@@ -701,7 +701,9 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
 // mai.
 function openAsked($: EngineInterface) {
   return painted(async () => {
-    const { open } = await questions($)
+    const { open, complete } = await questions($)
+    // Una lettura incompleta non apre niente, come /hindsight-domande, e va in ui_error press (review #3).
+    if (!complete) throw new Error(INCOMPLETE)
     if (open.length === 0) return
     const opened = await openPane($, true).catch(err => uiError(current, 'open', err))
     if (opened?.isPlaced !== false) return
