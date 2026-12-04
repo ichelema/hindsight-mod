@@ -4200,6 +4200,21 @@ for (const port of ['open', 'close'] as const)
     await again.unmount()
   })
 
+test('fascia: $.ui.panes() che rifiuta dà ui_error con where render; la fascia resta con next(e) e gli avvisi, senza la domanda', async ($, on) => {
+  const w = questionsWorld(on, { a: saveQuestion() })
+  w.store.set(FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n- a'])
+  on('ui.panes', () => {
+    throw new Error('panes rifiutato')
+  })
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(questionsBand())
+  expect(await ui.find({ key: 'question' })).toBeUndefined()
+  expect((await ui.find({ key: 'fc-close' }))?.props).toMatchObject({ label: 'Chiudi', hotkey: 'c' })
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)[0]).toMatchObject({ where: 'render' })
+  await ui.unmount()
+})
+
 // Dopo una chiusura della persona o un reload senza il pannello, $.ui.panes() non lo elenca più. La chiusura della
 // persona in sé (ui.close con origine person e il suo ridisegno) si prova solo dal vivo: il $ del kit 2.1.336 non ha
 // ui.close, e un hook del test non può chiamare $.ui.close.

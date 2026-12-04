@@ -554,7 +554,8 @@ Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse 
   non implementa `$.ui.focus` di un plugin). Fascia (ICH-262): `bandView` in `ui.spec.ts`; nel kit righe e tasti su
   `terminal` e `desktop`, ritiro, `hasSurvey`, pannello in vista anche dietro un'altra scheda, ordine con gli avvisi e
   `view`, Sì senza `context` (anche con una bozza nel pannello), No, «Apri il pannello» con e senza il ripiego, fila
-  vuota, `ui.open`/`ui.close` che rifiutano, pannello non più in `$.ui.panes()`, passaggio a collocato. Senza test: la
+  vuota, `ui.open`/`ui.close` che rifiutano, `$.ui.panes()` che rifiuta, pannello non più in `$.ui.panes()`, passaggio
+  a collocato. Senza test: la
   chiusura della persona (il `$` del kit 2.1.336 non ha `ui.close`).
 
 ## Evento `config`
