@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti gpt-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati, push dopo il merge che ricrea il branch, macchina Linux locale), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti litellm-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati, push dopo il merge che ricrea il branch, macchina Linux locale), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
 metadata:
   type: feedback
 ---
@@ -25,11 +25,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   un `rm -rf` su `~/.claude/tmp/…` dentro un comando composto è finito in coda. Non mettere un `rm`
   insieme ad altri passi; se un comando è in coda e lo rifai in un altro modo, chiedi all'utente di
   rispondere «No».
-- **`gpt-bridge:reviewer` fermo senza report** (2026-12-02, terza review di ICH-258): il subagente si è fermato dopo
+- **`litellm-bridge:reviewer` (fino al 2026-12-04 `gpt-bridge:reviewer`) fermo senza report** (2026-12-02, terza
+  review di ICH-258): il subagente si è fermato dopo
   circa un minuto e 10 chiamate senza consegnare il report, e lo stesso dopo un `SendMessage` che gli chiedeva di
   riprendere. Non insistere: rimuovi il worktree `review+<nome>` lasciato a metà e rilancia una sola volta con
   `trinity:reviewer`, come dice `3_independent-review`. Le due review prima, nella stessa sessione, erano arrivate.
-- **Bash dei subagenti `gpt-bridge:*` in auto mode** (verificato il 2026-10-21, Claude Code
+- **Bash dei subagenti `litellm-bridge:*` (fino al 2026-12-04 `gpt-bridge:*`) in auto mode** (verificato il
+  2026-10-21, Claude Code
   2.1.306): la mod risponde da sola al `turn.step` (curl a LiteLLM), quindi il classificatore
   server-side non vede le loro tool call e le nega (`server_not_requested`: «the request that
   produced this action did not ask for one»; nella UI «Classifier unavailable»). Non è un
@@ -171,7 +173,7 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - Sulla VPS `chezmoi diff` passa da `delta` (colori): per filtrarlo serve
   `chezmoi diff --use-builtin-diff --no-pager`. Sul PC `jq -r` scrive `\r\n`: per le impronte
   togli anche `\r`.
-- Il proxy LiteLLM (`127.0.0.1:4000`, servizio utente `litellm`) serve ai subagenti `gpt-bridge:*`.
+- Il proxy LiteLLM (`127.0.0.1:4000`, servizio utente `litellm`) serve ai subagenti `litellm-bridge:*`.
   La unit è `disabled`: dopo un riavvio della VPS resta spenta (riavvio del 2026-10-21 alle 19:47
   UTC, riaccesa dall'utente il 2026-10-22). Si riaccende con `systemctl --user start litellm`;
   `systemctl --user enable --now litellm` la fa ripartire anche al boot (linger attivo). Lo script

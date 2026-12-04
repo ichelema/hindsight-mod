@@ -120,6 +120,6 @@ La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più
 
 Le skill di Matt Pocock (`/trinity:to-spec`, `/trinity:to-tickets`, `/trinity:code-review`, `/trinity:triage`) usano Linear, team ICH, progetto «Hindsight-mod»; `to-spec` e `to-tickets` pubblicano in italiano con la label `ready-for-agent`, stato Todo e priorità media. Comandi, ID e label di triage: `docs/agents/issue-tracker.md`.
 
-`/trinity:to-spec` e `/trinity:to-tickets` le avvia solo l'utente. Prima di pubblicare, fai la review con `gpt-bridge:reviewer`, poi il controllo delle correzioni con lo stesso reviewer (`SendMessage`). Controlla ogni finding sulle fonti prima di correggere.
+`/trinity:to-spec` e `/trinity:to-tickets` le avvia solo l'utente. Prima di pubblicare, fai la review con `litellm-bridge:reviewer`, poi il controllo delle correzioni con lo stesso reviewer (`SendMessage`). Controlla ogni finding sulle fonti prima di correggere.
 
 @memory/MEMORY.md

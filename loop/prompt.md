@@ -47,9 +47,9 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
 
 - Work on one issue only.
 - An issue that changes a repository: read `$TRINITY_PLUGIN_DIR/commands/issue-cycle.md` and
-  follow it with the arguments `review master <ISSUE-ID> opus`. From milestone M2 on, use `loop`
-  instead of `review`. The LiteLLM proxy does not run on the VPS: the review is done by
-  `trinity:reviewer` only.
+  follow it with the arguments `review master <ISSUE-ID>`. From milestone M2 on, use `loop`
+  instead of `review`. `issue-cycle` checks the LiteLLM proxy itself: without it, the review is
+  done by `trinity:reviewer` only.
 - In `issue-cycle`, skip step 2c (verification) unless `master` of this repo has
   `.claude/skills/verify/SKILL.md`. Without that recipe, driving the mod means a nested Claude
   Code session, which also starts the legacy Hindsight hooks, or installing the mod in
@@ -57,7 +57,7 @@ These rules come from `LOOP.md` §4 and take precedence over any "ask" or "wait"
   written.
 - Delegate as Trinity's orchestrator rules say: `trinity:deep-reasoner` (Fable) for hard analysis
   and trade-offs, `trinity:fast-worker` (Sonnet) for defined edits, `trinity:bulk-worker` (Haiku)
-  for repetitive work with an exact rule. Reviews go to `trinity:reviewer` (Fable): you wrote the
+  for repetitive work with an exact rule. Reviews go to `trinity:reviewer` (Opus): you wrote the
   code, so you never review it yourself.
 - Start every comment you write on Linear or GitHub with `[loop <iteration name>]`.
 - The tag `legacy-baseline` (first step of ICH-184) goes on the current `master` HEAD of Trinity.
