@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import { bandView, CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
+import { bandView, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, statusLine } from '../../src/core/ui'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -34,6 +34,52 @@ describe('risposta di /hindsight-domande', () => {
 
   test('lettura dello store rifiutata', () => {
     expect(QUESTIONS_UNREAD).toBe('domande non lette: riprova.')
+  })
+})
+
+describe('riga di stato', () => {
+  test('nessuna riga a 0, poi una o più domande', () => {
+    expect([0, 1, 2, 12].map(statusLine)).toEqual([undefined, 'Hindsight: 1 domanda aperta', 'Hindsight: 2 domande aperte', 'Hindsight: 12 domande aperte'])
+  })
+})
+
+// Guardia di /exit (§11, ADR 0007).
+describe('guardia di /exit', () => {
+  const OLD = '2026-12-03T09:00:00.000Z'
+  const NEW = '2026-12-03T11:00:00.000Z'
+
+  test('testo al singolare e al plurale', () => {
+    expect([1, 2, 12].map(exitReply)).toEqual([
+      '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.',
+      '2 domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.',
+      '12 domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.',
+    ])
+  })
+
+  test('chiave dell avviso nello stato della sessione', () => {
+    expect([EXIT, exitKey('abc')]).toEqual(['ui:exit', 's:abc:ui:exit'])
+  })
+
+  test('senza domande l uscita passa, con o senza avviso', () => {
+    expect([exitStop([], undefined), exitStop([], AT)]).toEqual([undefined, undefined])
+  })
+
+  test('nessun avviso: l uscita si ferma e salva il createdAt della domanda più recente', () => {
+    expect(exitStop(open(save({ createdAt: OLD }), save(), retire([memory(1)])), undefined)).toBe(AT)
+    expect(exitStop(open(save({ createdAt: OLD }), save({ createdAt: NEW })), undefined)).toBe(NEW)
+  })
+
+  test('avviso più vecchio di una domanda: l uscita si ferma di nuovo', () => {
+    expect(exitStop(open(save({ createdAt: OLD }), save({ createdAt: NEW })), AT)).toBe(NEW)
+  })
+
+  test('avviso che copre tutte le domande: l uscita passa, anche per una domanda con lo stesso createdAt', () => {
+    expect(exitStop(open(save({ createdAt: OLD }), save()), AT)).toBeUndefined()
+    expect(exitStop(open(save({ createdAt: OLD })), NEW)).toBeUndefined()
+  })
+
+  test('un avviso che non è una data vale come nessun avviso', () => {
+    expect([42, 'ieri', null, { at: AT }].map(warned => exitStop(open(save()), warned))).toEqual([AT, AT, AT, AT])
   })
 })
 
