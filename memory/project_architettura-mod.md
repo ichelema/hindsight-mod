@@ -436,9 +436,28 @@ file.
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.
 
-## UI: pannello delle domande e fascia (ICH-260, ICH-261, ICH-262)
+## UI: pannello delle domande, fascia, riga di stato e `/exit` (ICH-260 … ICH-263)
 
-Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse arrivano con ICH-263 e ICH-264.
+Spec: `spec/ui/spec.md` §1–§11, §15. Le domande perse (`ui:lost:`, avviso nella fascia) arrivano con ICH-264.
+
+- **Riga di stato** (ICH-263, spec §10): `statusLine(n)` nel core (`src/core/ui.ts`) dà il testo, `undefined` a 0;
+  `showStatus` in `hooks/register.ts` chiama `$.ui.status` (un errore lanciato va in `ui_error` `where: status`). Tre
+  punti la chiamano, tutti nella coda `painting`, così una lettura vecchia non scrive sopra un conteggio nuovo:
+  `repaint`, dopo ogni lettura completa (ogni `changed()`, quindi ogni domanda nuova e ogni risposta); `restatus`,
+  quando la sessione ha lo stato (`start()` per `session.start`, reload e id nuovo; `ensure` alla nascita tardiva
+  dello stato); `end()`, che toglie la riga insieme alla chiusura del pannello. `restatus` non fa niente senza
+  `cur.state`: niente letture dello store senza superfici o nel turno di un subagente (due test della fondamenta lo
+  fissano). `restatus` scrive solo la riga e non tocca `asked`: dopo un reload la mod non apre il pannello da sola.
+  Una lettura incompleta lascia la riga com'è: `ui_error` `where: changed` da `repaint`, `where: status` da `restatus`.
+- **Guardia di `/exit`** (ICH-263, spec §11): gestore `command.run` con il matcher `exit` (`EXIT_COMMAND`, scritto nel
+  modulo di hook come gli altri nomi) e funzione `exitGuard`. Passi: `$.session.surfaces()` (vuoto → `next(e)`);
+  `ensure` in coda `serial`, come `answerOn`, perché l'avviso sta nello stato della sessione e dopo un reload serve la
+  sessione aperta; poi, nella coda `painting`: `openQuestions`, lettura di `s:<id>:ui:exit` (`exitKey`), regola
+  `exitStop` del core (dà il `createdAt` da salvare, o `undefined` se l'uscita passa), `state.set('ui:exit', …)`,
+  `openPane($, true)`. La risposta è `exitReply(n)` con `isTextDisplayOnly: true`, senza `next(e)`. Evento `ui_exit`
+  (`outcome`, `n`) in coda, solo con la sessione ancora aperta. Ogni rifiuto fa uscire con `ui_error` `where: exit`
+  (lettura incompleta, `get` o `set` dell'avviso, `ensure`, sessione senza stato); solo `$.ui.open` rifiutato va in
+  `where: open` e non fa uscire. La chiave ha il prefisso `s:`: la cancella `session.end` con le altre.
 
 - **Porta del retain** (`retainUi` in `hooks/register.ts`, una per gate e per risposta): `available()` è vero se
   `$.session.surfaces()` non è vuoto; `log` scrive con `$.ui.log` solo se la sessione è ancora quella aperta;
@@ -530,14 +549,16 @@ Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse 
   `painting`: un `ui.open` già partito finisce prima e non lascia il pannello aperto e vuoto (seconda review, #3). Se la
   sessione corrente ha un altro id (un evento della sessione nuova prima del `session.end` della vecchia) chiama
   invece `repaint` della sessione corrente, che tiene il pannello con le sue domande e lo chiude senza (review #3).
-- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`, `focus`) ed
+- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`, `focus`, `status`, `exit`) ed
   `error`, in coda e solo con la sessione aperta: un disegno che fallisce prima di ogni evento dopo un reload non
   lascia righe, e nemmeno la prima pressione se è l'apertura della sessione a rifiutare (spec §15; la domanda resta e
   la pressione dopo riprova). Un rifiuto di `$.ui.open` dentro il comando non cambia la risposta.
 - **Limiti noti:** su `vscode` e `mobile` la fascia non c'è: sotto la soglia una domanda nuova aspetta il pannello
   (serve `/hindsight-domande`). Dopo un terminale stretto e poi allargato con il pannello già collocato, la domanda può
-  restare anche nella fascia fino al ridisegno dopo (`placed` non torna falso). Le domande senza risposta si scartano a
-  fine sessione senza avviso fino a ICH-263 e ICH-264; un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2). `tries`
+  restare anche nella fascia fino al ridisegno dopo (`placed` non torna falso). Dopo Ctrl+C, `/clear` o un crash le
+  domande senza risposta si scartano senza avviso fino a ICH-264. La guardia di `/exit` non ha una scadenza: una
+  chiamata `$` che non risponde ferma `/exit`, come ferma un prompt (decisione dell'utente del 2026-12-04). Un rifiuto
+  di `$.ui.status` non ha un test: la chiamata non dà una promessa e il kit scarta l'errore di un hook finto. Un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2). `tries`
   cresce di una voce per domanda risposta e sparisce con la sessione. Dopo un reload con una richiesta in volo l'esito
   apre la sessione con `ensure` usando la `$` del disegno di prima del reload: se quella `$` non vale più, la domanda
   non torna, come prima del fix (da provare dal vivo).
@@ -559,7 +580,12 @@ Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse 
   `view`, Sì senza `context` (anche con una bozza nel pannello), No, «Apri il pannello» con e senza il ripiego, fila
   vuota, `ui.open`/`ui.close` che rifiutano, `$.ui.panes()` che rifiuta, pannello non più in `$.ui.panes()`, passaggio
   a collocato. Senza test: la
-  chiusura della persona (il `$` del kit 2.1.336 non ha `ui.close`).
+  chiusura della persona (il `$` del kit 2.1.336 non ha `ui.close`). Riga di stato e `/exit` (ICH-263): `statusLine`,
+  `exitReply` ed `exitStop` in `ui.spec.ts`; nel kit (`statusWorld`, con gli hook finti `ui.status` e `command.run`)
+  riga a `session.start` con 1 e 3 domande, a 0, dopo le risposte, dopo un turno con una domanda, con un id nuovo, con una
+  superficie collegata dopo l'avvio, a `session.end`, con una lettura rifiutata, senza superfici; `/exit` fermato con 1 e 3 domande e secondo `/exit`,
+  domanda nuova dopo l'avviso, senza domande, lettura rifiutata, `set` dell'avviso rifiutata, `$.session.id()` che
+  rifiuta, `ui.open` che rifiuta, avviso cancellato a `session.end`.
 
 ## Evento `config`
 

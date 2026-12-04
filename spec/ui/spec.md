@@ -397,6 +397,15 @@ Scartata una riga sempre presente con le funzioni accese, le domande e l'ora del
 - Le domande del recall non contano: trattengono il prompt e hanno il loro pannello.
 - La mod aggiorna la riga a ogni `changed()`, dopo ogni risposta, a `session.start` (anche dopo un reload) e al primo
   evento di un id di sessione nuovo (dopo `/clear`, la riga torna a 0).
+- La lettura delle domande per la riga sta nella coda delle riletture del §4: una lettura vecchia non scrive sopra un
+  conteggio nuovo. All'apertura di una sessione la mod scrive solo la riga: per le domande già nello store non apre il
+  pannello da sola (§4). La mod legge solo per una sessione che ha lo stato nello store, cioè con una superficie e
+  dal loop principale (fondamenta §9): senza superfici nessuna lettura e nessuna riga.
+- **Decisioni dell'utente del 2026-12-04 (ICH-263):**
+  - se lo store rifiuta una lettura (`keys` o una `get`), la mod non ha un conteggio e la riga resta com'è, come per
+    il pannello e per il comando (§3, §4); l'errore va in `ui_error` (§15);
+  - a `session.end` la mod toglie la riga subito, insieme alla chiusura del pannello (§4): dopo `/clear` la riga non
+    aspetta il primo evento dell'id nuovo. Se un evento della sessione nuova è arrivato prima, la riga è già sua.
 
 ### 11. Fine sessione: `/exit` e domande perse
 
@@ -411,6 +420,22 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     `1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.`
   - Negli altri casi la mod chiama `next(e)` e la sessione esce.
   - Evento `ui_exit` nel log con `outcome` (`stopped` o `passed`) e `n`.
+  - Una domanda rimessa dopo una richiesta fallita tiene il suo `createdAt`: non ferma di nuovo. Un valore salvato che
+    non è una data vale come nessun avviso.
+  - Lettura delle domande, avviso e apertura stanno nella coda delle riletture del §4, come `/hindsight-domande`. Dopo
+    un reload la guardia apre la sessione nella mod come ogni altro evento, perché l'avviso sta nello stato della
+    sessione. Senza superfici la guardia non fa niente: `next(e)`, nessuna lettura e nessun evento.
+  - **Decisioni dell'utente del 2026-12-04 (ICH-263):**
+    - ogni rifiuto nella guardia fa uscire, con `ui_error` `where: exit` e senza `ui_exit`: la lettura delle domande
+      incompleta, la lettura o la scrittura dell'avviso, l'apertura della sessione nella mod. Se la scrittura
+      dell'avviso rifiuta la mod non ferma l'uscita: senza l'avviso salvato ogni `/exit` si fermerebbe (§15);
+    - se `$.ui.open` rifiuta, l'errore va in `ui_error` con `where: open` e l'uscita si ferma lo stesso con il suo
+      testo: l'avviso è salvato e la domanda sta nella fascia. Il ripiego «chiudi e riapri» per `isPlaced: false` vale
+      solo per il bottone della fascia (ICH-262), non qui;
+    - la risposta porta `isTextDisplayOnly: true`, come quelle dei comandi della mod (§3, ADR 0006);
+    - `ui_exit` si scrive a ogni `/exit` di una sessione con una superficie, anche senza domande (`passed`, `n: 0`);
+    - la guardia non ha una scadenza: una chiamata `$` che non risponde ferma `/exit`, come ferma un prompt (limite
+      dei gestori in coda, accettato).
 - **Domande perse:** la mod ha un solo gestore di `session.end`, che fa questi passi in quest'ordine:
   1. la UI conta le domande aperte. Se ce n'è almeno una più recente dell'ultimo avviso di `/exit`, scrive
      `ui:lost:<sessionId>` = `{ n }`, con `n` = tutte le domande aperte;
@@ -563,7 +588,11 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   chiave, e la UI scrive `ui_error` con `where: changed` (la mod non chiude il pannello, §4) o `where: command` (il
   comando non dà un conteggio e risponde `domande non lette: riprova.`, §3). Il disegno mostra le domande lette.
 - Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
-  chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
+  chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra. Per la riga di stato `where` è `status`,
+  anche quando la lettura delle domande all'apertura della sessione è incompleta (§10). `$.ui.status` non dà una
+  promessa (tipi 2.1.336): la mod vede solo un errore lanciato dalla chiamata.
+- Un errore nella guardia di `/exit` finisce in `ui_error` con `where: exit` e l'uscita passa (§11); solo un rifiuto di
+  `$.ui.open` dentro la guardia va in `where: open` e non fa uscire.
 - Nel disegno della fascia, un rifiuto di `$.session.id()` o di `$.ui.panes()` finisce in `ui_error` con `where: render`:
   la fascia mostra il resto (`next(e)` e gli avvisi) senza la domanda. Alla pressione di «Apri il pannello» un errore
   della lettura va in `ui_error` con `where: press` (ICH-262, assunzioni approvate con il piano).

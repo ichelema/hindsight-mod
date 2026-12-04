@@ -560,3 +560,16 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   «pannello collocato» lo cambiano solo il disegno del pannello, le chiusure e un'apertura non collocata, mai la
   fascia, così il pannello non ridisegna sé stesso all'infinito. Limite accettato: con il terminale stretto e poi
   allargato dopo che il pannello era collocato, la domanda può restare anche nella fascia fino al ridisegno dopo.
+- **2026-12-04 (ICH-263, riga di stato e guardia di `/exit`, spec UI §10, §11, §15):** assunzioni approvate con il
+  piano (commento su ICH-263). Riga di stato: con una lettura dello store incompleta la riga resta com'è e la mod
+  scrive `ui_error` (`where: changed` dopo un `changed()`, `where: status` all'apertura della sessione), come per il
+  pannello e per il comando; a `session.end` la riga sparisce subito, insieme al pannello, perché dopo `/clear`
+  resterebbe fino al primo evento dell'id nuovo. Guardia: ogni rifiuto fa uscire con `ui_error` `where: exit` e senza
+  `ui_exit` (lettura incompleta, lettura o scrittura dell'avviso, apertura della sessione); se la scrittura
+  dell'avviso rifiuta la mod non ferma, perché senza l'avviso salvato ogni `/exit` si fermerebbe; `$.ui.open`
+  rifiutato dà `ui_error` `where: open` e l'uscita si ferma lo stesso (l'avviso è salvato, la domanda sta nella
+  fascia), senza il ripiego «chiudi e riapri» di ICH-262; la risposta ha `isTextDisplayOnly: true` (ADR 0006);
+  `ui_exit` si scrive a ogni `/exit` con una superficie, anche con 0 domande. Limite accettato: la guardia non ha
+  una scadenza, e una chiamata `$` che non risponde ferma `/exit` come ferma un prompt. Scelta tecnica: nessuna porta
+  nuova, perché il retain chiama già `changed()`; la riga si legge solo per una sessione con lo stato nello store
+  (una superficie, loop principale), così la mod non legge lo store senza superfici né nel turno di un subagente.
