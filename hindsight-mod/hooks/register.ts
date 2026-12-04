@@ -640,13 +640,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
   let cur: Current | undefined
   try {
     if ((await $.session.surfaces()).length === 0) return undefined
-    // serial inghiotte un rifiuto: l'errore di ensure torna come valore, come in answerOn.
-    const opened = await serial(() =>
-      ensure($).then(
-        () => ({ cur: current }),
-        (error: unknown) => ({ error }),
-      ),
-    )
+    const opened = await entered($)
     if (!opened) return undefined
     if ('error' in opened) throw opened.error
     const session = opened.cur
@@ -658,7 +652,8 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
       if (!complete) throw new Error(INCOMPLETE)
       const mark = open.length > 0 ? exitStop(open, await store.get(exitKey(session.id))) : undefined
       if (mark !== undefined) {
-        const saved = await (session.state?.set(EXIT, mark) ?? { ok: false, op: 'set', key: exitKey(session.id), error: 'no session state' } as const)
+        if (!session.state) throw new Error('no session state')
+        const saved = await session.state.set(EXIT, mark)
         if (!saved.ok) throw new Error(`${saved.op} ${saved.key}: ${saved.error}`)
         await openPane($, true).catch(err => uiError(session, 'open', err))
       }
@@ -706,6 +701,18 @@ async function heir($: EngineInterface, cur: Current): Promise<Current | undefin
   return current?.id === cur.id ? current : undefined
 }
 
+// La sessione aperta nella mod per un'azione della persona (una pressione, /exit), che dopo un reload la apre come ogni
+// altro evento. In coda; serial inghiotte un rifiuto, quindi l'errore di ensure torna come valore: chi chiama lo
+// scrive in ui_error (§15).
+function entered($: EngineInterface) {
+  return serial(() =>
+    ensure($).then(
+      () => ({ cur: current }),
+      (error: unknown) => ({ error }),
+    ),
+  )
+}
+
 // Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13). context: il testo del campo che Sì manda (§6); senza,
 // Sì salva con il context della domanda. La bozza della domanda si cancella quando la risposta la prende, al primo
 // changed(): una pressione che non fa niente la lascia. La UI non aspetta la POST: answerQuestion toglie la domanda
@@ -724,13 +731,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   let cur: Current | undefined
   let accepted = false
   try {
-    // serial inghiotte un rifiuto: l'errore di ensure torna come valore, così la pressione persa lascia ui_error (§15).
-    const opened = await serial(() =>
-      ensure($).then(
-        () => ({ cur: current }),
-        (error: unknown) => ({ error }),
-      ),
-    )
+    const opened = await entered($)
     if (!opened) return
     if ('error' in opened) return uiError(current, 'press', opened.error)
     cur = opened.cur

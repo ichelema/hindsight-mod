@@ -451,8 +451,8 @@ Spec: `spec/ui/spec.md` §1–§11, §15. Le domande perse (`ui:lost:`, avviso n
   Una lettura incompleta lascia la riga com'è: `ui_error` `where: changed` da `repaint`, `where: status` da `restatus`.
 - **Guardia di `/exit`** (ICH-263, spec §11): gestore `command.run` con il matcher `exit` (`EXIT_COMMAND`, scritto nel
   modulo di hook come gli altri nomi) e funzione `exitGuard`. Passi: `$.session.surfaces()` (vuoto → `next(e)`);
-  `ensure` in coda `serial`, come `answerOn`, perché l'avviso sta nello stato della sessione e dopo un reload serve la
-  sessione aperta; poi, nella coda `painting`: `openQuestions`, lettura di `s:<id>:ui:exit` (`exitKey`), regola
+  `entered` (`ensure` in coda `serial`, la stessa funzione di `answerOn`), perché l'avviso sta nello stato della
+  sessione e dopo un reload serve la sessione aperta; poi, nella coda `painting`: `openQuestions`, lettura di `s:<id>:ui:exit` (`exitKey`), regola
   `exitStop` del core (dà il `createdAt` da salvare, o `undefined` se l'uscita passa), `state.set('ui:exit', …)`,
   `openPane($, true)`. La risposta è `exitReply(n)` con `isTextDisplayOnly: true`, senza `next(e)`. Evento `ui_exit`
   (`outcome`, `n`) in coda, solo con la sessione ancora aperta. Ogni rifiuto fa uscire con `ui_error` `where: exit`
