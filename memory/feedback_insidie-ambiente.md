@@ -63,7 +63,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   Provato sulla VPS con Claude Code in sessione: l'hook parte appena `settings.json` cambia, senza riavvio; in un
   subagente ferma `Bash`, mentre `Read` lo ferma già il `deny` (da quale tool sia passata la lettura del 2026-11-24
   non è noto). `Grep` e `Glob` non esistono in questa installazione: per loro vale solo
-  `bash .claude/hooks/clean-room.test.sh`. Conseguenze: un comando che nomina il percorso intero è fermato anche se non
+  `bash .claude/hooks/clean-room.test.sh`. La prova passa anche sulla macchina Linux locale (2026-12-04, 17 casi,
+  `PASS`); sul PC Windows manca ancora. Conseguenze: un comando che nomina il percorso intero è fermato anche se non
   legge (un `git commit -m` con il percorso nel messaggio, `ugrep 'Trinity/hooks/hindsight'` nei file del repo: cerca
   `hooks/hindsight` da solo); gli script del legacy (test, benchmark, `hindsight-check.sh`) li esegue l'utente.
   `git -C "$TRINITY_PLUGIN_DIR" log -- hooks/hindsight/` passa. Resta un paletto: `cd` in Trinity e poi un percorso

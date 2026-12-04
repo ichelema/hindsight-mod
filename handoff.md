@@ -26,7 +26,7 @@ Ultimo aggiornamento: 2026-12-03 · Sessione: interattiva-20261203-ich-260 · Mi
    ICH-266, ICH-504; bug ICH-545, ICH-546, ICH-547 (basso).
 8. Clean room e review: leggi `memory/feedback_insidie-ambiente.md` («Clean room e subagenti», «PR unita per
    errore», «Fix della review interrotti a metà») prima di lanciare reviewer o implementer.
-9. Sul PC Windows e sulla macchina Linux locale l'hook non è ancora provato: al primo uso lancia
+9. Sul PC Windows l'hook non è ancora provato: al primo uso lancia
    `bash .claude/hooks/clean-room.test.sh` dalla radice del repo.
 10. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
