@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
+import { CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -49,9 +49,10 @@ describe('vista del pannello delle domande', () => {
         [{ text: 'Vuoi che salvi questa memoria?', bold: true }],
         [{ text: 'Il recall usa due bank: core e progetto.' }],
         [],
-        [{ text: 'Context: architettura del recall Hindsight', dim: true }],
+        [{ text: 'Context: architettura del recall Hindsight', dim: true, field: true }],
         [],
       ],
+      context: 'architettura del recall Hindsight',
     })
   })
 
@@ -62,7 +63,7 @@ describe('vista del pannello delle domande', () => {
   ] as const)
     test(`salvataggio con il context ${source}: etichetta «${label}» in dim sotto il context`, () => {
       expect(questionView(open(save({ contextSource: source })))?.rows.slice(3)).toEqual([
-        [{ text: 'Context: architettura del recall Hindsight', dim: true }],
+        [{ text: 'Context: architettura del recall Hindsight', dim: true, field: true }],
         [{ text: label, dim: true }],
         [],
       ])
@@ -73,8 +74,10 @@ describe('vista del pannello delle domande', () => {
     expect(questionView(open(save({ preview })))?.rows[1]).toEqual([{ text: preview }])
   })
 
-  test('il context sta su una riga: ogni sequenza di a capo diventa uno spazio', () => {
-    expect(questionView(open(save({ context: 'prima\nseconda\r\n\nterza' })))?.rows[3]).toEqual([{ text: 'Context: prima seconda terza', dim: true }])
+  test('il context sta su una riga: ogni sequenza di a capo diventa uno spazio, nella riga e nel valore del campo', () => {
+    const view = questionView(open(save({ context: 'prima\nseconda\r\n\nterza' })))
+    expect(view?.rows[3]).toEqual([{ text: 'Context: prima seconda terza', dim: true, field: true }])
+    expect(view?.context).toBe('prima seconda terza')
   })
 
   test('con più domande disegna la prima e « (1 di N)» in dim accanto alla domanda', () => {
@@ -116,5 +119,35 @@ describe('vista del pannello delle domande', () => {
     const rows = questionView(open(retire([memory(1, exact), memory(2, long)])))?.rows
     expect(rows?.[1]).toEqual([{ text: `«${exact}» (bank bank-1)` }])
     expect(rows?.[2]).toEqual([{ text: `«${'𝒜'.repeat(299)}…» (bank bank-2)` }])
+  })
+})
+
+// Il context che Sì manda dal campo (§6, decisione dell'utente del 2026-12-04 su ICH-261).
+describe('context di Sì dal campo', () => {
+  test('etichetta del campo', () => {
+    expect(CONTEXT_LABEL).toBe('Context: ')
+  })
+
+  test('senza bozza niente: Sì salva come senza campo', () => {
+    expect(fieldContext(undefined, 'dominio del progetto')).toBeUndefined()
+  })
+
+  test('bozza uguale al context, anche dopo un giro di modifiche: niente', () => {
+    expect(fieldContext('dominio del progetto', 'dominio del progetto')).toBeUndefined()
+  })
+
+  test('bozza che su una riga è il context della vista, già su una riga: niente', () => {
+    const context = questionView(open(save({ context: 'prima\nseconda' })))?.context ?? ''
+    expect(fieldContext('prima\r\nseconda', context)).toBeUndefined()
+    expect(fieldContext('prima seconda', context)).toBeUndefined()
+  })
+
+  test('bozza cambiata: il testo della persona, con ogni sequenza di a capo diventata uno spazio', () => {
+    expect(fieldContext('mio\ncontext\r\n\rnuovo', 'dominio del progetto')).toBe('mio context nuovo')
+  })
+
+  test('spazi e campo vuoto passano così come sono: li toglie e li giudica il retain (spec del retain §13)', () => {
+    expect(fieldContext('  dominio del progetto ', 'dominio del progetto')).toBe('  dominio del progetto ')
+    expect(fieldContext('', 'dominio del progetto')).toBe('')
   })
 })

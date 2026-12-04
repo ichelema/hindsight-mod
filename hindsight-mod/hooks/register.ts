@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../src/core/ui'
+import { CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -526,6 +526,19 @@ async function closePane($: EngineInterface) {
   await $.ui.close({ id: QUESTIONS_PANE })
 }
 
+// Le bozze del campo del context, per id di domanda (§6, §14): solo in memoria del modulo, quindi un reload le perde.
+// Una risposta che prende la domanda cancella la sua (answerOn); gli id sono UUID, quindi una bozza non passa a
+// un'altra domanda.
+let drafts = new Map<string, string>()
+
+// Invio nel campo (§6): la bozza resta e il focus va su Sì; la memoria la salva solo Sì. Un { deny } (la persona ha
+// già spostato il focus, il pannello non ha la tastiera) non cambia niente; un rifiuto va in ui_error. async: una
+// chiamata che lancia prima di dare la promessa torna come rifiuto.
+async function submitDraft($: EngineInterface, id: string, text: string) {
+  drafts.set(id, text)
+  await $.ui.focus({ requestId: QUESTIONS_PANE, key: 'question-yes' })
+}
+
 // Le riletture del pannello vanno una alla volta: una chiusura decisa su una lista vecchia non arriva dopo l'apertura
 // per una domanda rimessa.
 let painting: Promise<unknown> = Promise.resolve()
@@ -594,10 +607,11 @@ async function heir($: EngineInterface, cur: Current): Promise<Current | undefin
   return current?.id === cur.id ? current : undefined
 }
 
-// Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13): senza context, quindi Sì salva con quello della
-// domanda. La UI non aspetta la POST: answerQuestion toglie la domanda dallo store e chiama changed() prima. Lo stato
-// è quello della sessione aperta al momento della pressione, che dopo un reload apre la sessione come ogni altro
-// evento. Prima della risposta aspetta le operazioni che lo stato lasciato dallo stesso id aveva già accettato
+// Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13). context: il testo del campo che Sì manda (§6); senza,
+// Sì salva con il context della domanda. La bozza della domanda si cancella quando la risposta la prende, al primo
+// changed(): una pressione che non fa niente la lascia. La UI non aspetta la POST: answerQuestion toglie la domanda
+// dallo store e chiama changed() prima. Lo stato è quello della sessione aperta al momento della pressione, che dopo un
+// reload apre la sessione come ogni altro evento. Prima della risposta aspetta le operazioni che lo stato lasciato dallo stesso id aveva già accettato
 // (decisione A1 su ICH-260): una risposta presa dallo stato vecchio ha già tolto la chiave. Tra due caricamenti del
 // modulo la mod non vede le operazioni dell'altro: la porta dello store non ha una cancellazione condizionale (ADR
 // 0011; i tipi 2.1.335 di $.store hanno delete con ifVersion, che la mod non usa e nessuno ha provato dal vivo).
@@ -607,7 +621,7 @@ async function heir($: EngineInterface, cur: Current): Promise<Current | undefin
 // disegno nuovo, che la mod chiede alla fine anche quando la domanda non è uscita dallo store. drawn: le domande in
 // fila al disegno. La persona le ha già nel pannello, quindi per repaint non sono nuove nemmeno dopo un reload, quando
 // la mod non ricorda più le riletture di prima. Non lancia mai.
-async function answerOn($: EngineInterface, sessionId: string, id: string, attempt: number, drawn: readonly string[], answer: 'yes' | 'no') {
+async function answerOn($: EngineInterface, sessionId: string, id: string, attempt: number, drawn: readonly string[], answer: 'yes' | 'no', context?: string) {
   let cur: Current | undefined
   let accepted = false
   try {
@@ -639,6 +653,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
         ...retainUi($, c),
         changed: () => {
           if (taken) c.tries.set(id, (c.tries.get(id) ?? 0) + 1)
+          else drafts.delete(id)
           repaint($, c, taken ? id : undefined)
           taken = true
         },
@@ -652,7 +667,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
       const c = await heir($, session)
       return c && of(c)
     }
-    await answerQuestion({ http, clock, ...of(session), after }, cur.config, cur.id, id, answer)
+    await answerQuestion({ http, clock, ...of(session), after }, cur.config, cur.id, id, answer, context)
   } catch (e) {
     uiError(cur ?? current, 'press', e)
   } finally {
@@ -764,6 +779,7 @@ export const register: Register = (on, opts) => {
   band = openBand()
   asking = undefined
   painting = Promise.resolve()
+  drafts = new Map()
   commanded = false
 
   on('session.start', async ($, e, next) => {
@@ -867,16 +883,32 @@ export const register: Register = (on, opts) => {
       const { id, open } = await questions($)
       const view = questionView(open)
       if (!view) return next(e)
-      const { Box, Text, Button } = $.ui.resolve(e)
+      const { Box, Text, Button, Input } = $.ui.resolve(e)
       const attempt = seen.get(view.id) ?? 0
       const drawn = open.map(q => q.id)
-      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a)
+      // Il campo del context (§2, §6), tranne su mobile: un'app mobile che non ha nominato Input riceve un Box vuoto e
+      // l'hook non lo sa (tipi 2.1.335), quindi lì il context resta testo e Sì salva con il context della domanda.
+      const field = e.surface === 'mobile' ? undefined : view.context
+      // Sì legge la bozza alla pressione: il testo che la persona ha nel campo in quel momento.
+      const typed = () => (field === undefined ? undefined : fieldContext(drafts.get(view.id), field))
+      const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a, a === 'yes' ? typed() : undefined)
+      // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
+      const text = (row: Part[]) => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
       return Box({
         flexDirection: 'column',
         children: [
           Text({ bold: true, children: PANE_TITLE }),
-          // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
-          ...view.rows.map(row => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })),
+          ...view.rows.map(row =>
+            field !== undefined && row[0]?.field
+              ? Input({
+                  key: 'context',
+                  label: CONTEXT_LABEL,
+                  value: drafts.get(view.id) ?? field,
+                  onInput: value => void drafts.set(view.id, value),
+                  onSubmit: value => void submitDraft($, view.id, value).catch(err => uiError(current, 'focus', err)),
+                })
+              : text(row),
+          ),
           Box({
             flexDirection: 'row',
             children: [
