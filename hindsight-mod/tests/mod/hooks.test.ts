@@ -4406,7 +4406,7 @@ for (const n of [1, 3])
     expect(await runExit($)).toEqual({ text: exitText(n), isTextDisplayOnly: true })
     expect(w.exits).toEqual([])
     expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
-    expect(w.store.get(EXIT_KEY)).toBe(createdAt(n - 1))
+    expect(w.store.get(EXIT_KEY)).toEqual(Object.keys(queue(n)))
     expect(openKeys(w.store).length).toBe(n)
 
     await runExit($)
@@ -4421,12 +4421,25 @@ test('/exit: una domanda nuova dopo l avviso ferma di nuovo, con il conteggio nu
   expect(await runExit($)).toMatchObject({ text: exitText(1) })
   w.store.set(qKey('nuova'), saveQuestion({}, 5))
   expect(await runExit($)).toMatchObject({ text: exitText(2) })
-  expect(w.store.get(EXIT_KEY)).toBe(createdAt(5))
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0', 'nuova'])
   expect(w.exits).toEqual([])
   await runExit($)
   expect(w.exits).toEqual(['exit'])
   await until(() => exitEvents(w.files).length === 3)
   expect(exitEvents(w.files)).toEqual([{ outcome: 'stopped', n: 1 }, { outcome: 'stopped', n: 2 }, { outcome: 'passed', n: 2 }])
+})
+
+// Review di ICH-263, #2. Il ritiro dello stesso turno ha il createdAt del salvataggio: con l'avviso che salvava
+// quell'ora, scritto dopo l'avviso non fermava il secondo /exit.
+test('/exit: il ritiro dello stesso turno scritto dopo l avviso, con lo stesso createdAt del salvataggio, ferma di nuovo', async ($, on) => {
+  const w = statusWorld(on, queue(1))
+  expect(await runExit($)).toMatchObject({ text: exitText(1) })
+  w.store.set(qKey('ritiro'), invalidateQuestion([memoryOf('m1', 'Un fatto vecchio')], 0))
+  expect(await runExit($)).toMatchObject({ text: exitText(2) })
+  expect(w.exits).toEqual([])
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0', 'ritiro'])
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
 })
 
 test('/exit senza domande passa: nessun pannello, nessun avviso nello store, ui_exit passed con n 0', async ($, on) => {
@@ -4478,7 +4491,7 @@ test('/exit con ui.open che rifiuta: ui_error con where open, e l uscita si ferm
   const w = statusWorld(on, queue(1), { refuseOpen: true })
   expect(await runExit($)).toEqual({ text: exitText(1), isTextDisplayOnly: true })
   expect(w.exits).toEqual([])
-  expect(w.store.get(EXIT_KEY)).toBe(createdAt(0))
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0'])
   await until(() => uiErrors(w.files).length > 0)
   expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
 })

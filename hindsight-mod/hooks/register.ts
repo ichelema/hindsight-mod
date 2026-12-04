@@ -627,7 +627,7 @@ function restatus($: EngineInterface, cur: Current) {
   }).catch(e => uiError(cur, 'status', e))
 }
 
-// Guardia di /exit (§11, ADR 0007): con una domanda aperta più recente dell'ultimo avviso l'uscita si ferma. La mod
+// Guardia di /exit (§11, ADR 0007): con una domanda aperta che l'ultimo avviso non ha mostrato l'uscita si ferma. La mod
 // salva l'avviso, apre il pannello con il focus (apertura della persona, §4) e risponde quante domande si scartano; il
 // /exit dopo esce, e una domanda nuova ferma di nuovo. Restituisce il numero delle domande se l'uscita si ferma,
 // undefined se passa. Lettura, avviso e apertura stanno nella coda delle riletture, come /hindsight-domande. Dopo un

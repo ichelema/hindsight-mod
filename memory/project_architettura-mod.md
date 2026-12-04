@@ -453,7 +453,9 @@ Spec: `spec/ui/spec.md` §1–§11, §15. Le domande perse (`ui:lost:`, avviso n
   modulo di hook come gli altri nomi) e funzione `exitGuard`. Passi: `$.session.surfaces()` (vuoto → `next(e)`);
   `entered` (`ensure` in coda `serial`, la stessa funzione di `answerOn`), perché l'avviso sta nello stato della
   sessione e dopo un reload serve la sessione aperta; poi, nella coda `painting`: `openQuestions`, lettura di `s:<id>:ui:exit` (`exitKey`), regola
-  `exitStop` del core (dà il `createdAt` da salvare, o `undefined` se l'uscita passa), `state.set('ui:exit', …)`,
+  `exitStop` del core (dà gli id delle domande aperte da salvare se una non è tra quelli dell'ultimo avviso, o
+  `undefined` se l'uscita passa; gli id e non il `createdAt`, decisione dell'utente dopo la review: il ritiro dello
+  stesso turno ha il `createdAt` del salvataggio), `state.set('ui:exit', …)`,
   `openPane($, true)`. La risposta è `exitReply(n)` con `isTextDisplayOnly: true`, senza `next(e)`. Evento `ui_exit`
   (`outcome`, `n`) in coda, solo con la sessione ancora aperta. Ogni rifiuto fa uscire con `ui_error` `where: exit`
   (lettura incompleta, `get` o `set` dell'avviso, `ensure`, sessione senza stato); solo `$.ui.open` rifiutato va in

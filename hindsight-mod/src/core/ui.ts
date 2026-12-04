@@ -87,16 +87,15 @@ export const statusLine = (n: number) => (n === 0 ? undefined : n === 1 ? 'Hinds
 export const EXIT = 'ui:exit'
 export const exitKey = (id: string) => `s:${id}:${EXIT}`
 
-// La regola di /exit (§11, ADR 0007): l'uscita si ferma se c'è una domanda aperta più recente dell'ultimo avviso.
-// open: le domande in fila, come le dà openQuestions (la più recente in fondo). warned: il valore di exitKey, il
-// createdAt della domanda più recente già avvisata; assente o non una data vale come nessun avviso. Restituisce il
-// createdAt da salvare quando l'uscita si ferma, altrimenti undefined. Una domanda rimessa dopo una richiesta fallita
-// tiene il suo createdAt: non ferma di nuovo.
-export function exitStop(open: readonly OpenQuestion[], warned: unknown): string | undefined {
-  const last = open[open.length - 1]?.question.createdAt
-  if (last === undefined) return undefined
-  const at = typeof warned === 'string' ? Date.parse(warned) : Number.NaN
-  return Number.isNaN(at) || Date.parse(last) > at ? last : undefined
+// La regola di /exit (§11, ADR 0007): l'uscita si ferma se c'è una domanda aperta che l'ultimo avviso non ha mostrato.
+// warned: il valore di exitKey, gli id delle domande aperte all'ultimo avviso; assente o non un elenco vale come
+// nessun avviso. Restituisce gli id da salvare quando l'uscita si ferma, altrimenti undefined. Gli id e non il
+// createdAt più recente (decisione dell'utente del 2026-12-04, review di ICH-263): il ritiro dello stesso turno ha il
+// createdAt del salvataggio, e scritto dopo l'avviso non sarebbe più recente. Una domanda rimessa dopo una richiesta
+// fallita tiene il suo id: non ferma di nuovo.
+export function exitStop(open: readonly OpenQuestion[], warned: unknown): string[] | undefined {
+  const shown = new Set<unknown>(Array.isArray(warned) ? warned : [])
+  return open.some(q => !shown.has(q.id)) ? open.map(q => q.id) : undefined
 }
 
 // La risposta della guardia quando ferma /exit (§11): Claude Code ci mette davanti il nome della mod.

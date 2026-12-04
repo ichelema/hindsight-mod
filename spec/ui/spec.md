@@ -412,16 +412,22 @@ Scartata una riga sempre presente con le funzioni accese, le domande e l'ora del
 Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
 
 - **Guardia di `/exit`:** un gestore `command.run` su `exit`.
-  - La mod ferma l'uscita se ci sono domande aperte e almeno una è più recente dell'ultimo avviso: nessun avviso
-    (`s:<sessionId>:ui:exit` assente) oppure una domanda con `createdAt` maggiore del valore salvato.
-  - Fermare vuol dire: salva in `s:<sessionId>:ui:exit` il `createdAt` più recente tra le domande aperte, apre il
+  - La mod ferma l'uscita se ci sono domande aperte e l'ultimo avviso non ne ha mostrata almeno una: nessun avviso
+    (`s:<sessionId>:ui:exit` assente) oppure una domanda aperta il cui id non è tra quelli salvati.
+  - **Decisione dell'utente del 2026-12-04 (review di ICH-263):** l'avviso salva gli id delle domande, non il
+    `createdAt` della più recente, come diceva questa sezione. Il ritiro dello stesso turno ha il `createdAt` del
+    salvataggio (spec del retain §12): scritto subito dopo l'avviso non risultava più recente, e il secondo `/exit` lo
+    scartava senza che la persona lo avesse visto. Con gli id la regola regge anche un orologio che torna indietro.
+    Scartati: tenere il `createdAt` e scrivere il limite; salvare `createdAt` e numero delle domande, che sbaglia
+    se tra i due `/exit` la persona risponde a una domanda e ne arriva un'altra con la stessa ora.
+  - Fermare vuol dire: salva in `s:<sessionId>:ui:exit` gli id delle domande aperte, apre il
     pannello delle domande con `focus: true` (apertura della persona, §4) e risponde `{ text }` senza `next(e)`:
     `<N> domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`; con N = 1
     `1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.`
   - Negli altri casi la mod chiama `next(e)` e la sessione esce.
   - Evento `ui_exit` nel log con `outcome` (`stopped` o `passed`) e `n`.
-  - Una domanda rimessa dopo una richiesta fallita tiene il suo `createdAt`: non ferma di nuovo. Un valore salvato che
-    non è una data vale come nessun avviso.
+  - Una domanda rimessa dopo una richiesta fallita tiene il suo id: non ferma di nuovo. Un valore salvato che non è un
+    elenco vale come nessun avviso.
   - Lettura delle domande, avviso e apertura stanno nella coda delle riletture del §4, come `/hindsight-domande`. Dopo
     un reload la guardia apre la sessione nella mod come ogni altro evento, perché l'avviso sta nello stato della
     sessione. Senza superfici la guardia non fa niente: `next(e)`, nessuna lettura e nessun evento.
@@ -437,7 +443,8 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     - la guardia non ha una scadenza: una chiamata `$` che non risponde ferma `/exit`, come ferma un prompt (limite
       dei gestori in coda, accettato).
 - **Domande perse:** la mod ha un solo gestore di `session.end`, che fa questi passi in quest'ordine:
-  1. la UI conta le domande aperte. Se ce n'è almeno una più recente dell'ultimo avviso di `/exit`, scrive
+  1. la UI conta le domande aperte. Se ce n'è almeno una che l'ultimo avviso di `/exit` non ha mostrato (la stessa
+     regola della guardia), scrive
      `ui:lost:<sessionId>` = `{ n }`, con `n` = tutte le domande aperte;
   2. la fondamenta svuota il buffer del log e cancella le chiavi `s:<sessionId>:` (fondamenta §2 e §9);
   3. `next(e)`.
@@ -561,7 +568,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
 
 | Chiave | Chi scrive | Valore | Fine |
 |---|---|---|---|
-| `s:<sessionId>:ui:exit` | guardia di `/exit` | `createdAt` della domanda più recente avvisata | fine sessione |
+| `s:<sessionId>:ui:exit` | guardia di `/exit` | id delle domande aperte all'ultimo avviso | fine sessione |
 | `s:<sessionId>:ui:open` | raccolta delle domande perse | lista di testi | `Chiudi` o fine sessione |
 | `ui:lost:<sessionId>` | `session.end` (la sua sessione), `recordLostQuestions` (una sessione morta) | `{ n }` | raccolta di una sessione con la fascia |
 | `s:<sessionId>:ui:tab` | pannello delle impostazioni | scheda scelta | fine sessione |
@@ -664,7 +671,8 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
 - **Punto secondario: core con `bun test`**, approvato dall'utente il 2026-10-27, per la logica senza `$`:
   - testi esatti di domande, «(1 di N)», etichette, riga di stato, risposte dei comandi, testo di `/exit` e avviso delle
     domande perse, al singolare e al plurale;
-  - regola di `/exit`: nessun avviso, avviso più vecchio di una domanda, avviso che copre tutte le domande;
+  - regola di `/exit`: nessun avviso, avviso senza una delle domande aperte (anche con lo stesso `createdAt` di una
+    domanda avvisata), avviso che copre tutte le domande;
   - conteggio a `session.end` e somma delle chiavi `ui:lost:`;
   - vista della fascia: blocco della domanda solo con il pannello non in vista;
   - righe delle impostazioni: una sola scheda per ognuna delle 59 chiavi del catalogo e per `debug_panel`, scheda

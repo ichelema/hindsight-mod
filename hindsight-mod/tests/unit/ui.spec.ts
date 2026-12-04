@@ -45,8 +45,6 @@ describe('riga di stato', () => {
 
 // Guardia di /exit (§11, ADR 0007).
 describe('guardia di /exit', () => {
-  const OLD = '2026-12-03T09:00:00.000Z'
-  const NEW = '2026-12-03T11:00:00.000Z'
 
   test('testo al singolare e al plurale', () => {
     expect([1, 2, 12].map(exitReply)).toEqual([
@@ -61,25 +59,29 @@ describe('guardia di /exit', () => {
   })
 
   test('senza domande l uscita passa, con o senza avviso', () => {
-    expect([exitStop([], undefined), exitStop([], AT)]).toEqual([undefined, undefined])
+    expect([exitStop([], undefined), exitStop([], ['q1'])]).toEqual([undefined, undefined])
   })
 
-  test('nessun avviso: l uscita si ferma e salva il createdAt della domanda più recente', () => {
-    expect(exitStop(open(save({ createdAt: OLD }), save(), retire([memory(1)])), undefined)).toBe(AT)
-    expect(exitStop(open(save({ createdAt: OLD }), save({ createdAt: NEW })), undefined)).toBe(NEW)
+  test('nessun avviso: l uscita si ferma e salva gli id delle domande aperte, in fila', () => {
+    expect(exitStop(open(save(), save(), retire([memory(1)])), undefined)).toEqual(['q1', 'q2', 'q3'])
   })
 
-  test('avviso più vecchio di una domanda: l uscita si ferma di nuovo', () => {
-    expect(exitStop(open(save({ createdAt: OLD }), save({ createdAt: NEW })), AT)).toBe(NEW)
+  test('avviso senza una delle domande aperte: l uscita si ferma di nuovo e salva tutti gli id', () => {
+    expect(exitStop(open(save(), save()), ['q1'])).toEqual(['q1', 'q2'])
   })
 
-  test('avviso che copre tutte le domande: l uscita passa, anche per una domanda con lo stesso createdAt', () => {
-    expect(exitStop(open(save({ createdAt: OLD }), save()), AT)).toBeUndefined()
-    expect(exitStop(open(save({ createdAt: OLD })), NEW)).toBeUndefined()
+  // Review di ICH-263, #2: il ritiro dello stesso turno ha il createdAt del salvataggio.
+  test('una domanda nuova con lo stesso createdAt di una già avvisata ferma di nuovo', () => {
+    expect(exitStop(open(save(), retire([memory(1)])), ['q1'])).toEqual(['q1', 'q2'])
   })
 
-  test('un avviso che non è una data vale come nessun avviso', () => {
-    expect([42, 'ieri', null, { at: AT }].map(warned => exitStop(open(save()), warned))).toEqual([AT, AT, AT, AT])
+  test('avviso che copre tutte le domande: l uscita passa, anche con id di domande già risposte', () => {
+    expect(exitStop(open(save(), save()), ['q1', 'q2'])).toBeUndefined()
+    expect(exitStop(open(save()), ['q0', 'q1', 'q2'])).toBeUndefined()
+  })
+
+  test('un avviso che non è un elenco vale come nessun avviso', () => {
+    expect([42, 'q1', null, { q1: true }, AT].map(warned => exitStop(open(save()), warned))).toEqual([['q1'], ['q1'], ['q1'], ['q1'], ['q1']])
   })
 })
 
