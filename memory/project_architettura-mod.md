@@ -466,7 +466,8 @@ Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse 
 - **Fascia** (ICH-262, spec §7, §8): il gestore `AbovePrompt` del failcheck mette sotto `next(e)` prima il Box `question`,
   poi il Box `fc`, senza riga vuota tra i due. `bandQuestion` copia `tries`, legge `questions($)`, e solo con domande
   chiama `$.ui.panes()`. Il blocco c'è se `hindsight-domande` non ha `isPlaced` vero; un pannello collocato dietro
-  un'altra scheda conta come in vista. Le righe vengono da `bandView` (core, tre righe `truncate-end`, poi i bottoni
+  un'altra scheda conta come in vista. Le righe vengono da `bandView` (core, tre righe `truncate-end`, con preview,
+  memoria e context su una riga, review #2; poi i bottoni
   `band-yes` `s`, `band-no` `n`, `band-open` `p`). Sì e No chiamano `answerOn` come il pannello (`attempt`, `drawn`),
   Sì senza `context`. Un rifiuto nel blocco dà `ui_error` `where: render` e lascia `next(e)` e gli avvisi.
   «Apri il pannello» (`openAsked`) sta in `painted`, rilegge e con la fila vuota non apre niente. `onPress` restituisce
