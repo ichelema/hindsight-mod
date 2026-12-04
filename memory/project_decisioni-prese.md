@@ -551,3 +551,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   sua superficie, non la bozza scritta su un'altra che quel disegno non mostra; scartato il ridisegno a ogni tasto,
   che rilegge lo store a ogni carattere e può riscrivere il campo mentre la persona digita. #1 (il focus su Sì dopo
   Invio non ha prova) resta alla prova dal vivo: il kit non implementa `$.ui.focus` di un plugin.
+- **2026-12-04 (ICH-262, domanda nella fascia sotto la soglia, spec UI §7, §8, §15):** assunzioni approvate con il piano
+  (commento su ICH-262): «Apri il pannello» rilegge le domande nella coda delle riletture e con la fila vuota non apre
+  un pannello vuoto, come `/hindsight-domande`; un rifiuto di `$.session.id()` o `$.ui.panes()` nel disegno della fascia
+  dà `ui_error` `where: render` e la fascia resta senza domanda; il ripiego «se `$.ui.open` con `focus` risponde
+  `isPlaced: false`, chiudi e riapri una volta» (scritto nelle prove della issue) vale solo per il bottone della
+  fascia, non per `/hindsight-domande`; nessuna riga vuota tra domanda e avvisi del failcheck. Scelta tecnica: lo stato
+  «pannello collocato» lo cambiano solo il disegno del pannello, le chiusure e un'apertura non collocata, mai la
+  fascia, così il pannello non ridisegna sé stesso all'infinito. Limite accettato: con il terminale stretto e poi
+  allargato dopo che il pannello era collocato, la domanda può restare anche nella fascia fino al ridisegno dopo.

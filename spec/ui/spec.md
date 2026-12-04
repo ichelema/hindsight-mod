@@ -227,9 +227,10 @@ che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo:
 - **Reload:** se `$.ui.panes()` elenca ancora il pannello, il modulo nuovo lo ridisegna dallo store. Se il pannello non
   c'è più, la mod non lo riapre da sola, come dopo una chiusura (D3): la domanda va nella fascia e la riga di stato la
   conta. I tipi dicono che un modulo ricaricato ritrova il pannello rimasto aperto, ma non che il pannello resti: da
-  provare. La mod non chiama `$.ui.panes()` e non ha un gestore di `ui.close` per questo pannello (ICH-260): il disegno
-  legge lo store a ogni `ui.render`, anche prima del primo evento dopo il reload, e la mod apre il pannello solo per
-  una domanda nuova o rimessa e per un'apertura della persona.
+  provare. Il disegno del pannello legge lo store a ogni `ui.render`, anche prima del primo evento dopo il reload, e la
+  mod apre il pannello solo per una domanda nuova o rimessa e per un'apertura della persona. Solo la fascia legge
+  `$.ui.panes()`, a ogni disegno (§7); il gestore di `ui.close` di questo pannello ridisegna la fascia dopo la chiusura
+  della persona e non risponde alla domanda (ICH-262).
 - **Origine `unload`:** nessuna azione; le domande restano nello store.
 
 ### 5. Pannello delle domande: contenuto
@@ -316,7 +317,11 @@ page e failcheck» §8); la UI lo estende in M4.
   `$.ui.panes()`. In più la mod chiama `$.ui.invalidate("ui.render")` dopo ogni `changed()`, dopo ogni esito di
   `$.ui.open` e `$.ui.close` (anche un rifiuto), dopo `ui.close` della persona e quando il disegno del pannello trova il
   pannello appena collocato. Il disegno del pannello chiama `invalidate` solo al passaggio da non collocato a collocato,
-  non a ogni disegno, così non ridisegna sé stesso all'infinito.
+  non a ogni disegno, così non ridisegna sé stesso all'infinito. Lo stato «pannello collocato» (§14) diventa vero al
+  primo disegno del pannello e torna falso quando la mod o la persona chiudono il pannello e quando `$.ui.open`
+  risponde `isPlaced: false`. La fascia non lo cambia (ICH-262, scelta tecnica approvata con il piano). Limite: se il
+  terminale si stringe dopo che il pannello era collocato, e poi si allarga, la domanda può restare anche nella fascia
+  fino al ridisegno dopo.
 - La fascia segue la vista della conversazione (`view`) senza differenze: le domande sono della sessione.
 
 ### 8. Fascia: domanda
@@ -331,10 +336,17 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
 ```
 
 - La domanda del ritiro usa il testo della domanda con una o più memorie, come nel pannello.
+- Preview e testo della memoria stanno su una riga, come il context (§5): ogni sequenza di `\r` e `\n` diventa uno
+  spazio, così un a capo non allunga la fascia oltre le sue quattro righe (review di ICH-262, #2). Il pannello li
+  mostra interi.
 - La riga del context nella fascia è una scelta della spec: l'ADR 0008 elenca inizio della memoria, Sì, No e «Apri il
   pannello»; la riga in più mostra cosa salva Sì, perché nella fascia il campo non c'è.
 - `Apri il pannello` (tasto `p`) chiama `$.ui.open({ id: "hindsight-domande", title: "Hindsight", focus: true })` nella
-  pressione: è un'apertura della persona (§4).
+  pressione: è un'apertura della persona (§4). Come `/hindsight-domande`, la pressione sta nella coda delle riletture e
+  rilegge le domande: se l'ultima risposta ha già svuotato la fila, non apre un pannello vuoto. Se l'apertura risponde
+  `isPlaced: false` (un id già aperto e in attesa), la mod chiude il pannello e lo riapre una volta (note, da provare dal
+  vivo); il ripiego vale solo per questo bottone (ICH-262, assunzioni approvate con il piano).
+- Tra il blocco della domanda e il blocco degli avvisi non c'è una riga vuota (ICH-262).
 
 ### 9. Risposte
 
@@ -552,6 +564,9 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   comando non dà un conteggio e risponde `domande non lette: riprova.`, §3). Il disegno mostra le domande lette.
 - Un errore di `$.ui.open`, `$.ui.close` o `$.ui.status` finisce in `ui_error`; le domande restano nello store, la mod
   chiama lo stesso `$.ui.invalidate("ui.render")` (§7) e la fascia le mostra.
+- Nel disegno della fascia, un rifiuto di `$.session.id()` o di `$.ui.panes()` finisce in `ui_error` con `where: render`:
+  la fascia mostra il resto (`next(e)` e gli avvisi) senza la domanda. Alla pressione di «Apri il pannello» un errore
+  della lettura va in `ui_error` con `where: press` (ICH-262, assunzioni approvate con il piano).
 - Un rifiuto di `$.ui.focus` dopo Invio nel campo finisce in `ui_error` con `where: focus`; la bozza resta (§6).
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
   §11.
@@ -592,7 +607,9 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
     più interna (`next(e)`) sopra la domanda; quattro righe e i tasti `s`, `n`, `p`; con `hasSurvey` solo il disegno di
     `next(e)`; con il pannello in vista nessuna domanda nella fascia; ordine domanda, avvisi del failcheck, avviso delle
     domande perse; un solo `Chiudi` con il tasto `c` cancella `fc:open` e `ui:open`;
-  - **chiusura a mano:** `ui.close` con origine `person`: nessuna risposta, la domanda nella fascia;
+  - **chiusura a mano:** `ui.close` con origine `person`: nessuna risposta, la domanda nella fascia. Il `$` del kit
+    2.1.336 non ha `ui.close`: il test copre il pannello che `$.ui.panes()` non elenca più, e il gestore di `ui.close`
+    con il suo ridisegno resta una prova dal vivo (ICH-262);
   - **errori delle porte:** `ui.open` e `ui.close` finti che rifiutano: `ui_error`, ridisegno, domanda nella fascia;
   - **reload:** con `ui.panes` finto che non elenca più `hindsight-domande`, nessuna apertura da sola e la domanda nella
     fascia;

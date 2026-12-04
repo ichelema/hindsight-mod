@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import { CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
+import { bandView, CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../../src/core/ui'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -155,5 +155,81 @@ describe('context di Sì dal campo', () => {
   test('testo cambiato con spazi ai bordi e campo vuoto passano così come sono: li toglie e li giudica il retain (spec del retain §13)', () => {
     expect(fieldContext(' mio context ', 'dominio del progetto')).toBe(' mio context ')
     expect(fieldContext('', 'dominio del progetto')).toBe('')
+  })
+})
+
+// La domanda nella fascia sotto la soglia del pannello (§7, §8).
+describe('vista della fascia', () => {
+  test('il blocco della domanda c è solo con domande e con il pannello non in vista', () => {
+    expect(bandView([], false)).toBeUndefined()
+    expect(bandView(open(save()), true)).toBeUndefined()
+    expect(bandView(open(save()), false)?.id).toBe('q1')
+  })
+
+  test('una domanda di salvataggio con il context del gate: «Hindsight» in grassetto senza «1 di N», preview, context in dim senza etichetta', () => {
+    expect(bandView(open(save()), false)).toEqual({
+      id: 'q1',
+      rows: [
+        [
+          { text: 'Hindsight', bold: true },
+          { text: ' — Vuoi che salvi questa memoria?' },
+        ],
+        [{ text: 'Il recall usa due bank: core e progetto.' }],
+        [{ text: 'Context: architettura del recall Hindsight', dim: true }],
+      ],
+    })
+  })
+
+  for (const [source, label] of [
+    ['explicit', 'indicato da te'],
+    ['proposal', 'proposto dal modello'],
+    ['fallback', 'ricavato da repo/branch'],
+  ] as const)
+    test(`context ${source}: l etichetta «${label}» tra parentesi sulla riga del context`, () => {
+      expect(bandView(open(save({ contextSource: source })), false)?.rows[2]).toEqual([{ text: `Context: architettura del recall Hindsight (${label})`, dim: true }])
+    })
+
+  test('il context sta su una riga, come nel pannello', () => {
+    expect(bandView(open(save({ context: 'prima\nseconda\r\n\nterza' })), false)?.rows[2]).toEqual([{ text: 'Context: prima seconda terza', dim: true }])
+  })
+
+  test('anche la preview e il testo della memoria ritirata stanno su una riga: la fascia non supera le sue righe (review #2)', () => {
+    expect(bandView(open(save({ preview: 'prima\nseconda\r\nterza' })), false)?.rows[1]).toEqual([{ text: 'prima seconda terza' }])
+    expect(bandView(open(retire([memory(1, 'un fatto\nsu due righe')])), false)?.rows[1]).toEqual([{ text: '«un fatto su due righe» (bank bank-1)' }])
+  })
+
+  test('con più domande la prima, con « · 1 di N» dopo «Hindsight»', () => {
+    const view = bandView(open(save({ preview: 'la prima' }), save({ preview: 'la seconda' }), retire([memory(1)])), false)
+    expect(view?.id).toBe('q1')
+    expect(view?.rows.slice(0, 2)).toEqual([
+      [
+        { text: 'Hindsight', bold: true },
+        { text: ' · 1 di 3 — Vuoi che salvi questa memoria?' },
+      ],
+      [{ text: 'la prima' }],
+    ])
+  })
+
+  test('ritiro di una memoria: domanda al singolare, la memoria con il bank, motivo in dim', () => {
+    expect(bandView(open(retire([memory(1, 'Il recall usa un solo bank')])), false)?.rows).toEqual([
+      [
+        { text: 'Hindsight', bold: true },
+        { text: ' — Ritiro la memoria contraddetta?' },
+      ],
+      [{ text: '«Il recall usa un solo bank» (bank bank-1)' }],
+      [{ text: 'Motivo: la sessione usa due bank', dim: true }],
+    ])
+  })
+
+  test('ritiro di tre memorie: domanda al plurale e solo la prima memoria, tagliata a 300 code point', () => {
+    const long = '𝒜'.repeat(301)
+    expect(bandView(open(retire([memory(1, long), memory(2), memory(3)]), save()), false)?.rows).toEqual([
+      [
+        { text: 'Hindsight', bold: true },
+        { text: ' · 1 di 2 — Ritiro le memorie contraddette?' },
+      ],
+      [{ text: `«${'𝒜'.repeat(299)}…» (bank bank-1)` }],
+      [{ text: 'Motivo: la sessione usa due bank', dim: true }],
+    ])
   })
 })

@@ -1,4 +1,4 @@
-import type { EngineInterface, PluginOptions, PromptSubmitInput, Register, TurnCompleteInput } from 'claude-code'
+import type { ElementConstructor, EngineInterface, PluginOptions, PromptSubmitInput, Register, TextProps, TurnCompleteInput } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig } from '../src/core/debug-log'
@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../src/core/ui'
+import { bandView, CONTEXT_LABEL, fieldContext, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -517,13 +517,31 @@ function uiError(cur: Current | undefined, where: string, e: unknown) {
 const QUESTIONS_PANE = 'hindsight-domande'
 const QUESTIONS_COMMAND = 'hindsight-domande'
 
+// Il pannello delle domande è collocato (§7, §14), in memoria del modulo. Il primo disegno del pannello lo segna e chiede
+// un ridisegno, così la fascia lascia la domanda; torna falso quando il pannello si chiude o un'apertura risponde
+// isPlaced false, e register lo azzera. La fascia non lo cambia (legge $.ui.panes() a ogni disegno): così il pannello
+// chiede il ridisegno solo al passaggio e non ridisegna sé stesso all'infinito. Un falso di troppo costa un ridisegno.
+let placed = false
+
 // Apertura e chiusura del pannello delle domande (§4). async: una chiamata che lancia prima di dare la promessa torna
-// come rifiuto. Senza focus quando la mod apre da sola, così una lettera del prompt non risponde per errore.
+// come rifiuto. Senza focus quando la mod apre da sola, così una lettera del prompt non risponde per errore. Dopo ogni
+// esito, anche un rifiuto, la fascia si ridisegna (§7, §15): se il pannello non c'è o aspetta, la domanda va lì.
 async function openPane($: EngineInterface, focus?: true) {
-  return $.ui.open({ id: QUESTIONS_PANE, title: PANE_TITLE, ...(focus ? { focus } : {}) })
+  try {
+    const opened = await $.ui.open({ id: QUESTIONS_PANE, title: PANE_TITLE, ...(focus ? { focus } : {}) })
+    if (!opened.isPlaced) placed = false
+    return opened
+  } finally {
+    redraw($)
+  }
 }
 async function closePane($: EngineInterface) {
-  await $.ui.close({ id: QUESTIONS_PANE })
+  try {
+    await $.ui.close({ id: QUESTIONS_PANE })
+    placed = false
+  } finally {
+    redraw($)
+  }
 }
 
 // Le bozze del campo del context, per id di domanda (§6, §14): solo in memoria del modulo, quindi un reload le perde.
@@ -553,8 +571,9 @@ function painted<T>(work: () => Promise<T>): Promise<T> {
 // sessione. Una domanda nuova o rimessa (un id che l'ultima rilettura non aveva) apre il pannello; senza domande la
 // mod lo chiude, così la persona non lo chiude a mano e Claude Code tiene la soglia di 110 colonne (ADR 0008). La mod
 // non apre il pannello in altri momenti: dopo una chiusura della persona o un reload senza pannello aspetta la domanda
-// nuova o il comando (§4, D3). Un errore di $.ui.open o di $.ui.close va in ui_error e le domande restano nello store
-// (§15). back: l'id della domanda che una risposta ha rimesso dopo una richiesta fallita. Vale come nuova anche se due
+// nuova, il comando o «Apri il pannello», e intanto la domanda sta nella fascia (§4, §7, D3). Un errore di $.ui.open o
+// di $.ui.close va in ui_error e le domande restano nello store (§15). back: l'id della domanda che una risposta ha
+// rimesso dopo una richiesta fallita. Vale come nuova anche se due
 // riletture in ritardo non l'hanno vista uscire dallo store. Una lettura incompleta (keys o una get rifiutate) non vale
 // come fila vuota: il pannello resta, le domande già viste restano viste, e l'errore va in ui_error. Non lancia mai.
 function repaint($: EngineInterface, cur: Current, back?: string) {
@@ -674,6 +693,45 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   }
 }
 
+// «Apri il pannello» nella fascia (§4, §8): un'apertura della persona, con il focus, che Claude Code colloca a ogni
+// larghezza e che porta la soglia a 110 colonne. Sta nella coda delle riletture, come /hindsight-domande: se l'ultima
+// risposta ha già svuotato la fila, non apre un pannello vuoto. Se Claude Code non colloca un id già aperto e in
+// attesa, la mod lo chiude e lo riapre una volta (spec, note: da provare dal vivo). Un errore di $.ui.open o $.ui.close
+// va in ui_error con il suo where, uno della lettura con where press, e la domanda resta nella fascia (§15). Non lancia
+// mai.
+function openAsked($: EngineInterface) {
+  return painted(async () => {
+    const { open, complete } = await questions($)
+    // Una lettura incompleta non apre niente, come /hindsight-domande, e va in ui_error press (review #3).
+    if (!complete) throw new Error(INCOMPLETE)
+    if (open.length === 0) return
+    const opened = await openPane($, true).catch(err => uiError(current, 'open', err))
+    if (opened?.isPlaced !== false) return
+    const closed = await closePane($).then(
+      () => true,
+      err => uiError(current, 'close', err),
+    )
+    if (closed) await openPane($, true).catch(err => uiError(current, 'open', err))
+  }).catch(err => uiError(current, 'press', err))
+}
+
+// La domanda della fascia (§7, §8): la prima della fila se hindsight-domande non è collocato, con quello che serve ai
+// bottoni, come nel disegno del pannello (i tentativi letti prima dello store, le domande in fila). Un pannello collocato
+// dietro un'altra scheda conta come in vista: la mod non vede il cambio di scheda. Un errore (l'id della sessione o
+// $.ui.panes() che rifiutano) va in ui_error e la fascia resta senza domanda. Non lancia mai.
+async function bandQuestion($: EngineInterface) {
+  try {
+    const seen = new Map(current?.tries)
+    const { id, open } = await questions($)
+    if (open.length === 0) return undefined
+    const view = bandView(open, (await $.ui.panes()).some(p => p.id === QUESTIONS_PANE && p.isPlaced))
+    return view && { view, sessionId: id, attempt: seen.get(view.id) ?? 0, drawn: open.map(q => q.id) }
+  } catch (err) {
+    uiError(current, 'render', err)
+    return undefined
+  }
+}
+
 // I comandi della mod (§3), al primo evento dopo ogni caricamento. Un rifiuto va in ui_error e l'evento dopo riprova.
 let commanded = false
 async function commands($: EngineInterface, cur: Current | undefined) {
@@ -730,6 +788,12 @@ function redraw($: EngineInterface) {
   }
 }
 
+// Una riga di pezzi come Text, nel pannello e nella fascia: grassetto e testo secondario (dim, §3) in Text annidati. Una
+// riga vuota con uno spazio: un Text vuoto non occupa una riga.
+function partsText(Text: ElementConstructor<TextProps>, row: readonly Part[], wrap: TextProps['wrap']) {
+  return Text({ wrap, children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
+}
+
 // Gli avvisi aperti della sessione corrente di Claude Code, anche dopo un reload prima di ogni evento.
 async function bandTexts($: EngineInterface): Promise<string[]> {
   try {
@@ -778,6 +842,7 @@ export const register: Register = (on, opts) => {
   band = openBand()
   asking = undefined
   painting = Promise.resolve()
+  placed = false
   drafts = new Map()
   commanded = false
 
@@ -828,18 +893,40 @@ export const register: Register = (on, opts) => {
     await endSoon($, e.sessionId)
     return next(e)
   })
-  // La riga della mod nella fascia condivisa (ADR 0008): sempre next(e), e gli avvisi aperti sotto il suo disegno.
-  // Con un sondaggio di Claude Code la mod cede la fascia; gli avvisi ricompaiono dopo. Il modello non li riceve.
+  // La riga della mod nella fascia condivisa (ADR 0008, spec/ui/spec.md §7): sempre next(e), e sotto il suo disegno
+  // prima la domanda (§8), se il pannello delle domande non è in vista, poi gli avvisi aperti del failcheck (ADR 0016).
+  // Con un sondaggio di Claude Code la mod cede la fascia; domanda e avvisi ricompaiono dopo. Il modello non li riceve.
+  // La fascia non guarda la vista della conversazione (view): le domande sono della sessione.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const below = await next(e)
     if (e.props.hasSurvey) return below
-    const texts = await bandTexts($)
-    if (texts.length === 0) return below
+    const [question, texts] = await Promise.all([bandQuestion($), bandTexts($)])
+    if (!question && texts.length === 0) return below
     const { Box, Text, Button } = $.ui.resolve(e)
-    // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
-    const rows = bandRows(texts).map(row => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold ? Text({ bold: true, children: p.text }) : p.text)) }))
-    const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
-    return Box({ flexDirection: 'column', children: [below, Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] })] })
+    const children = [below]
+    if (question) {
+      const { view, sessionId, attempt, drawn } = question
+      // Sì senza context: nella fascia il campo non c'è, e la riga del context dice cosa salva (§6, §9).
+      const answer = (a: 'yes' | 'no') => () => void answerOn($, sessionId, view.id, attempt, drawn, a)
+      // Quattro righe, ognuna tagliata in fondo dentro bodyColumns (§8).
+      const rows = view.rows.map(row => partsText(Text, row, 'truncate-end'))
+      const buttons = Box({
+        flexDirection: 'row',
+        children: [
+          Button({ key: 'band-yes', label: 'Sì', hotkey: 's', onPress: answer('yes') }),
+          Button({ key: 'band-no', label: 'No', hotkey: 'n', onPress: answer('no') }),
+          // La pressione aspetta l'apertura: un $.ui.open fuori dalla pressione non vale come apertura della persona.
+          Button({ key: 'band-open', label: 'Apri il pannello', hotkey: 'p', onPress: () => openAsked($) }),
+        ],
+      })
+      children.push(Box({ key: 'question', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, buttons] }))
+    }
+    if (texts.length > 0) {
+      const rows = bandRows(texts).map(row => partsText(Text, row, 'wrap'))
+      const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
+      children.push(Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] }))
+    }
+    return Box({ flexDirection: 'column', children })
   })
   // Pannello della domanda del recall (§12). Fuori dall'attesa, o dopo la risposta, il disegno è quello di next(e).
   on('ui.render', { component: 'Pane', requestId: RECALL_PANE }, ($, e, next) => {
@@ -870,11 +957,28 @@ export const register: Register = (on, opts) => {
     if (e.origin.kind === 'person' && asking) asking.answer ??= 'no'
     return next(e)
   })
+  // Chiusura della persona di hindsight-domande (crocetta, Ctrl+X X; §4, §7): vale «dopo» (D3). Nessuna risposta, la
+  // domanda resta nello store, la mod non riapre il pannello da sola (repaint), e la fascia, ridisegnata dopo la
+  // chiusura, mostra la domanda. La chiusura della mod passa da closePane, che fa lo stesso: nel kit questo gestore non
+  // gira per una chiusura chiesta dal $ di un disegno (una pressione nel pannello).
+  on('ui.close', { id: QUESTIONS_PANE }, async ($, e, next) => {
+    const out = await next(e)
+    if (e.origin.kind === 'person') {
+      placed = false
+      redraw($)
+    }
+    return out
+  })
   // Pannello delle domande di salvataggio e di ritiro (spec/ui/spec.md §3, §5): la prima della fila, letta dallo store a
   // ogni disegno, anche dopo un reload. Stesso titolo e stessi bottoni del pannello del recall. Senza domande, o con un
-  // errore (ui_error), il disegno è quello di next(e). La chiusura della persona non ha un gestore: la domanda resta
-  // nello store e la mod non riapre il pannello da sola (repaint).
+  // errore (ui_error), il disegno è quello di next(e).
   on('ui.render', { component: 'Pane', requestId: QUESTIONS_PANE }, async ($, e, next) => {
+    // Claude Code disegna solo un pannello collocato: al passaggio la fascia si ridisegna e lascia la domanda (§7). Solo
+    // al passaggio, perché il ridisegno chiede anche questo disegno.
+    if (!placed) {
+      placed = true
+      redraw($)
+    }
     try {
       // I tentativi si leggono prima dello store: se una risposta toglie o rimette la domanda durante la lettura, questo
       // disegno porta il numero vecchio e il suo bottone non risponde su un contenuto che la persona non vede (§9).
@@ -898,8 +1002,6 @@ export const register: Register = (on, opts) => {
       }
       const typed = () => (field === undefined ? undefined : fieldContext(shown, field))
       const answer = (a: 'yes' | 'no') => () => void answerOn($, id, view.id, attempt, drawn, a, a === 'yes' ? typed() : undefined)
-      // Una riga vuota con uno spazio: un Text vuoto non occupa una riga.
-      const text = (row: Part[]) => Text({ wrap: 'wrap', children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
       return Box({
         flexDirection: 'column',
         children: [
@@ -916,7 +1018,7 @@ export const register: Register = (on, opts) => {
                     void focusYes($).catch(err => uiError(current, 'focus', err))
                   },
                 })
-              : text(row),
+              : partsText(Text, row, 'wrap'),
           ),
           Box({
             flexDirection: 'row',
