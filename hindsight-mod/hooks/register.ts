@@ -913,7 +913,8 @@ export const register: Register = (on, opts) => {
         children: [
           Button({ key: 'band-yes', label: 'Sì', hotkey: 's', onPress: answer('yes') }),
           Button({ key: 'band-no', label: 'No', hotkey: 'n', onPress: answer('no') }),
-          Button({ key: 'band-open', label: 'Apri il pannello', hotkey: 'p', onPress: () => void openAsked($) }),
+          // La pressione aspetta l'apertura: un $.ui.open fuori dalla pressione non vale come apertura della persona.
+          Button({ key: 'band-open', label: 'Apri il pannello', hotkey: 'p', onPress: () => openAsked($) }),
         ],
       })
       children.push(Box({ key: 'question', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, buttons] }))

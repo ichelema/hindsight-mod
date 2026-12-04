@@ -469,7 +469,9 @@ Spec: `spec/ui/spec.md` §1–§9, §15. Riga di stato, `/exit` e domande perse 
   un'altra scheda conta come in vista. Le righe vengono da `bandView` (core, tre righe `truncate-end`, poi i bottoni
   `band-yes` `s`, `band-no` `n`, `band-open` `p`). Sì e No chiamano `answerOn` come il pannello (`attempt`, `drawn`),
   Sì senza `context`. Un rifiuto nel blocco dà `ui_error` `where: render` e lascia `next(e)` e gli avvisi.
-  «Apri il pannello» (`openAsked`) sta in `painted`, rilegge e con la fila vuota non apre niente. Apre con `focus: true`;
+  «Apri il pannello» (`openAsked`) sta in `painted`, rilegge e con la fila vuota non apre niente. `onPress` restituisce
+  la sua promessa, così la pressione dura fino all'apertura (review #1: un `$.ui.open` dopo la fine della pressione
+  può valere come non chiesto; da provare dal vivo). Apre con `focus: true`;
   con `isPlaced: false` chiude e riapre una volta. Un rifiuto dà `ui_error` `open` o `close`, un errore della lettura
   `press`. La fascia non guarda `view`.
 - **Disegno** (`ui.render` di `Pane` con `requestId` `hindsight-domande`): legge lo store a ogni disegno con
