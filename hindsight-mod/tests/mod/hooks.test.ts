@@ -3108,6 +3108,8 @@ const QUESTION_ITEM = { content: 'Contenuto', context: '', tags: ['claude-code']
 const saveQuestion = (o: Record<string, unknown> = {}, minute = 0) => ({ kind: 'save', createdAt: createdAt(minute), why: 'uncertain', preview: 'Anteprima', context: 'dominio del progetto', contextSource: 'gate', bank: 'trinity-project', bankUrl: BANK_URL, item: QUESTION_ITEM, ...o })
 const memoryOf = (id: string, text: string, bank = 'trinity-project') => ({ id, text, bank, bankUrl: `http://127.0.0.1:8888/v1/default/banks/${bank}` })
 const invalidateQuestion = (memories: unknown[], minute = 0) => ({ kind: 'invalidate', createdAt: createdAt(minute), reason: 'Ora vale il contrario', memories })
+// n domande di salvataggio in fila, q0 la più vecchia.
+const queue = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)]))
 const uiErrors = (files: Map<string, string>) => events(files).filter(e => e.event === 'ui_error')
 const SAVED = 'Hindsight: memoria salvata — Anteprima'
 const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito — http 500. La domanda resta aperta: rispondi Sì per riprovare.'
@@ -3232,11 +3234,12 @@ for (const first of ['session.start', 'prompt.submit'] as const)
 
 // Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande. La risposta è solo per la persona
 // (isTextDisplayOnly): non entra nelle richieste al modello.
-const runQuestions = ($: Engine) => $.command.run({ command: 'hindsight-domande', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
+const runCommand = ($: Engine, command: string) => $.command.run({ command, args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
+const runQuestions = ($: Engine) => runCommand($, 'hindsight-domande')
 
 for (const [n, text] of [[1, '1 domanda aperta.'], [3, '3 domande aperte.']] as const)
   test(`/hindsight-domande con ${n} domande nello store: apre il pannello con il focus e risponde «${text}»`, async ($, on) => {
-    const w = questionsWorld(on, Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)])))
+    const w = questionsWorld(on, queue(n))
     expect(await runQuestions($)).toEqual({ text, isTextDisplayOnly: true })
     expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
     expect(openKeys(w.store).length).toBe(n)
@@ -4293,10 +4296,9 @@ function statusWorld(on: On, questions: Record<string, unknown> = {}, o: Paramet
   on('command.run', (_, e) => (w.exits.push(e.command), {}) as never)
   return w
 }
-const runExit = ($: Engine) => $.command.run({ command: 'exit', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
+const runExit = ($: Engine) => runCommand($, 'exit')
 const exitEvents = (files: Map<string, string>) => events(files).filter(e => e.event === 'ui_exit').map(e => ({ outcome: e.outcome, n: e.n }))
 const EXIT_KEY = `s:${RETAIN_ID}:ui:exit`
-const queue = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i}`, saveQuestion({}, i)]))
 const STATUS = ['', 'Hindsight: 1 domanda aperta', 'Hindsight: 2 domande aperte', 'Hindsight: 3 domande aperte']
 const exitText = (n: number) =>
   n === 1 ? '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.' : `${n} domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`
