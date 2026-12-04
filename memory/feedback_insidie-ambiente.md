@@ -24,7 +24,15 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   è partito durante un pilota, ha cancellato log e risultati in corso e ha rifatto `prepara`. Anche
   un `rm -rf` su `~/.claude/tmp/…` dentro un comando composto è finito in coda. Non mettere un `rm`
   insieme ad altri passi; se un comando è in coda e lo rifai in un altro modo, chiedi all'utente di
-  rispondere «No».
+  rispondere «No». Vale anche per i comandi dei subagenti: il 2026-12-04 (seconda review di ICH-261) un comando del
+  reviewer in coda (copie per le mutazioni) è stato approvato dopo che la sessione aveva già rimosso il worktree di
+  review; è partito, è fallito e il suo `mkdir -p` ha lasciato `.claude/worktrees/review+ICH-261/.review-tmp/mut`
+  vuota. A review finita chiedi all'utente di rispondere «No» ai comandi del reviewer ancora in coda, e dopo la
+  pulizia controlla che `.claude/worktrees/` non abbia cartelle orfane (vuote: `rmdir`).
+- **Subagenti `litellm-bridge:*` assenti** (2026-12-04, macchina Linux locale, ICH-261): tra i tipi di subagente della
+  sessione c'era solo `gpt-bridge:worker`, nessun `litellm-bridge:reviewer`. La causa non è controllata (forse il
+  plugin non ancora aggiornato alla rinomina). Le due review di ICH-261 sono girate su `trinity:reviewer` (Opus), il
+  ripiego di `3_independent-review`.
 - **`litellm-bridge:reviewer` (fino al 2026-12-04 `gpt-bridge:reviewer`) fermo senza report** (2026-12-02, terza
   review di ICH-258): il subagente si è fermato dopo
   circa un minuto e 10 chiamate senza consegnare il report, e lo stesso dopo un `SendMessage` che gli chiedeva di
