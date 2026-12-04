@@ -33,6 +33,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   sessione c'era solo `gpt-bridge:worker`, nessun `litellm-bridge:reviewer`. La causa non è controllata (forse il
   plugin non ancora aggiornato alla rinomina). Le due review di ICH-261 sono girate su `trinity:reviewer` (Opus), il
   ripiego di `3_independent-review`.
+- **`litellm-bridge:reviewer` non crea il worktree di review** (2026-12-04, macchina Linux locale, review di ICH-262):
+  ora il subagente compare tra i tipi della sessione, ma si è fermato due volte con `BLOCCATO: INFORMAZIONI
+  INSUFFICIENTI` senza recensire. Le sue istruzioni di ruolo (sola lettura, nessuna operazione Git che cambia stato) gli
+  vietano `git worktree add --detach`, anche se `subagents/review.md` gli affida quel passo e anche dopo un
+  `SendMessage` che citava il command. `3_independent-review` vieta all'orchestratore di creare il worktree, quindi vale
+  il ripiego: un solo rilancio su `trinity:reviewer` (Opus), che lo crea. Da sistemare in Trinity (definizione
+  dell'agente o command).
 - **`litellm-bridge:reviewer` (fino al 2026-12-04 `gpt-bridge:reviewer`) fermo senza report** (2026-12-02, terza
   review di ICH-258): il subagente si è fermato dopo
   circa un minuto e 10 chiamate senza consegnare il report, e lo stesso dopo un `SendMessage` che gli chiedeva di
