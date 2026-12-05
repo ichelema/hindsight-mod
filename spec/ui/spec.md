@@ -467,6 +467,28 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   senza fascia (VS Code, mobile) non raccoglie le chiavi: l'avviso aspetta una sessione con la fascia.
 - Dopo `/clear` l'avviso compare nella stessa finestra al primo `prompt.submit` che fa la pulizia.
 - Evento `ui_lost` nel log con `sessions` e `n`.
+- **Assunzioni approvate con il piano di ICH-264 (2026-12-05):**
+  - a `session.end` la UI conta le chiavi `s:<sessionId>:q:` e applica la regola della guardia ai loro id, come la
+    pulizia delle sessioni morte: non legge il contenuto delle domande, e una domanda fuori forma conta anche lei;
+  - prima di contare, lo stato della sessione non accetta più scritture e la mod aspetta quelle in corso. Il passo
+    della UI sta dentro la scadenza di 1 s di `session.end` (fondamenta §9): passata quella la mod non conta, le chiavi
+    restano con la scheda e le domande le trova la ricerca delle sessioni morte. Uno sleep che rifiuta vale come nessuna
+    scadenza, un orologio che rifiuta come scadenza passata;
+  - se la lettura di `s:<sessionId>:ui:exit` rifiuta, la mod scrive lo stesso `ui:lost:<sessionId>` e registra
+    l'errore: un avviso ripetuto costa meno di un avviso perso;
+  - `session.end` senza la sessione aperta nella mod (reload e poi uscita, sessione lasciata da `/clear`) conta e
+    scrive lo stesso; un rifiuto non lascia righe, perché il log della sessione non è aperto (§15);
+  - la raccolta parte sempre a `session.start` e, a `prompt.submit`, solo quando parte la ricerca delle sessioni morte.
+    Viene dopo la scrittura delle sessioni morte trovate dalla stessa ricerca, così il loro avviso compare subito;
+  - `ui_lost` si scrive solo quando l'avviso entra nella fascia: `sessions` è il numero delle chiavi sommate, `n` la
+    somma. Una chiave `ui:lost:` il cui valore non è `{ n }` con `n` intero maggiore di 0 conta zero e si cancella con
+    le altre; una chiave che non si legge resta per la raccolta dopo;
+  - nell'avviso solo `Hindsight` è in grassetto (§3); il blocco degli avvisi tiene la chiave `fc` e il bottone
+    `fc-close`;
+  - **limite accettato:** se la pulizia di `session.end` non finisce entro la scadenza (store lento, oppure `/exit`
+    dietro un gestore fermo), la ricerca delle sessioni morte ritrova le domande rimaste: l'avviso può comparire una
+    seconda volta, o anche dopo un `/exit` ripetuto. «Le due fonti scrivono per sessioni diverse» vale quando la pulizia
+    finisce.
 
 ### 12. Inspector
 
@@ -605,7 +627,9 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   della lettura va in `ui_error` con `where: press` (ICH-262, assunzioni approvate con il piano).
 - Un rifiuto di `$.ui.focus` dopo Invio nel campo finisce in `ui_error` con `where: focus`; la bozza resta (§6).
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
-  §11.
+  §11. Per le domande perse `where` è `lost` ed `error` dice operazione e chiave (`set ui:lost:<sessionId>: …`): vale
+  per il conteggio a `session.end`, per `recordLostQuestions`, per la raccolta e per `Chiudi` su `ui:open`. Il rifiuto
+  di `Chiudi` su `fc:open` resta `store_error`, come nel failcheck (ICH-264, assunzioni approvate con il piano).
 
 ### 16. Rapporto con le altre aree e con il legacy
 

@@ -582,3 +582,18 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   spec UI §11 e §14; la stessa regola (`exitStop`) vale per il conteggio a `session.end` di ICH-264 (commento sulla
   issue). Scartati: tenere il `createdAt` e scrivere il limite; salvare `createdAt` e numero delle domande, che
   sbaglia se tra i due `/exit` la persona risponde a una domanda e ne arriva un'altra con la stessa ora.
+- **2026-12-05 (ICH-264, avviso delle domande perse, spec UI §7, §11, §15):** assunzioni approvate con il piano
+  (commento su ICH-264). A `session.end` la UI conta le chiavi `s:<sessionId>:q:` e applica `exitStop` ai loro id,
+  come la pulizia delle sessioni morte, senza leggere le domande; prima ferma le scritture della sessione e aspetta
+  quelle in corso, dentro la scadenza di 1 s di `session.end` (dopo la scadenza non conta, e le domande le trova la
+  ricerca delle sessioni morte). Se la lettura dell'avviso di `/exit` rifiuta, la mod scrive lo stesso `ui:lost:`:
+  un avviso ripetuto costa meno di un avviso perso. `session.end` senza la sessione aperta nella mod conta lo stesso,
+  ma un rifiuto non lascia righe. Ogni rifiuto dello store va in `ui_error` `where: lost`; il rifiuto di `Chiudi` su
+  `fc:open` resta `store_error`. La raccolta parte sempre a `session.start` e, a `prompt.submit`, solo con la ricerca
+  delle sessioni morte, dopo la scrittura delle sessioni appena trovate. `ui_lost` si scrive solo quando l'avviso
+  entra nella fascia; una chiave `ui:lost:` di un'altra forma conta zero e si cancella. Nell'avviso solo `Hindsight`
+  è in grassetto. Limite accettato: con la pulizia di `session.end` non finita (store lento, `/exit` dietro un
+  gestore fermo) la ricerca delle sessioni morte riconta le domande rimaste, e l'avviso può comparire due volte, o
+  dopo un `/exit` ripetuto. Per le sessioni morte la spec non applica la regola di `/exit`: `recordLostQuestions`
+  scrive con `n` maggiore di 0 anche dopo un avviso. Fuori dalla issue: i 5 test che la review di ICH-263 indica come
+  mancanti.
