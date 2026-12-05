@@ -4583,12 +4583,21 @@ const noticeRows = async (ui: { find: (q: { key: string }) => Promise<unknown> }
   (((await ui.find({ key: 'fc' })) as { children?: Drawn[] } | undefined)?.children ?? []).map(shown)
 const CLOSE = '[Chiudi/c]'
 const lostErrorsOf = (files: Map<string, string>, start: string) => uiErrors(files).map(e => [e.where, String(e.error).startsWith(start)])
+// Una promessa che il test libera (release) o fa rifiutare (refuse).
+function gate() {
+  let release = () => {}
+  let refuse = () => {}
+  const p = new Promise<void>((res, rej) => {
+    release = res
+    refuse = () => rej(new Error('store fermo'))
+  })
+  return { p, release: () => release(), refuse: () => refuse() }
+}
 // La prima chiamata op allo store di lostWorld resta in volo fino a release; held dice che è partita.
 function heldOp(w: { hold: (op: string) => Promise<void> | undefined }, op: string) {
-  let release = () => {}
-  const gate = new Promise<void>(r => (release = r))
-  const h = { held: false, release: () => release() }
-  w.hold = o => (o === op && !h.held ? ((h.held = true), gate) : undefined)
+  const g = gate()
+  const h = { held: false, release: g.release }
+  w.hold = o => (o === op && !h.held ? ((h.held = true), g.p) : undefined)
   return h
 }
 
@@ -4876,6 +4885,107 @@ test('domande perse: una delete di ui:lost: che rifiuta lascia la chiave, con l 
   await $.prompt.submit(composer as never)
   await until(() => !w.store.has('ui:lost:prima'))
   expect(w.store.get(UI_OPEN)).toEqual([lostNotice(2), lostNotice(2)])
+})
+
+// Seconda review di ICH-264, #2: finita la sessione che raccoglie, nessuna delete nuova; i rifiuti sulle chiavi
+// ui:lost:, che non sono di una sessione, vanno nel log della sessione aperta adesso.
+test('domande perse: finita la sessione che raccoglie, la raccolta non cancella la seconda chiave; un ripristino rifiutato va in ui_error nella sessione aperta', async ($, on) => {
+  const B = 'bbbbbbbb22222222'
+  let id = ID
+  const w = lostWorld(on, [['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]], { id: () => id })
+  const removal = heldOp(w, 'delete ui:lost:a')
+  await $.session.start(startTerminal as never)
+  await until(() => removal.held)
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  id = B
+  await $.prompt.submit(composer as never)
+  w.refuse = op => op === 'set ui:lost:a'
+  removal.release()
+  await until(() => uiErrors(w.files).length > 0)
+  expect(lostErrorsOf(w.files, 'set ui:lost:a: ')).toEqual([['lost', true]])
+  expect(w.ops.includes('delete ui:lost:b')).toBe(false)
+  expect(w.store.get('ui:lost:b')).toEqual({ n: 1 })
+})
+
+// Seconda review di ICH-264, #4: una risposta dello store arrivata dopo la scadenza, ma prima di quella dello sleep.
+test('domande perse: passata la scadenza di session.end, il conteggio non avvia altre chiamate anche se lo sleep non ha ancora risposto', async ($, on) => {
+  let late = false
+  const w = lostWorld(on, [], { now: () => (late ? NOW + 5000 : NOW) })
+  on('clock.sleep', async () => (await new Promise<never>(() => undefined)) as never)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  const keys = heldOp(w, 'keys')
+  const ending = $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  await until(() => keys.held)
+  late = true
+  keys.release()
+  await ending
+  await wait(20)
+  expect(w.ops.filter(op => op.includes('ui:exit') || op.includes('ui:lost'))).toEqual([])
+  expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
+  expect(events(w.files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 2 keys left' })
+})
+
+// Seconda review di ICH-264, #6: il rifiuto di una chiamata del conteggio finita dopo la scadenza.
+test('domande perse: un rifiuto del conteggio arrivato dopo la scadenza, a pulizia ancora in corso, va in ui_error prima di session_end', async ($, on) => {
+  let late = false
+  const w = lostWorld(on, [], { now: () => (late ? NOW + 5000 : NOW) })
+  // Lo sleep della scadenza risponde quando il test lo libera; quello dell'attesa della coda (500 ms) mai.
+  const expired = gate()
+  on('clock.sleep', async (_, e) => (await (e.ms === 500 ? new Promise<never>(() => undefined) : expired.p), { value: undefined }) as never)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  // La keys del conteggio e quella della pulizia restano in volo.
+  const held = [gate(), gate()]
+  let reads = 0
+  w.hold = op => (op === 'keys' ? held[reads++]?.p : undefined)
+  const ending = $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  await until(() => reads === 1)
+  late = true
+  expired.release()
+  await until(() => reads === 2)
+  held[0]?.refuse()
+  await wait(20)
+  held[1]?.release()
+  await ending
+  expect(lostErrorsOf(w.files, `keys s:${ID}:q:*: `)).toEqual([['lost', true]])
+  expect(events(w.files).map(e => e.event).slice(-3)).toEqual(['store_error', 'ui_error', 'session_end'])
+})
+
+// Seconda review di ICH-264, #5: la raccolta di session.start non salta insieme alla ricerca.
+test('domande perse: a session.start la raccolta parte anche se l orologio della ricerca rifiuta', async ($, on) => {
+  let broken = false
+  const w = lostWorld(on, [], {
+    now: () => {
+      if (broken) throw new Error('orologio fermo')
+      return NOW
+    },
+  })
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set('ui:lost:prima', { n: 2 })
+  broken = true
+  await $.session.start(startTerminal as never)
+  await until(() => w.store.has(UI_OPEN) && !w.store.has('ui:lost:prima'))
+  broken = false
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(2)])
+})
+
+test('domande perse: session.start con la ricerca di un altra sessione ancora in volo raccoglie quando quella finisce', async ($, on) => {
+  const B = 'bbbbbbbb22222222'
+  let id = ID
+  const w = lostWorld(on, [['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']], { id: () => id })
+  const removal = heldOp(w, 'delete s:morta:q:1')
+  await $.session.start(startTerminal as never)
+  await until(() => removal.held)
+  id = B
+  await $.session.start(startTerminal as never)
+  removal.release()
+  await until(() => w.store.has(`s:${B}:ui:open`))
+  expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(1)])
+  expect(w.store.has('ui:lost:morta')).toBe(false)
 })
 
 // Review di ICH-264, #1: la pulizia scrive il conteggio prima di cancellare le chiavi della sessione morta.

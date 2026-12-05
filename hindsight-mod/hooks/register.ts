@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, statusLine } from '../src/core/ui'
+import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, statusLine } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -179,26 +179,34 @@ async function beating($: EngineInterface, cur: Current, known: boolean) {
 // Il gestore non la aspetta: uno store fermo non deve fermare gli eventi in coda. Al massimo una ricerca in volo.
 // Le righe del log in coda e solo se la sessione è ancora aperta, come il failcheck. Dopo ogni ricerca, e sempre a
 // session.start (atStart), la raccolta delle domande perse (collect): viene dopo la scrittura delle sessioni morte
-// appena trovate, così il loro avviso compare subito. Non lancia mai.
-let sweeping = false
-async function sweep($: EngineInterface, cur: Current | undefined, atStart = false) {
-  if (!cur?.state || sweeping) return
-  sweeping = true
-  try {
-    const { store } = ports($)
-    const swept = await sweepDead(store, cur.id, await $.clock.now(), reportLost)
-    if (swept) {
-      lostRefused(cur, swept)
-      await serial(async () => {
-        if (current === cur) await logSwept(cur, swept)
-      })
+// appena trovate, così il loro avviso compare subito. La raccolta di session.start non salta con la ricerca (seconda
+// review di ICH-264, #5): parte anche se l'orologio della ricerca rifiuta e, con una ricerca già in volo, quando quella
+// finisce. Non lancia mai.
+let sweeping: Promise<void> | undefined
+function sweep($: EngineInterface, cur: Current | undefined, atStart = false): Promise<void> {
+  if (!cur?.state) return Promise.resolve()
+  if (sweeping) return atStart ? sweeping.then(() => sweep($, cur, true)) : Promise.resolve()
+  const done = (async () => {
+    try {
+      const { store } = ports($)
+      // Un orologio che rifiuta salta solo la ricerca.
+      const now = await $.clock.now().catch(() => undefined)
+      const swept = now === undefined ? undefined : await sweepDead(store, cur.id, now, reportLost)
+      if (swept) {
+        lostRefused(cur, swept)
+        await serial(async () => {
+          if (current === cur) await logSwept(cur, swept)
+        })
+      }
+      if (swept || atStart) await collect($, cur)
+    } catch {
+      // la ricerca non rompe mai un evento
     }
-    if (swept || atStart) await collect($, cur)
-  } catch {
-    // un orologio che rifiuta salta la ricerca
-  } finally {
-    sweeping = false
-  }
+  })().finally(() => {
+    sweeping = undefined
+  })
+  sweeping = done
+  return done
 }
 
 // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
@@ -373,7 +381,8 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   redraw($)
   // Prima il passo della UI (spec/ui/spec.md §11): conta le domande e scrive ui:lost: finché le chiavi della sessione
   // ci sono. Senza chiavi nello store (claude -p) niente letture.
-  const lost = cur.state || cur.stored ? await lostOn(store, sessionId, until, cur.state) : NOT_LOST
+  const late: StoreFailure[] = []
+  const lost = cur.state || cur.stored ? await lostOn(store, sessionId, until, cur.state, errors => late.push(...errors)) : NOT_LOST
   for (const f of lost.errors) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
@@ -381,6 +390,8 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   // domande le conta la ricerca delle sessioni morte (review di ICH-264, #1).
   const [, errors] = await Promise.all([cur.log.flush(), lost.unsaved ? [] : cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
   await logStore(cur, errors)
+  // Un rifiuto del conteggio arrivato dopo la scadenza, a pulizia ancora in corso (seconda review di ICH-264, #6).
+  for (const f of late) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
 }
@@ -566,7 +577,11 @@ async function collect($: EngineInterface, cur: Current) {
       redraw($)
       void serial(async () => current === cur && (await cur.log.event('ui_lost', { sessions: r.sessions, n: r.n })))
     }
-    lostErrors(cur, r.errors)
+    // Le chiavi ui:lost: non sono di una sessione: i loro rifiuti vanno nel log della sessione aperta adesso, anche se
+    // quella che raccoglie è finita nel frattempo (seconda review di ICH-264, #2). Gli altri restano della sua.
+    const shared = (f: StoreFailure) => f.key.startsWith(lostKey(''))
+    lostErrors(current, r.errors.filter(shared))
+    lostErrors(cur, r.errors.filter(f => !shared(f)))
   } catch (e) {
     uiError(cur, 'lost', e)
   }
@@ -577,22 +592,31 @@ async function collect($: EngineInterface, cur: Current) {
 // session.end (until): passata quella la mod non conta, le chiavi restano con la scheda (store_error deadline) e le
 // domande le trova la ricerca delle sessioni morte. Un orologio che rifiuta vale come scadenza passata; uno sleep che
 // rifiuta come nessuna scadenza, come per l'attesa della coda (endSoon): il conteggio sono poche chiamate allo store.
-// Alla scadenza il conteggio già partito non avvia altre chiamate allo store (late, review di ICH-264, #3): una
-// chiamata già in volo finisce da sola. Restituisce i rifiuti dello store, e unsaved se un rifiuto ha lasciato le
-// domande senza conteggio (lostAtEnd): la scadenza non è un rifiuto. Non lancia mai.
+// Alla scadenza il conteggio già partito non avvia altre chiamate allo store (review di ICH-264, #3): una chiamata già
+// in volo finisce da sola. Prima di ogni chiamata il conteggio chiede stop: lo sleep della scadenza ha già risposto
+// (late), oppure l'ora ha passato la scadenza, perché una risposta dello store può arrivare dopo la scadenza e prima di
+// quella dello sleep (seconda review, #4). Restituisce i rifiuti dello store, e unsaved se un rifiuto ha lasciato le
+// domande senza conteggio (lostAtEnd): la scadenza non è un rifiuto. onLate riceve i rifiuti di una chiamata finita
+// dopo la scadenza, quando arrivano (seconda review, #6). Non lancia mai.
 type LostAtEnd = Awaited<ReturnType<typeof lostAtEnd>>
 const NOT_LOST: LostAtEnd = { errors: [], unsaved: false }
-async function lostOn(store: StorePort, sessionId: string, until: Until | undefined, state?: SessionState): Promise<LostAtEnd> {
+async function lostOn(store: StorePort, sessionId: string, until: Until | undefined, state?: SessionState, onLate?: (errors: StoreFailure[]) => void): Promise<LostAtEnd> {
   let late = false
+  const stop = async () => late || (until !== undefined && (await until.clock.now().catch(() => until.deadline)) >= until.deadline)
   const count = async () => {
     await state?.seal()
-    return lostAtEnd(store, sessionId, () => late)
+    return lostAtEnd(store, sessionId, stop)
   }
   if (!until) return count()
   const left = until.deadline - (await until.clock.now().catch(() => until.deadline))
   if (left <= 0) return NOT_LOST
   const counted = count()
-  return Promise.race([counted, until.clock.sleep(left).then(() => ((late = true), NOT_LOST), () => counted)])
+  const expired = () => {
+    late = true
+    void counted.then(r => onLate?.(r.errors))
+    return NOT_LOST
+  }
+  return Promise.race([counted, until.clock.sleep(left).then(expired, () => counted)])
 }
 
 // Pannello e comando delle domande di salvataggio e di ritiro (§3, §4). I nomi stanno qui, scritti per esteso: il
