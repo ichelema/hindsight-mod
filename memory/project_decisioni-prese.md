@@ -664,3 +664,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   dell'avviso, la rilettura prima della `delete` e il ripristino ritentato, ora con la regola del più grande sulla
   chiave intera; (5) una scheda di un'altra forma vale come sessione orfana (`ui:lost:<sessionId>`). Nessuno
   scostamento dal legacy (le domande perse sono della mod, ADR 0007); l'ADR 0011 non cambia.
+- **2026-12-05 (ICH-650, doppi conteggi della chiave per morte): l'utente accetta i limiti scritti nella spec UI
+  §11.** Il `seenAt` della scheda cambia a ogni battito, quindi in tre sequenze rare (reload con pulizia a metà,
+  pulizia di `session.end` non finita seguita da un crash, pulizia sbagliata di una sessione ferma con PC sospeso)
+  la stessa vita ha due chiavi e l'avviso conta le domande due volte. Costo accettato: al massimo un numero più
+  alto nell'avviso, in casi rari. Scartata per ora l'identità della vita scritta una volta nella scheda
+  `s:<id>:meta`: chiude i tre casi ma cambia la forma della scheda (fondamenta §9). Nessuna issue nuova.

@@ -596,7 +596,7 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     (PC sospeso oltre 10 minuti, fondamenta §9) rimasta a metà: il battito dopo cambia il `seenAt`, e un crash più
     tardi conta di nuovo le domande rimaste. La causa comune di questi casi è il `seenAt`, che cambia a ogni
     battito; un'identità della vita scritta una volta nella scheda li chiuderebbe, ma cambia la forma della scheda.
-    Decisione dell'utente aperta (ICH-650, `handoff.md`).
+    L'utente ha accettato questi limiti il 2026-12-05 (ICH-650): la forma della scheda non cambia.
 
 ### 12. Inspector
 
