@@ -655,3 +655,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   dalla ricerca: oggi `lostReporter` lo riceve ma non lo passa a `record` (`session-state.ts`). Restano fuori il
   reload fra consegna e cancellazione e il rifiuto tardivo nel log. La decisione A1 di ICH-260 su `ifVersion` resta
   aperta e chiede uno spike suo. Lavoro in una issue nuova.
+- **2026-12-05 (ICH-650, assunzioni approvate con il piano, commento su ICH-650):** (1) a `session.end` una lettura
+  rifiutata della scheda lascia le chiavi della sessione alla ricerca delle sessioni morte, come un `keys`
+  rifiutato; (2) lo stesso per una lettura rifiutata della chiave `ui:lost:`. **Cambia la regola di ICH-264**, per
+  cui un valore che non si legge valeva come assente: una scrittura alla cieca può mettere un numero più piccolo
+  sopra uno più grande della stessa morte; costo, al massimo un avviso in ritardo di 10 minuti; (3) la lettura
+  della scheda sta dentro la scadenza di 1 s, con `stop` prima di ogni chiamata; (4) restano come prima il testo
+  dell'avviso, la rilettura prima della `delete` e il ripristino ritentato, ora con la regola del più grande sulla
+  chiave intera; (5) una scheda di un'altra forma vale come sessione orfana (`ui:lost:<sessionId>`). Nessuno
+  scostamento dal legacy (le domande perse sono della mod, ADR 0007); l'ADR 0011 non cambia.
