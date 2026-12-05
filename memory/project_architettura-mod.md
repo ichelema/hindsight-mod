@@ -515,7 +515,12 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     con un `n` uguale o più piccolo di un conteggio non raccolto non ha un avviso suo (#4; serve un'identità nel
     valore o `ifVersion`); un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
     log (#7; `event` di `debug-log.ts` legge l'orologio prima di mettere la riga nel buffer). I conteggi in
-    `unrestored` vanno via con un reload o con l'uscita del processo.
+    `unrestored` vanno via con un reload o con l'uscita del processo. Quarta review (APPROVABILE CON RISERVE):
+    corretto il doppio `ui_error` (in `lostOn` il flag `counting` dice a `expired` se il conteggio è ancora in
+    corso; solo allora i suoi rifiuti sono tardivi). Aperti, LOW: un reload fra consegna e `delete` della raccolta
+    vale come fine della sessione (`alive` è `current === cur`, e `register` azzera `current`), quindi l'avviso si
+    ripete e la prima consegna non ha `ui_lost`; dopo una pulizia della nascita a metà, senza stato, un
+    `session.end` immediato somma le domande del processo morto già contate (`addLost`), e il numero è più alto.
   - *Test:* `ui.spec.ts` (testi, conteggio, somma, errori, `unsaved`, somma con il conteggio di prima, `stop` dopo 0–3
     chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
     delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep

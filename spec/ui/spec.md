@@ -547,6 +547,16 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     nel valore (cambia la forma di `ui:lost:` nel §14) oppure la versione dello store (`ifVersion`, ADR 0011);
   - un rifiuto tardivo del conteggio che arriva mentre la riga `session_end` aspetta la sua ora non va nel log:
     il logger legge l'orologio prima di mettere la riga nel buffer. Chiuderlo chiede una modifica al logger.
+- **Quarta review di ICH-264 (2026-12-05):** un rifiuto del conteggio arrivato prima della scadenza va in `ui_error`
+  una volta sola: lo sleep della scadenza, quando risponde dopo un conteggio già finito, non lo ripete come rifiuto
+  tardivo. **Aperti, da decidere con l'utente:**
+  - un reload della mod fra la consegna dell'avviso e la cancellazione delle chiavi `ui:lost:` vale per la raccolta
+    come la fine della sessione: le chiavi restano, e la raccolta dopo mostra lo stesso avviso una seconda volta. La
+    prima consegna non scrive `ui_lost`. È una ripetizione, non un avviso perso; il kit non riproduce il reload;
+  - dopo una pulizia della nascita rimasta a metà (`claude --resume` dopo un crash, con una `delete` rifiutata), un
+    `session.end` prima di un altro evento somma a `ui:lost:<sessionId>` le domande del processo morto, già contate:
+    il numero dell'avviso è più alto del vero. Come per il primo punto aperto della terza review, il valore non
+    dice quali domande conta.
 
 ### 12. Inspector
 

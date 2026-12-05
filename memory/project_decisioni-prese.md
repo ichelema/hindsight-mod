@@ -631,3 +631,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   della spec UI, oppure `ifVersion`) e #7 (rifiuto tardivo mentre `session_end` aspetta la sua ora: serve una
   modifica al logger condiviso). Scartati per #2: un segno `s:<id>:…` scritto nella sessione morta (lascia una
   chiave orfana e un secondo giro di pulizia); la somma (conta due volte la stessa morte).
+- **2026-12-05 (ICH-264, quarta review della PR #58, su Opus: APPROVABILE CON RISERVE, 4 finding LOW): l'utente ha
+  scelto di fixarli tutti; 2 corretti, 2 aperti.** Corretti: il doppio `ui_error` di un rifiuto arrivato prima della
+  scadenza (#1) e il testo della PR, fermo a prima delle review (#4). **Aperti, da decidere con l'utente:** #2 (un
+  reload fra consegna e cancellazione ripete l'avviso: per distinguerlo dalla fine della sessione serve seguire la
+  vita dell'id in `register`, `start` e `end`, e il kit non riproduce il reload, quindi il fix non avrebbe un test)
+  e #3 (dopo una pulizia della nascita a metà un `session.end` immediato conta due volte le domande del processo
+  morto: è una scelta di regola, somma o conteggio più grande, legata all'aperto #4 della terza review). Perché
+  aperti e non corretti: ogni ramo aggiunto nei tre giri prima ha prodotto finding nuovi nel giro dopo; questi due
+  danno una ripetizione o un numero più alto, mai un avviso perso.
