@@ -451,7 +451,8 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   - *Conteggio a `session.end`* (`lostOn` in `hooks/register.ts`, `lostAtEnd` nel core): dentro `end()`, prima della
     pulizia, nei due rami. Con la sessione aperta chiama `state.seal()` (niente scritture nuove, attesa di quelle in
     corso), poi conta le chiavi `s:<id>:q:` e applica `exitStop` ai loro id; se una domanda non era nell'avviso di
-    `/exit` scrive `ui:lost:<id>` = `{ n }` con `store.set` diretto (la chiave non ha il prefisso `s:`). Tutto corre
+    `/exit` scrive `ui:lost:<id>:<seenAt>` = `{ n }` (ICH-650, sotto) con `raiseLost` (la chiave non ha il prefisso
+    `s:`). Tutto corre
     contro la scadenza di 1 s di `session.end` (`until`): passata, niente conteggio e niente riga, le chiavi restano
     con la scheda (`store_error` `deadline`) e le domande le trova la ricerca delle sessioni morte. Uno sleep che
     rifiuta vale come nessuna scadenza (nel kit senza `clock.sleep` il conteggio si aspetta tutto). Senza chiavi
@@ -460,21 +461,20 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     corrente (reload e uscita, sessione lasciata da `/clear`) niente righe. Dalla review (PR #58): `lostAtEnd`
     restituisce `{ errors, unsaved }`. Con `unsaved` (`keys` o la `set` di `ui:lost:` rifiutate) `end()` salta la
     pulizia: le chiavi restano con la scheda, e passati 10 minuti la ricerca delle sessioni morte conta le domande
-    (#1). Prima della `set` la mod legge `ui:lost:<id>` e scrive la somma: un valore già lì è di un'altra vita dello
-    stesso id non ancora raccolta (#2; da ICH-650 una chiave per morte e niente somma, sotto). `lostOn` passa a `lostAtEnd` il flag `late`, vero quando vince lo sleep
-    della scadenza: da lì nessuna chiamata nuova allo store, e una chiamata in volo finisce da sola (#3). La scadenza
+    (#1). Il #2 (somma con un conteggio di un'altra vita dello stesso id) è sostituito da ICH-650: una chiave per
+    morte, niente somma (sotto). `lostOn` passa a `lostAtEnd` il flag `late`, vero quando vince lo sleep della
+    scadenza: da lì nessuna chiamata nuova allo store, e una chiamata in volo finisce da sola (#3). La scadenza
     non è `unsaved`: la pulizia parte lo stesso e dopo la scadenza non cancella niente. Dalla seconda review: `stop`
     è asincrono e, oltre a `late`, legge l'orologio prima di ogni chiamata (#4: la risposta dello store può arrivare
     dopo la scadenza e prima di quella dello sleep); `lostOn` ha `onLate`, che dà a `end()` i rifiuti di una chiamata
-    finita dopo la scadenza, scritti in `ui_error` subito prima di `session_end` (#6). La somma sta in `addLost`
-    (lettura più scrittura, non atomica), usata anche dal ripristino della raccolta.
-  - *Sessioni morte:* la porta `recordLostQuestions(sessionId, n)` è `recordLost` del core (niente con `n` 0), data a
-    `lostReporter`; `sweep` e `bornState` passano `reportLost` alla fondamenta, che scrive il conteggio prima delle
+    finita dopo la scadenza, scritti in `ui_error` subito prima di `session_end` (#6).
+  - *Sessioni morte:* la porta `recordLostQuestions(sessionId, n, life?)` è `recordLost` del core (niente con `n`
+    0), data a `lostReporter`; `sweep` e `bornState` passano `reportLost` alla fondamenta, che scrive il conteggio prima delle
     `delete` (review #1). I rifiuti tornano in `Swept.lost[].refused` e `lostRefused` li scrive in `ui_error`. Qui
     `exitStop` non si applica: la spec scrive con `n` maggiore di 0 anche dopo un avviso di `/exit`. Qui la scrittura
     non somma: due sessioni che puliscono la stessa morte scrivono lo stesso valore. Dalla terza review (#2)
-    `recordLost` legge prima la chiave e scrive solo un conteggio più grande (`writeLost` è la `set` semplice, usata
-    anche da `addLost`): un altro processo che pulisce una morte già pulita a metà conta meno domande e non scrive
+    `recordLost` legge prima la chiave e scrive solo un conteggio più grande (da ICH-650 è `raiseLost`, sulla
+    chiave della morte): un altro processo che pulisce una morte già pulita a metà conta meno domande e non scrive
     sopra il totale. Una lettura rifiutata torna come rifiuto, quindi le chiavi restano. Il rifiuto della ricerca va
     nel log di `current`, non della sessione che ha avviato la ricerca (#6).
   - *Raccolta* (`collect` → `collectLost`): dentro `sweep`, dopo ogni ricerca che parte e sempre a `session.start`
@@ -485,9 +485,10 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     legge resta. Dalla review (#4): `collectLost` riceve `alive` (`current === cur`). Se la sessione finisce dopo la
     consegna la raccolta non cancella le chiavi; se finisce durante le `delete`, rimette nello store quelle con un
     conteggio e risponde 0, senza `ui_lost`. Dalla seconda review: prima di ogni `delete` controlla `alive` e
-    rilegge la chiave; un conteggio cambiato dopo la lettura resta nello store (un'altra vita dello stesso id, #1) e
-    la raccolta dopo lo consegna intero, con una ripetizione. Il ripristino riguarda solo le chiavi cancellate
-    davvero e usa `addLost`, quindi si somma a un conteggio scritto nel frattempo (#1, #2). In `collect` i rifiuti
+    rilegge la chiave; un conteggio cambiato dopo la lettura resta nello store (la stessa morte ricontata con più
+    domande) e la raccolta dopo lo consegna intero, con una ripetizione. Il ripristino riguarda solo le chiavi
+    cancellate davvero e, da ICH-650, usa `raiseLost` sulla chiave intera: tiene il più grande fra il suo conteggio
+    e uno scritto nel frattempo, e salta un conteggio 0. In `collect` i rifiuti
     sulle chiavi `ui:lost:` vanno nel log della sessione aperta adesso (`current`), gli altri in quello della
     sessione che raccoglie. `sweep` tiene la promessa della ricerca in volo (`sweeping`): un `session.start` che la
     trova in volo raccoglie quando finisce, e un orologio che rifiuta salta solo la ricerca (#5). Dalla terza
@@ -535,7 +536,10 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     chiave; dopo 10 minuti la ricerca scrive le domande rimaste sotto un'altra chiave, e l'avviso dice n + k (con
     la chiave per id restava n). Fra `keys` e `lifeOf` in `lostAtEnd`, la ricerca di un altro processo (scheda
     vecchia di oltre 10 minuti) può cancellare la scheda: `session.end` scrive la chiave orfana e il numero
-    raddoppia, come prima con la somma.
+    raddoppia, come prima con la somma. Review mirata della PR #59 (LOW): una pulizia di `session.end` non finita,
+    poi una ripresa entro 10 minuti senza fascia e un crash, mette le stesse domande sotto due `seenAt` (il battito
+    cambia la scheda), e l'avviso le conta due volte; al passaggio di versione una chiave `ui:lost:<id>` non
+    raccolta e la stessa morte ricontata sotto la chiave nuova si sommano una volta.
   - *Test:* `ui.spec.ts` (testi, conteggio, chiave per morte, regola del più grande, letture rifiutate, `unsaved`,
     `stop` dopo 0–4 chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
     delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep
