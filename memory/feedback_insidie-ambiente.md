@@ -41,7 +41,10 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   il ripiego: un solo rilancio su `trinity:reviewer` (Opus), che lo crea. Da sistemare in Trinity (definizione
   dell'agente o command). Ripetuto nella review di ICH-263 (stesso giorno): il subagente si è fermato in 11 secondi
   anche con un prompt che dichiarava il passo come suo e previsto dalla procedura. Un prompt diverso non serve: la
-  review costa un lancio a vuoto e poi gira su Opus.
+  review costa un lancio a vuoto e poi gira su Opus. **Non più vero il 2026-12-05** (stessa macchina, ICH-264): nelle
+  prime tre review il subagente ha creato da solo il worktree `review+ICH-264` e ha consegnato il report, con lo
+  stesso tipo di prompt. Alla quarta si è fermato in 25 secondi, senza chiamate ai tool, senza report e senza
+  worktree: è il caso «fermo senza report» qui sotto, e il rilancio su `trinity:reviewer` ha funzionato.
 - **`litellm-bridge:reviewer` (fino al 2026-12-04 `gpt-bridge:reviewer`) fermo senza report** (2026-12-02, terza
   review di ICH-258): il subagente si è fermato dopo
   circa un minuto e 10 chiamate senza consegnare il report, e lo stesso dopo un `SendMessage` che gli chiedeva di
