@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { bandView, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, statusLine } from '../src/core/ui'
+import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, type LostCount, lostAtEnd, lostKey, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -51,11 +51,17 @@ function retire(cur: Current | undefined) {
 let sweepDead = sweeper()
 // Avvisi aperti del failcheck nella fascia (s:<id>:fc:open): un reload li rilegge dallo store.
 let band = openBand()
+// L'avviso delle domande perse nella fascia (s:<id>:ui:open, spec/ui/spec.md §11), sotto quelli del failcheck.
+let lostBand = openBand(LOST_OPEN)
+// La fascia c'è solo sul terminale e sul desktop (spec/ui/spec.md §2): lì vanno gli avvisi.
+async function hasBand($: EngineInterface) {
+  return (await $.session.surfaces()).some(s => s === 'terminal' || s === 'desktop')
+}
 
-// Aggancio della UI per l'avviso delle domande perse (spec/ui/spec.md §11): lo collega ICH-264, fino ad allora il
-// conteggio si ferma qui.
-function recordLostQuestions(_sessionId: string, _n: number) {}
-const reportLost = lostReporter(recordLostQuestions)
+// Porta della UI per la pulizia delle sessioni morte (recordLostQuestions, spec/ui/spec.md §1, §11): con n maggiore di
+// 0 la pulizia scrive ui:lost:<sessionId>, che una sessione con la fascia raccoglie, prima di cancellare le chiavi
+// della sessione morta. Se lo store rifiuta, quelle chiavi restano alla pulizia dopo e il rifiuto va in ui_error.
+const reportLost = lostReporter(recordLost)
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {
@@ -145,10 +151,15 @@ async function logSwept(cur: Current, swept: Swept) {
   if (swept.sessions > 0 || swept.keys > 0) await cur.log.event('store_sweep', { sessions: swept.sessions, keys: swept.keys })
 }
 
+// I conteggi delle domande perse che la UI non ha salvato durante una pulizia (§11): ui_error.
+function lostRefused(cur: Current | undefined, swept: Swept) {
+  lostErrors(cur, swept.lost.map(l => l.refused))
+}
+
 // Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita.
 async function bornSwept(cur: Current, swept: Swept | undefined) {
   if (!swept) return
-  reportLost(swept)
+  lostRefused(cur, swept)
   await logSwept(cur, swept)
 }
 
@@ -166,24 +177,38 @@ async function beating($: EngineInterface, cur: Current, known: boolean) {
 
 // Ricerca delle sessioni morte a session.start e a prompt.submit, solo con lo stato della sessione (sessione interattiva).
 // Il gestore non la aspetta: uno store fermo non deve fermare gli eventi in coda. Al massimo una ricerca in volo.
-// Le righe del log in coda e solo se la sessione è ancora aperta, come il failcheck. Non lancia mai.
-let sweeping = false
-async function sweep($: EngineInterface, cur: Current | undefined) {
-  if (!cur?.state || sweeping) return
-  sweeping = true
-  try {
-    const { store } = ports($)
-    const swept = await sweepDead(store, cur.id, await $.clock.now())
-    if (!swept) return
-    reportLost(swept)
-    await serial(async () => {
-      if (current === cur) await logSwept(cur, swept)
-    })
-  } catch {
-    // un orologio che rifiuta salta la ricerca
-  } finally {
-    sweeping = false
-  }
+// Le righe del log in coda e solo se la sessione è ancora aperta, come il failcheck. Dopo ogni ricerca, e sempre a
+// session.start (atStart), la raccolta delle domande perse (collect): viene dopo la scrittura delle sessioni morte
+// appena trovate, così il loro avviso compare subito. La raccolta di session.start non salta con la ricerca (seconda
+// review di ICH-264, #5): parte anche se l'orologio della ricerca rifiuta e, con una ricerca già in volo, quando quella
+// finisce. Non lancia mai.
+let sweeping: Promise<void> | undefined
+function sweep($: EngineInterface, cur: Current | undefined, atStart = false): Promise<void> {
+  if (!cur?.state) return Promise.resolve()
+  if (sweeping) return atStart ? sweeping.then(() => sweep($, cur, true)) : Promise.resolve()
+  const done = (async () => {
+    try {
+      const { store } = ports($)
+      // Un orologio che rifiuta salta solo la ricerca.
+      const now = await $.clock.now().catch(() => undefined)
+      const swept = now === undefined ? undefined : await sweepDead(store, cur.id, now, reportLost)
+      if (swept) {
+        // Le chiavi ui:lost: non sono di una sessione: i rifiuti vanno nel log della sessione aperta adesso, anche se
+        // un /clear ha lasciato quella che ha avviato la ricerca (terza review di ICH-264, #6).
+        lostRefused(current, swept)
+        await serial(async () => {
+          if (current === cur) await logSwept(cur, swept)
+        })
+      }
+      if (swept || atStart) await collect($, cur)
+    } catch {
+      // la ricerca non rompe mai un evento
+    }
+  })().finally(() => {
+    sweeping = undefined
+  })
+  sweeping = done
+  return done
 }
 
 // debug_log_dir è bloccata per il progetto: la cartella viene da /config e non cambia fino al prossimo reload.
@@ -211,7 +236,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const logCfg = logConfig(r.config, $.plugin.root)
   const { store, session: port } = ports($)
   const now = await $.clock.now()
-  const born = await bornState(store, port, id, now, main, (await engine) ?? now)
+  const born = await bornState(store, port, id, now, main, (await engine) ?? now, reportLost)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set(), tries: new Map() }
@@ -250,7 +275,7 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   }
   const cur = current
   if (main && !cur.state) {
-    const born = await bornState(store, port, id, await $.clock.now(), true, cur.startedAt)
+    const born = await bornState(store, port, id, await $.clock.now(), true, cur.startedAt, reportLost)
     cur.state = born.state
     cur.stored ||= born.stored
     // Una scheda nota letta solo ora (prima lettura rifiutata, o reload senza superfici): le righe da qui vanno nel file
@@ -344,6 +369,10 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
       const left = at === undefined ? SEALED_WAIT_MS : at - (await clock.now().catch(() => at))
       if (left > 0) await Promise.race([inFlight, clock.sleep(Math.min(SEALED_WAIT_MS, left)).catch(() => undefined)])
     }
+    // Il passo della UI (§11) vale anche qui: le domande di questa sessione stanno ancora nello store. Senza il suo
+    // log aperto un rifiuto non lascia righe (§15). Se lo store ha rifiutato il conteggio, le chiavi restano: le
+    // domande le conta la ricerca delle sessioni morte (review di ICH-264, #1).
+    if ((await lostOn(store, sessionId, until)).unsaved) return
     const errors = await clearSession(store, sessionId, until)
     if (errors.length > 0) await logLeft($, sessionId, errors, at)
     return
@@ -352,10 +381,19 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   cur.beat?.cancel()
   // La fascia non mostra più gli avvisi della sessione chiusa (/clear: start() dopo non vede una sessione da lasciare).
   redraw($)
+  // Prima il passo della UI (spec/ui/spec.md §11): conta le domande e scrive ui:lost: finché le chiavi della sessione
+  // ci sono. Senza chiavi nello store (claude -p) niente letture.
+  const late: StoreFailure[] = []
+  const lost = cur.state || cur.stored ? await lostOn(store, sessionId, until, cur.state, errors => late.push(...errors)) : NOT_LOST
+  for (const f of lost.errors) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
-  const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
+  // Se lo store ha rifiutato il conteggio delle domande perse, niente pulizia: le chiavi restano con la scheda, e le
+  // domande le conta la ricerca delle sessioni morte (review di ICH-264, #1).
+  const [, errors] = await Promise.all([cur.log.flush(), lost.unsaved ? [] : cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
   await logStore(cur, errors)
+  // Un rifiuto del conteggio arrivato dopo la scadenza, a pulizia ancora in corso (seconda review di ICH-264, #6).
+  for (const f of late) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
 }
@@ -419,8 +457,7 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
   if (config.failcheck_mode === 'off' || e.origin?.kind !== 'composer' || e.isMeta || checking.has(cur.id)) return
   checking.add(cur.id)
   try {
-    const surfaces = await $.session.surfaces()
-    if (!surfaces.some(s => s === 'terminal' || s === 'desktop')) return
+    if (!(await hasBand($))) return
     const { http, clock, store } = ports($)
     // Passo 1 del §10: l'avviso nella chiave della sessione, poi il nuovo disegno della fascia. Una sessione lasciata
     // (/clear, session.end) rifiuta la scrittura: l'avviso non va nella fascia di un'altra sessione.
@@ -517,6 +554,94 @@ function retainLog(cur: Current) {
 // non ha un log. Non lancia mai.
 function uiError(cur: Current | undefined, where: string, e: unknown) {
   if (cur) void serial(async () => current === cur && (await cur.log.event('ui_error', { where, error: e instanceof Error ? e.message : String(e) })))
+}
+
+// Un rifiuto dello store come testo di ui_error: l'operazione con la chiave, poi l'errore.
+const refusal = (f: StoreFailure) => `${f.op} ${f.key}: ${f.error}`
+// I rifiuti dello store nelle domande perse (§11, §15): ui_error con where lost.
+function lostErrors(cur: Current | undefined, failures: readonly (StoreFailure | undefined)[]) {
+  for (const f of failures) if (f) uiError(cur, 'lost', refusal(f))
+}
+
+// Raccolta delle domande perse (§11): solo una sessione con la fascia (terminale o desktop) somma le chiavi ui:lost:,
+// mette l'avviso tra i suoi avvisi aperti, cancella le chiavi e chiede il nuovo disegno; le altre le lasciano. Prima la
+// consegna, poi la cancellazione. Una sessione lasciata (/clear, session.end) rifiuta la scrittura: l'avviso non va
+// nella fascia di un'altra sessione, e le chiavi restano. Gira dentro sweep, quindi una raccolta alla volta. Non
+// lancia mai.
+// unrestored: i conteggi che una raccolta ha cancellato e non ha potuto rimettere nello store, perché la scrittura ha
+// rifiutato (terza review di ICH-264, #1). Stanno in memoria del modulo e ogni raccolta riprova per prima cosa, su
+// ogni superficie; un reload o l'uscita del processo li perdono.
+let unrestored: LostCount[] = []
+async function collect($: EngineInterface, cur: Current) {
+  try {
+    const state = cur.state
+    const { store } = ports($)
+    const pending = unrestored
+    unrestored = []
+    if (pending.length > 0) {
+      const back = await restoreLost(store, pending)
+      unrestored.push(...back.left)
+      lostErrors(current, back.errors)
+    }
+    if (!state || !(await hasBand($))) return
+    // L'ultimo argomento: se la sessione finisce durante la raccolta, le chiavi ui:lost: tornano nello store.
+    const r = await collectLost(store, text => lostBand.add(store, cur.id, text, texts => state.set(LOST_OPEN, texts)), () => current === cur)
+    if (r.unrestored) unrestored.push(...r.unrestored)
+    if (r.n > 0) {
+      redraw($)
+      void serial(async () => current === cur && (await cur.log.event('ui_lost', { sessions: r.sessions, n: r.n })))
+    }
+    // Le chiavi ui:lost: non sono di una sessione: i loro rifiuti vanno nel log della sessione aperta adesso, anche se
+    // quella che raccoglie è finita nel frattempo (seconda review di ICH-264, #2). Gli altri restano della sua.
+    const shared = (f: StoreFailure) => f.key.startsWith(lostKey(''))
+    lostErrors(current, r.errors.filter(shared))
+    lostErrors(cur, r.errors.filter(f => !shared(f)))
+  } catch (e) {
+    uiError(cur, 'lost', e)
+  }
+}
+
+// Il passo della UI a session.end (§11), prima che la fondamenta cancelli le chiavi della sessione: lo stato non
+// accetta più scritture e quelle in corso finiscono, poi il conteggio (lostAtEnd). Tutto entro la scadenza di
+// session.end (until): passata quella la mod non conta, le chiavi restano con la scheda (store_error deadline) e le
+// domande le trova la ricerca delle sessioni morte. Un orologio che rifiuta vale come scadenza passata; uno sleep che
+// rifiuta come nessuna scadenza, come per l'attesa della coda (endSoon): il conteggio sono poche chiamate allo store.
+// Alla scadenza il conteggio già partito non avvia altre chiamate allo store (review di ICH-264, #3): una chiamata già
+// in volo finisce da sola. Prima di ogni chiamata il conteggio chiede stop: lo sleep della scadenza ha già risposto
+// (late), oppure l'ora ha passato la scadenza, perché una risposta dello store può arrivare dopo la scadenza e prima di
+// quella dello sleep (seconda review, #4). Restituisce i rifiuti dello store, e unsaved se un rifiuto ha lasciato le
+// domande senza conteggio (lostAtEnd): la scadenza non è un rifiuto. onLate riceve i rifiuti di una chiamata finita
+// dopo la scadenza, quando arrivano (seconda review, #6). Non lancia mai.
+type LostAtEnd = Awaited<ReturnType<typeof lostAtEnd>>
+const NOT_LOST: LostAtEnd = { errors: [], unsaved: false }
+async function lostOn(store: StorePort, sessionId: string, until: Until | undefined, state?: SessionState, onLate?: (errors: StoreFailure[]) => void): Promise<LostAtEnd> {
+  let late = false
+  // late si rilegge dopo l'attesa dell'orologio: lo sleep della scadenza può rispondere durante quell'attesa (terza
+  // review di ICH-264, #5).
+  const stop = async () => {
+    if (late || !until) return late
+    const now = await until.clock.now().catch(() => until.deadline)
+    return late || now >= until.deadline
+  }
+  const count = async () => {
+    await state?.seal()
+    return lostAtEnd(store, sessionId, stop)
+  }
+  if (!until) return count()
+  const left = until.deadline - (await until.clock.now().catch(() => until.deadline))
+  if (left <= 0) return NOT_LOST
+  let counting = true
+  const counted = count().finally(() => {
+    counting = false
+  })
+  const expired = () => {
+    late = true
+    // Solo un conteggio ancora in corso finisce dopo la scadenza: i rifiuti di uno già finito li ha chi chiama, e non
+    // sono tardivi (quarta review di ICH-264, #1).
+    if (counting) void counted.then(r => onLate?.(r.errors))
+    return NOT_LOST
+  }
+  return Promise.race([counted, until.clock.sleep(left).then(expired, () => counted)])
 }
 
 // Pannello e comando delle domande di salvataggio e di ritiro (§3, §4). I nomi stanno qui, scritti per esteso: il
@@ -654,7 +779,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
       if (mark !== undefined) {
         if (!session.state) throw new Error('no session state')
         const saved = await session.state.set(EXIT, mark)
-        if (!saved.ok) throw new Error(`${saved.op} ${saved.key}: ${saved.error}`)
+        if (!saved.ok) throw new Error(refusal(saved))
         await openPane($, true).catch(err => uiError(session, 'open', err))
       }
       return { n: open.length, stopped: mark !== undefined }
@@ -876,21 +1001,28 @@ function partsText(Text: ElementConstructor<TextProps>, row: readonly Part[], wr
   return Text({ wrap, children: row.length === 0 ? ' ' : row.map(p => (p.bold || p.dim ? Text({ bold: p.bold, dimColor: p.dim, children: p.text }) : p.text)) })
 }
 
-// Gli avvisi aperti della sessione corrente di Claude Code, anche dopo un reload prima di ogni evento.
-async function bandTexts($: EngineInterface): Promise<string[]> {
+// Gli avvisi aperti della sessione corrente di Claude Code, anche dopo un reload prima di ogni evento: quelli del
+// failcheck (fc) e quello delle domande perse (lost, spec/ui/spec.md §7).
+async function bandTexts($: EngineInterface): Promise<{ fc: string[]; lost: string[] }> {
   try {
-    return await band.texts(ports($).store, await $.session.id())
+    const { store } = ports($)
+    const id = await $.session.id()
+    const [fc, lost] = await Promise.all([band.texts(store, id), lostBand.texts(store, id)])
+    return { fc, lost }
   } catch {
-    return []
+    return { fc: [], lost: [] }
   }
 }
 
-// «Chiudi»: via tutti gli avvisi aperti. Un rifiuto della delete va nel log della sessione, se è ancora aperta.
+// «Chiudi»: via tutti gli avvisi aperti, del failcheck e delle domande perse. Un rifiuto della delete va nel log della
+// sessione, se è ancora aperta: store_error per il failcheck, ui_error per le domande perse (§15).
 async function closeBand($: EngineInterface) {
   try {
     const id = await $.session.id()
-    const error = await band.close(ports($).store, id)
+    const { store } = ports($)
+    const [error, lost] = await Promise.all([band.close(store, id), lostBand.close(store, id)])
     redraw($)
+    lostErrors(current?.id === id ? current : undefined, [lost])
     if (error)
       await serial(async () => {
         if (current?.id === id) await logStore(current, [error])
@@ -922,6 +1054,8 @@ export const register: Register = (on, opts) => {
   queue = Promise.resolve()
   sweepDead = sweeper()
   band = openBand()
+  lostBand = openBand(LOST_OPEN)
+  unrestored = []
   asking = undefined
   painting = Promise.resolve()
   placed = false
@@ -930,7 +1064,7 @@ export const register: Register = (on, opts) => {
 
   on('session.start', async ($, e, next) => {
     const cur = await serial(async () => (await ensure($), current))
-    void sweep($, cur)
+    void sweep($, cur, true)
     void commands($, cur)
     return next(e)
   })
@@ -971,19 +1105,23 @@ export const register: Register = (on, opts) => {
     const result = await below
     return text === null ? result : { ...result, additionalContext: [...(result.additionalContext ?? []), text] }
   })
+  // Il solo gestore di session.end della mod (spec/ui/spec.md §11): in end() prima la UI conta le domande perse e scrive
+  // ui:lost:, poi la fondamenta svuota il log e cancella le chiavi della sessione; alla fine next(e).
   on('session.end', async ($, e, next) => {
     await endSoon($, e.sessionId)
     return next(e)
   })
   // La riga della mod nella fascia condivisa (ADR 0008, spec/ui/spec.md §7): sempre next(e), e sotto il suo disegno
-  // prima la domanda (§8), se il pannello delle domande non è in vista, poi gli avvisi aperti del failcheck (ADR 0016).
+  // prima la domanda (§8), se il pannello delle domande non è in vista, poi gli avvisi aperti: quelli del failcheck (ADR
+  // 0016) e quello delle domande perse (§11).
   // Con un sondaggio di Claude Code la mod cede la fascia; domanda e avvisi ricompaiono dopo. Il modello non li riceve.
   // La fascia non guarda la vista della conversazione (view): le domande sono della sessione.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const below = await next(e)
     if (e.props.hasSurvey) return below
     const [question, texts] = await Promise.all([bandQuestion($), bandTexts($)])
-    if (!question && texts.length === 0) return below
+    const noticed = texts.fc.length > 0 || texts.lost.length > 0
+    if (!question && !noticed) return below
     const { Box, Text, Button } = $.ui.resolve(e)
     const children = [below]
     if (question) {
@@ -1003,8 +1141,10 @@ export const register: Register = (on, opts) => {
       })
       children.push(Box({ key: 'question', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, buttons] }))
     }
-    if (texts.length > 0) {
-      const rows = bandRows(texts).map(row => partsText(Text, row, 'wrap'))
+    if (noticed) {
+      // Un solo blocco e un solo «Chiudi»: gli avvisi del failcheck, una riga vuota, l'avviso delle domande perse (§7).
+      const gap: Part[][] = texts.fc.length > 0 && texts.lost.length > 0 ? [[]] : []
+      const rows = [...bandRows(texts.fc), ...gap, ...lostRows(texts.lost)].map(row => partsText(Text, row, 'wrap'))
       const close = Button({ key: 'fc-close', label: 'Chiudi', hotkey: 'c', onPress: () => void closeBand($) })
       children.push(Box({ key: 'fc', flexDirection: 'column', width: e.props.bodyColumns, children: [...rows, close] }))
     }

@@ -467,8 +467,10 @@ Regole dell'ADR 0011, rese concrete:
     anche durante un turno lungo (i turni dei subagenti non battono);
   - una sessione con `seenAt` più vecchio di 10 minuti è morta;
   - a `session.start` e a ogni `prompt.submit`, al massimo una volta al minuto, la mod cerca le
-    sessioni morte, conta le loro domande aperte, cancella le loro chiavi e passa il conteggio
-    all'interfaccia per l'avviso (ADR 0007; il testo lo dà la spec del consenso);
+    sessioni morte, conta le loro domande aperte, passa il conteggio all'interfaccia per l'avviso
+    (ADR 0007; il testo lo dà la spec del consenso) e poi cancella le loro chiavi. Se l'interfaccia
+    non salva il conteggio, le chiavi di quella sessione restano e la ricerca dopo riprova (review
+    di ICH-264: prima la mod cancellava, e un rifiuto dello store perdeva l'avviso);
   - limite noto, solo sul PC: dopo la sospensione, una sessione nuova aperta nel primo minuto può
     scambiare per morte le sessioni vive, prima del loro primo battito;
   - una chiave `s:<id>:` senza scheda vale come orfana e si cancella;

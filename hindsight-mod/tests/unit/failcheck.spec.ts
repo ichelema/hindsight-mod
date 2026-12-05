@@ -1048,6 +1048,18 @@ describe('fascia: avvisi aperti (§8)', () => {
     expect(await band.texts(port, 'id')).toEqual([])
   })
 
+  // L'avviso delle domande perse della UI (spec/ui/spec.md §11) usa la stessa lista con un altro nome.
+  test('una lista con un altro nome usa la sua chiave e non tocca quella del failcheck', async () => {
+    const { m, port } = memStore()
+    m.set('s:id:fc:open', ['failcheck'])
+    const band = openBand('ui:open')
+    expect(await band.add(port, 'id', 'uno', async texts => (m.set('s:id:ui:open', texts), { ok: true }))).toEqual({ ok: true })
+    expect(m.get('s:id:ui:open')).toEqual(['uno'])
+    expect(await band.texts(port, 'id')).toEqual(['uno'])
+    expect(await band.close(port, 'id')).toBeUndefined()
+    expect([...m.entries()]).toEqual([['s:id:fc:open', ['failcheck']]])
+  })
+
   test('dopo un reload gli avvisi aperti si rileggono dallo store e quello nuovo va sotto', async () => {
     const { m, port } = memStore()
     m.set('s:id:fc:open', ['uno'])

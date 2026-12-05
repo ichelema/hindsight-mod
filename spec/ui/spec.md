@@ -467,6 +467,96 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   senza fascia (VS Code, mobile) non raccoglie le chiavi: l'avviso aspetta una sessione con la fascia.
 - Dopo `/clear` l'avviso compare nella stessa finestra al primo `prompt.submit` che fa la pulizia.
 - Evento `ui_lost` nel log con `sessions` e `n`.
+- **Assunzioni approvate con il piano di ICH-264 (2026-12-05):**
+  - a `session.end` la UI conta le chiavi `s:<sessionId>:q:` e applica la regola della guardia ai loro id, come la
+    pulizia delle sessioni morte: non legge il contenuto delle domande, e una domanda fuori forma conta anche lei;
+  - prima di contare, lo stato della sessione non accetta più scritture e la mod aspetta quelle in corso. Il passo
+    della UI sta dentro la scadenza di 1 s di `session.end` (fondamenta §9): passata quella la mod non conta, le chiavi
+    restano con la scheda e le domande le trova la ricerca delle sessioni morte. Uno sleep che rifiuta vale come nessuna
+    scadenza, un orologio che rifiuta come scadenza passata;
+  - se la lettura di `s:<sessionId>:ui:exit` rifiuta, la mod scrive lo stesso `ui:lost:<sessionId>` e registra
+    l'errore: un avviso ripetuto costa meno di un avviso perso;
+  - `session.end` senza la sessione aperta nella mod (reload e poi uscita, sessione lasciata da `/clear`) conta e
+    scrive lo stesso; un rifiuto non lascia righe, perché il log della sessione non è aperto (§15);
+  - la raccolta parte sempre a `session.start` e, a `prompt.submit`, solo quando parte la ricerca delle sessioni morte.
+    Viene dopo la scrittura delle sessioni morte trovate dalla stessa ricerca, così il loro avviso compare subito;
+  - `ui_lost` si scrive solo quando l'avviso entra nella fascia: `sessions` è il numero delle chiavi sommate, `n` la
+    somma. Una chiave `ui:lost:` il cui valore non è `{ n }` con `n` intero maggiore di 0 conta zero e si cancella con
+    le altre; una chiave che non si legge resta per la raccolta dopo;
+  - nell'avviso solo `Hindsight` è in grassetto (§3); il blocco degli avvisi tiene la chiave `fc` e il bottone
+    `fc-close`;
+  - **limite accettato:** se la pulizia di `session.end` non finisce entro la scadenza (store lento, oppure `/exit`
+    dietro un gestore fermo), la ricerca delle sessioni morte ritrova le domande rimaste: l'avviso può comparire una
+    seconda volta, o anche dopo un `/exit` ripetuto. «Le due fonti scrivono per sessioni diverse» vale quando la pulizia
+    finisce.
+- **Fix della review di ICH-264 (2026-12-05, approvati dall'utente):**
+  - **il conteggio va nello store prima della cancellazione.** A `session.end`, se lo store rifiuta la lettura delle
+    chiavi o la scrittura di `ui:lost:<sessionId>`, la mod non cancella le chiavi della sessione: restano con la
+    scheda, e le domande le conta la ricerca delle sessioni morte. Per una sessione morta la pulizia chiama
+    `recordLostQuestions` prima delle `delete`; con un rifiuto le chiavi restano e la ricerca dopo riprova. Alla
+    nascita con lo stesso id (`claude --resume` dopo un crash) un rifiuto vale come una `delete` rifiutata: niente
+    stato, e l'evento dopo riprova. Prima un rifiuto lasciava solo una riga nel log, senza avviso;
+  - **due vite dello stesso id.** A `session.end` un conteggio già sotto `ui:lost:<sessionId>` è di un'altra vita
+    dello stesso id che nessuna fascia ha raccolto: la mod scrive la somma. Un valore che non si legge, o di un'altra
+    forma, vale come assente. La pulizia di una sessione morta non somma, così due sessioni che puliscono la stessa
+    morte non la contano due volte; dalla terza review non scrive sotto un conteggio già presente (più sotto).
+    Limite: una sessione finita con un conteggio non raccolto, ripresa e poi morta, tiene il più grande dei due
+    conteggi;
+  - **scadenza.** Passata la scadenza di 1 s, il conteggio già partito non avvia altre chiamate allo store; una
+    chiamata già in volo finisce da sola;
+  - **raccolta e fine della sessione.** Se la sessione che raccoglie finisce o viene lasciata dopo la consegna, la
+    raccolta non cancella le chiavi `ui:lost:`, e rimette nello store quelle che ha cancellato nel frattempo: la sua
+    lista va via con le sue chiavi, forse prima di un disegno. La sessione dopo le raccoglie di nuovo, e `ui_lost`
+    non si scrive.
+- **Fix della seconda review di ICH-264 (2026-12-05, approvati dall'utente):**
+  - **la raccolta consuma solo il conteggio che ha letto.** Prima di ogni `delete` rilegge la chiave: se il conteggio
+    è cambiato (un'altra vita dello stesso id ha scritto il suo), la chiave resta e la raccolta dopo la consegna
+    intera. È una ripetizione, non un avviso perso. Il ripristino dopo la fine della sessione si somma al conteggio
+    presente, non lo sostituisce. Limite: rilettura e `delete`, come lettura e scrittura, sono due chiamate; lo store
+    non ha un'operazione condizionale in uso (ADR 0011), quindi una scrittura arrivata in mezzo si perde ancora;
+  - finita la sessione che raccoglie, la raccolta non avvia altre `delete` e rimette solo le chiavi cancellate
+    davvero. Un rifiuto su una chiave `ui:lost:` va in `ui_error` nel log della sessione aperta in quel momento, se
+    c'è: quelle chiavi non sono di una sessione;
+  - **una morte, non un id.** La pulizia ricorda la vita morta (il `seenAt` della scheda) di una sessione rimasta a
+    metà: se un'altra sessione finisce la pulizia e l'id muore di nuovo, il conteggio passa. Due morti senza scheda
+    (orfane) dello stesso id non si distinguono, e la seconda non passa;
+  - prima di ogni chiamata allo store il conteggio a `session.end` confronta l'ora con la scadenza: non basta la
+    risposta dello sleep, che può arrivare dopo quella dello store;
+  - la raccolta di `session.start` parte anche se l'orologio della ricerca rifiuta e, con una ricerca già in volo,
+    quando quella finisce;
+  - il rifiuto di una chiamata del conteggio finita dopo la scadenza va in `ui_error` (`where: lost`) se arriva prima
+    di `session_end`; dopo non lascia righe.
+- **Fix della terza review di ICH-264 (2026-12-05, approvati dall'utente):**
+  - **il ripristino si ritenta.** Un conteggio che la raccolta ha cancellato e che la scrittura di ripristino ha
+    rifiutato resta in memoria del modulo: ogni raccolta dopo riprova per prima cosa, su ogni superficie. Un reload
+    o l'uscita del processo lo perdono;
+  - **la pulizia non scrive sotto un conteggio presente.** `recordLostQuestions` legge `ui:lost:<sessionId>` e scrive
+    solo un conteggio più grande. Il caso: un processo salva 3, cancella 2 domande e riceve un rifiuto; un altro
+    processo pulisce la stessa morte e conta 1. Una lettura rifiutata vale come conteggio non salvato: le chiavi
+    della sessione morta restano e la ricerca dopo riprova. Cambia la regola scritta dopo la prima review («scrive
+    sempre il suo conteggio»). Limite: la chiave non dice di quale morte è il conteggio, quindi una morte nuova
+    dello stesso id con un numero uguale o più piccolo di un conteggio non raccolto non cambia la chiave e non ha
+    un avviso suo;
+  - la raccolta controlla che la sessione sia ancora aperta anche dopo la rilettura, subito prima della `delete`;
+  - il conteggio a `session.end` rilegge l'esito dello sleep della scadenza dopo l'attesa dell'orologio;
+  - un rifiuto di `recordLostQuestions` durante la ricerca va in `ui_error` nel log della sessione aperta in quel
+    momento, come i rifiuti della raccolta.
+- **Aperti dopo la terza review, da decidere con l'utente:**
+  - una morte nuova dello stesso id che scrive lo stesso `n` (o, con la regola qui sopra, uno più piccolo) prima
+    della rilettura della raccolta non si distingue dal conteggio già consegnato. Serve un'identità del conteggio
+    nel valore (cambia la forma di `ui:lost:` nel §14) oppure la versione dello store (`ifVersion`, ADR 0011);
+  - un rifiuto tardivo del conteggio che arriva mentre la riga `session_end` aspetta la sua ora non va nel log:
+    il logger legge l'orologio prima di mettere la riga nel buffer. Chiuderlo chiede una modifica al logger.
+- **Quarta review di ICH-264 (2026-12-05):** un rifiuto del conteggio arrivato prima della scadenza va in `ui_error`
+  una volta sola: lo sleep della scadenza, quando risponde dopo un conteggio già finito, non lo ripete come rifiuto
+  tardivo. **Aperti, da decidere con l'utente:**
+  - un reload della mod fra la consegna dell'avviso e la cancellazione delle chiavi `ui:lost:` vale per la raccolta
+    come la fine della sessione: le chiavi restano, e la raccolta dopo mostra lo stesso avviso una seconda volta. La
+    prima consegna non scrive `ui_lost`. È una ripetizione, non un avviso perso; il kit non riproduce il reload;
+  - dopo una pulizia della nascita rimasta a metà (`claude --resume` dopo un crash, con una `delete` rifiutata), un
+    `session.end` prima di un altro evento somma a `ui:lost:<sessionId>` le domande del processo morto, già contate:
+    il numero dell'avviso è più alto del vero. Come per il primo punto aperto della terza review, il valore non
+    dice quali domande conta.
 
 ### 12. Inspector
 
@@ -605,7 +695,9 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   della lettura va in `ui_error` con `where: press` (ICH-262, assunzioni approvate con il piano).
 - Un rifiuto di `$.ui.focus` dopo Invio nel campo finisce in `ui_error` con `where: focus`; la bozza resta (§6).
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
-  §11.
+  §11. Per le domande perse `where` è `lost` ed `error` dice operazione e chiave (`set ui:lost:<sessionId>: …`): vale
+  per il conteggio a `session.end`, per `recordLostQuestions`, per la raccolta e per `Chiudi` su `ui:open`. Il rifiuto
+  di `Chiudi` su `fc:open` resta `store_error`, come nel failcheck (ICH-264, assunzioni approvate con il piano).
 
 ### 16. Rapporto con le altre aree e con il legacy
 

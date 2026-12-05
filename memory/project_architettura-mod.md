@@ -116,8 +116,15 @@ file.
   battito da oltre 10 minuti e le orfane, mai la corrente né le chiavi senza `s:`.
 - Alla nascita la scheda dello stesso id senza battito vale come morta (`claude --resume` dopo un
   crash). Con una `delete` rifiutata niente stato, e nuovo tentativo all'evento dopo.
-- `lostReporter` passa a `recordLostQuestions` (vuota fino a ICH-264) una volta per morte di un id.
-  `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
+- `lostReporter(record)` passa le domande perse a `recordLostQuestions` una volta per morte di un id.
+  Da ICH-264 `sweeper` e `openSession` lo ricevono come argomento (`lost`) e `sweepKeys` lo chiama
+  **prima** delle `delete` (`save`), poi gli dice se la cancellazione è rimasta a metà (`done`). Se la
+  porta restituisce un rifiuto, le chiavi di quella sessione restano e `Swept.lost` porta `refused`:
+  la ricerca dopo riprova (sezione UI, «Domande perse»). Alla nascita un `refused` vale come una
+  `delete` rifiutata: niente stato. `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
+  Con l'id il reporter ricorda la vita morta (`life`, il `seenAt` della scheda; `sweepKeys` riceve
+  `{ id, life }`): un'altra morte dello stesso id passa anche se la pulizia della prima l'ha finita
+  un altro processo (seconda review di ICH-264, #3). Le orfane hanno `life` `undefined`.
 - Da ICH-578 anche `prompt.submit` e `turn.complete` del loop principale battono, senza `await`, se
   l'ultimo `seenAt` accettato dallo store (`beaten`) ha più di 60 s. Il confronto sta nella coda di
   `meta` e i suoi rifiuti non vanno nel log.
@@ -436,9 +443,91 @@ file.
   L'orologio finto avanza solo alle letture del modulo: la fetch finta annulla la lettura di `fetchWithin` prima della
   richiesta e quella dopo non avanza.
 
-## UI: pannello delle domande, fascia, riga di stato e `/exit` (ICH-260 … ICH-263)
+## UI: pannello delle domande, fascia, riga di stato, `/exit` e domande perse (ICH-260 … ICH-264)
 
-Spec: `spec/ui/spec.md` §1–§11, §15. Le domande perse (`ui:lost:`, avviso nella fascia) arrivano con ICH-264.
+Spec: `spec/ui/spec.md` §1–§11, §14, §15.
+
+- **Domande perse** (ICH-264, spec §11): tre pezzi, con la logica nel core (`src/core/ui.ts`) e lo store come porta.
+  - *Conteggio a `session.end`* (`lostOn` in `hooks/register.ts`, `lostAtEnd` nel core): dentro `end()`, prima della
+    pulizia, nei due rami. Con la sessione aperta chiama `state.seal()` (niente scritture nuove, attesa di quelle in
+    corso), poi conta le chiavi `s:<id>:q:` e applica `exitStop` ai loro id; se una domanda non era nell'avviso di
+    `/exit` scrive `ui:lost:<id>` = `{ n }` con `store.set` diretto (la chiave non ha il prefisso `s:`). Tutto corre
+    contro la scadenza di 1 s di `session.end` (`until`): passata, niente conteggio e niente riga, le chiavi restano
+    con la scheda (`store_error` `deadline`) e le domande le trova la ricerca delle sessioni morte. Uno sleep che
+    rifiuta vale come nessuna scadenza (nel kit senza `clock.sleep` il conteggio si aspetta tutto). Senza chiavi
+    nello store (`claude -p`: né `state` né `stored`) nessuna lettura. Un avviso di `/exit` che non si legge vale come
+    nessun avviso. I rifiuti vanno in `ui_error` `where: lost` prima di `session_end`; nel ramo senza sessione
+    corrente (reload e uscita, sessione lasciata da `/clear`) niente righe. Dalla review (PR #58): `lostAtEnd`
+    restituisce `{ errors, unsaved }`. Con `unsaved` (`keys` o la `set` di `ui:lost:` rifiutate) `end()` salta la
+    pulizia: le chiavi restano con la scheda, e passati 10 minuti la ricerca delle sessioni morte conta le domande
+    (#1). Prima della `set` la mod legge `ui:lost:<id>` e scrive la somma: un valore già lì è di un'altra vita dello
+    stesso id non ancora raccolta (#2). `lostOn` passa a `lostAtEnd` il flag `late`, vero quando vince lo sleep
+    della scadenza: da lì nessuna chiamata nuova allo store, e una chiamata in volo finisce da sola (#3). La scadenza
+    non è `unsaved`: la pulizia parte lo stesso e dopo la scadenza non cancella niente. Dalla seconda review: `stop`
+    è asincrono e, oltre a `late`, legge l'orologio prima di ogni chiamata (#4: la risposta dello store può arrivare
+    dopo la scadenza e prima di quella dello sleep); `lostOn` ha `onLate`, che dà a `end()` i rifiuti di una chiamata
+    finita dopo la scadenza, scritti in `ui_error` subito prima di `session_end` (#6). La somma sta in `addLost`
+    (lettura più scrittura, non atomica), usata anche dal ripristino della raccolta.
+  - *Sessioni morte:* la porta `recordLostQuestions(sessionId, n)` è `recordLost` del core (niente con `n` 0), data a
+    `lostReporter`; `sweep` e `bornState` passano `reportLost` alla fondamenta, che scrive il conteggio prima delle
+    `delete` (review #1). I rifiuti tornano in `Swept.lost[].refused` e `lostRefused` li scrive in `ui_error`. Qui
+    `exitStop` non si applica: la spec scrive con `n` maggiore di 0 anche dopo un avviso di `/exit`. Qui la scrittura
+    non somma: due sessioni che puliscono la stessa morte scrivono lo stesso valore. Dalla terza review (#2)
+    `recordLost` legge prima la chiave e scrive solo un conteggio più grande (`writeLost` è la `set` semplice, usata
+    anche da `addLost`): un altro processo che pulisce una morte già pulita a metà conta meno domande e non scrive
+    sopra il totale. Una lettura rifiutata torna come rifiuto, quindi le chiavi restano. Il rifiuto della ricerca va
+    nel log di `current`, non della sessione che ha avviato la ricerca (#6).
+  - *Raccolta* (`collect` → `collectLost`): dentro `sweep`, dopo ogni ricerca che parte e sempre a `session.start`
+    (`atStart`), quindi una alla volta (flag `sweeping`). Solo con `terminal` o `desktop` e con lo stato della
+    sessione. Somma le chiavi `ui:lost:`, aggiunge `lostText(n)` alla lista `s:<id>:ui:open` con `state.set` (una
+    sessione lasciata rifiuta, e le chiavi restano), poi cancella le chiavi lette, chiede il ridisegno e scrive
+    `ui_lost` (`sessions`, `n`). Un valore di un'altra forma conta 0 e la chiave si cancella; una chiave che non si
+    legge resta. Dalla review (#4): `collectLost` riceve `alive` (`current === cur`). Se la sessione finisce dopo la
+    consegna la raccolta non cancella le chiavi; se finisce durante le `delete`, rimette nello store quelle con un
+    conteggio e risponde 0, senza `ui_lost`. Dalla seconda review: prima di ogni `delete` controlla `alive` e
+    rilegge la chiave; un conteggio cambiato dopo la lettura resta nello store (un'altra vita dello stesso id, #1) e
+    la raccolta dopo lo consegna intero, con una ripetizione. Il ripristino riguarda solo le chiavi cancellate
+    davvero e usa `addLost`, quindi si somma a un conteggio scritto nel frattempo (#1, #2). In `collect` i rifiuti
+    sulle chiavi `ui:lost:` vanno nel log della sessione aperta adesso (`current`), gli altri in quello della
+    sessione che raccoglie. `sweep` tiene la promessa della ricerca in volo (`sweeping`): un `session.start` che la
+    trova in volo raccoglie quando finisce, e un orologio che rifiuta salta solo la ricerca (#5). Dalla terza
+    review: `collectLost` ricontrolla `alive` dopo la rilettura, prima della `delete` (#3), e a sessione finita
+    restituisce `unrestored`, i conteggi che `restoreLost` non ha rimesso. `collect` li tiene nella variabile del
+    modulo `unrestored` e li riprova all'inizio di ogni raccolta, prima del controllo della fascia (#1); `register`
+    la azzera. In `lostOn`, `stop` rilegge `late` dopo l'attesa dell'orologio (#5).
+  - *Fascia:* `lostBand = openBand('ui:open')`, la stessa lista del failcheck con un altro nome (`openBand(name)` in
+    `failcheck.ts`). Il Box `fc` ha le righe del failcheck, una riga vuota se ci sono tutti e due, poi `lostRows`
+    (solo `Hindsight` in grassetto) e il solo `Chiudi` (`fc-close`), che chiude le due liste: rifiuto su `fc:open` in
+    `store_error`, su `ui:open` in `ui_error` `where: lost`.
+  - *Limiti:* con la pulizia di `session.end` non finita (scadenza, gestore fermo) la ricerca delle sessioni morte
+    riconta le domande rimaste: avviso doppio, o avviso dopo un `/exit` ripetuto (accettato). Una sessione finita
+    con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, tiene il più grande dei due conteggi: la
+    pulizia non somma e non scrive sotto un conteggio presente. Dopo un rifiuto del conteggio a `session.end` le
+    chiavi restano con la scheda: un
+    `claude --resume` entro 10 minuti ritrova le domande aperte, come dopo una pulizia fermata dalla scadenza. Con uno
+    store che rifiuta sempre `ui:lost:<id>`, la ripresa di un id morto resta senza stato. Un avviso già disegnato va
+    via con le chiavi della sessione che esce (spec §14). Senza un'operazione condizionale dello store (ADR 0011;
+    `delete` con `ifVersion` esiste nei tipi 2.1.335 ma nessuno l'ha provata dal vivo) restano due finestre fra due
+    chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra lettura
+    e scrittura di `addLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
+    consegnata. Due morti orfane dello stesso id non si distinguono. Aperti dopo la terza review (decisione
+    dell'utente): il valore `{ n }` non dice di quale morte è il conteggio, quindi una morte nuova dello stesso id
+    con un `n` uguale o più piccolo di un conteggio non raccolto non ha un avviso suo (#4; serve un'identità nel
+    valore o `ifVersion`); un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
+    log (#7; `event` di `debug-log.ts` legge l'orologio prima di mettere la riga nel buffer). I conteggi in
+    `unrestored` vanno via con un reload o con l'uscita del processo. Quarta review (APPROVABILE CON RISERVE):
+    corretto il doppio `ui_error` (in `lostOn` il flag `counting` dice a `expired` se il conteggio è ancora in
+    corso; solo allora i suoi rifiuti sono tardivi). Aperti, LOW: un reload fra consegna e `delete` della raccolta
+    vale come fine della sessione (`alive` è `current === cur`, e `register` azzera `current`), quindi l'avviso si
+    ripete e la prima consegna non ha `ui_lost`; dopo una pulizia della nascita a metà, senza stato, un
+    `session.end` immediato somma le domande del processo morto già contate (`addLost`), e il numero è più alto.
+  - *Test:* `ui.spec.ts` (testi, conteggio, somma, errori, `unsaved`, somma con il conteggio di prima, `stop` dopo 0–3
+    chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
+    delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep
+    finto che risponde subito vince la gara con il conteggio, come in `fakeRetain`; `heldOp` trattiene una chiamata
+    allo store; `gate` dà una promessa da liberare o far rifiutare; `now` di `lostWorld` e di `fakeSessionState` può
+    restituire una promessa, per tenere in volo una lettura dell'orologio). I test dei fix delle tre review
+    falliscono senza il loro fix (provato togliendo i fix).
 
 - **Riga di stato** (ICH-263, spec §10): `statusLine(n)` nel core (`src/core/ui.ts`) dà il testo, `undefined` a 0;
   `showStatus` in `hooks/register.ts` chiama `$.ui.status` (un errore lanciato va in `ui_error` `where: status`). Tre
@@ -551,14 +640,13 @@ Spec: `spec/ui/spec.md` §1–§11, §15. Le domande perse (`ui:lost:`, avviso n
   `painting`: un `ui.open` già partito finisce prima e non lascia il pannello aperto e vuoto (seconda review, #3). Se la
   sessione corrente ha un altro id (un evento della sessione nuova prima del `session.end` della vecchia) chiama
   invece `repaint` della sessione corrente, che tiene il pannello con le sue domande e lo chiude senza (review #3).
-- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`, `focus`, `status`, `exit`) ed
+- **Errori** (`uiError`): evento `ui_error` con `where` (`open`, `close`, `changed`, `render`, `press`, `command`, `focus`, `status`, `exit`, `lost`) ed
   `error`, in coda e solo con la sessione aperta: un disegno che fallisce prima di ogni evento dopo un reload non
   lascia righe, e nemmeno la prima pressione se è l'apertura della sessione a rifiutare (spec §15; la domanda resta e
   la pressione dopo riprova). Un rifiuto di `$.ui.open` dentro il comando non cambia la risposta.
 - **Limiti noti:** su `vscode` e `mobile` la fascia non c'è: sotto la soglia una domanda nuova aspetta il pannello
   (serve `/hindsight-domande`). Dopo un terminale stretto e poi allargato con il pannello già collocato, la domanda può
-  restare anche nella fascia fino al ridisegno dopo (`placed` non torna falso). Dopo Ctrl+C, `/clear` o un crash le
-  domande senza risposta si scartano senza avviso fino a ICH-264. La guardia di `/exit` non ha una scadenza: una
+  restare anche nella fascia fino al ridisegno dopo (`placed` non torna falso). La guardia di `/exit` non ha una scadenza: una
   chiamata `$` che non risponde ferma `/exit`, come ferma un prompt (decisione dell'utente del 2026-12-04). Un rifiuto
   di `$.ui.status` non ha un test: la chiamata non dà una promessa e il kit scarta l'errore di un hook finto. Un Sì arrivato durante la scrittura che crea la domanda non fa niente (decisione A2). `tries`
   cresce di una voce per domanda risposta e sparisce con la sessione. Dopo un reload con una richiesta in volo l'esito

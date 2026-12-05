@@ -582,3 +582,61 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   spec UI §11 e §14; la stessa regola (`exitStop`) vale per il conteggio a `session.end` di ICH-264 (commento sulla
   issue). Scartati: tenere il `createdAt` e scrivere il limite; salvare `createdAt` e numero delle domande, che
   sbaglia se tra i due `/exit` la persona risponde a una domanda e ne arriva un'altra con la stessa ora.
+- **2026-12-05 (ICH-264, avviso delle domande perse, spec UI §7, §11, §15):** assunzioni approvate con il piano
+  (commento su ICH-264). A `session.end` la UI conta le chiavi `s:<sessionId>:q:` e applica `exitStop` ai loro id,
+  come la pulizia delle sessioni morte, senza leggere le domande; prima ferma le scritture della sessione e aspetta
+  quelle in corso, dentro la scadenza di 1 s di `session.end` (dopo la scadenza non conta, e le domande le trova la
+  ricerca delle sessioni morte). Se la lettura dell'avviso di `/exit` rifiuta, la mod scrive lo stesso `ui:lost:`:
+  un avviso ripetuto costa meno di un avviso perso. `session.end` senza la sessione aperta nella mod conta lo stesso,
+  ma un rifiuto non lascia righe. Ogni rifiuto dello store va in `ui_error` `where: lost`; il rifiuto di `Chiudi` su
+  `fc:open` resta `store_error`. La raccolta parte sempre a `session.start` e, a `prompt.submit`, solo con la ricerca
+  delle sessioni morte, dopo la scrittura delle sessioni appena trovate. `ui_lost` si scrive solo quando l'avviso
+  entra nella fascia; una chiave `ui:lost:` di un'altra forma conta zero e si cancella. Nell'avviso solo `Hindsight`
+  è in grassetto. Limite accettato: con la pulizia di `session.end` non finita (store lento, `/exit` dietro un
+  gestore fermo) la ricerca delle sessioni morte riconta le domande rimaste, e l'avviso può comparire due volte, o
+  dopo un `/exit` ripetuto. Per le sessioni morte la spec non applica la regola di `/exit`: `recordLostQuestions`
+  scrive con `n` maggiore di 0 anche dopo un avviso. Fuori dalla issue: i 5 test che la review di ICH-263 indica come
+  mancanti.
+- **2026-12-05 (ICH-264, review della PR #58, 4 finding): l'utente ha scelto di fixarli tutti.** (#1) Il conteggio
+  delle domande perse va nello store prima della cancellazione: a `session.end`, con `keys` o la scrittura di
+  `ui:lost:` rifiutate, la mod non cancella le chiavi della sessione (le conta la ricerca delle sessioni morte); la
+  pulizia delle sessioni morte chiama `recordLostQuestions` prima delle `delete` e, con un rifiuto, lascia le chiavi
+  alla ricerca dopo (cambia l'ordine scritto nella fondamenta §9). Perché: prima un rifiuto dello store lasciava
+  solo una riga nel log, e l'ADR 0007 chiede l'avviso. (#2) A `session.end` il conteggio nuovo si somma a quello già
+  sotto `ui:lost:<sessionId>` (un'altra vita dello stesso id, non raccolta); la pulizia di una sessione morta non
+  somma, perché due sessioni possono pulire la stessa morte. (#3) Dopo la scadenza di 1 s il conteggio non avvia
+  chiamate nuove allo store. (#4) Se la sessione che raccoglie finisce durante la raccolta, le chiavi `ui:lost:`
+  tornano nello store e la sessione dopo ripete la raccolta. Scartati: tenere il conteggio in memoria e riprovare
+  (un reload o l'uscita lo perdono); cambiare la forma della chiave con una voce per vita (cambia il §14 della spec).
+- **2026-12-05 (ICH-264, seconda review della PR #58, 6 finding): l'utente ha scelto di fixarli tutti.** (#1) La
+  raccolta rilegge ogni chiave `ui:lost:` prima della `delete` e la lascia se il conteggio è cambiato; il ripristino
+  si somma al conteggio presente. Senza un'operazione condizionale dello store (ADR 0011) il fix riduce la finestra a
+  due chiamate consecutive, non la chiude: detto all'utente prima della scelta. (#2) Finita la sessione che
+  raccoglie, nessuna `delete` nuova, e tornano nello store solo le chiavi cancellate davvero; i rifiuti sulle chiavi
+  `ui:lost:` vanno nel log della sessione aperta adesso. (#3) La deduplica della pulizia ricorda la vita morta (il
+  `seenAt` della scheda), non solo l'id. (#4) Il conteggio a `session.end` confronta l'ora con la scadenza prima di
+  ogni chiamata. (#5) La raccolta di `session.start` parte anche se la ricerca salta o è in volo. (#6) Il rifiuto di
+  una chiamata finita dopo la scadenza va in `ui_error` prima di `session_end`. Perché: una ripetizione dell'avviso
+  costa meno di un avviso perso (spec UI §11). Da decidere con l'utente: provare dal vivo `delete` con `ifVersion`
+  per chiudere la finestra del #1 (domanda già aperta in `handoff.md` per la decisione A1 di ICH-260).
+- **2026-12-05 (ICH-264, terza review della PR #58, 7 finding): l'utente ha scelto di fixarli tutti; 5 corretti, 2
+  aperti.** (#1) Un ripristino rifiutato resta in memoria del modulo e ogni raccolta dopo riprova. (#2) La pulizia
+  delle sessioni morte non scrive sotto un conteggio già presente: cambia la regola «scrive sempre il suo conteggio»
+  della prima review. Perché: un processo con la pulizia a metà ha salvato il totale, e un secondo processo conta
+  meno domande. Costo accettato con il fix: una morte nuova dello stesso id con un numero uguale o più piccolo di un
+  conteggio non raccolto non ha un avviso suo. (#3) La raccolta ricontrolla la sessione dopo la rilettura. (#5) Il
+  conteggio rilegge l'esito dello sleep dopo l'attesa dell'orologio. (#6) Un rifiuto di `recordLostQuestions` va
+  nel log della sessione aperta in quel momento. **Aperti, da decidere con l'utente:** #4 (una morte nuova con lo
+  stesso `n` prima della rilettura: serve un'identità del conteggio nel valore di `ui:lost:`, che cambia il §14
+  della spec UI, oppure `ifVersion`) e #7 (rifiuto tardivo mentre `session_end` aspetta la sua ora: serve una
+  modifica al logger condiviso). Scartati per #2: un segno `s:<id>:…` scritto nella sessione morta (lascia una
+  chiave orfana e un secondo giro di pulizia); la somma (conta due volte la stessa morte).
+- **2026-12-05 (ICH-264, quarta review della PR #58, su Opus: APPROVABILE CON RISERVE, 4 finding LOW): l'utente ha
+  scelto di fixarli tutti; 2 corretti, 2 aperti.** Corretti: il doppio `ui_error` di un rifiuto arrivato prima della
+  scadenza (#1) e il testo della PR, fermo a prima delle review (#4). **Aperti, da decidere con l'utente:** #2 (un
+  reload fra consegna e cancellazione ripete l'avviso: per distinguerlo dalla fine della sessione serve seguire la
+  vita dell'id in `register`, `start` e `end`, e il kit non riproduce il reload, quindi il fix non avrebbe un test)
+  e #3 (dopo una pulizia della nascita a metà un `session.end` immediato conta due volte le domande del processo
+  morto: è una scelta di regola, somma o conteggio più grande, legata all'aperto #4 della terza review). Perché
+  aperti e non corretti: ogni ramo aggiunto nei tre giri prima ha prodotto finding nuovi nel giro dopo; questi due
+  danno una ripetizione o un numero più alto, mai un avviso perso.
