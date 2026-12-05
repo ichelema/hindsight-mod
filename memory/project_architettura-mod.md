@@ -539,7 +539,12 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     raddoppia, come prima con la somma. Review mirata della PR #59 (LOW): una pulizia di `session.end` non finita,
     poi una ripresa entro 10 minuti senza fascia e un crash, mette le stesse domande sotto due `seenAt` (il battito
     cambia la scheda), e l'avviso le conta due volte; al passaggio di versione una chiave `ui:lost:<id>` non
-    raccolta e la stessa morte ricontata sotto la chiave nuova si sommano una volta.
+    raccolta e la stessa morte ricontata sotto la chiave nuova si sommano una volta. Terza review (LOW): lo stesso
+    doppio conteggio dopo una pulizia sbagliata, rimasta a metà, di una sessione viva ma ferma (PC sospeso), poi
+    battito e crash; e una sessione orfana con una chiave `ui:lost:<id>` più grande non raccolta non scrive a
+    `session.end`, quindi le sue domande non entrano nell'avviso (prima si sommavano). Causa comune dei doppi
+    conteggi: `seenAt` cambia a ogni battito; un'identità della vita scritta una volta nella scheda li chiuderebbe
+    (decisione dell'utente aperta).
   - *Test:* `ui.spec.ts` (testi, conteggio, chiave per morte, regola del più grande, letture rifiutate, `unsaved`,
     `stop` dopo 0–4 chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
     delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep

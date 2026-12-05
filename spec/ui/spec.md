@@ -579,8 +579,10 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   - Le chiavi nella forma di prima (`ui:lost:<sessionId>`) si raccolgono come le altre: hanno lo stesso prefisso.
     Limite del passaggio di versione: se la stessa morte ha già una chiave nella forma di prima, non ancora raccolta,
     e una pulizia a metà, la ricerca la riconta sotto la chiave nuova e l'avviso, una volta sola, somma le due.
-  - Limiti che restano: due morti orfane dello stesso id hanno la stessa chiave. Reload fra consegna e
-    cancellazione e rifiuto tardivo nel log restano come sopra.
+  - Limiti che restano: due morti orfane dello stesso id hanno la stessa chiave. Senza la somma il caso è
+    peggiorato: a `session.end` una sessione senza scheda valida, con una chiave `ui:lost:<sessionId>` più grande
+    non ancora raccolta, non scrive, e le sue domande non entrano nell'avviso (prima si sommavano). Reload fra
+    consegna e cancellazione e rifiuto tardivo nel log restano come sopra.
   - Limiti nuovi della chiave per morte (review della PR #59): un battito in volo della vecchia istanza dopo un
     reload, con un'uscita subito e la pulizia di `session.end` a metà, cambia il `seenAt` della scheda dopo la
     scrittura della chiave. Dopo 10 minuti la ricerca scrive le domande rimaste sotto un'altra chiave, e l'avviso
@@ -590,7 +592,11 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     prima con la somma. Se la pulizia di `session.end` non finisce (scadenza o `delete` rifiutata) e la sessione
     riprende entro 10 minuti senza fascia, il battito cambia il `seenAt` della scheda, che ha ancora le domande
     della vita prima: dopo un crash la ricerca le scrive sotto un'altra chiave, e l'avviso le conta due volte; con
-    la chiave per id il numero restava giusto. Correggerlo nel codice chiede una decisione dell'utente sulla regola.
+    la chiave per id il numero restava giusto. Lo stesso dopo una pulizia sbagliata di una sessione viva ma ferma
+    (PC sospeso oltre 10 minuti, fondamenta §9) rimasta a metà: il battito dopo cambia il `seenAt`, e un crash più
+    tardi conta di nuovo le domande rimaste. La causa comune di questi casi è il `seenAt`, che cambia a ogni
+    battito; un'identità della vita scritta una volta nella scheda li chiuderebbe, ma cambia la forma della scheda.
+    Decisione dell'utente aperta (ICH-650, `handoff.md`).
 
 ### 12. Inspector
 
