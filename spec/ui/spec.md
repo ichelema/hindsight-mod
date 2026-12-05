@@ -507,6 +507,24 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     raccolta non cancella le chiavi `ui:lost:`, e rimette nello store quelle che ha cancellato nel frattempo: la sua
     lista va via con le sue chiavi, forse prima di un disegno. La sessione dopo le raccoglie di nuovo, e `ui_lost`
     non si scrive.
+- **Fix della seconda review di ICH-264 (2026-12-05, approvati dall'utente):**
+  - **la raccolta consuma solo il conteggio che ha letto.** Prima di ogni `delete` rilegge la chiave: se il conteggio
+    è cambiato (un'altra vita dello stesso id ha scritto il suo), la chiave resta e la raccolta dopo la consegna
+    intera. È una ripetizione, non un avviso perso. Il ripristino dopo la fine della sessione si somma al conteggio
+    presente, non lo sostituisce. Limite: rilettura e `delete`, come lettura e scrittura, sono due chiamate; lo store
+    non ha un'operazione condizionale in uso (ADR 0011), quindi una scrittura arrivata in mezzo si perde ancora;
+  - finita la sessione che raccoglie, la raccolta non avvia altre `delete` e rimette solo le chiavi cancellate
+    davvero. Un rifiuto su una chiave `ui:lost:` va in `ui_error` nel log della sessione aperta in quel momento, se
+    c'è: quelle chiavi non sono di una sessione;
+  - **una morte, non un id.** La pulizia ricorda la vita morta (il `seenAt` della scheda) di una sessione rimasta a
+    metà: se un'altra sessione finisce la pulizia e l'id muore di nuovo, il conteggio passa. Due morti senza scheda
+    (orfane) dello stesso id non si distinguono, e la seconda non passa;
+  - prima di ogni chiamata allo store il conteggio a `session.end` confronta l'ora con la scadenza: non basta la
+    risposta dello sleep, che può arrivare dopo quella dello store;
+  - la raccolta di `session.start` parte anche se l'orologio della ricerca rifiuta e, con una ricerca già in volo,
+    quando quella finisce;
+  - il rifiuto di una chiamata del conteggio finita dopo la scadenza va in `ui_error` (`where: lost`) se arriva prima
+    di `session_end`; dopo non lascia righe.
 
 ### 12. Inspector
 

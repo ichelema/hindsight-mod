@@ -608,3 +608,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   chiamate nuove allo store. (#4) Se la sessione che raccoglie finisce durante la raccolta, le chiavi `ui:lost:`
   tornano nello store e la sessione dopo ripete la raccolta. Scartati: tenere il conteggio in memoria e riprovare
   (un reload o l'uscita lo perdono); cambiare la forma della chiave con una voce per vita (cambia il §14 della spec).
+- **2026-12-05 (ICH-264, seconda review della PR #58, 6 finding): l'utente ha scelto di fixarli tutti.** (#1) La
+  raccolta rilegge ogni chiave `ui:lost:` prima della `delete` e la lascia se il conteggio è cambiato; il ripristino
+  si somma al conteggio presente. Senza un'operazione condizionale dello store (ADR 0011) il fix riduce la finestra a
+  due chiamate consecutive, non la chiude: detto all'utente prima della scelta. (#2) Finita la sessione che
+  raccoglie, nessuna `delete` nuova, e tornano nello store solo le chiavi cancellate davvero; i rifiuti sulle chiavi
+  `ui:lost:` vanno nel log della sessione aperta adesso. (#3) La deduplica della pulizia ricorda la vita morta (il
+  `seenAt` della scheda), non solo l'id. (#4) Il conteggio a `session.end` confronta l'ora con la scadenza prima di
+  ogni chiamata. (#5) La raccolta di `session.start` parte anche se la ricerca salta o è in volo. (#6) Il rifiuto di
+  una chiamata finita dopo la scadenza va in `ui_error` prima di `session_end`. Perché: una ripetizione dell'avviso
+  costa meno di un avviso perso (spec UI §11). Da decidere con l'utente: provare dal vivo `delete` con `ifVersion`
+  per chiudere la finestra del #1 (domanda già aperta in `handoff.md` per la decisione A1 di ICH-260).
