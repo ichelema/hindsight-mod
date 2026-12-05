@@ -640,3 +640,18 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   morto: è una scelta di regola, somma o conteggio più grande, legata all'aperto #4 della terza review). Perché
   aperti e non corretti: ogni ramo aggiunto nei tre giri prima ha prodotto finding nuovi nel giro dopo; questi due
   danno una ripetizione o un numero più alto, mai un avviso perso.
+- **2026-12-05 (dopo ICH-264, parere di `trinity:deep-reasoner`): l'utente ha scelto la chiave per morte per
+  `ui:lost:`.** La forma diventa `ui:lost:<sessionId>:<seenAt della scheda morta>` = `{ n }`; senza scheda (sessione
+  orfana) resta `ui:lost:<sessionId>`. Regola unica: chi conta una morte scrive sotto la chiave di quella morte solo
+  se il suo numero è più grande; `session.end` legge il `seenAt` dalla scheda e usa la stessa regola della pulizia,
+  e la somma (`addLost`) sparisce, anche nel ripristino. Chiude il #4 della terza review (una morte nuova scrive una
+  chiave nuova, che la raccolta in corso non cancella) e il #3 della quarta (pulizia della nascita e `session.end`
+  scrivono la stessa chiave). Perché: i due finding hanno una causa sola, la chiave per id con un conteggio per
+  morte, che obbliga ogni scrittore a scegliere fra somma e massimo. Riapre lo scarto della «chiave per vita» della
+  terza review (motivo di allora: cambia il §14 della spec UI). Scartati: `{ n, life }` nel valore (regole nuove in
+  quattro funzioni, resta la finestra fra rilettura e `delete`); `delete` con `ifVersion` (non chiude la forma
+  principale del #4, perché `recordLost` non scrive e la versione non cambia, né il #3; chiede l'ADR 0011 rivista e
+  una prova dal vivo); accettare il limite. L'ADR 0011 non cambia. Il `seenAt` serve anche per la morte trovata
+  dalla ricerca: oggi `lostReporter` lo riceve ma non lo passa a `record` (`session-state.ts`). Restano fuori il
+  reload fra consegna e cancellazione e il rifiuto tardivo nel log. La decisione A1 di ICH-260 su `ifVersion` resta
+  aperta e chiede uno spike suo. Lavoro in una issue nuova.
