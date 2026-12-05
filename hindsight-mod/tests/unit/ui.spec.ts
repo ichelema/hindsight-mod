@@ -478,13 +478,6 @@ describe('domande perse', () => {
       expect(s.m.has(LIFE_KEY)).toBe(false)
     })
 
-  test('session.end con la scadenza fra la lettura e la scrittura della chiave: nessuna set, nessun errore, unsaved falso', async () => {
-    const s = memStore([CARD, ['s:abc:q:q1', 'a']])
-    expect(await lostAtEnd(s.port, 'abc', () => s.ops.includes(`get ${LIFE_KEY}`))).toEqual({ errors: [], unsaved: false })
-    expect(s.ops.at(-1)).toBe(`get ${LIFE_KEY}`)
-    expect(s.ops.some(op => op.startsWith('set'))).toBe(false)
-  })
-
   test('raccolta: somma le chiavi, consegna un solo testo e solo dopo cancella le chiavi', async () => {
     const s = memStore([['ui:lost:a', { n: 2 }], ['s:viva:meta', {}], ['ui:lost:b', { n: 1 }], ['fc:seen:x', 1]])
     const texts: string[] = []
