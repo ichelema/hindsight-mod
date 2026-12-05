@@ -489,6 +489,24 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     dietro un gestore fermo), la ricerca delle sessioni morte ritrova le domande rimaste: l'avviso può comparire una
     seconda volta, o anche dopo un `/exit` ripetuto. «Le due fonti scrivono per sessioni diverse» vale quando la pulizia
     finisce.
+- **Fix della review di ICH-264 (2026-12-05, approvati dall'utente):**
+  - **il conteggio va nello store prima della cancellazione.** A `session.end`, se lo store rifiuta la lettura delle
+    chiavi o la scrittura di `ui:lost:<sessionId>`, la mod non cancella le chiavi della sessione: restano con la
+    scheda, e le domande le conta la ricerca delle sessioni morte. Per una sessione morta la pulizia chiama
+    `recordLostQuestions` prima delle `delete`; con un rifiuto le chiavi restano e la ricerca dopo riprova. Alla
+    nascita con lo stesso id (`claude --resume` dopo un crash) un rifiuto vale come una `delete` rifiutata: niente
+    stato, e l'evento dopo riprova. Prima un rifiuto lasciava solo una riga nel log, senza avviso;
+  - **due vite dello stesso id.** A `session.end` un conteggio già sotto `ui:lost:<sessionId>` è di un'altra vita
+    dello stesso id che nessuna fascia ha raccolto: la mod scrive la somma. Un valore che non si legge, o di un'altra
+    forma, vale come assente. La pulizia di una sessione morta scrive invece sempre il suo conteggio, senza somma,
+    così due sessioni che puliscono la stessa morte non la contano due volte. Limite: una sessione finita con un
+    conteggio non raccolto, ripresa e poi morta, tiene solo il conteggio della morte;
+  - **scadenza.** Passata la scadenza di 1 s, il conteggio già partito non avvia altre chiamate allo store; una
+    chiamata già in volo finisce da sola;
+  - **raccolta e fine della sessione.** Se la sessione che raccoglie finisce o viene lasciata dopo la consegna, la
+    raccolta non cancella le chiavi `ui:lost:`, e rimette nello store quelle che ha cancellato nel frattempo: la sua
+    lista va via con le sue chiavi, forse prima di un disegno. La sessione dopo le raccoglie di nuovo, e `ui_lost`
+    non si scrive.
 
 ### 12. Inspector
 

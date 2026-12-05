@@ -597,3 +597,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   dopo un `/exit` ripetuto. Per le sessioni morte la spec non applica la regola di `/exit`: `recordLostQuestions`
   scrive con `n` maggiore di 0 anche dopo un avviso. Fuori dalla issue: i 5 test che la review di ICH-263 indica come
   mancanti.
+- **2026-12-05 (ICH-264, review della PR #58, 4 finding): l'utente ha scelto di fixarli tutti.** (#1) Il conteggio
+  delle domande perse va nello store prima della cancellazione: a `session.end`, con `keys` o la scrittura di
+  `ui:lost:` rifiutate, la mod non cancella le chiavi della sessione (le conta la ricerca delle sessioni morte); la
+  pulizia delle sessioni morte chiama `recordLostQuestions` prima delle `delete` e, con un rifiuto, lascia le chiavi
+  alla ricerca dopo (cambia l'ordine scritto nella fondamenta §9). Perché: prima un rifiuto dello store lasciava
+  solo una riga nel log, e l'ADR 0007 chiede l'avviso. (#2) A `session.end` il conteggio nuovo si somma a quello già
+  sotto `ui:lost:<sessionId>` (un'altra vita dello stesso id, non raccolta); la pulizia di una sessione morta non
+  somma, perché due sessioni possono pulire la stessa morte. (#3) Dopo la scadenza di 1 s il conteggio non avvia
+  chiamate nuove allo store. (#4) Se la sessione che raccoglie finisce durante la raccolta, le chiavi `ui:lost:`
+  tornano nello store e la sessione dopo ripete la raccolta. Scartati: tenere il conteggio in memoria e riprovare
+  (un reload o l'uscita lo perdono); cambiare la forma della chiave con una voce per vita (cambia il §14 della spec).
