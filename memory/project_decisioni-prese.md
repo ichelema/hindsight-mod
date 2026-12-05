@@ -619,3 +619,15 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   una chiamata finita dopo la scadenza va in `ui_error` prima di `session_end`. Perché: una ripetizione dell'avviso
   costa meno di un avviso perso (spec UI §11). Da decidere con l'utente: provare dal vivo `delete` con `ifVersion`
   per chiudere la finestra del #1 (domanda già aperta in `handoff.md` per la decisione A1 di ICH-260).
+- **2026-12-05 (ICH-264, terza review della PR #58, 7 finding): l'utente ha scelto di fixarli tutti; 5 corretti, 2
+  aperti.** (#1) Un ripristino rifiutato resta in memoria del modulo e ogni raccolta dopo riprova. (#2) La pulizia
+  delle sessioni morte non scrive sotto un conteggio già presente: cambia la regola «scrive sempre il suo conteggio»
+  della prima review. Perché: un processo con la pulizia a metà ha salvato il totale, e un secondo processo conta
+  meno domande. Costo accettato con il fix: una morte nuova dello stesso id con un numero uguale o più piccolo di un
+  conteggio non raccolto non ha un avviso suo. (#3) La raccolta ricontrolla la sessione dopo la rilettura. (#5) Il
+  conteggio rilegge l'esito dello sleep dopo l'attesa dell'orologio. (#6) Un rifiuto di `recordLostQuestions` va
+  nel log della sessione aperta in quel momento. **Aperti, da decidere con l'utente:** #4 (una morte nuova con lo
+  stesso `n` prima della rilettura: serve un'identità del conteggio nel valore di `ui:lost:`, che cambia il §14
+  della spec UI, oppure `ifVersion`) e #7 (rifiuto tardivo mentre `session_end` aspetta la sua ora: serve una
+  modifica al logger condiviso). Scartati per #2: un segno `s:<id>:…` scritto nella sessione morta (lascia una
+  chiave orfana e un secondo giro di pulizia); la somma (conta due volte la stessa morte).

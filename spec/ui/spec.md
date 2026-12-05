@@ -498,9 +498,10 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     stato, e l'evento dopo riprova. Prima un rifiuto lasciava solo una riga nel log, senza avviso;
   - **due vite dello stesso id.** A `session.end` un conteggio già sotto `ui:lost:<sessionId>` è di un'altra vita
     dello stesso id che nessuna fascia ha raccolto: la mod scrive la somma. Un valore che non si legge, o di un'altra
-    forma, vale come assente. La pulizia di una sessione morta scrive invece sempre il suo conteggio, senza somma,
-    così due sessioni che puliscono la stessa morte non la contano due volte. Limite: una sessione finita con un
-    conteggio non raccolto, ripresa e poi morta, tiene solo il conteggio della morte;
+    forma, vale come assente. La pulizia di una sessione morta non somma, così due sessioni che puliscono la stessa
+    morte non la contano due volte; dalla terza review non scrive sotto un conteggio già presente (più sotto).
+    Limite: una sessione finita con un conteggio non raccolto, ripresa e poi morta, tiene il più grande dei due
+    conteggi;
   - **scadenza.** Passata la scadenza di 1 s, il conteggio già partito non avvia altre chiamate allo store; una
     chiamata già in volo finisce da sola;
   - **raccolta e fine della sessione.** Se la sessione che raccoglie finisce o viene lasciata dopo la consegna, la
@@ -525,6 +526,27 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     quando quella finisce;
   - il rifiuto di una chiamata del conteggio finita dopo la scadenza va in `ui_error` (`where: lost`) se arriva prima
     di `session_end`; dopo non lascia righe.
+- **Fix della terza review di ICH-264 (2026-12-05, approvati dall'utente):**
+  - **il ripristino si ritenta.** Un conteggio che la raccolta ha cancellato e che la scrittura di ripristino ha
+    rifiutato resta in memoria del modulo: ogni raccolta dopo riprova per prima cosa, su ogni superficie. Un reload
+    o l'uscita del processo lo perdono;
+  - **la pulizia non scrive sotto un conteggio presente.** `recordLostQuestions` legge `ui:lost:<sessionId>` e scrive
+    solo un conteggio più grande. Il caso: un processo salva 3, cancella 2 domande e riceve un rifiuto; un altro
+    processo pulisce la stessa morte e conta 1. Una lettura rifiutata vale come conteggio non salvato: le chiavi
+    della sessione morta restano e la ricerca dopo riprova. Cambia la regola scritta dopo la prima review («scrive
+    sempre il suo conteggio»). Limite: la chiave non dice di quale morte è il conteggio, quindi una morte nuova
+    dello stesso id con un numero uguale o più piccolo di un conteggio non raccolto non cambia la chiave e non ha
+    un avviso suo;
+  - la raccolta controlla che la sessione sia ancora aperta anche dopo la rilettura, subito prima della `delete`;
+  - il conteggio a `session.end` rilegge l'esito dello sleep della scadenza dopo l'attesa dell'orologio;
+  - un rifiuto di `recordLostQuestions` durante la ricerca va in `ui_error` nel log della sessione aperta in quel
+    momento, come i rifiuti della raccolta.
+- **Aperti dopo la terza review, da decidere con l'utente:**
+  - una morte nuova dello stesso id che scrive lo stesso `n` (o, con la regola qui sopra, uno più piccolo) prima
+    della rilettura della raccolta non si distingue dal conteggio già consegnato. Serve un'identità del conteggio
+    nel valore (cambia la forma di `ui:lost:` nel §14) oppure la versione dello store (`ifVersion`, ADR 0011);
+  - un rifiuto tardivo del conteggio che arriva mentre la riga `session_end` aspetta la sua ora non va nel log:
+    il logger legge l'orologio prima di mettere la riga nel buffer. Chiuderlo chiede una modifica al logger.
 
 ### 12. Inspector
 

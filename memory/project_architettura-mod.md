@@ -472,7 +472,11 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     `lostReporter`; `sweep` e `bornState` passano `reportLost` alla fondamenta, che scrive il conteggio prima delle
     `delete` (review #1). I rifiuti tornano in `Swept.lost[].refused` e `lostRefused` li scrive in `ui_error`. Qui
     `exitStop` non si applica: la spec scrive con `n` maggiore di 0 anche dopo un avviso di `/exit`. Qui la scrittura
-    non somma: due sessioni che puliscono la stessa morte scrivono lo stesso valore.
+    non somma: due sessioni che puliscono la stessa morte scrivono lo stesso valore. Dalla terza review (#2)
+    `recordLost` legge prima la chiave e scrive solo un conteggio più grande (`writeLost` è la `set` semplice, usata
+    anche da `addLost`): un altro processo che pulisce una morte già pulita a metà conta meno domande e non scrive
+    sopra il totale. Una lettura rifiutata torna come rifiuto, quindi le chiavi restano. Il rifiuto della ricerca va
+    nel log di `current`, non della sessione che ha avviato la ricerca (#6).
   - *Raccolta* (`collect` → `collectLost`): dentro `sweep`, dopo ogni ricerca che parte e sempre a `session.start`
     (`atStart`), quindi una alla volta (flag `sweeping`). Solo con `terminal` o `desktop` e con lo stato della
     sessione. Somma le chiavi `ui:lost:`, aggiunge `lostText(n)` alla lista `s:<id>:ui:open` con `state.set` (una
@@ -486,28 +490,39 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     davvero e usa `addLost`, quindi si somma a un conteggio scritto nel frattempo (#1, #2). In `collect` i rifiuti
     sulle chiavi `ui:lost:` vanno nel log della sessione aperta adesso (`current`), gli altri in quello della
     sessione che raccoglie. `sweep` tiene la promessa della ricerca in volo (`sweeping`): un `session.start` che la
-    trova in volo raccoglie quando finisce, e un orologio che rifiuta salta solo la ricerca (#5).
+    trova in volo raccoglie quando finisce, e un orologio che rifiuta salta solo la ricerca (#5). Dalla terza
+    review: `collectLost` ricontrolla `alive` dopo la rilettura, prima della `delete` (#3), e a sessione finita
+    restituisce `unrestored`, i conteggi che `restoreLost` non ha rimesso. `collect` li tiene nella variabile del
+    modulo `unrestored` e li riprova all'inizio di ogni raccolta, prima del controllo della fascia (#1); `register`
+    la azzera. In `lostOn`, `stop` rilegge `late` dopo l'attesa dell'orologio (#5).
   - *Fascia:* `lostBand = openBand('ui:open')`, la stessa lista del failcheck con un altro nome (`openBand(name)` in
     `failcheck.ts`). Il Box `fc` ha le righe del failcheck, una riga vuota se ci sono tutti e due, poi `lostRows`
     (solo `Hindsight` in grassetto) e il solo `Chiudi` (`fc-close`), che chiude le due liste: rifiuto su `fc:open` in
     `store_error`, su `ui:open` in `ui_error` `where: lost`.
   - *Limiti:* con la pulizia di `session.end` non finita (scadenza, gestore fermo) la ricerca delle sessioni morte
     riconta le domande rimaste: avviso doppio, o avviso dopo un `/exit` ripetuto (accettato). Una sessione finita
-    con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, tiene solo il conteggio della morte: la
-    pulizia non somma. Dopo un rifiuto del conteggio a `session.end` le chiavi restano con la scheda: un
+    con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, tiene il più grande dei due conteggi: la
+    pulizia non somma e non scrive sotto un conteggio presente. Dopo un rifiuto del conteggio a `session.end` le
+    chiavi restano con la scheda: un
     `claude --resume` entro 10 minuti ritrova le domande aperte, come dopo una pulizia fermata dalla scadenza. Con uno
     store che rifiuta sempre `ui:lost:<id>`, la ripresa di un id morto resta senza stato. Un avviso già disegnato va
     via con le chiavi della sessione che esce (spec §14). Senza un'operazione condizionale dello store (ADR 0011;
     `delete` con `ifVersion` esiste nei tipi 2.1.335 ma nessuno l'ha provata dal vivo) restano due finestre fra due
     chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra lettura
     e scrittura di `addLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
-    consegnata. Due morti orfane dello stesso id non si distinguono.
+    consegnata. Due morti orfane dello stesso id non si distinguono. Aperti dopo la terza review (decisione
+    dell'utente): il valore `{ n }` non dice di quale morte è il conteggio, quindi una morte nuova dello stesso id
+    con un `n` uguale o più piccolo di un conteggio non raccolto non ha un avviso suo (#4; serve un'identità nel
+    valore o `ifVersion`); un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
+    log (#7; `event` di `debug-log.ts` legge l'orologio prima di mettere la riga nel buffer). I conteggi in
+    `unrestored` vanno via con un reload o con l'uscita del processo.
   - *Test:* `ui.spec.ts` (testi, conteggio, somma, errori, `unsaved`, somma con il conteggio di prima, `stop` dopo 0–3
     chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
     delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep
     finto che risponde subito vince la gara con il conteggio, come in `fakeRetain`; `heldOp` trattiene una chiamata
-    allo store; `gate` dà una promessa da liberare o far rifiutare). I test dei fix delle due review falliscono
-    senza il loro fix (provato togliendo i fix).
+    allo store; `gate` dà una promessa da liberare o far rifiutare; `now` di `lostWorld` e di `fakeSessionState` può
+    restituire una promessa, per tenere in volo una lettura dell'orologio). I test dei fix delle tre review
+    falliscono senza il loro fix (provato togliendo i fix).
 
 - **Riga di stato** (ICH-263, spec §10): `statusLine(n)` nel core (`src/core/ui.ts`) dà il testo, `undefined` a 0;
   `showStatus` in `hooks/register.ts` chiama `$.ui.status` (un errore lanciato va in `ui_error` `where: status`). Tre
