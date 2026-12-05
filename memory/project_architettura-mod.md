@@ -461,7 +461,7 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     restituisce `{ errors, unsaved }`. Con `unsaved` (`keys` o la `set` di `ui:lost:` rifiutate) `end()` salta la
     pulizia: le chiavi restano con la scheda, e passati 10 minuti la ricerca delle sessioni morte conta le domande
     (#1). Prima della `set` la mod legge `ui:lost:<id>` e scrive la somma: un valore già lì è di un'altra vita dello
-    stesso id non ancora raccolta (#2). `lostOn` passa a `lostAtEnd` il flag `late`, vero quando vince lo sleep
+    stesso id non ancora raccolta (#2; da ICH-650 una chiave per morte e niente somma, sotto). `lostOn` passa a `lostAtEnd` il flag `late`, vero quando vince lo sleep
     della scadenza: da lì nessuna chiamata nuova allo store, e una chiamata in volo finisce da sola (#3). La scadenza
     non è `unsaved`: la pulizia parte lo stesso e dopo la scadenza non cancella niente. Dalla seconda review: `stop`
     è asincrono e, oltre a `late`, legge l'orologio prima di ogni chiamata (#4: la risposta dello store può arrivare
@@ -495,6 +495,16 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     restituisce `unrestored`, i conteggi che `restoreLost` non ha rimesso. `collect` li tiene nella variabile del
     modulo `unrestored` e li riprova all'inizio di ogni raccolta, prima del controllo della fascia (#1); `register`
     la azzera. In `lostOn`, `stop` rilegge `late` dopo l'attesa dell'orologio (#5).
+  - *Una chiave per morte* (ICH-650, sostituisce la somma descritta sopra): `lostKey(id, life?)` dà
+    `ui:lost:<id>:<life>`, con `life` = `seenAt` della scheda, o `ui:lost:<id>` senza scheda valida (orfana). La sola
+    regola di scrittura è `raiseLost(store, key, n, stop?)` in `ui.ts`: get, poi `set` solo se il conteggio presente
+    è più piccolo; una get rifiutata torna come rifiuto. `addLost` e `writeLost` non ci sono più. `recordLost` riceve
+    `life`, che `lostReporter` ora passa a `record` (la ricerca e `openSession` lo avevano già in `Dead.life`).
+    `lostAtEnd`, dopo `exitStop`, legge la scheda con `lifeOf` di `session-state.ts` (lo stesso `readMeta` della
+    ricerca): get rifiutata → `unsaved`; poi `raiseLost`, con `stop` fra get e set. Anche una get rifiutata di
+    `ui:lost:` dà `unsaved`. `LostCount` è `{ key, n }` e `restoreLost` usa `raiseLost` sulla chiave intera. Così
+    pulizia della nascita a metà e `session.end` scrivono la stessa chiave (la scheda morta resta finché le altre
+    chiavi non vanno via), e una morte nuova dello stesso id ha una chiave che la raccolta in corso non ha letto.
   - *Fascia:* `lostBand = openBand('ui:open')`, la stessa lista del failcheck con un altro nome (`openBand(name)` in
     `failcheck.ts`). Il Box `fc` ha le righe del failcheck, una riga vuota se ci sono tutti e due, poi `lostRows`
     (solo `Hindsight` in grassetto) e il solo `Chiudi` (`fc-close`), che chiude le due liste: rifiuto su `fc:open` in
