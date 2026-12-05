@@ -490,10 +490,13 @@ const pieces = (row: string): Piece[] =>
 
 // Avvisi aperti della sessione (§8): s:<id>:fc:open, una lista di testi che scrive solo la sessione stessa. Le
 // operazioni vanno in serie; la lista in memoria è l'ultima che lo store ha accettato, e dopo un reload si rilegge.
+// name: il nome della lista nello stato di sessione; la UI ne tiene una seconda per l'avviso delle domande perse
+// (spec/ui/spec.md §11).
 export const OPEN = 'fc:open'
 export const openKey = (id: string) => `s:${id}:${OPEN}`
 const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every(t => typeof t === 'string')
-export function openBand() {
+export function openBand(name = OPEN) {
+  const key = (id: string) => `s:${id}:${name}`
   let queue: Promise<unknown> = Promise.resolve()
   let known: { id: string; texts: string[] } | undefined
   const inQueue = <T>(work: () => Promise<T>): Promise<T> => {
@@ -503,7 +506,7 @@ export function openBand() {
   }
   const load = async (store: StorePort, id: string) => {
     if (known?.id !== id) {
-      const v = await store.get(openKey(id))
+      const v = await store.get(key(id))
       known = { id, texts: isTexts(v) ? v : [] }
     }
     return known.texts
@@ -519,7 +522,7 @@ export function openBand() {
         try {
           texts = await load(store, id)
         } catch (e) {
-          return { ok: false, ...failure('get', openKey(id), e) }
+          return { ok: false, ...failure('get', key(id), e) }
         }
         const next = [...texts, text]
         const r = await set(next)
@@ -531,9 +534,9 @@ export function openBand() {
       inQueue(async () => {
         known = { id, texts: [] }
         try {
-          await store.delete(openKey(id))
+          await store.delete(key(id))
         } catch (e) {
-          return failure('delete', openKey(id), e)
+          return failure('delete', key(id), e)
         }
       }),
   }

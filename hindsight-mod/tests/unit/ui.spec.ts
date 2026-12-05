@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import { bandView, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, statusLine } from '../../src/core/ui'
+import type { StoreResult } from '../../src/core/session-state'
+import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, statusLine } from '../../src/core/ui'
+import type { StorePort } from '../../src/ports/ports'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -279,5 +281,167 @@ describe('vista della fascia', () => {
       [{ text: `«${'𝒜'.repeat(299)}…» (bank bank-1)` }],
       [{ text: 'Motivo: la sessione usa due bank', dim: true }],
     ])
+  })
+})
+
+// Domande perse (spec/ui/spec.md §11, §14, «Decisioni sui test», punto secondario): conteggio a session.end, somma delle
+// chiavi ui:lost: e testo dell'avviso.
+describe('domande perse', () => {
+  const ONE = 'Hindsight: 1 domanda senza risposta scartata: la sua sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).'
+  const many = (n: number) => `Hindsight: ${n} domande senza risposta scartate: la loro sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).`
+
+  // Store in memoria: ops riceve "<op> <chiave>" nell'ordine; refuse dice le chiamate che rifiutano.
+  function memStore(entries: [string, unknown][] = [], refuse: (op: string) => boolean = () => false) {
+    const m = new Map<string, unknown>(entries)
+    const ops: string[] = []
+    const call = (op: string) => {
+      ops.push(op)
+      if (refuse(op)) throw new Error('store fermo')
+    }
+    const port: StorePort = {
+      get: async k => (call(`get ${k}`), m.get(k)),
+      set: async (k, v) => (call(`set ${k}`), void m.set(k, v)),
+      delete: async k => (call(`delete ${k}`), void m.delete(k)),
+      keys: async () => (call('keys'), [...m.keys()]),
+    }
+    return { m, ops, port }
+  }
+  const delivered = (texts: string[]) => async (text: string): Promise<StoreResult> => (texts.push(text), { ok: true })
+
+  test('nomi delle chiavi: ui:lost: senza il prefisso della sessione, ui:open nel suo stato', () => {
+    expect([lostKey('abc'), LOST_OPEN]).toEqual(['ui:lost:abc', 'ui:open'])
+  })
+
+  test('testo dell avviso al singolare e al plurale', () => {
+    expect([lostText(1), lostText(2), lostText(12)]).toEqual([ONE, many(2), many(12)])
+  })
+
+  test('righe della fascia: solo «Hindsight» in grassetto, una riga vuota fra due avvisi', () => {
+    expect(lostRows([])).toEqual([])
+    expect(lostRows([ONE, 'altro testo'])).toEqual([[{ text: 'Hindsight', bold: true }, { text: ONE.slice('Hindsight'.length) }], [], [{ text: 'altro testo' }]])
+  })
+
+  test('recordLostQuestions: con n maggiore di 0 scrive { n }, con 0 niente', async () => {
+    const s = memStore()
+    expect(await recordLost(s.port, 'morta', 0)).toBeUndefined()
+    expect(s.ops).toEqual([])
+    expect(await recordLost(s.port, 'morta', 3)).toBeUndefined()
+    expect([...s.m.entries()]).toEqual([['ui:lost:morta', { n: 3 }]])
+  })
+
+  test('recordLostQuestions: una set che rifiuta torna come errore', async () => {
+    const s = memStore([], op => op.startsWith('set'))
+    expect(await recordLost(s.port, 'morta', 2)).toEqual({ op: 'set', key: 'ui:lost:morta', error: 'store fermo' })
+  })
+
+  test('session.end senza domande: nessuna lettura dell avviso e nessuna scrittura', async () => {
+    const s = memStore([['s:abc:meta', {}], ['s:altra:q:1', 'x']])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(s.ops).toEqual(['keys'])
+  })
+
+  test('session.end senza avviso di /exit: ui:lost: con tutte le domande aperte', async () => {
+    const s = memStore([['s:abc:meta', {}], ['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b'], ['s:altra:q:q9', 'x']])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(s.m.get('ui:lost:abc')).toEqual({ n: 2 })
+    expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'set ui:lost:abc'])
+  })
+
+  test('session.end dopo un avviso di /exit che ha mostrato tutte le domande: niente', async () => {
+    const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b'], ['s:abc:ui:exit', ['q1', 'q2', 'q0']]])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(s.m.has('ui:lost:abc')).toBe(false)
+  })
+
+  test('session.end con una domanda arrivata dopo l avviso di /exit: n conta tutte le domande aperte', async () => {
+    const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b'], ['s:abc:q:q3', 'c'], ['s:abc:ui:exit', ['q1', 'q2']]])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(s.m.get('ui:lost:abc')).toEqual({ n: 3 })
+  })
+
+  test('session.end con l avviso di /exit che non si legge: vale come nessun avviso, e l errore torna', async () => {
+    const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:ui:exit', ['q1']]], op => op === 'get s:abc:ui:exit')
+    expect(await lostAtEnd(s.port, 'abc')).toEqual([{ op: 'get', key: 's:abc:ui:exit', error: 'store fermo' }])
+    expect(s.m.get('ui:lost:abc')).toEqual({ n: 1 })
+  })
+
+  test('session.end con keys o set che rifiutano: l errore torna, niente scritto', async () => {
+    const noKeys = memStore([['s:abc:q:q1', 'a']], op => op === 'keys')
+    expect(await lostAtEnd(noKeys.port, 'abc')).toEqual([{ op: 'keys', key: 's:abc:q:*', error: 'store fermo' }])
+    const noSet = memStore([['s:abc:q:q1', 'a']], op => op.startsWith('set'))
+    expect(await lostAtEnd(noSet.port, 'abc')).toEqual([{ op: 'set', key: 'ui:lost:abc', error: 'store fermo' }])
+    expect([noKeys.m.has('ui:lost:abc'), noSet.m.has('ui:lost:abc')]).toEqual([false, false])
+  })
+
+  test('raccolta: somma le chiavi, consegna un solo testo e solo dopo cancella le chiavi', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['s:viva:meta', {}], ['ui:lost:b', { n: 1 }], ['fc:seen:x', 1]])
+    const texts: string[] = []
+    const deliver = async (text: string): Promise<StoreResult> => (s.ops.push('deliver'), delivered(texts)(text))
+    expect(await collectLost(s.port, deliver)).toEqual({ sessions: 2, n: 3, errors: [] })
+    expect(texts).toEqual([many(3)])
+    expect(s.ops).toEqual(['keys', 'get ui:lost:a', 'get ui:lost:b', 'deliver', 'delete ui:lost:a', 'delete ui:lost:b'])
+    expect([...s.m.keys()]).toEqual(['s:viva:meta', 'fc:seen:x'])
+  })
+
+  test('raccolta di una sola domanda: testo al singolare', async () => {
+    const s = memStore([['ui:lost:a', { n: 1 }]])
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toMatchObject({ sessions: 1, n: 1 })
+    expect(texts).toEqual([ONE])
+  })
+
+  test('raccolta senza chiavi: nessuna consegna', async () => {
+    const s = memStore([['s:viva:meta', {}]])
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect([texts, s.ops]).toEqual([[], ['keys']])
+  })
+
+  test('raccolta con la consegna rifiutata: le chiavi restano per la raccolta dopo', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }]])
+    const r = await collectLost(s.port, async () => ({ ok: false, op: 'set', key: 's:id:ui:open', error: 'session closed' }))
+    expect(r).toEqual({ sessions: 0, n: 0, errors: [{ op: 'set', key: 's:id:ui:open', error: 'session closed' }] })
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
+  })
+
+  test('raccolta con una delete che rifiuta: l avviso è consegnato, la chiave resta e l errore torna', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]], op => op === 'delete ui:lost:a')
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 2, n: 3, errors: [{ op: 'delete', key: 'ui:lost:a', error: 'store fermo' }] })
+    expect(texts).toEqual([many(3)])
+    expect([...s.m.keys()]).toEqual(['ui:lost:a'])
+  })
+
+  test('raccolta con una chiave che non si legge: conta le altre e lascia quella', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 4 }]], op => op === 'get ui:lost:a')
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 1, n: 4, errors: [{ op: 'get', key: 'ui:lost:a', error: 'store fermo' }] })
+    expect([...s.m.keys()]).toEqual(['ui:lost:a'])
+  })
+
+  test('raccolta con keys che rifiuta: errore, niente consegnato', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }]], op => op === 'keys')
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 0, n: 0, errors: [{ op: 'keys', key: 'ui:lost:*', error: 'store fermo' }] })
+    expect(texts).toEqual([])
+  })
+
+  test('raccolta: un valore di un altra forma conta 0 e la chiave si cancella con le altre', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:b', 'x'], ['ui:lost:c', { n: -1 }], ['ui:lost:d', { n: 1.5 }], ['ui:lost:e', null], ['ui:lost:f', { n: '3' }]])
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 1, n: 2, errors: [] })
+    expect(texts).toEqual([many(2)])
+    expect(s.m.size).toBe(0)
+  })
+
+  test('raccolta di sole chiavi di un altra forma: nessun avviso, chiavi cancellate', async () => {
+    const s = memStore([['ui:lost:a', 0]])
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect([texts, s.m.size]).toEqual([[], 0])
+  })
+
+  test('la regola di /exit vale anche con i soli id delle domande', () => {
+    expect([exitStop([{ id: 'q1' }], ['q1']), exitStop([{ id: 'q1' }, { id: 'q2' }], ['q1'])]).toEqual([undefined, ['q1', 'q2']])
   })
 })

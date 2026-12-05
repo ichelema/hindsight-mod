@@ -1,5 +1,7 @@
+import type { StorePort } from '../ports/ports'
 import { strip } from './knowledge-page'
 import { ellipsize, LABELS, type OpenQuestion, type Question } from './retain-questions'
+import { failure, type StoreFailure, type StoreResult } from './session-state'
 
 // Interfaccia della mod (spec/ui/spec.md §3, §5): cosa disegnare dalle domande aperte, senza $. Il modulo di hook
 // traduce le righe in elementi e ci mette i bottoni.
@@ -92,8 +94,8 @@ export const exitKey = (id: string) => `s:${id}:${EXIT}`
 // nessun avviso. Restituisce gli id da salvare quando l'uscita si ferma, altrimenti undefined. Gli id e non il
 // createdAt più recente (decisione dell'utente del 2026-12-04, review di ICH-263): il ritiro dello stesso turno ha il
 // createdAt del salvataggio, e scritto dopo l'avviso non sarebbe più recente. Una domanda rimessa dopo una richiesta
-// fallita tiene il suo id: non ferma di nuovo.
-export function exitStop(open: readonly OpenQuestion[], warned: unknown): string[] | undefined {
+// fallita tiene il suo id: non ferma di nuovo. Della domanda serve solo l'id: il conteggio a session.end ha solo quello.
+export function exitStop(open: readonly { id: string }[], warned: unknown): string[] | undefined {
   const shown = new Set<unknown>(Array.isArray(warned) ? warned : [])
   return open.some(q => !shown.has(q.id)) ? open.map(q => q.id) : undefined
 }
@@ -103,3 +105,111 @@ export const exitReply = (n: number) =>
   n === 1
     ? '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.'
     : `${n} domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`
+
+// Domande perse (§11, §14, ADR 0007): le domande senza risposta si scartano a fine sessione, e una sessione dopo lo
+// dice nella fascia. ui:lost:<sessionId> = { n } non ha il prefisso s:, così resta dopo la fine della sessione e dopo la
+// pulizia; LOST_OPEN è il nome, nello stato della sessione che raccoglie, della lista dei testi mostrati nella fascia.
+// Le funzioni con lo store non lanciano mai: un rifiuto torna a chi chiama, che lo scrive in ui_error (§15).
+export const LOST_OPEN = 'ui:open'
+const LOST = 'ui:lost:'
+export const lostKey = (id: string) => `${LOST}${id}`
+
+export const lostText = (n: number) =>
+  n === 1
+    ? 'Hindsight: 1 domanda senza risposta scartata: la sua sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).'
+    : `Hindsight: ${n} domande senza risposta scartate: la loro sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).`
+
+// Le righe dell'avviso nella fascia (§7): una per testo, con una riga vuota fra due testi; solo «Hindsight» in
+// grassetto, come nei titoli della fascia (§3).
+export function lostRows(texts: readonly string[]): Part[][] {
+  return texts.flatMap((t, i) => [
+    ...(i > 0 ? [[]] : []),
+    t.startsWith(PANE_TITLE) ? [{ text: PANE_TITLE, bold: true }, { text: t.slice(PANE_TITLE.length) }] : [{ text: t }],
+  ])
+}
+
+// recordLostQuestions (§1, §11): le domande di una sessione morta, contate dalla pulizia della fondamenta. Con n
+// maggiore di 0 scrive la chiave; con 0 niente.
+export async function recordLost(store: StorePort, sessionId: string, n: number): Promise<StoreFailure | undefined> {
+  if (!(n > 0)) return undefined
+  const key = lostKey(sessionId)
+  try {
+    await store.set(key, { n })
+  } catch (e) {
+    return failure('set', key, e)
+  }
+}
+
+// Il conteggio a session.end (§11), prima che la fondamenta cancelli le chiavi della sessione: se almeno una domanda
+// aperta non era nell'ultimo avviso di /exit (exitStop), scrive ui:lost:<sessionId> con tutte le domande aperte. Conta
+// le chiavi s:<sessionId>:q:, come la pulizia delle sessioni morte, senza leggere le domande. Un avviso di /exit che
+// non si legge vale come nessun avviso: una ripetizione costa meno di un avviso perso.
+export async function lostAtEnd(store: StorePort, sessionId: string): Promise<StoreFailure[]> {
+  const prefix = `s:${sessionId}:q:`
+  let open: { id: string }[]
+  try {
+    open = (await store.keys()).filter(k => k.startsWith(prefix)).map(k => ({ id: k.slice(prefix.length) }))
+  } catch (e) {
+    return [failure('keys', `${prefix}*`, e)]
+  }
+  if (open.length === 0) return []
+  const errors: StoreFailure[] = []
+  let warned: unknown
+  try {
+    warned = await store.get(exitKey(sessionId))
+  } catch (e) {
+    errors.push(failure('get', exitKey(sessionId), e))
+  }
+  if (!exitStop(open, warned)) return errors
+  const refused = await recordLost(store, sessionId, open.length)
+  return refused ? [...errors, refused] : errors
+}
+
+// Il valore di una chiave ui:lost:; un valore di un'altra forma conta 0.
+const lostCount = (v: unknown): number => {
+  const n = typeof v === 'object' && v !== null ? (v as { n?: unknown }).n : undefined
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0
+}
+
+// La raccolta (§11): somma le chiavi ui:lost:, consegna il testo con deliver (la lista LOST_OPEN della sessione che
+// raccoglie) e solo dopo cancella le chiavi lette: un errore ripete l'avviso, non lo perde. Una chiave che non si legge
+// resta per la raccolta dopo; una chiave con un valore di un'altra forma si cancella senza contare. sessions e n
+// dicono cosa è entrato nella fascia: 0 senza chiavi o con la consegna rifiutata.
+export async function collectLost(store: StorePort, deliver: (text: string) => Promise<StoreResult>): Promise<{ sessions: number; n: number; errors: StoreFailure[] }> {
+  let keys: string[]
+  try {
+    keys = (await store.keys()).filter(k => k.startsWith(LOST))
+  } catch (e) {
+    return { sessions: 0, n: 0, errors: [failure('keys', `${LOST}*`, e)] }
+  }
+  const errors: StoreFailure[] = []
+  const read: string[] = []
+  let sessions = 0
+  let n = 0
+  for (const key of keys) {
+    let lost: number
+    try {
+      lost = lostCount(await store.get(key))
+    } catch (e) {
+      errors.push(failure('get', key, e))
+      continue
+    }
+    read.push(key)
+    if (lost > 0) {
+      sessions++
+      n += lost
+    }
+  }
+  if (n > 0) {
+    const r = await deliver(lostText(n))
+    if (!r.ok) return { sessions: 0, n: 0, errors: [...errors, { op: r.op, key: r.key, error: r.error }] }
+  }
+  for (const key of read) {
+    try {
+      await store.delete(key)
+    } catch (e) {
+      errors.push(failure('delete', key, e))
+    }
+  }
+  return { sessions, n, errors }
+}

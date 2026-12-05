@@ -1235,9 +1235,12 @@ test('session.end senza sessione corrente (reload e subito /exit) cancella le ch
   on('session.end', (_, e) => e as never)
 
   await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
-  expect([...store.keys()]).toEqual(['s:altra-sessione:meta'])
-  // La scheda per ultima: una cancellazione fallita non lascia una chiave senza scheda.
-  expect(ops).toEqual(['keys', `delete s:${ID}:q:1`, `delete s:${ID}:meta`])
+  // La domanda senza avviso di /exit è persa: la UI lo scrive in ui:lost: prima della pulizia (ICH-264), anche senza la
+  // sessione aperta nella mod.
+  expect([...store.entries()]).toEqual([['s:altra-sessione:meta', { startedAt: 0, seenAt: 0, root: '/x' }], [`ui:lost:${ID}`, { n: 1 }]])
+  // Prima il conteggio della UI, poi la pulizia, con la scheda per ultima: una cancellazione fallita non lascia una
+  // chiave senza scheda.
+  expect(ops).toEqual(['keys', `get s:${ID}:ui:exit`, `set ui:lost:${ID}`, 'keys', `delete s:${ID}:q:1`, `delete s:${ID}:meta`])
 })
 
 // Errori della pulizia senza sessione corrente (ICH-570). La chiave che rifiuta porta un segreto nel nome: il messaggio
@@ -1275,7 +1278,8 @@ test('session.end senza sessione corrente con una delete che rifiuta: store_erro
   expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
   expect(events(files).map(e => [e.event, e.op])).toEqual([['store_error', 'delete']])
   expect(JSON.stringify([...files.values()])).not.toContain('sk-ant-')
-  expect([...store.keys()]).toEqual([`s:${ID}:meta`, REFUSED])
+  // Solo le chiavi della sessione: ui:lost: la scrive il conteggio della UI (ICH-264), che ha il suo test.
+  expect([...store.keys()].filter(k => k.startsWith('s:'))).toEqual([`s:${ID}:meta`, REFUSED])
 })
 
 test('senza sessione corrente il file del progetto che spegne il log vale anche per gli errori della pulizia', async ($, on) => {
@@ -1354,8 +1358,9 @@ test('senza sessione corrente una scrittura del log ferma non trattiene session.
 
   try {
     expect(await $.session.end(exitEvent as never)).toMatchObject(exitEvent)
-    // L'attesa della coda di endSoon, poi quella del log: scadenza di 1 s più 300 ms, con l'orologio fermo.
-    expect(sleeps).toEqual([500, 1300])
+    // L'attesa della coda di endSoon, la scadenza del conteggio della UI (ICH-264), poi l'attesa del log: scadenza di
+    // 1 s più 300 ms, con l'orologio fermo.
+    expect(sleeps).toEqual([500, 1000, 1300])
     expect(files.size).toBe(0)
   } finally {
     write.release()
@@ -1772,7 +1777,8 @@ test('dopo un reload il primo evento di un subagente riconosce la sessione nota:
   expect([...files.keys()].length).toBe(1)
   expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
   expect(events(files).map(e => e.event)).toEqual(['config', 'bank', 'session_end'])
-  expect(store.size).toBe(0)
+  // Le chiavi della sessione vanno via; la domanda senza risposta resta contata in ui:lost: (ICH-264).
+  expect([...store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 1 }]])
 })
 
 // fs finto senza clock.after (il buffer va nel file solo con un flush) e con ogni scrittura trattenuta fino a release.
@@ -1887,6 +1893,12 @@ test('session.end dietro un turno fermo su una chiamata $: il log va nel file su
 // Battito e sessioni morte (spec/fondamenta/spec.md §9, ICH-241).
 const DEAD = NOW - 10 * 60_000 - 1
 const deadMeta = { startedAt: 1, seenAt: DEAD, root: '/x' }
+// L'avviso delle domande perse nella fascia (spec/ui/spec.md §11, ICH-264) e la sua lista nello stato della sessione.
+const UI_OPEN = `s:${ID}:ui:open`
+const lostNotice = (n: number) =>
+  n === 1
+    ? 'Hindsight: 1 domanda senza risposta scartata: la sua sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).'
+    : `Hindsight: ${n} domande senza risposta scartate: la loro sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).`
 
 test('session.start cancella le sessioni morte e le orfane, lascia fc: e le vive e scrive store_sweep', async ($, on) => {
   const store = new Map<string, unknown>([
@@ -1904,8 +1916,17 @@ test('session.start cancella le sessioni morte e le orfane, lascia fc: e le vive
 
   await $.session.start(startTerminal as never)
   await until(() => events(files).some(e => e.event === 'store_sweep'))
-  expect([...store.keys()]).toEqual(['s:viva:meta', 'fc:abc', `s:${ID}:meta`])
   expect(events(files).find(e => e.event === 'store_sweep')).toMatchObject({ sessions: 2, keys: 4 })
+  // Le tre domande delle due sessioni passano alla UI (recordLostQuestions): la sessione ha la fascia, quindi le
+  // raccoglie subito in un solo avviso e cancella le chiavi ui:lost: (ICH-264).
+  await until(() => events(files).some(e => e.event === 'ui_lost'))
+  expect([...store.entries()]).toEqual([
+    ['s:viva:meta', { startedAt: 1, seenAt: ALIVE, root: '/x' }],
+    ['fc:abc', 1],
+    [`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }],
+    [UI_OPEN, [lostNotice(3)]],
+  ])
+  expect(events(files).find(e => e.event === 'ui_lost')).toMatchObject({ sessions: 2, n: 3 })
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
 })
 
@@ -1919,9 +1940,10 @@ test('una seconda ricerca entro un minuto non parte; con un minuto in più al pr
   fakeSessionState(on, { now: () => now })
 
   await $.session.start(startTerminal as never)
-  // Due keys a session.start: la ricerca e la lettura delle domande per la riga di stato (ICH-263).
+  // Tre keys a session.start: la ricerca, la lettura delle domande per la riga di stato (ICH-263) e la raccolta delle
+  // domande perse, che segue ogni ricerca (ICH-264).
   const keys = () => ops.filter(op => op === 'keys').length
-  await until(() => keys() === 2)
+  await until(() => keys() === 3)
   store.set('s:morta:meta', deadMeta)
   now = NOW + 59_999
   await $.prompt.submit(composer as never)
@@ -1931,7 +1953,12 @@ test('una seconda ricerca entro un minuto non parte; con un minuto in più al pr
   await $.prompt.submit(composer as never)
   await until(() => !store.has('s:morta:meta'))
   expect(store.has('s:morta:meta')).toBe(false)
-  expect(keys()).toBe(3)
+  // Il prompt entro il minuto non ha fatto né ricerca né raccolta; quello dopo tutte e due.
+  await until(() => keys() === 5)
+  await wait(30)
+  expect(keys()).toBe(5)
+  // Una sessione morta senza domande non lascia ui:lost: (recordLostQuestions con n 0).
+  expect([...store.keys()]).toEqual([`s:${ID}:meta`])
 })
 
 // Commento della review di ICH-240 su ICH-241: claude --resume dopo un crash riusa l'id.
@@ -1943,12 +1970,18 @@ test('session.start con la scheda dello stesso id senza battito: session_start, 
   fakeSessionState(on)
 
   await $.session.start(startTerminal as never)
-  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  // La domanda del processo morto passa alla UI, e la raccolta di session.start la mette nella fascia di questa
+  // sessione (ICH-264).
+  await until(() => store.has(UI_OPEN))
+  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }], [UI_OPEN, [lostNotice(1)]]])
+  await until(() => events(files).some(e => e.event === 'ui_lost'))
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  expect(store.size).toBe(0)
   expect([...files.keys()]).toHaveLength(1)
   expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-20-abcdef12\.jsonl$/)
-  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_sweep', 'config', 'bank', 'session_end'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_sweep', 'config', 'bank', 'ui_lost', 'session_end'])
   expect(events(files).find(e => e.event === 'store_sweep')).toMatchObject({ sessions: 1, keys: 2 })
+  expect(events(files).find(e => e.event === 'ui_lost')).toMatchObject({ sessions: 1, n: 1 })
 })
 
 test('il battito riscrive seenAt ogni 60 s; session.end lo ferma', async ($, on) => {
@@ -2109,8 +2142,9 @@ test('dopo /clear una scrittura della sessione vecchia che non risponde ferma se
   id = 'bbbbbbbb22222222'
   await $.prompt.submit(composer as never)
   await $.session.end({ sessionId: A, reason: 'clear' } as never)
-  // 500: l'attesa della coda di session.end (ICH-543); 1000: l'attesa delle scritture della sessione lasciata.
-  expect(sleeps).toEqual([500, 1000])
+  // 500: l'attesa della coda di session.end (ICH-543); 1000: l'attesa delle scritture della sessione lasciata; 1000: la
+  // scadenza del conteggio della UI (ICH-264), con l'orologio fermo.
+  expect(sleeps).toEqual([500, 1000, 1000])
   expect([...store.keys()]).toEqual(['s:bbbbbbbb22222222:meta'])
   // La coda va avanti: l'evento dopo della sessione nuova arriva.
   await $.prompt.submit(composer as never)
@@ -2215,8 +2249,9 @@ test('dopo /clear l attesa delle scritture della sessione lasciata finisce alla 
   await $.prompt.submit(composer as never)
   step = 300
   await $.session.end({ sessionId: A, reason: 'clear' } as never)
-  // 500: l'attesa della coda; 700: quella delle scritture, fino alla scadenza (1000 meno i 300 ms già passati).
-  expect(sleeps).toEqual([500, 700])
+  // 500: l'attesa della coda; 700: quella delle scritture, fino alla scadenza (1000 meno i 300 ms già passati); 400: il
+  // conteggio della UI (ICH-264), con quello che resta dopo un'altra lettura dell'orologio.
+  expect(sleeps).toEqual([500, 700, 400])
   h.release()
   await wait(30)
 })
@@ -2233,9 +2268,11 @@ test('nascita tardiva con la scheda di un processo morto: store_sweep e scheda n
   expect(store.size).toBe(2)
   surfaces = ['desktop']
   await $.prompt.submit(composer as never)
-  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  // La domanda del processo morto va nella fascia del desktop con la raccolta della prima ricerca (ICH-264).
+  await until(() => events(files).some(e => e.event === 'ui_lost'))
+  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }], [UI_OPEN, [lostNotice(1)]]])
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
-  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'store_sweep', 'session_end'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'store_sweep', 'ui_lost', 'session_end'])
 })
 
 test('resume con una delete che rifiuta: niente stato e scheda vecchia; il prompt dopo finisce la pulizia', async ($, on) => {
@@ -2257,11 +2294,14 @@ test('resume con una delete che rifiuta: niente stato e scheda vecchia; il promp
   await $.session.start(startTerminal as never)
   expect(store.get(`s:${ID}:meta`)).toEqual(old)
   expect(store.has(`s:${ID}:q:1`)).toBe(true)
+  // La domanda passa alla UI alla prima pulizia, anche se a metà: una volta sola (ICH-264).
+  expect(store.get(`ui:lost:${ID}`)).toEqual({ n: 1 })
   refuse = false
   await $.prompt.submit(composer as never)
-  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  await until(() => events(files).some(e => e.event === 'ui_lost'))
+  expect([...store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }], [UI_OPEN, [lostNotice(1)]]])
   await $.session.end({ sessionId: ID, reason: 'exit' } as never)
-  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'store_sweep', 'session_end'])
+  expect(events(files).map(e => e.event)).toEqual(['session_start', 'store_error', 'config', 'bank', 'store_sweep', 'ui_lost', 'session_end'])
 })
 
 test('una ricerca in volo quando arriva session.end non scrive righe dopo session_end', async ($, on) => {
@@ -4502,4 +4542,267 @@ test('session.end cancella l avviso di /exit con le altre chiavi della sessione'
   expect(w.store.has(EXIT_KEY)).toBe(true)
   await $.session.end({ sessionId: RETAIN_ID, reason: 'prompt_input_exit' } as never)
   expect([...w.store.keys()].filter(k => k.startsWith(`s:${RETAIN_ID}:`))).toEqual([])
+})
+
+// Domande perse (spec/ui/spec.md §7, §11, §14, §15; ICH-264): store, log e sessione finti, con i gestori veri della
+// fondamenta e della UI. Senza clock.sleep: uno sleep rifiutato vale come nessuna scadenza, così il conteggio di
+// session.end non corre contro uno sleep finto che risponde subito. refuse: le chiamate allo store che rifiutano,
+// scritte "<op> <chiave>"; come surfaces, si può cambiare a test avviato. exits: i /exit che la guardia lascia passare.
+function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: string[]; id?: () => string; now?: () => number } = {}) {
+  const w = { store: new Map<string, unknown>(entries), ops: [] as string[], files: new Map<string, string>(), exits: [] as string[], surfaces: o.surfaces ?? ['terminal'], refuse: (_op: string): boolean => false }
+  const call = (op: string) => {
+    w.ops.push(op)
+    if (w.refuse(op)) throw new Error('store fermo')
+  }
+  fakeFs(on, w.files)
+  on('store.get', (_, e) => (call(`get ${e.key}`), { value: w.store.get(e.key) }) as never)
+  on('store.set', (_, e) => (call(`set ${e.key}`), w.store.set(e.key, e.value), { value: undefined }) as never)
+  on('store.delete', (_, e) => (call(`delete ${e.key}`), w.store.delete(e.key), { value: undefined }) as never)
+  on('store.keys', () => (call('keys'), { value: [...w.store.keys()] }) as never)
+  fakeSessionState(on, { surfaces: () => w.surfaces, id: o.id, now: o.now })
+  on('ui.status', () => ({ value: undefined }) as never)
+  on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+  on('ui.close', () => ({ value: undefined }) as never)
+  on('command.run', (_, e) => (w.exits.push(e.command), {}) as never)
+  below(on)
+  return w
+}
+// La scheda viva della sessione, come dopo un reload: senza, la nascita cancella le chiavi già nello store.
+const LIVE_META: [string, unknown] = [`s:${ID}:meta`, { startedAt: NOW - 3_600_000, seenAt: ALIVE, root: '/w' }]
+// Il lavoro di session.start è finito: la ricerca delle sessioni morte, la riga di stato e, con la fascia, la raccolta
+// leggono ognuna le chiavi una volta.
+const settled = async (w: { ops: string[] }, keys = 3) => {
+  await until(() => w.ops.filter(op => op === 'keys').length >= keys)
+  await wait(20)
+}
+// Le righe del blocco degli avvisi nella fascia, dall'alto, con il bottone «[etichetta/tasto]»; [] senza il blocco.
+const noticeRows = async (ui: { find: (q: { key: string }) => Promise<unknown> }) =>
+  (((await ui.find({ key: 'fc' })) as { children?: Drawn[] } | undefined)?.children ?? []).map(shown)
+const CLOSE = '[Chiudi/c]'
+const lostErrorsOf = (files: Map<string, string>, start: string) => uiErrors(files).map(e => [e.where, String(e.error).startsWith(start)])
+
+for (const [reason, how] of [['prompt_input_exit', 'Ctrl+C'], ['clear', '/clear'], ['other', 'SIGTERM']] as const)
+  test(`domande perse: session.end dopo ${how} con due domande senza avviso scrive ui:lost: prima che le chiavi della sessione spariscano`, async ($, on) => {
+    const w = lostWorld(on)
+    await $.session.start(startTerminal as never)
+    await settled(w)
+    w.store.set(qKey('a'), saveQuestion())
+    w.store.set(qKey('b'), saveQuestion({}, 1))
+    const before = w.ops.length
+    await $.session.end({ sessionId: ID, reason } as never)
+    expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 2 }]])
+    const ops = w.ops.slice(before)
+    const written = ops.indexOf(`set ui:lost:${ID}`)
+    expect(written).toBeGreaterThan(-1)
+    expect(written).toBeLessThan(ops.findIndex(op => op.startsWith('delete')))
+    expect(events(w.files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
+  })
+
+test('domande perse: dopo l avviso di /exit session.end non lascia ui:lost:', async ($, on) => {
+  const w = lostWorld(on, [LIVE_META, [qKey('a'), saveQuestion()]])
+  expect(await runExit($)).toMatchObject({ text: exitText(1) })
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(w.store.size).toBe(0)
+})
+
+test('domande perse: una domanda arrivata dopo l avviso di /exit lascia ui:lost: con tutte le domande aperte', async ($, on) => {
+  const w = lostWorld(on, [LIVE_META, [qKey('a'), saveQuestion()]])
+  expect(await runExit($)).toMatchObject({ text: exitText(1) })
+  w.store.set(qKey('b'), saveQuestion({}, 1))
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 2 }]])
+})
+
+test('domande perse: anche una sessione senza fascia (vscode) scrive ui:lost: a session.end', async ($, on) => {
+  const w = lostWorld(on, [], { surfaces: ['vscode'] })
+  await $.session.start({ ...startTerminal, surface: 'vscode' } as never)
+  await settled(w, 2)
+  w.store.set(qKey('a'), saveQuestion())
+  await $.session.end({ sessionId: ID, reason: 'other' } as never)
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 1 }]])
+})
+
+test('domande perse: passata la scadenza di session.end la mod non conta, e domande e scheda restano alla ricerca delle sessioni morte', async ($, on) => {
+  // Dalla seconda lettura dell'orologio dentro session.end sono passati 5 s: la prima fissa la scadenza a 1 s.
+  let ending = false
+  let reads = 0
+  const w = lostWorld(on, [], { now: () => (ending && reads++ > 0 ? NOW + 5000 : NOW) })
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  ending = true
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
+  expect(uiErrors(w.files)).toEqual([])
+  expect(events(w.files).find(e => e.event === 'store_error')).toMatchObject({ op: 'delete', key: `s:${ID}:*`, error: 'deadline: 2 keys left' })
+})
+
+for (const surface of BAND_SURFACES)
+  test(`domande perse: la sessione dopo, con ${surface}, somma le chiavi ui:lost:, mostra l avviso nella fascia e poi le cancella`, async ($, on) => {
+    const w = lostWorld(on, [['ui:lost:prima', { n: 2 }], ['ui:lost:seconda', { n: 1 }]], { surfaces: [surface] })
+    await $.session.start({ ...startTerminal, surface } as never)
+    await until(() => events(w.files).some(e => e.event === 'ui_lost'))
+    expect([...w.store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }], [UI_OPEN, [lostNotice(3)]]])
+    expect(events(w.files).find(e => e.event === 'ui_lost')).toMatchObject({ sessions: 2, n: 3 })
+    // Prima la consegna, poi la cancellazione.
+    expect(w.ops.indexOf(`set ${UI_OPEN}`)).toBeGreaterThan(-1)
+    expect(w.ops.indexOf(`set ${UI_OPEN}`)).toBeLessThan(w.ops.indexOf('delete ui:lost:prima'))
+    const ui = await $.ui.mount(questionsBand(surface))
+    expect(await noticeRows(ui)).toEqual([lostNotice(3), CLOSE])
+    // Solo «Hindsight» in grassetto (§3).
+    expect([await styled(ui, 'bold', 'Hindsight'), await styled(ui, 'bold', lostNotice(3))]).toEqual([true, false])
+    await ui.unmount()
+    await $.session.end({ sessionId: ID, reason: 'exit' } as never)
+  })
+
+test('domande perse: dopo la consegna la mod chiede il nuovo disegno della fascia', async ($, on) => {
+  const w = lostWorld(on, [['ui:lost:prima', { n: 1 }]])
+  let invalidated = 0
+  on('ui.invalidate', () => (invalidated++, { value: undefined }) as never)
+  await $.session.start(startTerminal as never)
+  await until(() => events(w.files).some(e => e.event === 'ui_lost'))
+  expect(invalidated).toBe(1)
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(1)])
+})
+
+test('domande perse: una sessione senza fascia (vscode) lascia le chiavi ui:lost:; con il terminale collegato la ricerca dopo le raccoglie', async ($, on) => {
+  let now = NOW
+  const w = lostWorld(on, [['ui:lost:prima', { n: 2 }]], { surfaces: ['vscode'], now: () => now })
+  await $.session.start({ ...startTerminal, surface: 'vscode' } as never)
+  await settled(w, 2)
+  expect([...w.store.keys()]).toEqual(['ui:lost:prima', `s:${ID}:meta`])
+  expect(events(w.files).some(e => e.event === 'ui_lost')).toBe(false)
+  w.surfaces = ['vscode', 'terminal']
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => events(w.files).some(e => e.event === 'ui_lost'))
+  expect([w.store.has('ui:lost:prima'), w.store.get(UI_OPEN)]).toEqual([false, [lostNotice(2)]])
+})
+
+test('domande perse: dopo /clear l avviso compare nella stessa finestra al primo prompt che fa la ricerca', async ($, on) => {
+  const A = 'aaaaaaaa11111111'
+  const B = 'bbbbbbbb22222222'
+  let id = A
+  let now = NOW
+  const w = lostWorld(on, [], { id: () => id, now: () => now })
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(`s:${A}:q:a`, saveQuestion())
+  await $.session.end({ sessionId: A, reason: 'clear' } as never)
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${A}`, { n: 1 }]])
+  id = B
+  // Entro un minuto dalla ricerca di session.start il prompt non fa né ricerca né raccolta.
+  await $.prompt.submit(composer as never)
+  await wait(30)
+  expect(w.store.has(`ui:lost:${A}`)).toBe(true)
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => !w.store.has(`ui:lost:${A}`))
+  expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(1)])
+})
+
+for (const surface of BAND_SURFACES)
+  test(`fascia su ${surface}: domanda, avvisi del failcheck, riga vuota, avviso delle domande perse; un solo «Chiudi» cancella fc:open e ui:open`, async ($, on) => {
+    const w = lostWorld(on, [LIVE_META, [qKey('a'), saveQuestion()], [FC_OPEN, ['## ⚠️ Hindsight — anomalie rilevate\n- a']], [UI_OPEN, [lostNotice(2)]]], { surfaces: [surface] })
+    fakePanes(on, () => false)
+    const ui = await $.ui.mount(questionsBand(surface))
+    const drawn = JSON.stringify(await ui.drawn())
+    expect(drawn.indexOf('"type":"engine"')).toBeLessThan(drawn.indexOf('"key":"question"'))
+    expect(drawn.indexOf('"key":"question"')).toBeLessThan(drawn.indexOf('"key":"fc"'))
+    expect(await bandQuestionRows(ui)).toEqual(BAND_SAVE)
+    expect(await noticeRows(ui)).toEqual([FC_HEAD, '- a', ' ', lostNotice(2), CLOSE])
+    expect((await ui.findAll({ type: 'Button' })).filter(b => b.props.label === 'Chiudi').map(b => [b.key, b.props.hotkey])).toEqual([['fc-close', 'c']])
+
+    await ui.press({ key: 'fc-close' })
+    expect([w.store.has(FC_OPEN), w.store.has(UI_OPEN)]).toEqual([false, false])
+    expect(w.ops).toContain(`delete ${FC_OPEN}`)
+    expect(w.ops).toContain(`delete ${UI_OPEN}`)
+    // Gli avvisi vanno via, la domanda resta.
+    expect(await noticeRows(ui)).toEqual([])
+    expect(await bandQuestionRows(ui)).toEqual(BAND_SAVE)
+    await ui.unmount()
+  })
+
+test('domande perse: dopo un reload l avviso aperto ricompare, e una raccolta nuova mette il suo sotto', async ($, on) => {
+  const w = lostWorld(on, [LIVE_META, [UI_OPEN, [lostNotice(2)]], ['ui:lost:altra', { n: 1 }]])
+  // Prima di ogni evento, come dopo un reload: la fascia legge l'avviso dallo store.
+  const before = await $.ui.mount(questionsBand())
+  expect(await noticeRows(before)).toEqual([lostNotice(2), CLOSE])
+  await before.unmount()
+  await $.session.start(startTerminal as never)
+  await until(() => events(w.files).some(e => e.event === 'ui_lost'))
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(2), lostNotice(1)])
+  const after = await $.ui.mount(questionsBand())
+  expect(await noticeRows(after)).toEqual([lostNotice(2), ' ', lostNotice(1), CLOSE])
+  await after.unmount()
+})
+
+test('domande perse: a session.end una set di ui:lost: che rifiuta va in ui_error con where lost, prima di session_end', async ($, on) => {
+  const w = lostWorld(on)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  w.refuse = op => op === `set ui:lost:${ID}`
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  expect(w.store.size).toBe(0)
+  // Il kit sostituisce il messaggio di un hook finto che lancia: contano operazione e chiave.
+  expect(lostErrorsOf(w.files, `set ui:lost:${ID}: `)).toEqual([['lost', true]])
+  expect(events(w.files).map(e => e.event).slice(-2)).toEqual(['ui_error', 'session_end'])
+})
+
+test('domande perse: se la scrittura dell avviso rifiuta, le chiavi ui:lost: restano e la raccolta dopo riprova', async ($, on) => {
+  let now = NOW
+  const w = lostWorld(on, [['ui:lost:prima', { n: 2 }]], { now: () => now })
+  w.refuse = op => op === `set ${UI_OPEN}`
+  await $.session.start(startTerminal as never)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(lostErrorsOf(w.files, `set ${UI_OPEN}: `)).toEqual([['lost', true]])
+  expect(w.store.get('ui:lost:prima')).toEqual({ n: 2 })
+  expect(events(w.files).some(e => e.event === 'ui_lost')).toBe(false)
+  w.refuse = () => false
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => events(w.files).some(e => e.event === 'ui_lost'))
+  expect([w.store.has('ui:lost:prima'), w.store.get(UI_OPEN)]).toEqual([false, [lostNotice(2)]])
+})
+
+test('domande perse: una delete di ui:lost: che rifiuta lascia la chiave, con l avviso già consegnato: ui_error, e la raccolta dopo ripete l avviso', async ($, on) => {
+  let now = NOW
+  const w = lostWorld(on, [['ui:lost:prima', { n: 2 }]], { now: () => now })
+  w.refuse = op => op === 'delete ui:lost:prima'
+  await $.session.start(startTerminal as never)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(lostErrorsOf(w.files, 'delete ui:lost:prima: ')).toEqual([['lost', true]])
+  expect([w.store.get('ui:lost:prima'), w.store.get(UI_OPEN)]).toEqual([{ n: 2 }, [lostNotice(2)]])
+  w.refuse = () => false
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => !w.store.has('ui:lost:prima'))
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(2), lostNotice(2)])
+})
+
+test('domande perse: recordLostQuestions con la set che rifiuta va in ui_error con where lost', async ($, on) => {
+  const w = lostWorld(on, [['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']])
+  w.refuse = op => op === 'set ui:lost:morta'
+  await $.session.start(startTerminal as never)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(lostErrorsOf(w.files, 'set ui:lost:morta: ')).toEqual([['lost', true]])
+  expect([...w.store.keys()]).toEqual([`s:${ID}:meta`])
+})
+
+test('fascia: «Chiudi» con la delete di ui:open che rifiuta svuota lo stesso la fascia e scrive ui_error con where lost', async ($, on) => {
+  const w = lostWorld(on, [LIVE_META, [UI_OPEN, [lostNotice(1)]]])
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.refuse = op => op === `delete ${UI_OPEN}`
+  const ui = await $.ui.mount(questionsBand())
+  expect(await noticeRows(ui)).toEqual([lostNotice(1), CLOSE])
+  await ui.press({ key: 'fc-close' })
+  await until(() => uiErrors(w.files).length > 0)
+  expect(lostErrorsOf(w.files, `delete ${UI_OPEN}: `)).toEqual([['lost', true]])
+  expect(events(w.files).some(e => e.event === 'store_error')).toBe(false)
+  expect(await noticeRows(ui)).toEqual([])
+  await ui.unmount()
 })

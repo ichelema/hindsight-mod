@@ -839,6 +839,15 @@ describe('sessioni morte', () => {
     expect(calls).toEqual([['morta', 3], ['morta', 1]])
   })
 
+  // ICH-264: chi ha fatto la pulizia aspetta le scritture dell'interfaccia, quindi riceve quello che lei restituisce.
+  test('il passaggio delle domande perse restituisce quello che dà l interfaccia, solo per le sessioni passate', () => {
+    const report = lostReporter((id, n) => `${id}:${n}`)
+    const swept: Swept = { sessions: 1, keys: 3, lost: [{ sessionId: 'a', n: 2 }, { sessionId: 'b', n: 1 }], errors: [{ op: 'delete', key: 's:a:q:1', error: 'no delete' }] }
+    expect(report(swept)).toEqual(['a:2', 'b:1'])
+    // a ha ancora una chiave rifiutata: la pulizia dopo non la ripassa.
+    expect(report({ ...swept, lost: [{ sessionId: 'a', n: 1 }] })).toEqual([])
+  })
+
   test('un orologio tornato indietro non ferma la ricerca', async () => {
     const f = fakeStore()
     const sweep = sweeper()

@@ -343,15 +343,18 @@ async function sweepKeys(store: StorePort, ids: string[], keys: string[]): Promi
 // con il conteggio della prima lettura: una delete rifiutata lascia la sessione alla pulizia dopo, che la ritrova con
 // meno domande. L'id resta in memoria solo finché swept.errors ha una sua chiave; dopo la pulizia completa una nuova
 // morte dello stesso id (claude --resume, poi un altro crash) si passa di nuovo. Un reload dimentica gli id: una
-// ripetizione costa meno di un avviso perso.
-export function lostReporter(record: (sessionId: string, n: number) => void) {
+// ripetizione costa meno di un avviso perso. Restituisce quello che record ha dato per ogni sessione passata: chi ha
+// fatto la pulizia aspetta lì le scritture dell'interfaccia.
+export function lostReporter<T>(record: (sessionId: string, n: number) => T) {
   const pending = new Set<string>()
-  return (swept: Swept) => {
+  return (swept: Swept): T[] => {
+    const out: T[] = []
     for (const { sessionId, n } of swept.lost) {
-      if (!pending.has(sessionId)) record(sessionId, n)
+      if (!pending.has(sessionId)) out.push(record(sessionId, n))
       if (swept.errors.some(e => e.key.startsWith(prefix(sessionId)))) pending.add(sessionId)
       else pending.delete(sessionId)
     }
+    return out
   }
 }
 
