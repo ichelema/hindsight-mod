@@ -1240,11 +1240,11 @@ test('session.end senza sessione corrente (reload e subito /exit) cancella le ch
 
   await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
   // La domanda senza avviso di /exit è persa: la UI lo scrive in ui:lost: prima della pulizia (ICH-264), anche senza la
-  // sessione aperta nella mod.
-  expect([...store.entries()]).toEqual([['s:altra-sessione:meta', { startedAt: 0, seenAt: 0, root: '/x' }], [`ui:lost:${ID}`, { n: 1 }]])
+  // sessione aperta nella mod. La chiave è quella della vita della scheda, il suo seenAt (ICH-650).
+  expect([...store.entries()]).toEqual([['s:altra-sessione:meta', { startedAt: 0, seenAt: 0, root: '/x' }], [`ui:lost:${ID}:0`, { n: 1 }]])
   // Prima il conteggio della UI, poi la pulizia, con la scheda per ultima: una cancellazione fallita non lascia una
   // chiave senza scheda.
-  expect(ops).toEqual(['keys', `get s:${ID}:ui:exit`, `get ui:lost:${ID}`, `set ui:lost:${ID}`, 'keys', `delete s:${ID}:q:1`, `delete s:${ID}:meta`])
+  expect(ops).toEqual(['keys', `get s:${ID}:ui:exit`, `get s:${ID}:meta`, `get ui:lost:${ID}:0`, `set ui:lost:${ID}:0`, 'keys', `delete s:${ID}:q:1`, `delete s:${ID}:meta`])
 })
 
 // Errori della pulizia senza sessione corrente (ICH-570). La chiave che rifiuta porta un segreto nel nome: il messaggio
@@ -1781,8 +1781,9 @@ test('dopo un reload il primo evento di un subagente riconosce la sessione nota:
   expect([...files.keys()].length).toBe(1)
   expect([...files.keys()][0]).toMatch(/hindsight-mod-2026-11-19-abcdef12\.jsonl$/)
   expect(events(files).map(e => e.event)).toEqual(['config', 'bank', 'session_end'])
-  // Le chiavi della sessione vanno via; la domanda senza risposta resta contata in ui:lost: (ICH-264).
-  expect([...store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 1 }]])
+  // Le chiavi della sessione vanno via; la domanda senza risposta resta contata in ui:lost: (ICH-264), sotto la vita
+  // della scheda (ICH-650).
+  expect([...store.entries()]).toEqual([[`ui:lost:${ID}:${ALIVE}`, { n: 1 }]])
 })
 
 // fs finto senza clock.after (il buffer va nel file solo con un flush) e con ogni scrittura trattenuta fino a release.
@@ -2298,8 +2299,9 @@ test('resume con una delete che rifiuta: niente stato e scheda vecchia; il promp
   await $.session.start(startTerminal as never)
   expect(store.get(`s:${ID}:meta`)).toEqual(old)
   expect(store.has(`s:${ID}:q:1`)).toBe(true)
-  // La domanda passa alla UI alla prima pulizia, anche se a metà: una volta sola (ICH-264).
-  expect(store.get(`ui:lost:${ID}`)).toEqual({ n: 1 })
+  // La domanda passa alla UI alla prima pulizia, anche se a metà: una volta sola (ICH-264), sotto la vita della scheda
+  // morta (ICH-650).
+  expect(store.get(`ui:lost:${ID}:${DEAD}`)).toEqual({ n: 1 })
   refuse = false
   await $.prompt.submit(composer as never)
   await until(() => events(files).some(e => e.event === 'ui_lost'))
@@ -4614,9 +4616,9 @@ for (const [reason, how] of [['prompt_input_exit', 'Ctrl+C'], ['clear', '/clear'
     w.store.set(qKey('b'), saveQuestion({}, 1))
     const before = w.ops.length
     await $.session.end({ sessionId: ID, reason } as never)
-    expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 2 }]])
+    expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${NOW}`, { n: 2 }]])
     const ops = w.ops.slice(before)
-    const written = ops.indexOf(`set ui:lost:${ID}`)
+    const written = ops.indexOf(`set ui:lost:${ID}:${NOW}`)
     expect(written).toBeGreaterThan(-1)
     expect(written).toBeLessThan(ops.findIndex(op => op.startsWith('delete')))
     expect(events(w.files).map(e => e.event)).toEqual(['session_start', 'config', 'bank', 'session_end'])
@@ -4636,7 +4638,7 @@ test('domande perse: una domanda arrivata dopo l avviso di /exit lascia ui:lost:
   expect(await runExit($)).toMatchObject({ text: exitText(1) })
   w.store.set(qKey('b'), saveQuestion({}, 1))
   await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
-  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 2 }]])
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${NOW}`, { n: 2 }]])
 })
 
 test('domande perse: anche una sessione senza fascia (vscode) scrive ui:lost: a session.end', async ($, on) => {
@@ -4645,7 +4647,7 @@ test('domande perse: anche una sessione senza fascia (vscode) scrive ui:lost: a 
   await settled(w, 2)
   w.store.set(qKey('a'), saveQuestion())
   await $.session.end({ sessionId: ID, reason: 'other' } as never)
-  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 1 }]])
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${NOW}`, { n: 1 }]])
 })
 
 test('domande perse: passata la scadenza di session.end la mod non conta, e domande e scheda restano alla ricerca delle sessioni morte', async ($, on) => {
@@ -4715,15 +4717,15 @@ test('domande perse: dopo /clear l avviso compare nella stessa finestra al primo
   await settled(w)
   w.store.set(`s:${A}:q:a`, saveQuestion())
   await $.session.end({ sessionId: A, reason: 'clear' } as never)
-  expect([...w.store.entries()]).toEqual([[`ui:lost:${A}`, { n: 1 }]])
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${A}:${NOW}`, { n: 1 }]])
   id = B
   // Entro un minuto dalla ricerca di session.start il prompt non fa né ricerca né raccolta.
   await $.prompt.submit(composer as never)
   await wait(30)
-  expect(w.store.has(`ui:lost:${A}`)).toBe(true)
+  expect(w.store.has(`ui:lost:${A}:${NOW}`)).toBe(true)
   now += 60_000
   await $.prompt.submit(composer as never)
-  await until(() => !w.store.has(`ui:lost:${A}`))
+  await until(() => !w.store.has(`ui:lost:${A}:${NOW}`))
   expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(1)])
 })
 
@@ -4773,11 +4775,11 @@ test('domande perse: a session.end una set di ui:lost: che rifiuta va in ui_erro
   await $.session.start(startTerminal as never)
   await settled(w)
   w.store.set(qKey('a'), saveQuestion())
-  w.refuse = op => op === `set ui:lost:${ID}`
+  w.refuse = op => op === `set ui:lost:${ID}:${NOW}`
   await $.session.end({ sessionId: ID, reason: 'clear' } as never)
   expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
   // Il kit sostituisce il messaggio di un hook finto che lancia: contano operazione e chiave.
-  expect(lostErrorsOf(w.files, `set ui:lost:${ID}: `)).toEqual([['lost', true]])
+  expect(lostErrorsOf(w.files, `set ui:lost:${ID}:${NOW}: `)).toEqual([['lost', true]])
   expect(events(w.files).map(e => e.event).slice(-2)).toEqual(['ui_error', 'session_end'])
   w.refuse = () => false
   id = B
@@ -4801,14 +4803,62 @@ test('domande perse: a session.end una keys che rifiuta una volta sola non fa ca
 })
 
 // Review di ICH-264, #2: il conteggio del processo morto, non raccolto, non va via sotto quello della sessione ripresa.
-test('domande perse: una sessione morta ripresa con lo stesso id senza fascia e poi chiusa con una domanda nuova: i due conteggi si sommano', async ($, on) => {
-  const w = lostWorld(on, [[`s:${ID}:meta`, { startedAt: NOW - 3_600_000, seenAt: DEAD, root: '/w' }], [qKey('v1'), 'a'], [qKey('v2'), 'b'], [qKey('v3'), 'c']], { surfaces: ['vscode'] })
+// Una chiave per morte (ICH-650): le due vite hanno due chiavi, e la raccolta dopo le somma in un solo avviso.
+test('domande perse: una sessione morta ripresa con lo stesso id senza fascia e poi chiusa con una domanda nuova: due chiavi, e l avviso dopo dice la somma', async ($, on) => {
+  const B = 'bbbbbbbb22222222'
+  let id = ID
+  const w = lostWorld(on, [[`s:${ID}:meta`, { startedAt: NOW - 3_600_000, seenAt: DEAD, root: '/w' }], [qKey('v1'), 'a'], [qKey('v2'), 'b'], [qKey('v3'), 'c']], { surfaces: ['vscode'], id: () => id })
   await $.session.start({ ...startTerminal, surface: 'vscode' } as never)
   await settled(w)
-  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 3 }], [`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${DEAD}`, { n: 3 }], [`s:${ID}:meta`, { startedAt: NOW, seenAt: NOW, root: '/w' }]])
   w.store.set(qKey('nuova'), saveQuestion())
   await $.session.end({ sessionId: ID, reason: 'other' } as never)
-  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}`, { n: 4 }]])
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${DEAD}`, { n: 3 }], [`ui:lost:${ID}:${NOW}`, { n: 1 }]])
+  id = B
+  w.surfaces = ['terminal']
+  await $.session.start(startTerminal as never)
+  await until(() => events(w.files).some(e => e.event === 'ui_lost'))
+  expect(events(w.files).find(e => e.event === 'ui_lost')).toMatchObject({ sessions: 2, n: 4 })
+  expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(4)])
+  const lost = () => [...w.store.keys()].filter(k => k.startsWith('ui:lost:'))
+  await until(() => lost().length === 0)
+  expect(lost()).toEqual([])
+})
+
+// Finding #3 della quarta review di ICH-264: claude --resume dopo un crash lascia a metà la pulizia della nascita, che
+// ha già salvato il conteggio del processo morto, e session.end arriva subito. Il conteggio di session.end legge la
+// stessa scheda morta e usa la stessa chiave (ICH-650): le domande rimaste non si contano due volte.
+test('domande perse: resume dopo un crash con la pulizia della nascita a metà e subito session.end: stessa chiave, nessuna scrittura, il conteggio resta', async ($, on) => {
+  const w = lostWorld(on, [[`s:${ID}:meta`, { startedAt: NOW - 3_600_000, seenAt: DEAD, root: '/w' }], [qKey('v1'), 'a'], [qKey('v2'), 'b'], [qKey('v3'), 'c']])
+  w.refuse = op => op === `delete ${qKey('v3')}`
+  await $.session.start(startTerminal as never)
+  await until(() => w.store.has(`ui:lost:${ID}:${DEAD}`))
+  await wait(20)
+  // Niente stato: la scheda morta e la domanda che la delete non ha tolto restano.
+  expect([...w.store.entries()]).toEqual([[`s:${ID}:meta`, { startedAt: NOW - 3_600_000, seenAt: DEAD, root: '/w' }], [qKey('v3'), 'c'], [`ui:lost:${ID}:${DEAD}`, { n: 3 }]])
+  w.refuse = () => false
+  const before = w.ops.length
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(w.ops.slice(before).filter(op => op.includes('ui:lost:'))).toEqual([`get ui:lost:${ID}:${DEAD}`])
+  expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${DEAD}`, { n: 3 }]])
+})
+
+// Senza la lettura della scheda il conteggio di session.end non ha la sua chiave (ICH-650): come per una scrittura
+// rifiutata, le domande restano alla ricerca delle sessioni morte.
+test('domande perse: a session.end una lettura della scheda che rifiuta va in ui_error con where lost, nessuna scrittura, e le chiavi della sessione restano', async ($, on) => {
+  const w = lostWorld(on)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  const before = w.ops.length
+  let refused = false
+  // Solo la lettura della scheda del conteggio, che viene dopo quella dell'avviso di /exit.
+  w.refuse = op => !refused && op === `get s:${ID}:meta` && w.ops.slice(before).includes(`get s:${ID}:ui:exit`) && (refused = true)
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(refused).toBe(true)
+  expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
+  expect(lostErrorsOf(w.files, `get s:${ID}:meta: `)).toEqual([['lost', true]])
+  expect(w.ops.some(op => op.startsWith('set ui:lost:'))).toBe(false)
 })
 
 // Review di ICH-264, #3: la scadenza ferma l'attesa del gestore e anche le chiamate nuove del conteggio già partito.
@@ -4941,7 +4991,7 @@ test('domande perse: un rifiuto di recordLostQuestions arrivato dopo /clear va i
   const w = lostWorld(on, [['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']], { id: () => id })
   const write = gate()
   let held = false
-  w.hold = op => (op === 'set ui:lost:morta' && !held ? ((held = true), write.p) : undefined)
+  w.hold = op => (op === `set ui:lost:morta:${DEAD}` && !held ? ((held = true), write.p) : undefined)
   await $.session.start(startTerminal as never)
   await until(() => held)
   await $.session.end({ sessionId: ID, reason: 'clear' } as never)
@@ -4949,9 +4999,9 @@ test('domande perse: un rifiuto di recordLostQuestions arrivato dopo /clear va i
   await $.prompt.submit(composer as never)
   write.refuse()
   await until(() => uiErrors(w.files).length > 0)
-  expect(lostErrorsOf(w.files, 'set ui:lost:morta: ')).toEqual([['lost', true]])
+  expect(lostErrorsOf(w.files, `set ui:lost:morta:${DEAD}: `)).toEqual([['lost', true]])
   // Le chiavi della sessione morta restano alla ricerca dopo.
-  expect([w.store.has('s:morta:q:1'), w.store.has('ui:lost:morta')]).toEqual([true, false])
+  expect([w.store.has('s:morta:q:1'), w.store.has(`ui:lost:morta:${DEAD}`)]).toEqual([true, false])
 })
 
 // Quarta review di ICH-264, #1: lo sleep della scadenza risponde dopo un conteggio già finito con un rifiuto.
@@ -4973,7 +5023,7 @@ test('domande perse: un rifiuto del conteggio arrivato prima della scadenza va i
   removal.release()
   await ending
   expect(lostErrorsOf(w.files, `get s:${ID}:ui:exit: `)).toEqual([['lost', true]])
-  expect(w.store.get(`ui:lost:${ID}`)).toEqual({ n: 1 })
+  expect(w.store.get(`ui:lost:${ID}:${NOW}`)).toEqual({ n: 1 })
 })
 
 // Terza review di ICH-264, #5: lo sleep della scadenza risponde mentre il conteggio aspetta l'orologio.
@@ -5096,17 +5146,17 @@ test('domande perse: session.start con la ricerca di un altra sessione ancora in
   removal.release()
   await until(() => w.store.has(`s:${B}:ui:open`))
   expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(1)])
-  expect(w.store.has('ui:lost:morta')).toBe(false)
+  expect(w.store.has(`ui:lost:morta:${DEAD}`)).toBe(false)
 })
 
 // Review di ICH-264, #1: la pulizia scrive il conteggio prima di cancellare le chiavi della sessione morta.
 test('domande perse: recordLostQuestions con la set che rifiuta va in ui_error con where lost e lascia le chiavi della sessione morta; la ricerca dopo riprova e l avviso compare', async ($, on) => {
   let now = NOW
   const w = lostWorld(on, [['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']], { now: () => now })
-  w.refuse = op => op === 'set ui:lost:morta'
+  w.refuse = op => op === `set ui:lost:morta:${DEAD}`
   await $.session.start(startTerminal as never)
   await until(() => uiErrors(w.files).length > 0)
-  expect(lostErrorsOf(w.files, 'set ui:lost:morta: ')).toEqual([['lost', true]])
+  expect(lostErrorsOf(w.files, `set ui:lost:morta:${DEAD}: `)).toEqual([['lost', true]])
   expect([...w.store.keys()]).toEqual(['s:morta:meta', 's:morta:q:1', `s:${ID}:meta`])
   expect(w.ops.some(op => op.startsWith('delete s:morta'))).toBe(false)
   w.refuse = () => false
@@ -5116,7 +5166,7 @@ test('domande perse: recordLostQuestions con la set che rifiuta va in ui_error c
   expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, UI_OPEN])
   expect(w.store.get(UI_OPEN)).toEqual([lostNotice(1)])
   // Prima la scrittura del conteggio, poi le delete della sessione morta.
-  expect(w.ops.lastIndexOf('set ui:lost:morta')).toBeLessThan(w.ops.indexOf('delete s:morta:q:1'))
+  expect(w.ops.lastIndexOf(`set ui:lost:morta:${DEAD}`)).toBeLessThan(w.ops.indexOf('delete s:morta:q:1'))
 })
 
 test('fascia: «Chiudi» con la delete di ui:open che rifiuta svuota lo stesso la fascia e scrive ui_error con where lost', async ($, on) => {
