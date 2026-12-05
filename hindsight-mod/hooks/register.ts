@@ -630,10 +630,15 @@ async function lostOn(store: StorePort, sessionId: string, until: Until | undefi
   if (!until) return count()
   const left = until.deadline - (await until.clock.now().catch(() => until.deadline))
   if (left <= 0) return NOT_LOST
-  const counted = count()
+  let counting = true
+  const counted = count().finally(() => {
+    counting = false
+  })
   const expired = () => {
     late = true
-    void counted.then(r => onLate?.(r.errors))
+    // Solo un conteggio ancora in corso finisce dopo la scadenza: i rifiuti di uno già finito li ha chi chiama, e non
+    // sono tardivi (quarta review di ICH-264, #1).
+    if (counting) void counted.then(r => onLate?.(r.errors))
     return NOT_LOST
   }
   return Promise.race([counted, until.clock.sleep(left).then(expired, () => counted)])

@@ -4954,6 +4954,28 @@ test('domande perse: un rifiuto di recordLostQuestions arrivato dopo /clear va i
   expect([w.store.has('s:morta:q:1'), w.store.has('ui:lost:morta')]).toEqual([true, false])
 })
 
+// Quarta review di ICH-264, #1: lo sleep della scadenza risponde dopo un conteggio già finito con un rifiuto.
+test('domande perse: un rifiuto del conteggio arrivato prima della scadenza va in ui_error una volta sola, anche se la pulizia passa la scadenza', async ($, on) => {
+  const w = lostWorld(on)
+  // Lo sleep della scadenza risponde quando il test lo libera; quello dell'attesa della coda (500 ms) mai.
+  const expired = gate()
+  on('clock.sleep', async (_, e) => (await (e.ms === 500 ? new Promise<never>(() => undefined) : expired.p), { value: undefined }) as never)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  w.refuse = op => op === `get s:${ID}:ui:exit`
+  // La pulizia resta ferma sulla prima delete, oltre la scadenza.
+  const removal = heldOp(w, `delete ${qKey('a')}`)
+  const ending = $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  await until(() => removal.held)
+  expired.release()
+  await wait(20)
+  removal.release()
+  await ending
+  expect(lostErrorsOf(w.files, `get s:${ID}:ui:exit: `)).toEqual([['lost', true]])
+  expect(w.store.get(`ui:lost:${ID}`)).toEqual({ n: 1 })
+})
+
 // Terza review di ICH-264, #5: lo sleep della scadenza risponde mentre il conteggio aspetta l'orologio.
 test('domande perse: se la scadenza di session.end arriva mentre il conteggio aspetta l orologio, il conteggio non avvia altre chiamate allo store', async ($, on) => {
   let late = false
