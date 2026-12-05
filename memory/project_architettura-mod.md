@@ -511,28 +511,33 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     `store_error`, su `ui:open` in `ui_error` `where: lost`.
   - *Limiti:* con la pulizia di `session.end` non finita (scadenza, gestore fermo) la ricerca delle sessioni morte
     riconta le domande rimaste: avviso doppio, o avviso dopo un `/exit` ripetuto (accettato). Una sessione finita
-    con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, tiene il più grande dei due conteggi: la
-    pulizia non somma e non scrive sotto un conteggio presente. Dopo un rifiuto del conteggio a `session.end` le
+    con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, ha due chiavi, una per morte, e
+    l'avviso dice la somma (ICH-650). Dopo un rifiuto del conteggio a `session.end` le
     chiavi restano con la scheda: un
     `claude --resume` entro 10 minuti ritrova le domande aperte, come dopo una pulizia fermata dalla scadenza. Con uno
-    store che rifiuta sempre `ui:lost:<id>`, la ripresa di un id morto resta senza stato. Un avviso già disegnato va
+    store che rifiuta sempre la chiave `ui:lost:` della morte, la ripresa di un id morto resta senza stato. Un avviso già disegnato va
     via con le chiavi della sessione che esce (spec §14). Senza un'operazione condizionale dello store (ADR 0011;
     `delete` con `ifVersion` esiste nei tipi 2.1.335 ma nessuno l'ha provata dal vivo) restano due finestre fra due
-    chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra lettura
-    e scrittura di `addLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
-    consegnata. Due morti orfane dello stesso id non si distinguono. Aperti dopo la terza review (decisione
-    dell'utente): il valore `{ n }` non dice di quale morte è il conteggio, quindi una morte nuova dello stesso id
-    con un `n` uguale o più piccolo di un conteggio non raccolto non ha un avviso suo (#4; serve un'identità nel
-    valore o `ifVersion`); un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
-    log (#7; `event` di `debug-log.ts` legge l'orologio prima di mettere la riga nel buffer). I conteggi in
+    chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra get e
+    `set` di `raiseLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
+    consegnata. Due morti orfane dello stesso id hanno la stessa chiave, e la seconda può restare senza un avviso
+    suo. Il #4 della terza review (una morte nuova dello stesso id senza avviso suo) è chiuso da ICH-650. Resta
+    aperto il #7: un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
+    log (`event` di `debug-log.ts` legge l'orologio prima di mettere la riga nel buffer). I conteggi in
     `unrestored` vanno via con un reload o con l'uscita del processo. Quarta review (APPROVABILE CON RISERVE):
     corretto il doppio `ui_error` (in `lostOn` il flag `counting` dice a `expired` se il conteggio è ancora in
     corso; solo allora i suoi rifiuti sono tardivi). Aperti, LOW: un reload fra consegna e `delete` della raccolta
     vale come fine della sessione (`alive` è `current === cur`, e `register` azzera `current`), quindi l'avviso si
-    ripete e la prima consegna non ha `ui_lost`; dopo una pulizia della nascita a metà, senza stato, un
-    `session.end` immediato somma le domande del processo morto già contate (`addLost`), e il numero è più alto.
-  - *Test:* `ui.spec.ts` (testi, conteggio, somma, errori, `unsaved`, somma con il conteggio di prima, `stop` dopo 0–3
-    chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
+    ripete e la prima consegna non ha `ui_lost`. Il #3 della quarta review (un `session.end` subito dopo una pulizia
+    della nascita a metà contava due volte le domande del processo morto) è chiuso da ICH-650. Limiti nuovi della
+    chiave per morte (review della PR #59, LOW): un battito in volo della vecchia istanza dopo un reload, con
+    un'uscita subito e la pulizia di `session.end` a metà, cambia il `seenAt` della scheda dopo la scrittura della
+    chiave; dopo 10 minuti la ricerca scrive le domande rimaste sotto un'altra chiave, e l'avviso dice n + k (con
+    la chiave per id restava n). Fra `keys` e `lifeOf` in `lostAtEnd`, la ricerca di un altro processo (scheda
+    vecchia di oltre 10 minuti) può cancellare la scheda: `session.end` scrive la chiave orfana e il numero
+    raddoppia, come prima con la somma.
+  - *Test:* `ui.spec.ts` (testi, conteggio, chiave per morte, regola del più grande, letture rifiutate, `unsaved`,
+    `stop` dopo 0–4 chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
     delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep
     finto che risponde subito vince la gara con il conteggio, come in `fakeRetain`; `heldOp` trattiene una chiamata
     allo store; `gate` dà una promessa da liberare o far rifiutare; `now` di `lostWorld` e di `fakeSessionState` può
