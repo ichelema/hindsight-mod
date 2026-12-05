@@ -577,6 +577,8 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     dopo. Prima una chiave che non si leggeva valeva come assente: una scrittura alla cieca può mettere un numero
     più piccolo sopra uno più grande della stessa morte.
   - Le chiavi nella forma di prima (`ui:lost:<sessionId>`) si raccolgono come le altre: hanno lo stesso prefisso.
+    Limite del passaggio di versione: se la stessa morte ha già una chiave nella forma di prima, non ancora raccolta,
+    e una pulizia a metà, la ricerca la riconta sotto la chiave nuova e l'avviso, una volta sola, somma le due.
   - Limiti che restano: due morti orfane dello stesso id hanno la stessa chiave. Reload fra consegna e
     cancellazione e rifiuto tardivo nel log restano come sopra.
   - Limiti nuovi della chiave per morte (review della PR #59): un battito in volo della vecchia istanza dopo un
@@ -585,7 +587,10 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     dice `n` più le domande rimaste, oppure compare due volte; con la chiave per id il numero restava `n`. Fra la
     lettura delle chiavi e quella della scheda a `session.end`, la ricerca di un altro processo (scheda vecchia di
     oltre 10 minuti) può cancellare la scheda: `session.end` scrive la chiave orfana e il numero raddoppia, come
-    prima con la somma.
+    prima con la somma. Se la pulizia di `session.end` non finisce (scadenza o `delete` rifiutata) e la sessione
+    riprende entro 10 minuti senza fascia, il battito cambia il `seenAt` della scheda, che ha ancora le domande
+    della vita prima: dopo un crash la ricerca le scrive sotto un'altra chiave, e l'avviso le conta due volte; con
+    la chiave per id il numero restava giusto. Correggerlo nel codice chiede una decisione dell'utente sulla regola.
 
 ### 12. Inspector
 
