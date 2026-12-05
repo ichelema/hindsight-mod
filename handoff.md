@@ -9,8 +9,9 @@ Ultimo aggiornamento: 2026-12-05 · Sessione: interattiva-20261205-ui-lost · Mi
 
 1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
-2. **ICH-650** (una chiave `ui:lost:` per ogni morte, decisa dall'utente il 2026-12-05: voce «chiave per morte» di
-   `memory/project_decisioni-prese.md`): l'utente avvia `/trinity:workflow:1_create-worktree master ICH-650`.
+2. **ICH-650** (una chiave `ui:lost:` per ogni morte): PR #59 aperta, tre review soft APPROVABILE CON RISERVE con
+   tutti i finding corretti o scritti come limiti. Resta il merge dell'utente, poi
+   `/trinity:workflow:5_remove-worktree bug+ICH-650`.
 3. Dopo ICH-650: prova dal vivo chiesta da ICH-264 e non fatta, la catena di `session.end` con lo store vero e
    alcune domande aperte, sotto 1,5 s. L'esito va in un commento sulla PR #58. Riga ICH-264 di `memory/project_prove-dal-vivo.md`.
 4. Issue libere: **ICH-501** (salvataggi e ritiri su un bank usa-e-getta): l'utente avvia
@@ -28,6 +29,9 @@ Ultimo aggiornamento: 2026-12-05 · Sessione: interattiva-20261205-ui-lost · Mi
 
 ## In attesa dell'utente
 
+- **Doppi conteggi della chiave per morte** (ICH-650, terza review della PR #59): il `seenAt` cambia a ogni battito,
+  e in tre sequenze rare la stessa vita ha due chiavi. Accetti i limiti scritti nella spec UI §11, o vuoi una issue
+  per un'identità della vita scritta una volta nella scheda (cambia la forma della scheda)? Commento su ICH-650.
 - Vuoi una issue per gli altri due finding LOW di ICH-264: il rifiuto tardivo che non va nel log (chiede una
   modifica a `debug-log.ts`) e l'avviso ripetuto dopo un reload fra consegna e cancellazione?
 - Confermi i limiti scritti nei commenti di ICH-264 come «non ancora confermati»? Il limite della morte nuova
