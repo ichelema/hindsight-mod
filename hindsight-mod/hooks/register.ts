@@ -53,6 +53,10 @@ let sweepDead = sweeper()
 let band = openBand()
 // L'avviso delle domande perse nella fascia (s:<id>:ui:open, spec/ui/spec.md §11), sotto quelli del failcheck.
 let lostBand = openBand(LOST_OPEN)
+// La fascia c'è solo sul terminale e sul desktop (spec/ui/spec.md §2): lì vanno gli avvisi.
+async function hasBand($: EngineInterface) {
+  return (await $.session.surfaces()).some(s => s === 'terminal' || s === 'desktop')
+}
 
 // Porta della UI per la pulizia delle sessioni morte (spec/ui/spec.md §1, §11): con n maggiore di 0 scrive
 // ui:lost:<sessionId>, che una sessione con la fascia raccoglie. La scrittura parte con lo store di chi ha fatto la
@@ -152,7 +156,7 @@ async function logSwept(cur: Current, swept: Swept) {
 // store va in ui_error.
 async function lostOf($: EngineInterface, cur: Current, swept: Swept) {
   const { store } = ports($)
-  for (const write of reportLost(swept)) lostErrors(cur, [await write(store)])
+  lostErrors(cur, await Promise.all(reportLost(swept).map(write => write(store))))
 }
 
 // Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita.
@@ -372,7 +376,7 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   // Prima il passo della UI (spec/ui/spec.md §11): conta le domande e scrive ui:lost: finché le chiavi della sessione
   // ci sono. Senza chiavi nello store (claude -p) niente letture.
   const lost = cur.state || cur.stored ? await lostOn(store, sessionId, until, cur.state) : []
-  for (const f of lost) await cur.log.event('ui_error', { where: 'lost', error: lostMessage(f) })
+  for (const f of lost) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
   const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
@@ -440,8 +444,7 @@ async function failcheckOn($: EngineInterface, e: PromptSubmitInput, cur: Curren
   if (config.failcheck_mode === 'off' || e.origin?.kind !== 'composer' || e.isMeta || checking.has(cur.id)) return
   checking.add(cur.id)
   try {
-    const surfaces = await $.session.surfaces()
-    if (!surfaces.some(s => s === 'terminal' || s === 'desktop')) return
+    if (!(await hasBand($))) return
     const { http, clock, store } = ports($)
     // Passo 1 del §10: l'avviso nella chiave della sessione, poi il nuovo disegno della fascia. Una sessione lasciata
     // (/clear, session.end) rifiuta la scrittura: l'avviso non va nella fascia di un'altra sessione.
@@ -540,10 +543,11 @@ function uiError(cur: Current | undefined, where: string, e: unknown) {
   if (cur) void serial(async () => current === cur && (await cur.log.event('ui_error', { where, error: e instanceof Error ? e.message : String(e) })))
 }
 
-// Un rifiuto dello store nelle domande perse (§11, §15): ui_error con where lost, e l'operazione con la chiave.
-const lostMessage = (f: StoreFailure) => `${f.op} ${f.key}: ${f.error}`
+// Un rifiuto dello store come testo di ui_error: l'operazione con la chiave, poi l'errore.
+const refusal = (f: StoreFailure) => `${f.op} ${f.key}: ${f.error}`
+// I rifiuti dello store nelle domande perse (§11, §15): ui_error con where lost.
 function lostErrors(cur: Current | undefined, failures: readonly (StoreFailure | undefined)[]) {
-  for (const f of failures) if (f) uiError(cur, 'lost', lostMessage(f))
+  for (const f of failures) if (f) uiError(cur, 'lost', refusal(f))
 }
 
 // Raccolta delle domande perse (§11): solo una sessione con la fascia (terminale o desktop) somma le chiavi ui:lost:,
@@ -554,7 +558,7 @@ function lostErrors(cur: Current | undefined, failures: readonly (StoreFailure |
 async function collect($: EngineInterface, cur: Current) {
   try {
     const state = cur.state
-    if (!state || !(await $.session.surfaces()).some(s => s === 'terminal' || s === 'desktop')) return
+    if (!state || !(await hasBand($))) return
     const { store } = ports($)
     const r = await collectLost(store, text => lostBand.add(store, cur.id, text, texts => state.set(LOST_OPEN, texts)))
     if (r.n > 0) {
@@ -720,7 +724,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
       if (mark !== undefined) {
         if (!session.state) throw new Error('no session state')
         const saved = await session.state.set(EXIT, mark)
-        if (!saved.ok) throw new Error(`${saved.op} ${saved.key}: ${saved.error}`)
+        if (!saved.ok) throw new Error(refusal(saved))
         await openPane($, true).catch(err => uiError(session, 'open', err))
       }
       return { n: open.length, stopped: mark !== undefined }
