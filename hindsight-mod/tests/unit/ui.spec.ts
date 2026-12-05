@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
 import type { StoreResult } from '../../src/core/session-state'
-import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, statusLine } from '../../src/core/ui'
+import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../../src/core/ui'
 import type { StorePort } from '../../src/ports/ports'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
@@ -309,6 +309,8 @@ describe('domande perse', () => {
   const delivered = (texts: string[]) => async (text: string): Promise<StoreResult> => (texts.push(text), { ok: true })
   // L'esito del conteggio a session.end senza rifiuti dello store.
   const SAVED = { errors: [], unsaved: false }
+  // L'esito di una raccolta con la sessione finita, senza rifiuti dello store.
+  const GONE = { sessions: 0, n: 0, errors: [], unrestored: [] }
 
   test('nomi delle chiavi: ui:lost: senza il prefisso della sessione, ui:open nel suo stato', () => {
     expect([lostKey('abc'), LOST_OPEN]).toEqual(['ui:lost:abc', 'ui:open'])
@@ -334,6 +336,22 @@ describe('domande perse', () => {
   test('recordLostQuestions: una set che rifiuta torna come errore', async () => {
     const s = memStore([], op => op.startsWith('set'))
     expect(await recordLost(s.port, 'morta', 2)).toEqual({ op: 'set', key: 'ui:lost:morta', error: 'store fermo' })
+  })
+
+  // Terza review di ICH-264, #2: una pulizia a metà ha salvato il totale, e un altro processo conta meno domande.
+  test('recordLostQuestions: non scrive sotto un conteggio già presente; uno più grande lo sostituisce', async () => {
+    const s = memStore([['ui:lost:morta', { n: 3 }]])
+    expect(await recordLost(s.port, 'morta', 1)).toBeUndefined()
+    expect(await recordLost(s.port, 'morta', 3)).toBeUndefined()
+    expect(s.ops).toEqual(['get ui:lost:morta', 'get ui:lost:morta'])
+    expect(await recordLost(s.port, 'morta', 4)).toBeUndefined()
+    expect(s.m.get('ui:lost:morta')).toEqual({ n: 4 })
+  })
+
+  test('recordLostQuestions: una lettura che rifiuta torna come errore, senza scrivere', async () => {
+    const s = memStore([['ui:lost:morta', { n: 3 }]], op => op.startsWith('get'))
+    expect(await recordLost(s.port, 'morta', 1)).toEqual({ op: 'get', key: 'ui:lost:morta', error: 'store fermo' })
+    expect(s.ops).toEqual(['get ui:lost:morta'])
   })
 
   test('session.end senza domande: nessuna lettura dell avviso e nessuna scrittura', async () => {
@@ -443,9 +461,18 @@ describe('domande perse', () => {
   test('raccolta con la sessione finita subito dopo la consegna: nessuna chiave cancellata, niente contato', async () => {
     const s = memStore([['ui:lost:a', { n: 2 }]])
     const texts: string[] = []
-    expect(await collectLost(s.port, delivered(texts), () => false)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(await collectLost(s.port, delivered(texts), () => false)).toEqual(GONE)
     expect(texts).toEqual([lostText(2)])
     expect(s.ops).toEqual(['keys', 'get ui:lost:a'])
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
+  })
+
+  // Terza review di ICH-264, #3: la sessione finisce mentre la raccolta rilegge la chiave.
+  test('raccolta con la sessione finita durante la rilettura: nessuna delete e nessun ripristino', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }]])
+    const alive = () => s.ops.filter(op => op === 'get ui:lost:a').length < 2
+    expect(await collectLost(s.port, delivered([]), alive)).toEqual(GONE)
+    expect(s.ops).toEqual(['keys', 'get ui:lost:a', 'get ui:lost:a'])
     expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
   })
 
@@ -454,7 +481,7 @@ describe('domande perse', () => {
     const texts: string[] = []
     // La sessione finisce quando parte l'ultima delete.
     const alive = () => !s.ops.includes('delete ui:lost:b')
-    expect(await collectLost(s.port, delivered(texts), alive)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(await collectLost(s.port, delivered(texts), alive)).toEqual(GONE)
     expect([...s.m.entries()]).toEqual([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]])
   })
 
@@ -481,9 +508,23 @@ describe('domande perse', () => {
   test('raccolta con la sessione finita alla prima delete: la seconda chiave non si tocca, nemmeno se il ripristino rifiuta', async () => {
     const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]], op => op === 'set ui:lost:a')
     const alive = () => !s.ops.includes('delete ui:lost:a')
-    expect(await collectLost(s.port, delivered([]), alive)).toEqual({ sessions: 0, n: 0, errors: [{ op: 'set', key: 'ui:lost:a', error: 'store fermo' }] })
+    // Il conteggio che il ripristino non ha rimesso torna a chi chiama (terza review di ICH-264, #1).
+    const unrestored = [{ sessionId: 'a', n: 2 }]
+    expect(await collectLost(s.port, delivered([]), alive)).toEqual({ sessions: 0, n: 0, errors: [{ op: 'set', key: 'ui:lost:a', error: 'store fermo' }], unrestored })
     expect([...s.m.entries()]).toEqual([['ui:lost:b', { n: 1 }]])
     expect(s.ops.filter(op => op.endsWith('ui:lost:b'))).toEqual(['get ui:lost:b'])
+  })
+
+  // Terza review di ICH-264, #1: un rifiuto del ripristino non perde il conteggio, chi chiama riprova.
+  test('ripristino: una set che rifiuta lascia il conteggio a chi chiama; il tentativo dopo lo somma a quello presente', async () => {
+    let refuse = true
+    const s = memStore([['ui:lost:b', { n: 1 }]], op => refuse && op === 'set ui:lost:a')
+    const counts = [{ sessionId: 'a', n: 2 }, { sessionId: 'b', n: 3 }]
+    expect(await restoreLost(s.port, counts)).toEqual({ left: [{ sessionId: 'a', n: 2 }], errors: [{ op: 'set', key: 'ui:lost:a', error: 'store fermo' }] })
+    expect([...s.m.entries()]).toEqual([['ui:lost:b', { n: 4 }]])
+    refuse = false
+    expect(await restoreLost(s.port, [{ sessionId: 'a', n: 2 }])).toEqual({ left: [], errors: [] })
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
   })
 
   // Seconda review di ICH-264, #1: il ripristino non scrive sopra un conteggio arrivato nel frattempo.
@@ -495,7 +536,7 @@ describe('domande perse', () => {
       if (!s.ops.includes('set ui:lost:a')) s.m.set('ui:lost:a', { n: 1 })
       return false
     }
-    expect(await collectLost(s.port, delivered([]), alive)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(await collectLost(s.port, delivered([]), alive)).toEqual(GONE)
     expect(s.m.get('ui:lost:a')).toEqual({ n: 3 })
   })
 

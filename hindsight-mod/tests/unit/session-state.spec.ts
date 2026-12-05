@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, openWithoutCard, startedAtOf, sweeper } from '../../src/core/session-state'
+import { recordLost } from '../../src/core/ui'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -837,6 +838,17 @@ describe('sessioni morte', () => {
     f.data.set('s:morta:q:9', 'd')
     await sweep(f.store, ID, NOW + 180_000, report)
     expect(calls).toEqual([['morta', 3], ['morta', 1]])
+  })
+
+  // Terza review di ICH-264, #2: con la porta vera della UI, un secondo processo che pulisce la stessa morte dopo una
+  // pulizia a metà non scrive il suo conteggio più piccolo sopra il totale.
+  test('due processi sulla stessa morte, il primo con la pulizia a metà: il conteggio resta il totale', async () => {
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b'], ['s:morta:q:3', 'c']]))
+    f.fail.set('delete s:morta:q:3', 1)
+    await sweeper()(f.store, ID, NOW, lostReporter(recordLost))
+    expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:3', 'ui:lost:morta'])
+    await sweeper()(f.store, ID, NOW, lostReporter(recordLost))
+    expect([...f.data.entries()]).toEqual([['ui:lost:morta', { n: 3 }]])
   })
 
   // Seconda review di ICH-264, #3: la deduplica vale per una morte, non per l'id.
