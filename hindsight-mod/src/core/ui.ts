@@ -212,11 +212,13 @@ export async function lostAtEnd(store: StorePort, sessionId: string, stop: Stop 
 export type LostCount = { key: string; n: number }
 // Rimette i conteggi nello store con la regola del più grande (raiseLost): un conteggio scritto nel frattempo sotto la
 // stessa chiave è della stessa morte. left: quelli che lo store ha rifiutato; chi chiama li tiene e riprova, così un
-// rifiuto non perde l'avviso (terza review di ICH-264, #1).
+// rifiuto non perde l'avviso (terza review di ICH-264, #1). Un conteggio 0 (una chiave di un'altra forma, cancellata
+// dalla raccolta) non ha niente da rimettere.
 export async function restoreLost(store: StorePort, counts: readonly LostCount[]): Promise<{ left: LostCount[]; errors: StoreFailure[] }> {
   const left: LostCount[] = []
   const errors: StoreFailure[] = []
   for (const c of counts) {
+    if (!(c.n > 0)) continue
     const refused = await raiseLost(store, c.key, c.n)
     if (refused) {
       errors.push(refused)

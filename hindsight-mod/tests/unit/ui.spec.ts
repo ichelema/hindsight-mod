@@ -609,6 +609,13 @@ describe('domande perse', () => {
     expect(s.ops).toEqual(['get ui:lost:a:5', 'get ui:lost:b', 'set ui:lost:b'])
   })
 
+  // Review della PR #59, #3: una chiave di un'altra forma, cancellata dalla raccolta, torna al ripristino con n 0.
+  test('ripristino: un conteggio 0 non chiama lo store e non resta a chi chiama', async () => {
+    const s = memStore([], () => true)
+    expect(await restoreLost(s.port, [{ key: 'ui:lost:x', n: 0 }])).toEqual({ left: [], errors: [] })
+    expect(s.ops).toEqual([])
+  })
+
   // Seconda review di ICH-264, #1: il ripristino non scrive sopra un conteggio arrivato nel frattempo.
   for (const [written, kept] of [[1, 2], [5, 5]] as const)
     test(`raccolta con la sessione finita: il ripristino tiene il più grande fra il suo conteggio e uno scritto dopo la delete (${written})`, async () => {
