@@ -686,3 +686,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Scartati: `redact` solo prima della POST, nessun cambio. (8) ICH-599, opzione dell'ADR: **chiavi di S3 lette da
   destra a sinistra**, i tre esempi della issue diventano `[REDACTED]`. Scartati: redigere il gruppo dopo la chiave
   consumata (copre solo una seconda chiave), nessun cambio. Le due ADR si scrivono nelle loro issue.
+- **2026-12-05 (ICH-501, piano approvato, commento su ICH-501): il ripristino di prova del `pg_dump` si fa su
+  un'istanza PostgreSQL temporanea sulla VPS**, non sul server locale con ZFS chiesto dalla issue e da `PLAYBOOK.md`
+  §12: la sessione girava sulla VPS senza accesso al server locale. L'istanza usa i binari di pg0 (con `vector`), un
+  socket in una cartella temporanea e nessuna porta TCP, quindi non tocca la produzione. Scartati: il ripristino fatto
+  dall'utente sul server locale e una issue a parte. Assunzioni approvate con il piano: bank `hsmod-prova-ich501`,
+  server spento simulato fermando il proxy, 500 iniettato dal proxy sulla seconda PATCH, memoria cambiata a mano fra
+  domanda e Sì. Esito e finding in `doc/prova-ich501.md`.

@@ -422,6 +422,16 @@ file.
   il marker sparisce dopo che l'avviso lo mostra. In `shadow`: `retain` senza POST né `retain_result`. Con il server
   spento la sovrapposizione di un turno (`retain_overlap_turns: 1`) fa salvare di nuovo il fatto del turno prima
   (nuovo `doc_id`, `duplicates` 0 perché i candidati mancano).
+- **Provato dal vivo il 2026-12-05 (ICH-501**, Claude Code 2.1.337, REPL in tmux sulla VPS, server 1.3.0, bank
+  usa-e-getta `hsmod-prova-ich501` poi cancellato, `consent_retain_sure: ask`; rapporto `doc/prova-ich501.md`): un Sì
+  dà la POST del §11 con le chiavi in ordine, la riga «memoria salvata» fuori dal contesto e `retain_consent` `saved`;
+  un No dà `discarded` senza richieste né righe; con il server spento il Sì dà `error` `network`, la riga «NON
+  riuscito … La domanda resta aperta» e la domanda di nuovo nello store con lo stesso id, e il Sì dopo salva una volta
+  sola. Una smentita del gate dà la domanda di ritiro dopo quella di salvataggio dello stesso turno; il ritiro con la
+  seconda PATCH a 500 ritira la prima, ferma le altre, rimette la domanda con le sole memorie rimaste e dà solo la riga
+  «ritiro … NON riuscito … Già ritirate»; il Sì dopo ritira il resto con la riga «memoria ritirata … Per ripristinarla:
+  invalidate_memory con restore=true». **Limite (F1, da decidere):** la risposta al ritiro non rilegge le memorie, quindi
+  ritira anche una memoria cambiata dopo la domanda e mostra il testo vecchio.
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code
