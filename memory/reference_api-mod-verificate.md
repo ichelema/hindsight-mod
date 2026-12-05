@@ -238,3 +238,11 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `classic.SessionStart` della sessione nuova. In `claude -p` risponde come nella REPL. Durata: 0–25 ms, una volta
   449 ms (al `classic.SessionStart` dopo `/clear`) e 151–159 ms dopo un reload o un `--resume`. Mai visto un
   rifiuto. All'avvio della REPL non è arrivato `session.start`; è arrivato dopo `/reload-plugins` e in `claude -p`.
+- **Pannello di una mod e comando (2026-12-05, ICH-501, Claude Code 2.1.337, REPL in tmux a 200×50):** `$.ui.open`
+  senza `focus` da `changed()` mostra il pannello senza focus: un tasto va al prompt. Dopo Ctrl+X Tab il tasto `s` è
+  finito ancora nel prompt (con `prompt-rail` caricata: il focus può essere andato a un altro pannello). Un comando
+  che chiama `$.ui.open` con `focus: true` porta il focus al pannello, e i tasti del pannello rispondono subito; con il
+  focus sul pannello la riga in basso perde `(shift+tab to cycle)`. La risposta `isTextDisplayOnly` del comando compare
+  come `hindsight-mod: <testo>` sotto il comando. A quella dimensione il pannello `hindsight-domande` mostrava solo il
+  titolo e due righe di contenuto (domanda e preview), senza campo né bottoni: da capire (F2 di `doc/prova-ich501.md`).
+  Le righe di `$.ui.log` dal lavoro staccato compaiono come `∷ hindsight-mod: …` nel transcript.

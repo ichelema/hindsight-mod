@@ -61,3 +61,12 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
 - **Altre mod nella sessione di prova (2026-12-01):** con `avvia.sh` si caricano anche le mod dell'utente fuori da
   Trinity (si è visto `jev-skill-suggestion` scrivere righe nel transcript): non sono hook di Hindsight, ma sporcano
   la schermata catturata.
+- **Prova con le domande (2026-12-05, ICH-501, Claude Code 2.1.337):** `consent_retain_sure: ask` trasforma ogni
+  salvataggio in una domanda. Per rispondere: `/hindsight-domande` (apre il pannello con il focus), poi `s` o `n` in
+  una chiamata tmux a sé; dopo Ctrl+X Tab il tasto è finito nel prompt. Il focus sul pannello si riconosce dalla riga
+  in basso, che perde `(shift+tab to cycle)`. Una smentita nasce seminando prima nel bank di prova un fatto con una
+  POST `async: false`, poi un turno che lo contraddice. Il proxy deve **aggiungere** al suo JSONL
+  (`appendFileSync`): un `Bun.file().writer()` riparte da capo a ogni riavvio e perde le righe di prima. Un file
+  flag nel proxy che fa rispondere 500 a una PATCH prova il ritiro parziale. Per attendere un evento del log usa un
+  ciclo `until ugrep …` in background: un Monitor con `cut` in coda non emette niente (buffer), e uno con `awk`
+  `fflush()` ripete le righe vecchie in ogni notifica.

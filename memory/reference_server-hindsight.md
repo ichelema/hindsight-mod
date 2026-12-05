@@ -25,6 +25,18 @@ metadata:
 - **Comportamenti visti con la prova di ICH-256:** un recall su un bank che non esiste dà 404
   `Bank '<nome>' not found` e non crea il bank; la prima POST `/memories` lo crea. `DELETE /banks/{id}` dà 200 con
   `deleted_count` (35 righe per 3 documenti). Bank di prova `hsmod-prova-ich256` cancellato con il consenso dell'utente.
+- **Visti con la prova di ICH-501 (2026-12-05):** `PATCH /memories/{id}` accetta anche `text`: risponde 200, imposta
+  `edited_at` e lascia `state` `valid`. `{"state":"valid"}` ripristina una memoria ritirata (`invalidated_at` torna
+  null, il recall la trova di nuovo): è il ripristino REST su qualunque bank. Il tool MCP `invalidate_memory` ha solo
+  `memory_id`, `reason` e `restore`, quindi agisce sul bank dello shim. Una POST `/memories` con `async: false` aspetta
+  l'estrazione (2 fatti `world` e 5 observation per due item brevi). `DELETE /banks/hsmod-prova-ich501` → 200,
+  `deleted_count` 26 (4 documenti).
+- **Backup e ripristino (2026-12-05, ICH-501):** il DB del server è l'istanza pg0 `~/.pg0/instances/hindsight-mcp`
+  (PostgreSQL 18.7, porta 5432). `mise -C $TRINITY_PLUGIN_DIR run db-dump` scrive un dump in formato custom in
+  `~/backups/hindsight` (230 MB, file `LATEST`, tiene gli ultimi 5) con le estensioni `btree_gin`, `pg_trgm` e
+  `vector`. Il PostgreSQL di sistema non ha `vector`: per un ripristino di prova servono i binari di
+  `~/.pg0/installation/18.7.0/bin` (`initdb` in una cartella temporanea, socket nella cartella, `listen_addresses=''`,
+  `pg_restore --no-owner --no-acl -j 4`: 8 s). Le tabelle `banks`, `documents` e `memory_units` stanno in `public`.
 
 # Server Hindsight 1.2.1 sulla VPS: misure e stato (2026-11-15)
 
