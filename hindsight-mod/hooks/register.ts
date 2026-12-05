@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, statusLine } from '../src/core/ui'
+import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, type LostCount, lostAtEnd, lostKey, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -152,7 +152,7 @@ async function logSwept(cur: Current, swept: Swept) {
 }
 
 // I conteggi delle domande perse che la UI non ha salvato durante una pulizia (§11): ui_error.
-function lostRefused(cur: Current, swept: Swept) {
+function lostRefused(cur: Current | undefined, swept: Swept) {
   lostErrors(cur, swept.lost.map(l => l.refused))
 }
 
@@ -193,7 +193,9 @@ function sweep($: EngineInterface, cur: Current | undefined, atStart = false): P
       const now = await $.clock.now().catch(() => undefined)
       const swept = now === undefined ? undefined : await sweepDead(store, cur.id, now, reportLost)
       if (swept) {
-        lostRefused(cur, swept)
+        // Le chiavi ui:lost: non sono di una sessione: i rifiuti vanno nel log della sessione aperta adesso, anche se
+        // un /clear ha lasciato quella che ha avviato la ricerca (terza review di ICH-264, #6).
+        lostRefused(current, swept)
         await serial(async () => {
           if (current === cur) await logSwept(cur, swept)
         })
@@ -566,13 +568,25 @@ function lostErrors(cur: Current | undefined, failures: readonly (StoreFailure |
 // consegna, poi la cancellazione. Una sessione lasciata (/clear, session.end) rifiuta la scrittura: l'avviso non va
 // nella fascia di un'altra sessione, e le chiavi restano. Gira dentro sweep, quindi una raccolta alla volta. Non
 // lancia mai.
+// unrestored: i conteggi che una raccolta ha cancellato e non ha potuto rimettere nello store, perché la scrittura ha
+// rifiutato (terza review di ICH-264, #1). Stanno in memoria del modulo e ogni raccolta riprova per prima cosa, su
+// ogni superficie; un reload o l'uscita del processo li perdono.
+let unrestored: LostCount[] = []
 async function collect($: EngineInterface, cur: Current) {
   try {
     const state = cur.state
-    if (!state || !(await hasBand($))) return
     const { store } = ports($)
+    const pending = unrestored
+    unrestored = []
+    if (pending.length > 0) {
+      const back = await restoreLost(store, pending)
+      unrestored.push(...back.left)
+      lostErrors(current, back.errors)
+    }
+    if (!state || !(await hasBand($))) return
     // L'ultimo argomento: se la sessione finisce durante la raccolta, le chiavi ui:lost: tornano nello store.
     const r = await collectLost(store, text => lostBand.add(store, cur.id, text, texts => state.set(LOST_OPEN, texts)), () => current === cur)
+    if (r.unrestored) unrestored.push(...r.unrestored)
     if (r.n > 0) {
       redraw($)
       void serial(async () => current === cur && (await cur.log.event('ui_lost', { sessions: r.sessions, n: r.n })))
@@ -602,7 +616,13 @@ type LostAtEnd = Awaited<ReturnType<typeof lostAtEnd>>
 const NOT_LOST: LostAtEnd = { errors: [], unsaved: false }
 async function lostOn(store: StorePort, sessionId: string, until: Until | undefined, state?: SessionState, onLate?: (errors: StoreFailure[]) => void): Promise<LostAtEnd> {
   let late = false
-  const stop = async () => late || (until !== undefined && (await until.clock.now().catch(() => until.deadline)) >= until.deadline)
+  // late si rilegge dopo l'attesa dell'orologio: lo sleep della scadenza può rispondere durante quell'attesa (terza
+  // review di ICH-264, #5).
+  const stop = async () => {
+    if (late || !until) return late
+    const now = await until.clock.now().catch(() => until.deadline)
+    return late || now >= until.deadline
+  }
   const count = async () => {
     await state?.seal()
     return lostAtEnd(store, sessionId, stop)
@@ -1030,6 +1050,7 @@ export const register: Register = (on, opts) => {
   sweepDead = sweeper()
   band = openBand()
   lostBand = openBand(LOST_OPEN)
+  unrestored = []
   asking = undefined
   painting = Promise.resolve()
   placed = false

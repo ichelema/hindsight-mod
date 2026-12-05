@@ -1130,12 +1130,16 @@ const ID = 'abcdef1234567890'
 // L'ora di clock.now nei test, e il seenAt di una sessione viva: battito di un minuto prima (ICH-241).
 const NOW = Date.UTC(2026, 10, 20, 8)
 const ALIVE = NOW - 60_000
-function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] | (() => string[]); now?: () => number } = {}) {
+// now può restituire una promessa: la lettura dell'orologio resta in volo finché il test non la libera.
+function fakeSessionState(on: On, opts: { id?: () => string; surfaces?: string[] | (() => string[]); now?: () => number | Promise<number> } = {}) {
   on('session.id', () => ({ value: opts.id?.() ?? ID }) as never)
   on('session.surfaces', () => ({ value: typeof opts.surfaces === 'function' ? opts.surfaces() : (opts.surfaces ?? ['terminal']) }) as never)
   on('session.root', () => ({ value: '/w' }) as never)
   on('session.repo', () => ({ value: null }) as never)
-  on('clock.now', () => ({ value: opts.now?.() ?? Date.UTC(2026, 10, 20, 8) }) as never)
+  on('clock.now', () => {
+    const now = opts.now?.() ?? Date.UTC(2026, 10, 20, 8)
+    return (typeof now === 'number' ? { value: now } : now.then(value => ({ value }))) as never
+  })
   on('session.start', () => ({ cwd: '/w' }) as never)
   on('prompt.submit', () => ({ text: 'dal-core' }) as never)
   on('turn.complete', () => ({ text: 'ok', reason: 'answer' }) as never)
@@ -4549,7 +4553,7 @@ test('session.end cancella l avviso di /exit con le altre chiavi della sessione'
 // session.end non corre contro uno sleep finto che risponde subito. refuse: le chiamate allo store che rifiutano,
 // scritte "<op> <chiave>"; come surfaces, si può cambiare a test avviato. exits: i /exit che la guardia lascia passare.
 // hold: una chiamata allo store che aspetta la promessa data prima di agire sullo store (heldOp).
-function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: string[]; id?: () => string; now?: () => number } = {}) {
+function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: string[]; id?: () => string; now?: () => number | Promise<number> } = {}) {
   const w = { store: new Map<string, unknown>(entries), ops: [] as string[], files: new Map<string, string>(), exits: [] as string[], surfaces: o.surfaces ?? ['terminal'], refuse: (_op: string): boolean => false, hold: (_op: string): Promise<void> | undefined => undefined }
   const call = (op: string, done: () => unknown) => {
     w.ops.push(op)
@@ -4905,6 +4909,91 @@ test('domande perse: finita la sessione che raccoglie, la raccolta non cancella 
   expect(lostErrorsOf(w.files, 'set ui:lost:a: ')).toEqual([['lost', true]])
   expect(w.ops.includes('delete ui:lost:b')).toBe(false)
   expect(w.store.get('ui:lost:b')).toEqual({ n: 1 })
+})
+
+// Terza review di ICH-264, #1: un solo rifiuto del ripristino non perde l'avviso.
+test('domande perse: un ripristino rifiutato una volta resta in memoria; la raccolta dopo lo rimette nello store e la sessione aperta mostra l avviso', async ($, on) => {
+  const B = 'bbbbbbbb22222222'
+  let id = ID
+  let now = NOW
+  const w = lostWorld(on, [['ui:lost:a', { n: 2 }]], { id: () => id, now: () => now })
+  const removal = heldOp(w, 'delete ui:lost:a')
+  await $.session.start(startTerminal as never)
+  await until(() => removal.held)
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  id = B
+  await $.prompt.submit(composer as never)
+  w.refuse = op => op === 'set ui:lost:a'
+  removal.release()
+  await until(() => uiErrors(w.files).length > 0)
+  expect([...w.store.keys()]).toEqual([`s:${B}:meta`])
+  w.refuse = () => false
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => w.store.has(`s:${B}:ui:open`) && !w.store.has('ui:lost:a'))
+  expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(2)])
+})
+
+// Terza review di ICH-264, #6: il rifiuto della scrittura di ui:lost: arriva dopo un /clear.
+test('domande perse: un rifiuto di recordLostQuestions arrivato dopo /clear va in ui_error nel log della sessione aperta', async ($, on) => {
+  const B = 'bbbbbbbb22222222'
+  let id = ID
+  const w = lostWorld(on, [['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']], { id: () => id })
+  const write = gate()
+  let held = false
+  w.hold = op => (op === 'set ui:lost:morta' && !held ? ((held = true), write.p) : undefined)
+  await $.session.start(startTerminal as never)
+  await until(() => held)
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  id = B
+  await $.prompt.submit(composer as never)
+  write.refuse()
+  await until(() => uiErrors(w.files).length > 0)
+  expect(lostErrorsOf(w.files, 'set ui:lost:morta: ')).toEqual([['lost', true]])
+  // Le chiavi della sessione morta restano alla ricerca dopo.
+  expect([w.store.has('s:morta:q:1'), w.store.has('ui:lost:morta')]).toEqual([true, false])
+})
+
+// Terza review di ICH-264, #5: lo sleep della scadenza risponde mentre il conteggio aspetta l'orologio.
+test('domande perse: se la scadenza di session.end arriva mentre il conteggio aspetta l orologio, il conteggio non avvia altre chiamate allo store', async ($, on) => {
+  let late = false
+  // La lettura dell'orologio subito dopo la keys del conteggio resta in volo, con un'ora di prima della scadenza.
+  const sample = gate()
+  let watch = false
+  let armed = false
+  let reading = false
+  const w = lostWorld(on, [], {
+    now: () => {
+      if (!armed) return late ? NOW + 5000 : NOW
+      armed = false
+      reading = true
+      return sample.p.then(() => NOW)
+    },
+  })
+  // Lo sleep della scadenza risponde quando il test lo libera; quello dell'attesa della coda (500 ms) mai.
+  const expired = gate()
+  on('clock.sleep', async (_, e) => (await (e.ms === 500 ? new Promise<never>(() => undefined) : expired.p), { value: undefined }) as never)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  w.hold = op => {
+    if (watch && op === 'keys') {
+      watch = false
+      armed = true
+    }
+    return undefined
+  }
+  watch = true
+  const ending = $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  await until(() => reading)
+  late = true
+  expired.release()
+  await ending
+  const before = w.ops.length
+  sample.release()
+  await wait(30)
+  expect(w.ops.slice(before)).toEqual([])
+  expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
 })
 
 // Seconda review di ICH-264, #4: una risposta dello store arrivata dopo la scadenza, ma prima di quella dello sleep.
