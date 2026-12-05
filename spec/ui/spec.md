@@ -129,8 +129,8 @@ con `retain_mode: live`. I comandi esistono sempre, anche con le funzioni `off`.
   - `RetainUiPort` del retain (§1 della spec del retain): `available()` è vero se `$.session.surfaces()` non è vuoto. Il
     retain la chiama solo nel lavoro di un `turn.complete` del main loop (spec del retain §3), quindi il controllo di
     `agentId` resta suo. `changed()` ridisegna e apre il pannello (§4); `log(riga)` resta `$.ui.log(riga)`;
-  - `recordLostQuestions(sessionId, n)` per la pulizia delle sessioni morte della fondamenta (§9 della fondamenta, §11
-    qui);
+  - `recordLostQuestions(sessionId, n, life?)` per la pulizia delle sessioni morte della fondamenta (§9 della
+    fondamenta, §11 qui): `life` è il `seenAt` della scheda morta, assente per una sessione orfana (ICH-650);
   - un ascoltatore nel log di debug della fondamenta (§10 della fondamenta): riceve ogni evento già redatto, anche con
     `debug_log_enabled: false`, e lo passa all'Inspector (§12). L'ascoltatore non tocca `$.fs`.
 - **Una chiave di config nuova:** `debug_panel` (§12). Nessun flag: la UI non sostituisce una funzione del legacy.
@@ -577,9 +577,15 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     dopo. Prima una chiave che non si leggeva valeva come assente: una scrittura alla cieca può mettere un numero
     più piccolo sopra uno più grande della stessa morte.
   - Le chiavi nella forma di prima (`ui:lost:<sessionId>`) si raccolgono come le altre: hanno lo stesso prefisso.
-  - Limiti che restano: due morti orfane dello stesso id hanno la stessa chiave. Un battito in volo dopo la lettura
-    della scheda, con una pulizia a metà, scrive sotto un'altra chiave: l'avviso si ripete. Reload fra consegna e
+  - Limiti che restano: due morti orfane dello stesso id hanno la stessa chiave. Reload fra consegna e
     cancellazione e rifiuto tardivo nel log restano come sopra.
+  - Limiti nuovi della chiave per morte (review della PR #59): un battito in volo della vecchia istanza dopo un
+    reload, con un'uscita subito e la pulizia di `session.end` a metà, cambia il `seenAt` della scheda dopo la
+    scrittura della chiave. Dopo 10 minuti la ricerca scrive le domande rimaste sotto un'altra chiave, e l'avviso
+    dice `n` più le domande rimaste, oppure compare due volte; con la chiave per id il numero restava `n`. Fra la
+    lettura delle chiavi e quella della scheda a `session.end`, la ricerca di un altro processo (scheda vecchia di
+    oltre 10 minuti) può cancellare la scheda: `session.end` scrive la chiave orfana e il numero raddoppia, come
+    prima con la somma.
 
 ### 12. Inspector
 
