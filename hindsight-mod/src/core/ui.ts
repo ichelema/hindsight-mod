@@ -152,14 +152,16 @@ const lostCount = (v: unknown): number => {
 // non si legge vale come nessun avviso: una ripetizione costa meno di un avviso perso.
 // Un conteggio già sotto la stessa chiave è di un'altra vita dello stesso id (claude --resume) che nessuna fascia ha
 // ancora raccolto: il numero nuovo si aggiunge (review di ICH-264, #2); se non si legge vale come assente.
-// stop: vero dopo la scadenza di session.end; da lì il conteggio non avvia altre chiamate allo store (review #3).
+// stop: vero dopo la scadenza di session.end; il conteggio lo chiede prima di ogni chiamata allo store, e da lì non ne
+// avvia altre (review #3; seconda review, #4).
 // unsaved: lo store ha rifiutato keys o la scrittura, e le domande non hanno un conteggio: chi chiama non cancella le
 // chiavi della sessione, così le trova la ricerca delle sessioni morte (review #1).
-export async function lostAtEnd(store: StorePort, sessionId: string, stop: () => boolean = () => false): Promise<{ errors: StoreFailure[]; unsaved: boolean }> {
+type Stop = () => boolean | Promise<boolean>
+export async function lostAtEnd(store: StorePort, sessionId: string, stop: Stop = () => false): Promise<{ errors: StoreFailure[]; unsaved: boolean }> {
   const prefix = `s:${sessionId}:q:`
   const errors: StoreFailure[] = []
   const out = (unsaved = false) => ({ errors, unsaved })
-  if (stop()) return out()
+  if (await stop()) return out()
   let open: { id: string }[]
   try {
     open = (await store.keys()).filter(k => k.startsWith(prefix)).map(k => ({ id: k.slice(prefix.length) }))
@@ -167,24 +169,35 @@ export async function lostAtEnd(store: StorePort, sessionId: string, stop: () =>
     errors.push(failure('keys', `${prefix}*`, e))
     return out(true)
   }
-  if (open.length === 0 || stop()) return out()
+  if (open.length === 0 || (await stop())) return out()
   let warned: unknown
   try {
     warned = await store.get(exitKey(sessionId))
   } catch (e) {
     errors.push(failure('get', exitKey(sessionId), e))
   }
-  if (!exitStop(open, warned) || stop()) return out()
+  if (!exitStop(open, warned) || (await stop())) return out()
+  const added = await addLost(store, sessionId, open.length, stop)
+  errors.push(...added.errors)
+  return out(added.unsaved)
+}
+
+// Aggiunge n al conteggio già sotto ui:lost:<sessionId>; con n 0 niente. Un valore che non si legge vale come assente,
+// e il rifiuto torna negli errori. unsaved: la scrittura ha rifiutato. Lettura e scrittura sono due chiamate: lo store
+// non ha una scrittura condizionale in uso (ADR 0011), quindi un'altra scrittura in mezzo si perde.
+async function addLost(store: StorePort, sessionId: string, n: number, stop: Stop = () => false): Promise<{ errors: StoreFailure[]; unsaved: boolean }> {
+  const errors: StoreFailure[] = []
+  if (!(n > 0)) return { errors, unsaved: false }
   let before: unknown
   try {
     before = await store.get(lostKey(sessionId))
   } catch (e) {
     errors.push(failure('get', lostKey(sessionId), e))
   }
-  if (stop()) return out()
-  const refused = await recordLost(store, sessionId, open.length + lostCount(before))
+  if (await stop()) return { errors, unsaved: false }
+  const refused = await recordLost(store, sessionId, n + lostCount(before))
   if (refused) errors.push(refused)
-  return out(refused !== undefined)
+  return { errors, unsaved: refused !== undefined }
 }
 
 // La raccolta (§11): somma le chiavi ui:lost:, consegna il testo con deliver (la lista LOST_OPEN della sessione che
@@ -192,8 +205,13 @@ export async function lostAtEnd(store: StorePort, sessionId: string, stop: () =>
 // resta per la raccolta dopo; una chiave con un valore di un'altra forma si cancella senza contare. sessions e n
 // dicono cosa è entrato nella fascia: 0 senza chiavi o con la consegna rifiutata.
 // alive: la sessione che raccoglie è ancora aperta. Se finisce dopo la consegna, la sua lista va via con le sue chiavi,
-// forse prima di un disegno (review di ICH-264, #4): la raccolta non cancella le chiavi lette, e rimette quelle che ha
-// cancellato mentre la sessione finiva. La sessione dopo le raccoglie di nuovo.
+// forse prima di un disegno (review di ICH-264, #4): da lì la raccolta non avvia altre delete, e rimette nello store le
+// sole chiavi che ha cancellato, sommate a un conteggio scritto nel frattempo (seconda review, #1 e #2). La sessione
+// dopo le raccoglie di nuovo.
+// Prima di ogni delete la raccolta rilegge la chiave: un conteggio cambiato dopo la lettura ha dentro domande che
+// l'avviso consegnato non conta (un'altra vita dello stesso id, seconda review #1). La chiave resta, e la raccolta dopo
+// la consegna intera: una ripetizione, non un avviso perso. Rilettura e delete sono due chiamate, senza una delete
+// condizionale (ADR 0011): una scrittura in mezzo si perde ancora.
 export async function collectLost(store: StorePort, deliver: (text: string) => Promise<StoreResult>, alive: () => boolean = () => true): Promise<{ sessions: number; n: number; errors: StoreFailure[] }> {
   let keys: string[]
   try {
@@ -224,18 +242,23 @@ export async function collectLost(store: StorePort, deliver: (text: string) => P
     if (!r.ok) return { sessions: 0, n: 0, errors: [...errors, { op: r.op, key: r.key, error: r.error }] }
   }
   const gone = () => n > 0 && !alive()
-  if (gone()) return { sessions: 0, n: 0, errors }
-  for (const { key } of read) {
+  const deleted: typeof read = []
+  for (const item of read) {
+    if (gone()) break
     try {
-      await store.delete(key)
+      if (lostCount(await store.get(item.key)) !== item.lost) continue
     } catch (e) {
-      errors.push(failure('delete', key, e))
+      errors.push(failure('get', item.key, e))
+      continue
+    }
+    try {
+      await store.delete(item.key)
+      deleted.push(item)
+    } catch (e) {
+      errors.push(failure('delete', item.key, e))
     }
   }
   if (!gone()) return { sessions, n, errors }
-  for (const { key, lost } of read) {
-    const refused = await recordLost(store, key.slice(LOST.length), lost)
-    if (refused) errors.push(refused)
-  }
+  for (const { key, lost } of deleted) errors.push(...(await addLost(store, key.slice(LOST.length), lost)).errors)
   return { sessions: 0, n: 0, errors }
 }

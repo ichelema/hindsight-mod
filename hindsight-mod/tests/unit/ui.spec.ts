@@ -401,7 +401,8 @@ describe('domande perse', () => {
   for (const done of [0, 1, 2, 3])
     test(`session.end fermato dalla scadenza dopo ${done} chiamate allo store: nessuna chiamata nuova e niente scritto`, async () => {
       const s = memStore([['s:abc:q:q1', 'a']])
-      expect(await lostAtEnd(s.port, 'abc', () => s.ops.length >= done)).toEqual(SAVED)
+      // stop può leggere un orologio (seconda review, #4): il conteggio lo aspetta prima di ogni chiamata.
+      expect(await lostAtEnd(s.port, 'abc', async () => s.ops.length >= done)).toEqual(SAVED)
       expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'get ui:lost:abc'].slice(0, done))
       expect(s.m.has('ui:lost:abc')).toBe(false)
     })
@@ -412,7 +413,8 @@ describe('domande perse', () => {
     const deliver = async (text: string): Promise<StoreResult> => (s.ops.push('deliver'), delivered(texts)(text))
     expect(await collectLost(s.port, deliver)).toEqual({ sessions: 2, n: 3, errors: [] })
     expect(texts).toEqual([many(3)])
-    expect(s.ops).toEqual(['keys', 'get ui:lost:a', 'get ui:lost:b', 'deliver', 'delete ui:lost:a', 'delete ui:lost:b'])
+    // Prima di ogni delete la raccolta rilegge la chiave (seconda review di ICH-264, #1).
+    expect(s.ops).toEqual(['keys', 'get ui:lost:a', 'get ui:lost:b', 'deliver', 'get ui:lost:a', 'delete ui:lost:a', 'get ui:lost:b', 'delete ui:lost:b'])
     expect([...s.m.keys()]).toEqual(['s:viva:meta', 'fc:seen:x'])
   })
 
@@ -454,6 +456,47 @@ describe('domande perse', () => {
     const alive = () => !s.ops.includes('delete ui:lost:b')
     expect(await collectLost(s.port, delivered(texts), alive)).toEqual({ sessions: 0, n: 0, errors: [] })
     expect([...s.m.entries()]).toEqual([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]])
+  })
+
+  // Seconda review di ICH-264, #1: un'altra vita dello stesso id scrive il suo conteggio durante la raccolta.
+  test('raccolta: un conteggio cambiato dopo la lettura resta nello store, e la raccolta dopo lo consegna intero', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]])
+    const texts: string[] = []
+    const deliver = async (text: string): Promise<StoreResult> => (s.m.set('ui:lost:a', { n: 3 }), delivered(texts)(text))
+    expect(await collectLost(s.port, deliver)).toEqual({ sessions: 2, n: 3, errors: [] })
+    expect([...s.m.entries()]).toEqual([['ui:lost:a', { n: 3 }]])
+    expect(s.ops).not.toContain('delete ui:lost:a')
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 1, n: 3, errors: [] })
+    expect([texts, s.m.size]).toEqual([[lostText(3), lostText(3)], 0])
+  })
+
+  test('raccolta: una rilettura che rifiuta prima della delete lascia la chiave, e l errore torna', async () => {
+    let reads = 0
+    const s = memStore([['ui:lost:a', { n: 2 }]], op => op === 'get ui:lost:a' && reads++ === 1)
+    expect(await collectLost(s.port, delivered([]))).toEqual({ sessions: 1, n: 2, errors: [{ op: 'get', key: 'ui:lost:a', error: 'store fermo' }] })
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
+  })
+
+  // Seconda review di ICH-264, #2: finita la sessione, nessuna delete nuova; tornano solo le chiavi cancellate.
+  test('raccolta con la sessione finita alla prima delete: la seconda chiave non si tocca, nemmeno se il ripristino rifiuta', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]], op => op === 'set ui:lost:a')
+    const alive = () => !s.ops.includes('delete ui:lost:a')
+    expect(await collectLost(s.port, delivered([]), alive)).toEqual({ sessions: 0, n: 0, errors: [{ op: 'set', key: 'ui:lost:a', error: 'store fermo' }] })
+    expect([...s.m.entries()]).toEqual([['ui:lost:b', { n: 1 }]])
+    expect(s.ops.filter(op => op.endsWith('ui:lost:b'))).toEqual(['get ui:lost:b'])
+  })
+
+  // Seconda review di ICH-264, #1: il ripristino non scrive sopra un conteggio arrivato nel frattempo.
+  test('raccolta con la sessione finita: il ripristino si somma a un conteggio scritto dopo la delete', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }]])
+    // La sessione finisce durante la delete, e un'altra vita di a scrive il suo conteggio subito dopo.
+    const alive = () => {
+      if (!s.ops.includes('delete ui:lost:a')) return true
+      if (!s.ops.includes('set ui:lost:a')) s.m.set('ui:lost:a', { n: 1 })
+      return false
+    }
+    expect(await collectLost(s.port, delivered([]), alive)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 3 })
   })
 
   test('raccolta di sole chiavi di un altra forma con la sessione finita: si cancellano lo stesso', async () => {
