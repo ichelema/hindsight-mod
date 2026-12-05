@@ -122,7 +122,7 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
   if (known && isDead(known, fresh.seenAt)) {
     const { keys, error } = await readKeys(store, `${prefix(id)}*`)
     if (error) return { state: undefined, known: false, absent: false, startedAt: fresh.startedAt, errors: [error] }
-    swept = await sweepKeys(store, [id], keys, lost)
+    swept = await sweepKeys(store, [{ id, life: known.seenAt }], keys, lost)
     // Una delete rifiutata lascia la scheda vecchia (clearKeys): niente stato, e l'evento dopo rifà la pulizia invece
     // di mettere le chiavi rimaste del processo morto sotto una scheda viva. Lo stesso se l'interfaccia non ha salvato
     // il conteggio delle domande perse: le chiavi del processo morto sono ancora tutte nello store.
@@ -326,22 +326,24 @@ export async function clearSession(store: StorePort, id: string, until?: Until):
   return error ? [error] : (await clearKeys(store, id, keys, until)).errors
 }
 
-// Pulizia delle sessioni ids: conta le domande aperte (s:<id>:q:), passa il conteggio all'interfaccia (lost) e solo
+// Pulizia delle sessioni dead: conta le domande aperte (s:<id>:q:), passa il conteggio all'interfaccia (lost) e solo
 // dopo cancella tutte le chiavi s:<id>: (review di ICH-264, #1): se l'interfaccia non salva il conteggio, le chiavi
 // restano e la pulizia dopo riprova, così l'avviso non va via con le domande.
 // sessions conta solo le sessioni pulite fino alla scheda; lost ha ogni sessione trovata: anche quella che una delete
 // rifiutata lascia per la ricerca dopo e, con refused, quella che l'interfaccia non ha salvato.
-async function sweepKeys(store: StorePort, ids: string[], keys: string[], lost?: LostReporter): Promise<Swept> {
+// life: il seenAt della scheda morta, che dice quale vita dell'id è morta; undefined per una sessione orfana.
+type Dead = { id: string; life?: number }
+async function sweepKeys(store: StorePort, dead: Dead[], keys: string[], lost?: LostReporter): Promise<Swept> {
   const out: Swept = { sessions: 0, keys: 0, lost: [], errors: [] }
-  for (const id of ids) {
+  for (const { id, life } of dead) {
     const n = keys.filter(k => k.startsWith(`${prefix(id)}q:`)).length
-    const refused = await lost?.save(store, id, n)
+    const refused = await lost?.save(store, id, n, life)
     if (refused) {
       out.lost.push({ sessionId: id, n, refused })
       continue
     }
     const r = await clearKeys(store, id, keys)
-    lost?.done(id, r.errors.length > 0)
+    lost?.done(id, r.errors.length > 0, life)
     if (r.errors.length === 0) out.sessions++
     out.keys += r.deleted
     out.errors.push(...r.errors)
@@ -356,12 +358,16 @@ async function sweepKeys(store: StorePort, ids: string[], keys: string[], lost?:
 // gira dopo: l'id resta in memoria solo finché la cancellazione è a metà (partial); dopo la pulizia completa una nuova
 // morte dello stesso id (claude --resume, poi un altro crash) si passa di nuovo. Un reload dimentica gli id: una
 // ripetizione costa meno di un avviso perso.
+// Con l'id resta in memoria la vita morta (life, il seenAt della sua scheda): se un'altra sessione finisce la pulizia e
+// l'id muore di nuovo, la scheda morta ha un altro seenAt e il conteggio passa (seconda review di ICH-264, #3). Due
+// morti senza scheda (orfane) non si distinguono, e la seconda non passa.
 export type LostReporter = ReturnType<typeof lostReporter>
 export function lostReporter(record: (store: StorePort, sessionId: string, n: number) => Promise<StoreFailure | undefined>) {
-  const pending = new Set<string>()
+  const pending = new Map<string, number | undefined>()
   return {
-    save: async (store: StorePort, sessionId: string, n: number) => (pending.has(sessionId) ? undefined : record(store, sessionId, n)),
-    done: (sessionId: string, partial: boolean) => void (partial ? pending.add(sessionId) : pending.delete(sessionId)),
+    save: async (store: StorePort, sessionId: string, n: number, life?: number) =>
+      pending.has(sessionId) && pending.get(sessionId) === life ? undefined : record(store, sessionId, n),
+    done: (sessionId: string, partial: boolean, life?: number) => void (partial ? pending.set(sessionId, life) : pending.delete(sessionId)),
   }
 }
 
@@ -384,16 +390,16 @@ export function sweeper() {
       if (key.startsWith('s:') && end > 2) ids.add(key.slice(2, end))
     }
     ids.delete(ownId)
-    const dead: string[] = []
+    const dead: Dead[] = []
     const errors: StoreFailure[] = []
     for (const id of ids) {
       if (!all.has(metaKeyOf(id))) {
-        dead.push(id)
+        dead.push({ id })
         continue
       }
       const { meta, error } = await readMeta(store, id)
       if (error) errors.push(error)
-      else if (!meta || isDead(meta, now)) dead.push(id)
+      else if (!meta || isDead(meta, now)) dead.push({ id, life: meta?.seenAt })
     }
     const out = await sweepKeys(store, dead, keys, lost)
     out.errors.unshift(...errors)

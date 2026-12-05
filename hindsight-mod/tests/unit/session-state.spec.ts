@@ -839,6 +839,26 @@ describe('sessioni morte', () => {
     expect(calls).toEqual([['morta', 3], ['morta', 1]])
   })
 
+  // Seconda review di ICH-264, #3: la deduplica vale per una morte, non per l'id.
+  test('una seconda morte dello stesso id passa anche se un altra sessione ha finito la pulizia della prima', async () => {
+    const calls: string[] = []
+    const reporter = (who: string) => lostReporter(async (_store, id, n) => void calls.push(`${who} ${id}:${n}`))
+    const [x, y] = [reporter('x'), reporter('y')]
+    const [sweepX, sweepY] = [sweeper(), sweeper()]
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b']]))
+    f.fail.set('delete s:morta:q:2', 1)
+    // x lascia la pulizia a metà e ricorda la morte; y la finisce.
+    await sweepX(f.store, ID, NOW, x)
+    await sweepY(f.store, ID, NOW, y)
+    expect(f.data.size).toBe(0)
+    // Lo stesso id riprende e muore di nuovo: la scheda morta ha un altro seenAt.
+    f.data.set('s:morta:meta', meta(1000))
+    f.data.set('s:morta:q:9', 'c')
+    await sweepX(f.store, ID, NOW + 60_000, x)
+    expect(calls).toEqual(['x morta:2', 'y morta:1', 'x morta:1'])
+    expect(f.data.size).toBe(0)
+  })
+
   // Review di ICH-264, #1: prima il conteggio all'interfaccia, poi le delete; un conteggio non salvato non va via con
   // le domande.
   test('l interfaccia riceve il conteggio prima delle delete; se non lo salva, le chiavi restano e la ricerca dopo riprova', async () => {
