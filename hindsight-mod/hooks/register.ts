@@ -58,11 +58,10 @@ async function hasBand($: EngineInterface) {
   return (await $.session.surfaces()).some(s => s === 'terminal' || s === 'desktop')
 }
 
-// Porta della UI per la pulizia delle sessioni morte (spec/ui/spec.md §1, §11): con n maggiore di 0 scrive
-// ui:lost:<sessionId>, che una sessione con la fascia raccoglie. La scrittura parte con lo store di chi ha fatto la
-// pulizia (lostOf), che la aspetta prima della raccolta.
-const recordLostQuestions = (sessionId: string, n: number) => (store: StorePort) => recordLost(store, sessionId, n)
-const reportLost = lostReporter(recordLostQuestions)
+// Porta della UI per la pulizia delle sessioni morte (recordLostQuestions, spec/ui/spec.md §1, §11): con n maggiore di
+// 0 la pulizia scrive ui:lost:<sessionId>, che una sessione con la fascia raccoglie, prima di cancellare le chiavi
+// della sessione morta. Se lo store rifiuta, quelle chiavi restano alla pulizia dopo e il rifiuto va in ui_error.
+const reportLost = lostReporter(recordLost)
 
 // Adapter delle porte su $.
 function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPort; session: SessionPort; store: StorePort } {
@@ -152,17 +151,15 @@ async function logSwept(cur: Current, swept: Swept) {
   if (swept.sessions > 0 || swept.keys > 0) await cur.log.event('store_sweep', { sessions: swept.sessions, keys: swept.keys })
 }
 
-// Le domande delle sessioni morte di una pulizia passano alla UI, che le scrive in ui:lost: (§11). Un rifiuto dello
-// store va in ui_error.
-async function lostOf($: EngineInterface, cur: Current, swept: Swept) {
-  const { store } = ports($)
-  lostErrors(cur, await Promise.all(reportLost(swept).map(write => write(store))))
+// I conteggi delle domande perse che la UI non ha salvato durante una pulizia (§11): ui_error.
+function lostRefused(cur: Current, swept: Swept) {
+  lostErrors(cur, swept.lost.map(l => l.refused))
 }
 
 // Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita.
-async function bornSwept($: EngineInterface, cur: Current, swept: Swept | undefined) {
+async function bornSwept(cur: Current, swept: Swept | undefined) {
   if (!swept) return
-  await lostOf($, cur, swept)
+  lostRefused(cur, swept)
   await logSwept(cur, swept)
 }
 
@@ -189,9 +186,9 @@ async function sweep($: EngineInterface, cur: Current | undefined, atStart = fal
   sweeping = true
   try {
     const { store } = ports($)
-    const swept = await sweepDead(store, cur.id, await $.clock.now())
+    const swept = await sweepDead(store, cur.id, await $.clock.now(), reportLost)
     if (swept) {
-      await lostOf($, cur, swept)
+      lostRefused(cur, swept)
       await serial(async () => {
         if (current === cur) await logSwept(cur, swept)
       })
@@ -229,7 +226,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const logCfg = logConfig(r.config, $.plugin.root)
   const { store, session: port } = ports($)
   const now = await $.clock.now()
-  const born = await bornState(store, port, id, now, main, (await engine) ?? now)
+  const born = await bornState(store, port, id, now, main, (await engine) ?? now, reportLost)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt)
   const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set(), tries: new Map() }
@@ -244,7 +241,7 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const open = born.absent && openWithoutCard((await log.lastEvents()) ?? [], id)
   if (!born.known && !open) await log.event('session_start', { session_id: id })
   await logStore(cur, born.errors)
-  await bornSwept($, cur, born.swept)
+  await bornSwept(cur, born.swept)
   await beating($, cur, born.known)
   await log.event('config', configEvent(r, file))
   await logBanks(cur, session, true)
@@ -268,7 +265,7 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
   }
   const cur = current
   if (main && !cur.state) {
-    const born = await bornState(store, port, id, await $.clock.now(), true, cur.startedAt)
+    const born = await bornState(store, port, id, await $.clock.now(), true, cur.startedAt, reportLost)
     cur.state = born.state
     cur.stored ||= born.stored
     // Una scheda nota letta solo ora (prima lettura rifiutata, o reload senza superfici): le righe da qui vanno nel file
@@ -279,7 +276,7 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
       cur.startedAt = born.startedAt
     }
     await logStore(cur, born.errors)
-    await bornSwept($, cur, born.swept)
+    await bornSwept(cur, born.swept)
     await beating($, cur, born.known)
     restatus($, cur)
   } else if (main && cur.state) {
@@ -363,8 +360,9 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
       if (left > 0) await Promise.race([inFlight, clock.sleep(Math.min(SEALED_WAIT_MS, left)).catch(() => undefined)])
     }
     // Il passo della UI (§11) vale anche qui: le domande di questa sessione stanno ancora nello store. Senza il suo
-    // log aperto un rifiuto non lascia righe (§15).
-    await lostOn(store, sessionId, until)
+    // log aperto un rifiuto non lascia righe (§15). Se lo store ha rifiutato il conteggio, le chiavi restano: le
+    // domande le conta la ricerca delle sessioni morte (review di ICH-264, #1).
+    if ((await lostOn(store, sessionId, until)).unsaved) return
     const errors = await clearSession(store, sessionId, until)
     if (errors.length > 0) await logLeft($, sessionId, errors, at)
     return
@@ -375,11 +373,13 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   redraw($)
   // Prima il passo della UI (spec/ui/spec.md §11): conta le domande e scrive ui:lost: finché le chiavi della sessione
   // ci sono. Senza chiavi nello store (claude -p) niente letture.
-  const lost = cur.state || cur.stored ? await lostOn(store, sessionId, until, cur.state) : []
-  for (const f of lost) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
+  const lost = cur.state || cur.stored ? await lostOn(store, sessionId, until, cur.state) : NOT_LOST
+  for (const f of lost.errors) await cur.log.event('ui_error', { where: 'lost', error: refusal(f) })
   // Il log fin qui e la pulizia dello store partono insieme: dentro il budget di 1,5 s un I/O lento dell'uno non ferma
   // l'altro. Le chiavi si cancellano prima di session_end, così i loro errori stanno nel log prima dell'ultima riga.
-  const [, errors] = await Promise.all([cur.log.flush(), cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
+  // Se lo store ha rifiutato il conteggio delle domande perse, niente pulizia: le chiavi restano con la scheda, e le
+  // domande le conta la ricerca delle sessioni morte (review di ICH-264, #1).
+  const [, errors] = await Promise.all([cur.log.flush(), lost.unsaved ? [] : cur.state ? cur.state.close(until) : cur.stored ? clearSession(store, sessionId, until) : []])
   await logStore(cur, errors)
   await cur.log.event('session_end', { session_id: cur.id })
   await cur.log.flush()
@@ -560,7 +560,8 @@ async function collect($: EngineInterface, cur: Current) {
     const state = cur.state
     if (!state || !(await hasBand($))) return
     const { store } = ports($)
-    const r = await collectLost(store, text => lostBand.add(store, cur.id, text, texts => state.set(LOST_OPEN, texts)))
+    // L'ultimo argomento: se la sessione finisce durante la raccolta, le chiavi ui:lost: tornano nello store.
+    const r = await collectLost(store, text => lostBand.add(store, cur.id, text, texts => state.set(LOST_OPEN, texts)), () => current === cur)
     if (r.n > 0) {
       redraw($)
       void serial(async () => current === cur && (await cur.log.event('ui_lost', { sessions: r.sessions, n: r.n })))
@@ -576,17 +577,22 @@ async function collect($: EngineInterface, cur: Current) {
 // session.end (until): passata quella la mod non conta, le chiavi restano con la scheda (store_error deadline) e le
 // domande le trova la ricerca delle sessioni morte. Un orologio che rifiuta vale come scadenza passata; uno sleep che
 // rifiuta come nessuna scadenza, come per l'attesa della coda (endSoon): il conteggio sono poche chiamate allo store.
-// Restituisce i rifiuti dello store. Non lancia mai.
-async function lostOn(store: StorePort, sessionId: string, until: Until | undefined, state?: SessionState): Promise<StoreFailure[]> {
+// Alla scadenza il conteggio già partito non avvia altre chiamate allo store (late, review di ICH-264, #3): una
+// chiamata già in volo finisce da sola. Restituisce i rifiuti dello store, e unsaved se un rifiuto ha lasciato le
+// domande senza conteggio (lostAtEnd): la scadenza non è un rifiuto. Non lancia mai.
+type LostAtEnd = Awaited<ReturnType<typeof lostAtEnd>>
+const NOT_LOST: LostAtEnd = { errors: [], unsaved: false }
+async function lostOn(store: StorePort, sessionId: string, until: Until | undefined, state?: SessionState): Promise<LostAtEnd> {
+  let late = false
   const count = async () => {
     await state?.seal()
-    return lostAtEnd(store, sessionId)
+    return lostAtEnd(store, sessionId, () => late)
   }
   if (!until) return count()
   const left = until.deadline - (await until.clock.now().catch(() => until.deadline))
-  if (left <= 0) return []
+  if (left <= 0) return NOT_LOST
   const counted = count()
-  return Promise.race([counted, until.clock.sleep(left).then(() => [], () => counted)])
+  return Promise.race([counted, until.clock.sleep(left).then(() => ((late = true), NOT_LOST), () => counted)])
 }
 
 // Pannello e comando delle domande di salvataggio e di ritiro (§3, §4). I nomi stanno qui, scritti per esteso: il

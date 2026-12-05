@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, openWithoutCard, startedAtOf, type Swept, sweeper } from '../../src/core/session-state'
+import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, openWithoutCard, startedAtOf, sweeper } from '../../src/core/session-state'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -822,30 +822,63 @@ describe('sessioni morte', () => {
 
   test('le domande perse passano una volta per morte: la pulizia a metà non le ripete, una seconda morte sì', async () => {
     const calls: [string, number][] = []
-    const report = lostReporter((id, n) => calls.push([id, n]))
+    const report = lostReporter(async (_store, id, n) => void calls.push([id, n]))
     const sweep = sweeper()
     const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b'], ['s:morta:q:3', 'c']]))
     f.fail.set('delete s:morta:q:3', 2)
     // Prima ricerca: q:3 resta con la scheda; la seconda la ritrova con una domanda sola e non la ripassa.
-    report((await sweep(f.store, ID, NOW)) as Swept)
-    report((await sweep(f.store, ID, NOW + 60_000)) as Swept)
-    report((await sweep(f.store, ID, NOW + 120_000)) as Swept)
+    await sweep(f.store, ID, NOW, report)
+    await sweep(f.store, ID, NOW + 60_000, report)
+    await sweep(f.store, ID, NOW + 120_000, report)
     expect(f.data.size).toBe(0)
     expect(calls).toEqual([['morta', 3]])
     // Lo stesso id muore di nuovo dopo la pulizia completa (claude --resume, poi un altro crash).
     f.data.set('s:morta:meta', meta(0))
     f.data.set('s:morta:q:9', 'd')
-    report((await sweep(f.store, ID, NOW + 180_000)) as Swept)
+    await sweep(f.store, ID, NOW + 180_000, report)
     expect(calls).toEqual([['morta', 3], ['morta', 1]])
   })
 
-  // ICH-264: chi ha fatto la pulizia aspetta le scritture dell'interfaccia, quindi riceve quello che lei restituisce.
-  test('il passaggio delle domande perse restituisce quello che dà l interfaccia, solo per le sessioni passate', () => {
-    const report = lostReporter((id, n) => `${id}:${n}`)
-    const swept: Swept = { sessions: 1, keys: 3, lost: [{ sessionId: 'a', n: 2 }, { sessionId: 'b', n: 1 }], errors: [{ op: 'delete', key: 's:a:q:1', error: 'no delete' }] }
-    expect(report(swept)).toEqual(['a:2', 'b:1'])
-    // a ha ancora una chiave rifiutata: la pulizia dopo non la ripassa.
-    expect(report({ ...swept, lost: [{ sessionId: 'a', n: 1 }] })).toEqual([])
+  // Review di ICH-264, #1: prima il conteggio all'interfaccia, poi le delete; un conteggio non salvato non va via con
+  // le domande.
+  test('l interfaccia riceve il conteggio prima delle delete; se non lo salva, le chiavi restano e la ricerca dopo riprova', async () => {
+    const refused = { op: 'set', key: 'ui:lost:morta', error: 'store pieno' } as const
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:altra:meta', meta(0)]]))
+    const calls: string[] = []
+    let refuse = true
+    const report = lostReporter(async (_store, id, n) => {
+      calls.push(`${id}:${n} dopo ${f.ops.filter(op => op.startsWith('delete')).length} delete`)
+      return refuse && id === 'morta' ? refused : undefined
+    })
+    const sweep = sweeper()
+    expect(await sweep(f.store, ID, NOW, report)).toEqual({ sessions: 1, keys: 1, lost: [{ sessionId: 'morta', n: 1, refused }, { sessionId: 'altra', n: 0 }], errors: [] })
+    expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:1'])
+    refuse = false
+    expect(await sweep(f.store, ID, NOW + 60_000, report)).toEqual({ sessions: 1, keys: 2, lost: [{ sessionId: 'morta', n: 1 }], errors: [] })
+    expect(f.data.size).toBe(0)
+    expect(calls).toEqual(['morta:1 dopo 0 delete', 'altra:0 dopo 0 delete', 'morta:1 dopo 1 delete'])
+  })
+
+  test('alla nascita, se l interfaccia non salva il conteggio del processo morto: nessuno stato e chiavi intatte; l evento dopo riprova', async () => {
+    const old = meta(NOW - DEAD_MS - 1)
+    const f = fakeStore(new Map<string, unknown>([[META, old], [`s:${ID}:q:1`, 'domanda']]))
+    const refused = { op: 'set', key: `ui:lost:${ID}`, error: 'store pieno' } as const
+    let refuse = true
+    const report = lostReporter(async () => (refuse ? refused : undefined))
+    const fresh = { startedAt: NOW, seenAt: NOW, root: '/w' }
+    expect(await openSession(f.store, ID, fresh, report)).toEqual({
+      state: undefined,
+      known: false,
+      absent: false,
+      startedAt: NOW,
+      errors: [],
+      swept: { sessions: 0, keys: 0, lost: [{ sessionId: ID, n: 1, refused }], errors: [] },
+    })
+    expect([...f.data.entries()]).toEqual([[META, old], [`s:${ID}:q:1`, 'domanda']])
+    refuse = false
+    const again = await openSession(f.store, ID, fresh, report)
+    expect(again.state).toBeDefined()
+    expect([...f.data.entries()]).toEqual([[META, fresh]])
   })
 
   test('un orologio tornato indietro non ferma la ricerca', async () => {

@@ -307,6 +307,8 @@ describe('domande perse', () => {
     return { m, ops, port }
   }
   const delivered = (texts: string[]) => async (text: string): Promise<StoreResult> => (texts.push(text), { ok: true })
+  // L'esito del conteggio a session.end senza rifiuti dello store.
+  const SAVED = { errors: [], unsaved: false }
 
   test('nomi delle chiavi: ui:lost: senza il prefisso della sessione, ui:open nel suo stato', () => {
     expect([lostKey('abc'), LOST_OPEN]).toEqual(['ui:lost:abc', 'ui:open'])
@@ -336,42 +338,73 @@ describe('domande perse', () => {
 
   test('session.end senza domande: nessuna lettura dell avviso e nessuna scrittura', async () => {
     const s = memStore([['s:abc:meta', {}], ['s:altra:q:1', 'x']])
-    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual(SAVED)
     expect(s.ops).toEqual(['keys'])
   })
 
   test('session.end senza avviso di /exit: ui:lost: con tutte le domande aperte', async () => {
     const s = memStore([['s:abc:meta', {}], ['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b'], ['s:altra:q:q9', 'x']])
-    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual(SAVED)
     expect(s.m.get('ui:lost:abc')).toEqual({ n: 2 })
-    expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'set ui:lost:abc'])
+    expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'get ui:lost:abc', 'set ui:lost:abc'])
   })
 
   test('session.end dopo un avviso di /exit che ha mostrato tutte le domande: niente', async () => {
     const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b'], ['s:abc:ui:exit', ['q1', 'q2', 'q0']]])
-    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual(SAVED)
     expect(s.m.has('ui:lost:abc')).toBe(false)
   })
 
   test('session.end con una domanda arrivata dopo l avviso di /exit: n conta tutte le domande aperte', async () => {
     const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b'], ['s:abc:q:q3', 'c'], ['s:abc:ui:exit', ['q1', 'q2']]])
-    expect(await lostAtEnd(s.port, 'abc')).toEqual([])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual(SAVED)
     expect(s.m.get('ui:lost:abc')).toEqual({ n: 3 })
   })
 
   test('session.end con l avviso di /exit che non si legge: vale come nessun avviso, e l errore torna', async () => {
     const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:ui:exit', ['q1']]], op => op === 'get s:abc:ui:exit')
-    expect(await lostAtEnd(s.port, 'abc')).toEqual([{ op: 'get', key: 's:abc:ui:exit', error: 'store fermo' }])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual({ errors: [{ op: 'get', key: 's:abc:ui:exit', error: 'store fermo' }], unsaved: false })
     expect(s.m.get('ui:lost:abc')).toEqual({ n: 1 })
   })
 
-  test('session.end con keys o set che rifiutano: l errore torna, niente scritto', async () => {
+  // Review di ICH-264, #1: senza conteggio nello store chi chiama non deve cancellare le domande.
+  test('session.end con keys o set che rifiutano: l errore torna, niente scritto, e le domande restano senza conteggio (unsaved)', async () => {
     const noKeys = memStore([['s:abc:q:q1', 'a']], op => op === 'keys')
-    expect(await lostAtEnd(noKeys.port, 'abc')).toEqual([{ op: 'keys', key: 's:abc:q:*', error: 'store fermo' }])
+    expect(await lostAtEnd(noKeys.port, 'abc')).toEqual({ errors: [{ op: 'keys', key: 's:abc:q:*', error: 'store fermo' }], unsaved: true })
     const noSet = memStore([['s:abc:q:q1', 'a']], op => op.startsWith('set'))
-    expect(await lostAtEnd(noSet.port, 'abc')).toEqual([{ op: 'set', key: 'ui:lost:abc', error: 'store fermo' }])
+    expect(await lostAtEnd(noSet.port, 'abc')).toEqual({ errors: [{ op: 'set', key: 'ui:lost:abc', error: 'store fermo' }], unsaved: true })
     expect([noKeys.m.has('ui:lost:abc'), noSet.m.has('ui:lost:abc')]).toEqual([false, false])
   })
+
+  // Review di ICH-264, #2: una vita di prima dello stesso id (claude --resume) che nessuna fascia ha raccolto.
+  test('session.end con un conteggio già sotto la stessa chiave: il numero nuovo si aggiunge', async () => {
+    const s = memStore([['s:abc:q:q1', 'a'], ['ui:lost:abc', { n: 3 }]])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual(SAVED)
+    expect(s.m.get('ui:lost:abc')).toEqual({ n: 4 })
+  })
+
+  test('session.end con il conteggio di prima di un altra forma, o che non si legge: vale come assente', async () => {
+    const odd = memStore([['s:abc:q:q1', 'a'], ['ui:lost:abc', 'x']])
+    expect(await lostAtEnd(odd.port, 'abc')).toEqual(SAVED)
+    const unread = memStore([['s:abc:q:q1', 'a'], ['ui:lost:abc', { n: 3 }]], op => op === 'get ui:lost:abc')
+    expect(await lostAtEnd(unread.port, 'abc')).toEqual({ errors: [{ op: 'get', key: 'ui:lost:abc', error: 'store fermo' }], unsaved: false })
+    expect([odd.m.get('ui:lost:abc'), unread.m.get('ui:lost:abc')]).toEqual([{ n: 1 }, { n: 1 }])
+  })
+
+  test('session.end con l avviso di /exit che ha mostrato tutto: il conteggio di prima resta com è', async () => {
+    const s = memStore([['s:abc:q:q1', 'a'], ['s:abc:ui:exit', ['q1']], ['ui:lost:abc', { n: 3 }]])
+    expect(await lostAtEnd(s.port, 'abc')).toEqual(SAVED)
+    expect(s.m.get('ui:lost:abc')).toEqual({ n: 3 })
+  })
+
+  // Review di ICH-264, #3: dopo la scadenza il conteggio non avvia altre chiamate allo store.
+  for (const done of [0, 1, 2, 3])
+    test(`session.end fermato dalla scadenza dopo ${done} chiamate allo store: nessuna chiamata nuova e niente scritto`, async () => {
+      const s = memStore([['s:abc:q:q1', 'a']])
+      expect(await lostAtEnd(s.port, 'abc', () => s.ops.length >= done)).toEqual(SAVED)
+      expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'get ui:lost:abc'].slice(0, done))
+      expect(s.m.has('ui:lost:abc')).toBe(false)
+    })
 
   test('raccolta: somma le chiavi, consegna un solo testo e solo dopo cancella le chiavi', async () => {
     const s = memStore([['ui:lost:a', { n: 2 }], ['s:viva:meta', {}], ['ui:lost:b', { n: 1 }], ['fc:seen:x', 1]])
@@ -402,6 +435,31 @@ describe('domande perse', () => {
     const r = await collectLost(s.port, async () => ({ ok: false, op: 'set', key: 's:id:ui:open', error: 'session closed' }))
     expect(r).toEqual({ sessions: 0, n: 0, errors: [{ op: 'set', key: 's:id:ui:open', error: 'session closed' }] })
     expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
+  })
+
+  // Review di ICH-264, #4: la lista della sessione che raccoglie va via con le sue chiavi, forse prima di un disegno.
+  test('raccolta con la sessione finita subito dopo la consegna: nessuna chiave cancellata, niente contato', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }]])
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts), () => false)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(texts).toEqual([lostText(2)])
+    expect(s.ops).toEqual(['keys', 'get ui:lost:a'])
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 2 })
+  })
+
+  test('raccolta con la sessione finita durante la cancellazione: le chiavi con un conteggio tornano nello store', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:rotta', 'x'], ['ui:lost:b', { n: 1 }]])
+    const texts: string[] = []
+    // La sessione finisce quando parte l'ultima delete.
+    const alive = () => !s.ops.includes('delete ui:lost:b')
+    expect(await collectLost(s.port, delivered(texts), alive)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect([...s.m.entries()]).toEqual([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]])
+  })
+
+  test('raccolta di sole chiavi di un altra forma con la sessione finita: si cancellano lo stesso', async () => {
+    const s = memStore([['ui:lost:a', 0]])
+    expect(await collectLost(s.port, delivered([]), () => false)).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(s.m.size).toBe(0)
   })
 
   test('raccolta con una delete che rifiuta: l avviso è consegnato, la chiave resta e l errore torna', async () => {
