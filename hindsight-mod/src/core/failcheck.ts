@@ -493,10 +493,10 @@ const pieces = (row: string): Piece[] =>
 // name: il nome della lista nello stato di sessione; la UI ne tiene una seconda per l'avviso delle domande perse
 // (spec/ui/spec.md §11).
 export const OPEN = 'fc:open'
-export const openKey = (id: string) => `s:${id}:${OPEN}`
+export const openKey = (id: string, name = OPEN) => `s:${id}:${name}`
 const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every(t => typeof t === 'string')
 export function openBand(name = OPEN) {
-  const key = (id: string) => `s:${id}:${name}`
+  const key = (id: string) => openKey(id, name)
   let queue: Promise<unknown> = Promise.resolve()
   let known: { id: string; texts: string[] } | undefined
   const inQueue = <T>(work: () => Promise<T>): Promise<T> => {
