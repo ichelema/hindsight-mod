@@ -582,7 +582,8 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   - Limiti che restano: due morti orfane dello stesso id hanno la stessa chiave. Senza la somma il caso è
     peggiorato: a `session.end` una sessione senza scheda valida, con una chiave `ui:lost:<sessionId>` più grande
     non ancora raccolta, non scrive, e le sue domande non entrano nell'avviso (prima si sommavano). Reload fra
-    consegna e cancellazione e rifiuto tardivo nel log restano come sopra.
+    consegna e cancellazione e rifiuto tardivo nel log restano come sopra: l'utente li ha accettati come limiti il
+    2026-12-05.
   - Limiti nuovi della chiave per morte (review della PR #59): un battito in volo della vecchia istanza dopo un
     reload, con un'uscita subito e la pulizia di `session.end` a metà, cambia il `seenAt` della scheda dopo la
     scrittura della chiave. Dopo 10 minuti la ricerca scrive le domande rimaste sotto un'altra chiave, e l'avviso

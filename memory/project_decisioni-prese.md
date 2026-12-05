@@ -526,7 +526,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   che il disegno ha letto, e la domanda rimessa conta come un tentativo (#2); la chiusura di `session.end` sta nella
   coda delle aperture (#3); una lettura dello store rifiutata non vale come fila vuota, quindi niente chiusura del
   pannello e niente «nessuna domanda aperta.» dal comando, che scrive `ui_error` e lascia passare l'evento (#4).
-  **Scelta di Claude Code dentro i fix, da confermare se non va bene:** per #5 l'eccezione scritta nella spec §15
+  **Scelta di Claude Code dentro i fix, confermata dall'utente il 2026-12-05:** per #5 l'eccezione scritta nella spec §15
   (la prima pressione dopo un reload, se l'apertura della sessione rifiuta, non lascia `ui_error`), come per il #6
   della prima review; la terza review l'ha giudicata giusta nel merito. Nessuna ADR: nessuno di questi punti cambia
   la logica presa dal legacy. **Terza review (stesso giorno, su Opus perché la quota di GPT era finita; APPROVABILE
@@ -670,3 +670,19 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   la stessa vita ha due chiavi e l'avviso conta le domande due volte. Costo accettato: al massimo un numero più
   alto nell'avviso, in casi rari. Scartata per ora l'identità della vita scritta una volta nella scheda
   `s:<id>:meta`: chiude i tre casi ma cambia la forma della scheda (fondamenta §9). Nessuna issue nuova.
+- **2026-12-05 (decisioni in sospeso, sessione interattiva-20261205-ripresa): l'utente ha chiuso le domande aperte
+  di `handoff.md`.** (1) ICH-264, LOW aperti (terza review #7, rifiuto tardivo non nel log; quarta review #2, reload
+  fra consegna e cancellazione che ripete l'avviso): limiti accettati, scritti nella spec UI §11, nessuna issue.
+  Perché: nessuno perde un avviso, e nei giri di review prima ogni ramo aggiunto ha prodotto finding nuovi.
+  (2) ICH-264, limiti «non ancora confermati» del commento delle 15:03 (rifiuto del conteggio a `session.end` seguito
+  da un resume entro 10 minuti; store che rifiuta sempre `ui:lost:<id>`): **non accettati**, issue ICH-653.
+  (3) Spike su `delete` con `ifVersion` di `$.store` (ex A1 aperta di ICH-260, rivede l'ADR 0011): issue ICH-654.
+  (4) Eccezione della spec UI §15 di ICH-260 (prima pressione dopo un reload senza `ui_error`): confermata.
+  (5) I 5 test mancanti della review di ICH-263 (PR #57) e il test `jev_rejected` con una contraddizione (terza
+  review di ICH-259): una issue di soli test, ICH-652. (6) Il limite di ICH-259 sul `context` di `retain_consent`
+  (ordine fisso «maschera dello slug, poi `redact`», può lasciare un segreto nel log) entra in ICH-633, con la regola
+  di `invalidate_question`. (7) ICH-633, opzione dell'ADR: **`redact` dove il context nasce** (uscita del gate §8 e
+  della proposta §12): store, log, UI e POST hanno il testo redatto e il confronto per `explicit` torna giusto.
+  Scartati: `redact` solo prima della POST, nessun cambio. (8) ICH-599, opzione dell'ADR: **chiavi di S3 lette da
+  destra a sinistra**, i tre esempi della issue diventano `[REDACTED]`. Scartati: redigere il gruppo dopo la chiave
+  consumata (copre solo una seconda chiave), nessun cambio. Le due ADR si scrivono nelle loro issue.
