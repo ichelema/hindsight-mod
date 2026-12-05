@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, openWithoutCard, startedAtOf, sweeper } from '../../src/core/session-state'
-import { recordLost } from '../../src/core/ui'
+import { collectLost, lostAtEnd, lostText, recordLost } from '../../src/core/ui'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
 
 const ID = 'abcdef1234567890'
@@ -846,9 +846,72 @@ describe('sessioni morte', () => {
     const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b'], ['s:morta:q:3', 'c']]))
     f.fail.set('delete s:morta:q:3', 1)
     await sweeper()(f.store, ID, NOW, lostReporter(recordLost))
-    expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:3', 'ui:lost:morta'])
+    expect([...f.data.keys()]).toEqual(['s:morta:meta', 's:morta:q:3', 'ui:lost:morta:0'])
     await sweeper()(f.store, ID, NOW, lostReporter(recordLost))
-    expect([...f.data.entries()]).toEqual([['ui:lost:morta', { n: 3 }]])
+    expect([...f.data.entries()]).toEqual([['ui:lost:morta:0', { n: 3 }]])
+  })
+
+  test('il conteggio passa all interfaccia con la vita della morte: il seenAt della scheda morta, nessuno per un orfana', async () => {
+    const calls: [string, number, number | undefined][] = []
+    const report = lostReporter(async (_store, id, n, life) => void calls.push([id, n, life]))
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(5)], ['s:morta:q:1', 'a'], ['s:orfana:q:1', 'b']]))
+    await sweeper()(f.store, ID, NOW, report)
+    expect(calls).toEqual([['morta', 1, 5], ['orfana', 1, undefined]])
+    // Alla nascita (claude --resume dopo un crash) la vita è quella della scheda morta dello stesso id.
+    const g = fakeStore(new Map<string, unknown>([[META, meta(7)], [`s:${ID}:q:1`, 'domanda']]))
+    await openSession(g.store, ID, { startedAt: NOW, seenAt: NOW, root: '/w' }, report)
+    expect(calls.at(-1)).toEqual([ID, 1, 7])
+  })
+
+  // Finding #4 della terza review di ICH-264: con una chiave per id, una morte nuova con lo stesso numero di domande
+  // di un conteggio non raccolto non scriveva niente. Con una chiave per morte (ICH-650) le due restano.
+  test('una morte nuova dello stesso id con lo stesso n di un conteggio non raccolto: due chiavi, la raccolta consegna la somma', async () => {
+    const report = lostReporter(recordLost)
+    const sweep = sweeper()
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b']]))
+    await sweep(f.store, ID, NOW, report)
+    // Lo stesso id riprende senza fascia e muore di nuovo con due domande.
+    f.data.set('s:morta:meta', meta(1000))
+    f.data.set('s:morta:q:3', 'c')
+    f.data.set('s:morta:q:4', 'd')
+    await sweep(f.store, ID, NOW + 60_000, report)
+    expect([...f.data.entries()]).toEqual([['ui:lost:morta:0', { n: 2 }], ['ui:lost:morta:1000', { n: 2 }]])
+    const texts: string[] = []
+    expect(await collectLost(f.store, async text => (texts.push(text), { ok: true }))).toEqual({ sessions: 2, n: 4, errors: [] })
+    expect([texts, f.data.size]).toEqual([[lostText(4)], 0])
+  })
+
+  test('una morte nuova dello stesso id scritta durante la raccolta, dopo la consegna: la raccolta non la cancella e quella dopo la consegna', async () => {
+    const report = lostReporter(recordLost)
+    const f = fakeStore(new Map<string, unknown>([['s:morta:meta', meta(0)], ['s:morta:q:1', 'a'], ['s:morta:q:2', 'b']]))
+    await sweeper()(f.store, ID, NOW, report)
+    const texts: string[] = []
+    // Fra la consegna e la rilettura lo stesso id, ripreso, muore di nuovo con due domande, e un'altra ricerca lo pulisce.
+    const deliver = async (text: string) => {
+      texts.push(text)
+      f.data.set('s:morta:meta', meta(1000))
+      f.data.set('s:morta:q:3', 'c')
+      f.data.set('s:morta:q:4', 'd')
+      await sweeper()(f.store, ID, NOW, report)
+      return { ok: true } as const
+    }
+    expect(await collectLost(f.store, deliver)).toEqual({ sessions: 1, n: 2, errors: [] })
+    expect([...f.data.entries()]).toEqual([['ui:lost:morta:1000', { n: 2 }]])
+    expect(await collectLost(f.store, async text => (texts.push(text), { ok: true }))).toEqual({ sessions: 1, n: 2, errors: [] })
+    expect([texts, f.data.size]).toEqual([[lostText(2), lostText(2)], 0])
+  })
+
+  // Una sessione orfana non ha una vita: session.end e la ricerca delle sessioni morte scrivono la stessa chiave, e la
+  // seconda non scrive sotto il conteggio della prima.
+  test('sessione orfana: session.end e la ricerca delle sessioni morte usano tutte e due ui:lost:<id>, con la regola del più grande', async () => {
+    const f = fakeStore(new Map<string, unknown>([['s:orfana:q:1', 'a'], ['s:orfana:q:2', 'b']]))
+    expect(await lostAtEnd(f.store, 'orfana')).toEqual({ errors: [], unsaved: false })
+    expect(f.ops).toEqual(['keys *', 'get s:orfana:ui:exit', 'get s:orfana:meta', 'get ui:lost:orfana', 'set ui:lost:orfana'])
+    // La pulizia di session.end non è arrivata: le chiavi della sessione le trova la ricerca.
+    const before = f.ops.length
+    expect(await sweeper()(f.store, ID, NOW, lostReporter(recordLost))).toEqual({ sessions: 1, keys: 2, lost: [{ sessionId: 'orfana', n: 2 }], errors: [] })
+    expect(f.ops.slice(before).filter(op => op.includes('ui:lost'))).toEqual(['get ui:lost:orfana'])
+    expect([...f.data.entries()]).toEqual([['ui:lost:orfana', { n: 2 }]])
   })
 
   // Seconda review di ICH-264, #3: la deduplica vale per una morte, non per l'id.

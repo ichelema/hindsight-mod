@@ -47,6 +47,13 @@ async function readMeta(store: StorePort, id: string): Promise<{ meta?: SessionM
 // L'inizio della sessione id dalla sua scheda; undefined senza una scheda valida o con una lettura che rifiuta.
 export const startedAtOf = async (store: StorePort, id: string): Promise<number | undefined> => (await readMeta(store, id)).meta?.startedAt
 
+// La vita della sessione id per le domande perse (spec/ui/spec.md §11, ICH-650): il seenAt della sua scheda, come lo
+// legge la ricerca delle sessioni morte (Dead.life); undefined senza una scheda valida (sessione orfana).
+export async function lifeOf(store: StorePort, id: string): Promise<{ life?: number; error?: StoreFailure }> {
+  const { meta, error } = await readMeta(store, id)
+  return error ? { error } : { life: meta?.seenAt }
+}
+
 // Tutte le chiavi dello store; pattern è la chiave dell'errore (s:<id>:* o s:*).
 async function readKeys(store: StorePort, pattern: string): Promise<{ keys: string[]; error?: undefined } | { keys?: undefined; error: StoreFailure }> {
   try {
@@ -360,13 +367,14 @@ async function sweepKeys(store: StorePort, dead: Dead[], keys: string[], lost?: 
 // ripetizione costa meno di un avviso perso.
 // Con l'id resta in memoria la vita morta (life, il seenAt della sua scheda): se un'altra sessione finisce la pulizia e
 // l'id muore di nuovo, la scheda morta ha un altro seenAt e il conteggio passa (seconda review di ICH-264, #3). Due
-// morti senza scheda (orfane) non si distinguono, e la seconda non passa.
+// morti senza scheda (orfane) non si distinguono, e la seconda non passa. record riceve anche life: il conteggio va
+// sotto la chiave di quella morte (ICH-650).
 export type LostReporter = ReturnType<typeof lostReporter>
-export function lostReporter(record: (store: StorePort, sessionId: string, n: number) => Promise<StoreFailure | undefined>) {
+export function lostReporter(record: (store: StorePort, sessionId: string, n: number, life?: number) => Promise<StoreFailure | undefined>) {
   const pending = new Map<string, number | undefined>()
   return {
     save: async (store: StorePort, sessionId: string, n: number, life?: number) =>
-      pending.has(sessionId) && pending.get(sessionId) === life ? undefined : record(store, sessionId, n),
+      pending.has(sessionId) && pending.get(sessionId) === life ? undefined : record(store, sessionId, n, life),
     done: (sessionId: string, partial: boolean, life?: number) => void (partial ? pending.set(sessionId, life) : pending.delete(sessionId)),
   }
 }
