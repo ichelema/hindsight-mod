@@ -246,7 +246,7 @@ export async function collectLost(store: StorePort, deliver: (text: string) => P
     return { sessions: 0, n: 0, errors: [failure('keys', `${LOST}*`, e)] }
   }
   const errors: StoreFailure[] = []
-  const read: { key: string; lost: number }[] = []
+  const read: LostCount[] = []
   let sessions = 0
   let n = 0
   for (const key of keys) {
@@ -257,7 +257,7 @@ export async function collectLost(store: StorePort, deliver: (text: string) => P
       errors.push(failure('get', key, e))
       continue
     }
-    read.push({ key, lost })
+    read.push({ key, n: lost })
     if (lost > 0) {
       sessions++
       n += lost
@@ -268,11 +268,11 @@ export async function collectLost(store: StorePort, deliver: (text: string) => P
     if (!r.ok) return { sessions: 0, n: 0, errors: [...errors, { op: r.op, key: r.key, error: r.error }] }
   }
   const gone = () => n > 0 && !alive()
-  const deleted: typeof read = []
+  const deleted: LostCount[] = []
   for (const item of read) {
     if (gone()) break
     try {
-      if (lostCount(await store.get(item.key)) !== item.lost) continue
+      if (lostCount(await store.get(item.key)) !== item.n) continue
     } catch (e) {
       errors.push(failure('get', item.key, e))
       continue
@@ -287,6 +287,6 @@ export async function collectLost(store: StorePort, deliver: (text: string) => P
     }
   }
   if (!gone()) return { sessions, n, errors }
-  const back = await restoreLost(store, deleted.map(({ key, lost }) => ({ key, n: lost })))
+  const back = await restoreLost(store, deleted)
   return { sessions: 0, n: 0, errors: [...errors, ...back.errors], unrestored: back.left }
 }
