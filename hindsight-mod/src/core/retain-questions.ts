@@ -412,10 +412,11 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
   if (answer === 'no') return consent('discarded')
 
   // Il testo della persona vince se, senza spazi ai bordi e redatto (ADR 0013), non è vuoto e cambia il context della
-  // domanda, redatto anche lui: la riga di ripiego non è redatta, e confermata com'è resta fallback (ADR 0034).
+  // domanda. Il campo intatto si confronta prima di redact: la riga di ripiego non è redatta, e confermata com'è resta
+  // fallback; cambiata, anche solo nel segreto, va alla POST redatta (ADR 0034).
   const stripped = context === undefined ? '' : strip(context)
   const typed = redact(stripped)
-  const explicit = typed !== '' && typed !== redact(q.context)
+  const explicit = typed !== '' && stripped !== q.context && typed !== q.context
   const chosen: Pick<SaveQuestion, 'context' | 'contextSource'> = explicit ? { context: typed, contextSource: 'explicit' } : { context: q.context, contextSource: q.contextSource }
   // Nel log lo slug nascosto resta nascosto anche dentro il context; la POST, lo store e la riga hanno il testo vero.
   // Del testo della persona hideInLog guarda il testo prima di redact, perché i due ordini di redazione si disturbano.

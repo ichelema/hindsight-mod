@@ -1337,6 +1337,34 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(JSON.stringify(w.events)).not.toContain(token)
   })
 
+  // Finding 1 della review di ICH-633: un campo cambiato, anche solo nel segreto, non è più la riga di ripiego e va alla
+  // POST redatto, anche se redatto coincide con la riga di ripiego redatta.
+  for (const [label, other] of [
+    ['con il segnaposto', '[REDACTED]'],
+    ['con un altro token', `ghp_${'e5F6'.repeat(9)}`],
+  ] as const)
+    test(`riga di ripiego con un token nello slug, token sostituito ${label}: explicit, nella POST nessun token`, async () => {
+      const token = `ghp_${'a1B2'.repeat(9)}`
+      const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote: `https://git.example.com/org/repo?token=${token}` } })
+      const q = w.stored()
+      const typed = q.context.replace(token, other)
+      expect([q.contextSource, typed === q.context]).toEqual(['fallback', false])
+      await w.answer('q1', 'yes', typed)
+      expect(sentContext(w.memories()[0])).toBe(redact(typed))
+      expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context_source: 'explicit' })
+      expect(JSON.stringify([sentContext(w.memories()[0]), w.lines, w.events])).not.toContain(token)
+    })
+
+  // Finding 4 della review di ICH-633: il context del gate nasce redatto, e redact toglie un pezzo dello slug: nel log di
+  // retain_question la maschera lo cerca anche nella forma redatta.
+  test('slug nascosto con un token che redact riconosce, ripetuto dal gate incerto: retain_question senza nessun pezzo dello slug', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const slug = `repo.git?token=${token}`
+    const w = await asked({ gate: { ...UNCERTAIN, context: `deploy del progetto ${slug}` }, repo: { root: '/w/r', remote: `https://host/o/${slug}` } })
+    expect(w.events.find(e => e.name === 'retain_question')?.fields).toMatchObject({ context: 'deploy del progetto [REDACTED]' })
+    expect(JSON.stringify(w.events)).not.toContain('repo.git?token')
+  })
+
   test('una riga che lancia: retain_error con where notice, retain_consent esce lo stesso', async () => {
     const w = await asked({
       uiLog: () => {
