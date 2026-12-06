@@ -21,7 +21,8 @@ INTENTIONAL CHANGE.
 1. **Retain.** Gli esiti dei comandi non ci sono più (ADR 0031, 2026-11-28): prima tenevano la
    regola di oggi (insieme largo, riga scartata). Il dialogo, cioè i prompt dell'utente e il testo di Claude, passa dall'insieme stretto
    `SECRET_PATTERNS`: il testo trovato si sostituisce con un segnaposto (`[REDACTED]`). Vale per gate,
-   Jev, recall dei candidati e POST a Hindsight.
+   Jev, recall dei candidati e POST a Hindsight. Il context del gate e della proposta passa da `redact` dove nasce,
+   e così anche `preview`, claim e motivo della contraddizione del gate (ADR 0034).
 2. **Recall.** Il prompt passa dall'insieme stretto prima di Hindsight, Voyage e filtro.
 3. **Debug.** Pannello di debug (ADR 0009) e log della mod mostrano i testi già redatti.
 

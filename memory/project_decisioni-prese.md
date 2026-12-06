@@ -702,3 +702,25 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   «memoria ritirata» propone `PATCH <bankUrl>/memories/<id>` con `{"state":"valid"}`, che funziona su ogni bank, al
   posto del tool MCP `invalidate_memory`, che agisce solo sul bank dello shim. Scartati: il tool MCP solo quando il
   bank è quello dello shim; limite accettato. F1 e F3 si scostano dal legacy: l'ADR si scrive nella issue.
+- **2026-12-06 (ICH-633, ADR 0034, assunzioni approvate con il piano, commento su ICH-633): il context del gate e della
+  proposta nasce redatto** (decisione dell'utente del 2026-12-05, punto 7). (A1) La riga di ripiego non passa da
+  `redact`: porta lo slug vero, come i tag. (A2) Al Sì il campo redatto si confronta con il context della domanda
+  redatto: un campo confermato com'è non diventa `explicit`, nemmeno con la riga di ripiego (prima il test «slug che
+  redact toglie solo in parte…» fissava `explicit`). (A3) La regola dei due ordini di `invalidate_question` vale per il
+  `context` di `retain`, `retain_question` e `retain_consent`, con lo slug cercato vero, compresso, redatto e redatto
+  compresso; chiude il limite di ICH-259 sul testo della persona (punto 6 del 2026-12-05). (A4) Nessuna migrazione delle
+  domande già nello store. Limite accettato nell'ADR: un frammento dello slug può restare nel log se `redact` lo cambia
+  dentro il context in modo diverso da come lo cambia da solo.
+- **2026-12-06 (ICH-633, review soft, ADR 0034 aggiornata): anche `preview`, claim e motivo della contraddizione
+  nascono redatti** (finding 5, scelta dell'utente «redigili in questa PR»). Scartate: il limite scritto nell'ADR con
+  una issue nuova; il solo limite nell'ADR. Perché: `preview` e claim vanno in testa al `content` della POST, e il
+  motivo va nello store e nella PATCH; un segreto ripetuto dal modello entrava nella memoria come con il context.
+  Finding 1, fixato con l'approvazione dell'utente: A2 cambia, il campo si confronta con il context della domanda
+  **prima** di `redact`; intatto resta della sua origine, cambiato anche solo nel segreto va alla POST redatto con
+  `explicit` (con la formula di A2 una riga di ripiego col token sostituito da `[REDACTED]` mandava il token alla POST).
+- **2026-12-06 (ICH-633, seconda review soft, finding 6): regola prudente nel log.** Se dopo la maschera resta nel
+  testo un pezzo dello slug nascosto di almeno 8 code point di fila, `hideInLog` scrive solo `[REDACTED]`. Perché: con
+  lo slug `repo?key=<valore>&pwd=abc` e il gate che scrive `pwd=abc/settings`, `redact` taglia lo slug in modo diverso,
+  nessuna forma si trova e la credenziale `<valore>` restava nel log (su `master` no). Costo accettato: un testo che
+  nomina il repo con lo slug nascosto va nel log come solo segnaposto. Scartate: solo il limite scritto nell'ADR; il
+  context prima di `redact` passato al log, che non copre `retain_consent` (lo store ha il testo redatto).

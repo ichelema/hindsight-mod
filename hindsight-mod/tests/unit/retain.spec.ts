@@ -792,6 +792,36 @@ describe('POST del salvataggio', () => {
     expect(JSON.stringify(w.events)).not.toContain('FAKE_DEMO_3619')
   })
 
+  // ADR 0034: il context del gate nasce redatto, anche per il salvataggio diretto.
+  test('context del gate con un segreto: segnaposto nella POST e nell evento retain', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const w = gateWorld(verdict({ context: `deploy con il token ${token}` }))
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(postBody(w).items[0].context).toBe('deploy con il token [REDACTED]')
+    expect(w.events[1]).toMatchObject({ name: 'retain', fields: { context: 'deploy con il token [REDACTED]' } })
+    expect(JSON.stringify([w.calls, w.events])).not.toContain(token)
+  })
+
+  // ADR 0034: preview e claim del gate nascono redatti, e vanno in testa al content della POST.
+  test('preview e claim del gate con un segreto: segnaposto nel content della POST', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const w = gateWorld(verdict({ preview: `il token è ${token}`, durable_claims: [`usa ${token}`] }))
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(postBody(w).items[0].content).toStartWith('il token è [REDACTED]\n\n- usa [REDACTED]\n\n')
+    expect(JSON.stringify([w.calls, w.events])).not.toContain(token)
+  })
+
+  // Il context arriva redatto, e redact toglie un pezzo dello slug: la maschera lo cerca anche nella forma redatta.
+  test('slug nascosto con un token che redact riconosce, ripetuto dal gate: nel log nessun pezzo dello slug', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const slug = `repo.git?token=${token}`
+    const w = gateWorld(verdict({ context: `deploy del progetto ${slug}` }), { repo: { root: '/w/r', remote: `https://host/o/${slug}` } })
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(postBody(w).items[0].context).not.toContain(token)
+    expect(w.events[1]?.fields).toMatchObject({ context: 'deploy del progetto [REDACTED]' })
+    expect(JSON.stringify(w.events)).not.toContain('repo.git?token')
+  })
+
   // Finding 1 della review: l'escape JSON di " e \ cambiava la forma dello slug, e il corpo non JSON può avere lo slug
   // codificato come nell'URL.
   for (const [label, slug, text] of [
