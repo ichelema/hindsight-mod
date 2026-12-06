@@ -320,7 +320,8 @@ file.
   `retain_consent` `discarded`. `wait_ms` usa una lettura di `clock.now()` fatta all'ingresso, prima di `take`, dentro
   una funzione `async`: un orologio che rifiuta o che lancia in modo sincrono dà `null` (review #3 e #4). Con un
   orologio che lancia in modo sincrono `fetchWithin` dà `network` senza richiesta, quindi la domanda torna nello store. Con Sì: context = `redact(strip(testo))` se non
-  vuoto e diverso da quello della domanda (`explicit`), altrimenti quello della domanda; POST con `postItem` (estratta
+  vuoto e diverso da `redact` del context della domanda (`explicit`, ICH-633: la riga di ripiego non è redatta e
+  confermata com'è resta `fallback`), altrimenti quello della domanda; POST con `postItem` (estratta
   da `saveMemory` in `retain-post.ts`, stessa POST del §11) sul `bankUrl` della domanda, item con il context scelto.
   Riuscita → riga ed evento `saved`. Fallita (anche una porta che lancia) → `state.set` della domanda con il context
   scelto, `changed()` solo se è tornata, riga, evento `error` con `restored`; mai `notArrived`. Non guarda
@@ -333,11 +334,15 @@ file.
   `redact(slug)`. Il log protetto `eventLog` sta in `retain-post.ts` e lo usano `retainGate`, `openQuestions` e
   `answerQuestion`. Dalla terza review: `hideSlug` accetta più slug e fa una sola passata (un segnaposto riletto si
   rompeva con uno slug come `red`), senza distinguere maiuscole e minuscole nemmeno per la forma vera; lo slug nascosto
-  si toglie anche dal `context` degli eventi `retain` e `retain_question`, per ogni origine. Altri due limiti: un campo
-  rimandato intatto diventa `explicit` quando `redact` cambia il context della domanda, perché il confronto è tra
-  testo redatto e context non redatto (da decidere con ICH-633); un Sì arrivato durante la scrittura che crea la
-  domanda si perde senza eventi (commento su ICH-260). **Limiti aperti dalla seconda review:** il context del gate o della proposta va alla POST senza
-  `redact`, come nel salvataggio diretto (cambiarlo è uno scostamento dal legacy, serve un'ADR: ICH-633); la regola «una volta
+  si toglie anche dal `context` degli eventi `retain` e `retain_question`, per ogni origine. Da ICH-633 (ADR 0034) il
+  context del gate (`verdict` in `retain-gate.ts`: `redact(strip(...))`) e della proposta (`redact(squeeze(...))`)
+  nasce redatto: store, UI, riga, log e POST hanno lo stesso testo; la riga di ripiego resta con lo slug vero. Il
+  `context` di `retain`, `retain_question` e `retain_consent` con lo slug nascosto passa da `hideInLog`
+  (`retain-post.ts`), la regola dei due ordini di `loggedReason` con lo slug cercato vero, compresso, redatto e
+  redatto compresso; per il testo della persona i due ordini partono dal testo prima di `redact`. Limite: se `redact`
+  cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, un frammento dello
+  slug può restare nel log. Altro limite: un Sì arrivato durante la scrittura che crea la
+  domanda si perde senza eventi (commento su ICH-260). **Limite aperto dalla seconda review:** la regola «una volta
   sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
   volo) possono leggere la stessa domanda: la porta dello store della mod non ha una cancellazione condizionale (ADR
   0011; i tipi 2.1.335 di `$.store` hanno `delete` con `ifVersion`, che la mod non usa). ICH-260 lo ha deciso con la
@@ -377,8 +382,9 @@ file.
   per primo può togliere solo un pezzo dello slug. Lo slug si cerca anche nella forma `squeeze(slug)`: il gate comprime
   gli spazi del motivo e lo slug li tiene, quindi con un repo che ha due spazi di fila nel nome i due ordini
   coincidevano senza togliere niente (terza review). Due ordini uguali non provano che lo slug sia stato trovato: ogni
-  trasformazione che il gate fa sul motivo va ripetuta sullo slug. **Limite aperto:** lo stesso ordine fisso (`hideSlug` poi `redact`)
-  resta nel `context` di `retain_consent` di `answerQuestion` (ICH-258), fuori dal perimetro di ICH-259.
+  trasformazione che il gate fa sul motivo va ripetuta sullo slug. Da ICH-633 la regola sta in `hideInLog`
+  (`retain-post.ts`), che `loggedReason` riusa e che vale anche per il `context` di `retain`, `retain_question` e
+  `retain_consent`.
   Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain.spec.ts` (matrice dei tre `consent_*`), `tests/unit/retain-questions.spec.ts` (vettori
   `post` con contraddizione e `ritiri`, ordine in fila, righe esatte).

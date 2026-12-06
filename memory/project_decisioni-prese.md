@@ -702,3 +702,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   «memoria ritirata» propone `PATCH <bankUrl>/memories/<id>` con `{"state":"valid"}`, che funziona su ogni bank, al
   posto del tool MCP `invalidate_memory`, che agisce solo sul bank dello shim. Scartati: il tool MCP solo quando il
   bank è quello dello shim; limite accettato. F1 e F3 si scostano dal legacy: l'ADR si scrive nella issue.
+- **2026-12-06 (ICH-633, ADR 0034, assunzioni approvate con il piano, commento su ICH-633): il context del gate e della
+  proposta nasce redatto** (decisione dell'utente del 2026-12-05, punto 7). (A1) La riga di ripiego non passa da
+  `redact`: porta lo slug vero, come i tag. (A2) Al Sì il campo redatto si confronta con il context della domanda
+  redatto: un campo confermato com'è non diventa `explicit`, nemmeno con la riga di ripiego (prima il test «slug che
+  redact toglie solo in parte…» fissava `explicit`). (A3) La regola dei due ordini di `invalidate_question` vale per il
+  `context` di `retain`, `retain_question` e `retain_consent`, con lo slug cercato vero, compresso, redatto e redatto
+  compresso; chiude il limite di ICH-259 sul testo della persona (punto 6 del 2026-12-05). (A4) Nessuna migrazione delle
+  domande già nello store. Limite accettato nell'ADR: un frammento dello slug può restare nel log se `redact` lo cambia
+  dentro il context in modo diverso da come lo cambia da solo.

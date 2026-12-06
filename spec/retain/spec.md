@@ -411,6 +411,9 @@ Richiesta e validazione di `evaluate_retain` (G:490-608), con il client OpenAI d
     `duplicate`; con `skip` e `reason` `duplicate` senza indici, `reason` = `no_durable_knowledge`;
   - `preview` e `context` senza spazi ai bordi; `durable_claims` = i claim non vuoti dopo il trim, con gli spazi
     compressi;
+  - `context` passa poi da `redact` (ADR 0034, ICH-633): il modello può ripetere un segreto dei candidati, che non sono
+    redatti. Domanda nello store, UI, log e POST hanno lo stesso testo; un context non vuoto resta non vuoto, quindi la
+    decisione del §10 non cambia. Il legacy manda il context del gate com'è;
   - azione e motivo male accoppiati (per esempio `retain` con `repo_recoverable`) restano come sono: l'azione del modello
     non cambia mai.
 - **Numeri:** in JavaScript `JSON.parse` non distingue `1.0` da `1`: per la mod `1.0` è l'intero 1, per il legacy era un
@@ -477,7 +480,7 @@ Item di `evaluate` (W:1083-1158). Vettori: `post` (10 casi, con le richieste e l
   | Campo | Valore |
   |---|---|
   | `content` | con claim: `strip(join("\n", [preview, ""] + ("- " + claim)))` + `"\n\n"` + contenuto del §4; senza claim: il contenuto del §4 |
-  | `context` | il context del gate; per una domanda, quello scelto alla risposta (§13) |
+  | `context` | il context del gate, già redatto (§8, ADR 0034); per una domanda, quello scelto alla risposta (§13) |
   | `tags` | `["claude-code"]`, più `"repo:<slug>"` se lo slug della fondamenta (§7) non è vuoto |
   | `observation_scopes` | `[["claude-code"]]` se il bank di scrittura è `core_bank`, altrimenti `[tags]` |
   | `timestamp` | adesso, ISO 8601 UTC |
@@ -556,7 +559,8 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   - PROPOSE_SCHEMA, in JSON compatto:
     `{"type":"object","additionalProperties":false,"properties":{"context":{"type":"string"}},"required":["context"]}`;
   - risposta valida: come il gate (§8), con `context` stringa e nessuna proprietà in più. La proposta è `context` con
-    gli spazi compressi (in Python `" ".join(s.split())`), così resta una riga sola. Errore, risposta fuori formato o
+    gli spazi compressi (in Python `" ".join(s.split())`), così resta una riga sola, poi passata da `redact` come il
+    context del gate (ADR 0034). La riga di ripiego non passa da `redact`: porta lo slug vero, come i tag. Errore, risposta fuori formato o
     proposta vuota → riga di ripiego, con il tipo di errore nell'evento `retain_question`: quelli del gate (`timeout`,
     `network`, `http <stato>`, `json`, `format: <campo>`), `missing_key` con la chiave vuota, `empty` con la proposta
     vuota (decisione dell'utente su ICH-257).
@@ -603,8 +607,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 - **Sì a un salvataggio:**
   1. context (ADR 0020): la UI manda in `context` il testo del campo, una riga sola; dove il campo non c'è (per esempio
      nella fascia, o su una superficie senza `Input`) non lo manda. Se `context`, senza spazi ai bordi e dopo `redact`, non è vuoto ed è diverso dal context
-     della domanda → quel testo, `context_source` `explicit`. Altrimenti il context della domanda, con il suo
-     `contextSource`;
+     della domanda dopo `redact` → quel testo, `context_source` `explicit`. Altrimenti il context della domanda, con il suo
+     `contextSource`. Il context della domanda passa da `redact` nel confronto perché la riga di ripiego non è redatta:
+     confermata com'è resta `fallback` (ADR 0034);
   2. POST del §11 con quel context;
   3. riuscita → riga del §14 ed evento `retain_consent` con `action: saved`, `status`, `context`, `context_source`;
   4. errore → la domanda torna nello store con lo stesso id e con il context scelto (anche `contextSource`), la mod
@@ -690,7 +695,13 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     La POST e la domanda nello store hanno i valori veri. La domanda lo ricorda in
     `slugHidden` (§12), perché alla risposta l'identità del remote non c'è più: con `slugHidden` il `context` di
     `retain_consent` ha il segnaposto al posto dello slug, anche nella forma codificata dell'URL del bank e qualunque
-    sia l'origine del context, mentre la POST e la riga del §14 hanno il testo vero (decisione dell'utente su ICH-258);
+    sia l'origine del context, mentre la POST e la riga del §14 hanno il testo vero (decisione dell'utente su ICH-258).
+    Il `context` di `retain`, `retain_question` e `retain_consent` segue la regola del motivo di `invalidate_question`
+    (sotto): i due ordini di redazione, e il solo segnaposto se non concordano. Per il testo della persona i due ordini
+    partono dal testo prima di `redact`. La maschera cerca lo slug vero, con gli spazi compressi, redatto e redatto con
+    gli spazi compressi, perché il context del gate e della proposta nasce redatto (ADR 0034, ICH-633). Limite: se
+    `redact` cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, un
+    frammento dello slug può restare nel log;
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
     `preview` (primi 300 code point); `retain_consent`: `id`, `answer`, `action`
     (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`, sempre
