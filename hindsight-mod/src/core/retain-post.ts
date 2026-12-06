@@ -19,10 +19,10 @@ export const clip = (s: string) => cp(s).slice(0, 300).join('')
 // Un testo per il log senza lo slug che bankEvent nasconde (§16), redatto. Le due redazioni si disturbano: la maschera
 // dello slug può togliere la chiave che fa riconoscere un segreto, e redact può togliere solo un pezzo dello slug. Se i
 // due ordini danno lo stesso testo, quel testo non ha né lo slug né il segreto; altrimenti solo il segnaposto. Lo slug
-// si cerca anche con gli spazi compressi (il gate e la proposta li comprimono) e nella forma redatta, perché il context
-// del gate e della proposta nasce già redatto (ADR 0034).
+// si cerca anche con gli spazi compressi (il gate comprime il motivo, la proposta il context) e nella forma redatta,
+// perché il context del gate e della proposta nasce già redatto (ADR 0034).
 export function hideInLog(text: string, slug: string): string {
-  const slugs = [...new Set([slug, squeeze(slug)].flatMap(s => [s, redact(s)]))].filter(s => s !== '')
+  const slugs = [slug, squeeze(slug)].flatMap(s => [s, redact(s)]).filter(s => s !== '')
   const slugFirst = redact(hideSlug(text, ...slugs))
   const secretFirst = hideSlug(redact(text), ...slugs)
   return slugFirst === secretFirst ? slugFirst : REDACTED
