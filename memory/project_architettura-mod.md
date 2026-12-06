@@ -336,10 +336,13 @@ file.
   rompeva con uno slug come `red`), senza distinguere maiuscole e minuscole nemmeno per la forma vera; lo slug nascosto
   si toglie anche dal `context` degli eventi `retain` e `retain_question`, per ogni origine. Da ICH-633 (ADR 0034) il
   context del gate (`verdict` in `retain-gate.ts`: `redact(strip(...))`) e della proposta (`redact(squeeze(...))`)
-  nasce redatto: store, UI, riga, log e POST hanno lo stesso testo; la riga di ripiego resta con lo slug vero. Il
+  nasce redatto: store, UI, riga, log e POST hanno lo stesso testo; la riga di ripiego resta con lo slug vero. Anche
+  `preview`, i claim e `contradiction_reason` escono da `verdict` redatti, per ultimi (review di ICH-633). Al Sì il
+  campo si confronta con il context della domanda prima di `redact`: intatto resta della sua origine, cambiato (anche
+  solo nel segreto) va alla POST redatto con `explicit`, salvo se redatto è vuoto o uguale al context. Il
   `context` di `retain`, `retain_question` e `retain_consent` con lo slug nascosto passa da `hideInLog`
-  (`retain-post.ts`), la regola dei due ordini di `loggedReason` con lo slug cercato vero, compresso, redatto e
-  redatto compresso; per il testo della persona i due ordini partono dal testo prima di `redact`. Limite: se `redact`
+  (`retain-post.ts`), la regola dei due ordini nata per il motivo di `invalidate_question`, con lo slug cercato vero,
+  compresso, redatto e redatto compresso; per il testo della persona i due ordini partono dal testo prima di `redact`. Limite: se `redact`
   cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, un frammento dello
   slug può restare nel log. Altro limite: un Sì arrivato durante la scrittura che crea la
   domanda si perde senza eventi (commento su ICH-260). **Limite aperto dalla seconda review:** la regola «una volta
@@ -361,7 +364,7 @@ file.
   `no_pending` del salvataggio. `askToInvalidate`: `createdAt` è quello della domanda di salvataggio scritta nello
   stesso turno, senza leggere l'orologio; solo senza quella domanda fa una lettura di `clock.now()`. Poi
   `state.set('q:<id>')` con `memories` (`id`, `text`, `bank` e `bankUrl` del candidato), `changed()`,
-  `invalidate_question` (`id`, `ids`, `reason` da `loggedReason`); orologio che rifiuta, stato assente o
+  `invalidate_question` (`id`, `ids`, `reason` calcolato in `askToInvalidate`); orologio che rifiuta, stato assente o
   scrittura rifiutata → `invalidate_skip` `no_pending` con `error`. `answerQuestion` sulla forma `invalidate`: No →
   `invalidate_consent` `discarded`; Sì → `invalidateMemory` (`retain-post.ts`) per ogni memoria nell'ordine, cioè
   `callHindsight` con `patch` su `/memories/{memory_id}`, corpo `{state: 'invalidated', reason}`, 10 s; `callHindsight`
@@ -375,16 +378,17 @@ file.
   `retain_error` `where: gate`), e non ferma la POST diretta; `askToSave` restituisce il `createdAt` della domanda
   scritta e `askToInvalidate` lo riusa, così l'ordine regge con un orologio che arretra; `createdNow` copre anche
   l'orologio che lancia in modo sincrono (`no_pending`); la riga «memoria ritirata» usa il `clip` del §5 (299 code
-  point più `…`), diverso dal `clip` degli eventi (primi 300). `loggedReason`: senza slug nascosto `redact` sul motivo
-  intero, poi il taglio a 300; con lo slug nascosto calcola i due ordini (`hideSlug` poi `redact`, e `redact` poi
+  point più `…`), diverso dal `clip` degli eventi (primi 300). Il `reason` di `invalidate_question`: senza slug nascosto
+  `redact` sul motivo intero, poi il taglio a 300; con lo slug nascosto calcola i due ordini (`hideSlug` poi `redact`, e `redact` poi
   `hideSlug`) e scrive il testo solo se coincidono, altrimenti il solo segnaposto. Perché: la maschera dello slug può
   togliere la chiave che fa riconoscere un segreto (slug `repo?password`, motivo `repo?password=<valore>`), e `redact`
   per primo può togliere solo un pezzo dello slug. Lo slug si cerca anche nella forma `squeeze(slug)`: il gate comprime
   gli spazi del motivo e lo slug li tiene, quindi con un repo che ha due spazi di fila nel nome i due ordini
   coincidevano senza togliere niente (terza review). Due ordini uguali non provano che lo slug sia stato trovato: ogni
   trasformazione che il gate fa sul motivo va ripetuta sullo slug. Da ICH-633 la regola sta in `hideInLog`
-  (`retain-post.ts`), che `loggedReason` riusa e che vale anche per il `context` di `retain`, `retain_question` e
-  `retain_consent`.
+  (`retain-post.ts`), che `askToInvalidate` usa per il motivo e che vale anche per il `context` di `retain`,
+  `retain_question` e `retain_consent`. Il motivo ora nasce redatto (ADR 0034): con lo slug `repo?password` il log
+  scrive `repo?[REDACTED]`, il limite accettato nell'ADR.
   Decisioni 1–12 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain.spec.ts` (matrice dei tre `consent_*`), `tests/unit/retain-questions.spec.ts` (vettori
   `post` con contraddizione e `ritiri`, ordine in fila, righe esatte).

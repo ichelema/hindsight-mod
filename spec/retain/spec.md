@@ -1,7 +1,7 @@
 # Spec — Retain della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
-ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032
+ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032, 0034
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
@@ -413,7 +413,9 @@ Richiesta e validazione di `evaluate_retain` (G:490-608), con il client OpenAI d
     compressi;
   - `context` passa poi da `redact` (ADR 0034, ICH-633): il modello può ripetere un segreto dei candidati, che non sono
     redatti. Domanda nello store, UI, log e POST hanno lo stesso testo; un context non vuoto resta non vuoto, quindi la
-    decisione del §10 non cambia. Il legacy manda il context del gate com'è;
+    decisione del §10 non cambia. Il legacy manda il context del gate com'è. Per lo stesso motivo passano da `redact`,
+    per ultimi, anche `preview`, ogni claim di `durable_claims` e `contradiction_reason` (decisione dell'utente dopo la
+    review di ICH-633): una `preview` non vuota resta non vuota;
   - azione e motivo male accoppiati (per esempio `retain` con `repo_recoverable`) restano come sono: l'azione del modello
     non cambia mai.
 - **Numeri:** in JavaScript `JSON.parse` non distingue `1.0` da `1`: per la mod `1.0` è l'intero 1, per il legacy era un
@@ -479,7 +481,7 @@ Item di `evaluate` (W:1083-1158). Vettori: `post` (10 casi, con le richieste e l
 
   | Campo | Valore |
   |---|---|
-  | `content` | con claim: `strip(join("\n", [preview, ""] + ("- " + claim)))` + `"\n\n"` + contenuto del §4; senza claim: il contenuto del §4 |
+  | `content` | con claim: `strip(join("\n", [preview, ""] + ("- " + claim)))` + `"\n\n"` + contenuto del §4, con `preview` e claim già redatti (§8, ADR 0034); senza claim: il contenuto del §4 |
   | `context` | il context del gate, già redatto (§8, ADR 0034); per una domanda, quello scelto alla risposta (§13) |
   | `tags` | `["claude-code"]`, più `"repo:<slug>"` se lo slug della fondamenta (§7) non è vuoto |
   | `observation_scopes` | `[["claude-code"]]` se il bank di scrittura è `core_bank`, altrimenti `[tags]` |
@@ -606,10 +608,11 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 - **No:** nessuna richiesta, nessuna riga; evento `retain_consent` o `invalidate_consent` con `action: discarded`.
 - **Sì a un salvataggio:**
   1. context (ADR 0020): la UI manda in `context` il testo del campo, una riga sola; dove il campo non c'è (per esempio
-     nella fascia, o su una superficie senza `Input`) non lo manda. Se `context`, senza spazi ai bordi e dopo `redact`, non è vuoto ed è diverso dal context
-     della domanda dopo `redact` → quel testo, `context_source` `explicit`. Altrimenti il context della domanda, con il suo
-     `contextSource`. Il context della domanda passa da `redact` nel confronto perché la riga di ripiego non è redatta:
-     confermata com'è resta `fallback` (ADR 0034);
+     nella fascia, o su una superficie senza `Input`) non lo manda. Se `context`, senza spazi ai bordi, è diverso dal
+     context della domanda e, dopo `redact`, non è vuoto né uguale al context della domanda → il testo redatto,
+     `context_source` `explicit`. Altrimenti il context della domanda, con il suo `contextSource`. Il campo si confronta
+     prima di `redact` perché la riga di ripiego non è redatta: confermata com'è resta `fallback`, cambiata anche solo
+     nel segreto va alla POST redatta (ADR 0034);
   2. POST del §11 con quel context;
   3. riuscita → riga del §14 ed evento `retain_consent` con `action: saved`, `status`, `context`, `context_source`;
   4. errore → la domanda torna nello store con lo stesso id e con il context scelto (anche `contextSource`), la mod
@@ -716,8 +719,8 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     `invalidate_skip` con `no_pending` porta anche `error`; in `shadow` `keep` e `no_ui` danno `invalidate_skip`, mentre
     con `ask` esce solo `retain_gate` con `invalidate: ask`; `retain_gate` esce prima della POST, quindi porta
     `invalidate` anche quando la POST poi fallisce; se `bankEvent` nasconde lo slug, `reason` di `invalidate_question`
-    ha il segnaposto al posto dello slug, mentre lo store, la PATCH e le righe del §14 hanno il testo vero. Il motivo
-    viene dai candidati, che non sono redatti: `reason` di `invalidate_question` si redige intero prima del taglio a
+    ha il segnaposto al posto dello slug, mentre lo store, la PATCH e le righe del §14 hanno il motivo del gate, già
+    redatto (§8, ADR 0034). `reason` di `invalidate_question` si redige comunque intero prima del taglio a
     300 code point, perché il taglio può spezzare un segreto e lasciarne un pezzo che il log non riconosce (review di
     ICH-259). Con lo slug nascosto le due redazioni si disturbano: la maschera dello slug può togliere la chiave che fa
     riconoscere un segreto, e la redazione può togliere solo un pezzo dello slug. La mod calcola i due ordini: se danno

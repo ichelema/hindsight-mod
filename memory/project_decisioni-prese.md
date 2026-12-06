@@ -711,3 +711,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   compresso; chiude il limite di ICH-259 sul testo della persona (punto 6 del 2026-12-05). (A4) Nessuna migrazione delle
   domande già nello store. Limite accettato nell'ADR: un frammento dello slug può restare nel log se `redact` lo cambia
   dentro il context in modo diverso da come lo cambia da solo.
+- **2026-12-06 (ICH-633, review soft, ADR 0034 aggiornata): anche `preview`, claim e motivo della contraddizione
+  nascono redatti** (finding 5, scelta dell'utente «redigili in questa PR»). Scartate: il limite scritto nell'ADR con
+  una issue nuova; il solo limite nell'ADR. Perché: `preview` e claim vanno in testa al `content` della POST, e il
+  motivo va nello store e nella PATCH; un segreto ripetuto dal modello entrava nella memoria come con il context.
+  Finding 1, fixato con l'approvazione dell'utente: A2 cambia, il campo si confronta con il context della domanda
+  **prima** di `redact`; intatto resta della sua origine, cambiato anche solo nel segreto va alla POST redatto con
+  `explicit` (con la formula di A2 una riga di ripiego col token sostituito da `[REDACTED]` mandava il token alla POST).
