@@ -217,6 +217,14 @@ describe('validazione', () => {
     const out = await world(model({ ...VALID, durable_claims: ['a\u0085\u001fb', '﻿'], preview: '\u0085p\u001f' })).ask('f')
     expect(out).toMatchObject({ error: null, durable_claims: ['a b', '﻿'], preview: 'p' })
   })
+
+  // ADR 0034: il context nasce redatto; non vuoto resta non vuoto, quindi la decisione sicura o incerta non cambia.
+  test('context con un segreto: redatto, senza spazi ai bordi', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const out = await world(model({ ...VALID, context: `  deploy con il token ${token} ` })).ask('f')
+    expect(out).toMatchObject({ error: null, context: 'deploy con il token [REDACTED]' })
+    expect((await world(model({ ...VALID, context: token })).ask('f')).context).toBe('[REDACTED]')
+  })
 })
 
 describe('errori', () => {

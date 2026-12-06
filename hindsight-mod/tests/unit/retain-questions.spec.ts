@@ -1016,6 +1016,42 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(JSON.stringify([w.memories(), w.lines, w.events])).not.toContain(secret)
   })
 
+  // ADR 0034: il context del gate e della proposta nasce redatto, quindi un segreto ripetuto dal modello non arriva né
+  // allo store né alla POST, e il campo confermato com'è non diventa explicit.
+  const SECRET = `ghp_${'c3D4'.repeat(9)}`
+  const LEAK = `deploy con il token ${SECRET}`
+  for (const [label, o, source] of [
+    ['del gate', { gate: { ...UNCERTAIN, context: LEAK } }, 'gate'],
+    ['della proposta', { gate: NO_CONTEXT, propose: reply({ context: LEAK }) }, 'proposal'],
+  ] as const)
+    for (const [how, field] of [
+      ['senza campo', false],
+      ['con il campo non cambiato', true],
+    ] as const)
+      test(`context ${label} con un segreto, Sì ${how}: segnaposto nello store, nella POST, nella riga e nel log, ${source}`, async () => {
+        expect(redact(LEAK)).not.toContain(SECRET)
+        const w = await asked(o)
+        const q = w.stored()
+        expect([q.context, q.contextSource]).toEqual([redact(LEAK), source])
+        await w.answer('q1', 'yes', field ? q.context : undefined)
+        expect(sentContext(w.memories()[0])).toBe(redact(LEAK))
+        expect(w.after()).toEqual([consentOf({ status: 200, context: redact(LEAK), context_source: source })])
+        expect(JSON.stringify([w.memories(), w.lines, w.events])).not.toContain(SECRET)
+      })
+
+  // Lo slug nascosto finisce con il nome di una chiave: la maschera dello slug toglie la chiave e redact non riconosce
+  // più il valore; redact per primo toglie solo un pezzo dello slug. I due ordini non concordano: resta il segnaposto.
+  test('slug nascosto che fa da chiave di un segreto nel testo della persona: nel log solo il segnaposto, né valore né slug', async () => {
+    const remote = 'https://git.example.com/org/repo?password'
+    const typed = 'ora vale repo?password=abcdefgh1234 e non altro'
+    const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote } })
+    await w.answer('q1', 'yes', typed)
+    expect(sentContext(w.memories()[0])).toBe(redact(typed))
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: '[REDACTED]', context_source: 'explicit' })
+    const logged = JSON.stringify(w.events)
+    expect([logged.includes('abcdefgh1234'), logged.includes('repo?password')]).toEqual([false, false])
+  })
+
   for (const [label, o, source, etichetta] of [
     ['proposta del modello', { gate: NO_CONTEXT }, 'proposal', 'proposto dal modello'],
     ['riga di ripiego', { gate: NO_CONTEXT, propose: 'network' }, 'fallback', 'ricavato da repo/branch'],
@@ -1281,21 +1317,22 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
-  test('slug che redact toglie solo in parte: il campo confermato com è non lascia il resto dello slug nel log, nemmeno al Sì dopo una POST fallita', async () => {
+  test('slug che redact toglie solo in parte: il campo confermato com è resta fallback e non lascia il resto dello slug nel log, nemmeno al Sì dopo una POST fallita', async () => {
     const token = `ghp_${'a1B2'.repeat(9)}`
     const remote = `https://git.example.com/org/repo?token=${token}&key=abc123secretvalue`
     const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote }, post: [{ status: 500, text: '' }] })
     const q = w.stored()
     expect([q.slugHidden, q.contextSource]).toEqual([true, 'fallback'])
-    // redact toglie il token e lascia il resto dello slug: il testo del campo non è più uguale al context della domanda.
+    // redact toglie il token e lascia il resto dello slug: il campo redatto si confronta con il context redatto (ADR 0034).
     expect(redact(q.context)).toContain('key=abc123secretvalue')
     expect(redact(q.context)).not.toContain(token)
     await w.answer('q1', 'yes', q.context)
-    expect(last(w.events)?.fields).toMatchObject({ action: 'error', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'explicit', restored: true })
-    expect(sentContext(w.memories()[0])).toBe(redact(q.context))
-    // La domanda è tornata con il testo redatto, che non contiene più lo slug intero.
+    expect(last(w.events)?.fields).toMatchObject({ action: 'error', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'fallback', restored: true })
+    // La riga di ripiego va alla POST com'è, con lo slug vero come i tag.
+    expect(sentContext(w.memories()[0])).toBe(q.context)
+    expect(w.stored()).toEqual(q)
     await w.answer('q1', 'yes')
-    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'explicit' })
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: 'sessione Claude Code nel repo [REDACTED], branch master', context_source: 'fallback' })
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
     expect(JSON.stringify(w.events)).not.toContain(token)
   })

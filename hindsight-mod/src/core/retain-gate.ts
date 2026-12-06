@@ -3,6 +3,7 @@ import type { Config } from './config'
 import { fetchWithin } from './http'
 import { cp, squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
+import { redact } from './redact'
 
 // Gate del retain (spec/retain/spec.md §8): richiesta e validazione di evaluate_retain, client OpenAI dell'ADR 0014.
 
@@ -133,7 +134,9 @@ function verdict(o: Record<string, unknown>, n: number): GateVerdict | string {
     action,
     reason: r,
     preview: strip(preview),
-    context: strip(context),
+    // Il modello può ripetere un segreto dei candidati, che non sono redatti: il context nasce redatto (ADR 0034), così
+    // domanda, UI, log e POST hanno lo stesso testo.
+    context: redact(strip(context)),
     durable_claims: durable_claims.map(squeeze).filter(c => c !== ''),
     covered_by,
     duplicate_of,

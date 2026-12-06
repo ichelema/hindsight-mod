@@ -1,5 +1,5 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl, hideSlug, REDACTED } from './banks'
+import { type Banks, bankEvent, bankUrl } from './banks'
 import type { Config } from './config'
 import { cp, squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
@@ -8,7 +8,7 @@ import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import { askOpenAi } from './retain-gate'
 import type { Judged } from './retain-jev'
 import type { Candidate } from './retain-candidates'
-import { clip, draftItem, eventLog, invalidateMemory, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
+import { clip, draftItem, eventLog, hideInLog, invalidateMemory, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
 import type { SessionState } from './session-state'
 
 // Domande di salvataggio e di ritiro (spec/retain/spec.md §12, §13, ADR 0007, 0011, 0020): una chiave
@@ -101,7 +101,8 @@ async function propose(ports: Pick<GatePorts, 'http' | 'clock'>, cfg: ProposeCon
   if (typeof context !== 'string') return { error: 'format: context' }
   const extra = Object.keys(r.value).find(k => k !== 'context')
   if (extra !== undefined) return { error: `format: ${extra}` }
-  const line = squeeze(context)
+  // Redatta dopo la compressione, come il context del gate (ADR 0034): il testo che resta non cambia più con redact.
+  const line = redact(squeeze(context))
   return line === '' ? { error: 'empty' } : { context: line }
 }
 
@@ -159,7 +160,7 @@ export async function askToSave(ports: AskPorts, cfg: AskConfig, sessionId: stri
     why,
     doc_id: item.document_id,
     // Nel log il context non porta lo slug nascosto, qualunque sia l'origine: riga di ripiego, gate o proposta.
-    context: hidden ? hideSlug(context, hidden) : context,
+    context: hidden ? hideInLog(context, hidden) : context,
     context_source: contextSource,
     ...(error === undefined ? {} : { proposal_error: error }),
     preview: clip(v.preview),
@@ -203,17 +204,8 @@ export async function askToInvalidate(
 
 // Il motivo del ritiro per il log (§16). È testo del modello e viene dai candidati, che non sono redatti: si redige
 // intero prima del taglio, che può spezzare un segreto e lasciarne un pezzo che il log non riconosce più. Può ripetere
-// anche lo slug che bankEvent nasconde. Le due redazioni si disturbano: la maschera dello slug può togliere la chiave
-// che fa riconoscere un segreto, e redact può togliere solo un pezzo dello slug. Se i due ordini danno lo stesso
-// testo, quel testo non ha né lo slug né il segreto; altrimenti nel log va solo il segnaposto.
-function loggedReason(reason: string, hidden: string): string {
-  if (!hidden) return clip(redact(reason))
-  // Il gate comprime gli spazi del motivo e lo slug li tiene: lo slug si cerca anche con gli spazi compressi.
-  const slugs = [hidden, squeeze(hidden)].filter(s => s !== '')
-  const slugFirst = redact(hideSlug(reason, ...slugs))
-  const secretFirst = hideSlug(redact(reason), ...slugs, ...slugs.map(redact))
-  return slugFirst === secretFirst ? clip(slugFirst) : REDACTED
-}
+// anche lo slug che bankEvent nasconde: hideInLog.
+const loggedReason = (reason: string, hidden: string) => clip(hidden ? hideInLog(reason, hidden) : redact(reason))
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(s => typeof s === 'string')
 
@@ -421,17 +413,16 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
     })
   if (answer === 'no') return consent('discarded')
 
-  // Il testo della persona vince se, senza spazi ai bordi e redatto (ADR 0013), non è vuoto e cambia il context.
+  // Il testo della persona vince se, senza spazi ai bordi e redatto (ADR 0013), non è vuoto e cambia il context della
+  // domanda, redatto anche lui: la riga di ripiego non è redatta, e confermata com'è resta fallback (ADR 0034).
   const stripped = context === undefined ? '' : strip(context)
   const typed = redact(stripped)
-  const explicit = typed !== '' && typed !== q.context
+  const explicit = typed !== '' && typed !== redact(q.context)
   const chosen: Pick<SaveQuestion, 'context' | 'contextSource'> = explicit ? { context: typed, contextSource: 'explicit' } : { context: q.context, contextSource: q.contextSource }
   // Nel log lo slug nascosto resta nascosto anche dentro il context; la POST, lo store e la riga hanno il testo vero.
-  // Dal testo della persona lo slug si toglie prima di redact, che può toglierne solo una parte e lasciare il resto.
-  // Una domanda rimessa dopo una POST fallita ha già il testo redatto: lì lo slug si cerca anche nella forma redatta.
+  // Del testo della persona hideInLog guarda il testo prima di redact, perché i due ordini di redazione si disturbano.
   const slug = q.item.metadata.repo
-  const hide = (s: string) => (q.slugHidden && slug ? hideSlug(s, slug, redact(slug)) : s)
-  const shown = { context: explicit ? redact(hide(stripped)) : hide(q.context), context_source: chosen.contextSource }
+  const shown = { context: q.slugHidden && slug ? hideInLog(explicit ? stripped : q.context, slug) : chosen.context, context_source: chosen.contextSource }
 
   // Una porta che lancia vale come POST fallita: la domanda, già tolta dallo store, deve poter tornare.
   const r = await postItem(ports, q.bankUrl, { ...q.item, context: chosen.context }).catch((e: unknown) => ({ error: message(e) }))
