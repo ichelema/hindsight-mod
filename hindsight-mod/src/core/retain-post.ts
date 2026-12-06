@@ -20,12 +20,22 @@ export const clip = (s: string) => cp(s).slice(0, 300).join('')
 // dello slug può togliere la chiave che fa riconoscere un segreto, e redact può togliere solo un pezzo dello slug. Se i
 // due ordini danno lo stesso testo, quel testo non ha né lo slug né il segreto; altrimenti solo il segnaposto. Lo slug
 // si cerca anche con gli spazi compressi (il gate comprime il motivo, la proposta il context) e nella forma redatta,
-// perché il context del gate e della proposta nasce già redatto (ADR 0034).
+// perché il context del gate e della proposta nasce già redatto (ADR 0034). Se dopo la maschera resta un pezzo dello
+// slug di almeno SLUG_PIECE code point di fila, redact ha cambiato lo slug in un modo che nessuna forma ritrova, e quel
+// pezzo può essere la credenziale: nel log va solo il segnaposto (review di ICH-633).
 export function hideInLog(text: string, slug: string): string {
   const slugs = [slug, squeeze(slug)].flatMap(s => [s, redact(s)]).filter(s => s !== '')
   const slugFirst = redact(hideSlug(text, ...slugs))
   const secretFirst = hideSlug(redact(text), ...slugs)
-  return slugFirst === secretFirst ? slugFirst : REDACTED
+  const shown = slugFirst === secretFirst ? slugFirst : REDACTED
+  return [slug, squeeze(slug)].some(s => hasPiece(shown, s)) ? REDACTED : shown
+}
+
+const SLUG_PIECE = 8
+function hasPiece(text: string, slug: string): boolean {
+  const c = cp(slug)
+  for (let i = 0; i + SLUG_PIECE <= c.length; i++) if (text.includes(c.slice(i, i + SLUG_PIECE).join(''))) return true
+  return false
 }
 
 // Il log degli eventi del retain (§16), con session e mode in testa: un log che lancia non ferma chi chiama.

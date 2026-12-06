@@ -1323,7 +1323,7 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     const w = await asked({ gate: NO_CONTEXT, propose: 'network', repo: { root: '/w/repo', remote }, post: [{ status: 500, text: '' }] })
     const q = w.stored()
     expect([q.slugHidden, q.contextSource]).toEqual([true, 'fallback'])
-    // redact toglie il token e lascia il resto dello slug: il campo redatto si confronta con il context redatto (ADR 0034).
+    // redact toglie il token e lascia il resto dello slug: il campo intatto si confronta prima di redact (ADR 0034).
     expect(redact(q.context)).toContain('key=abc123secretvalue')
     expect(redact(q.context)).not.toContain(token)
     await w.answer('q1', 'yes', q.context)
@@ -1363,6 +1363,36 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     const w = await asked({ gate: { ...UNCERTAIN, context: `deploy del progetto ${slug}` }, repo: { root: '/w/r', remote: `https://host/o/${slug}` } })
     expect(w.events.find(e => e.name === 'retain_question')?.fields).toMatchObject({ context: 'deploy del progetto [REDACTED]' })
     expect(JSON.stringify(w.events)).not.toContain('repo.git?token')
+  })
+
+  // Finding 3 della seconda review di ICH-633: un campo cambiato che, redatto, è uguale al context della domanda resta
+  // dell'origine della domanda, senza etichetta, come su master.
+  for (const [label, other] of [
+    ['lo stesso token', `ghp_${'c3D4'.repeat(9)}`],
+    ['un altro token', `ghp_${'e5F6'.repeat(9)}`],
+  ] as const)
+    test(`context del gate con un token, Sì con ${label} al posto del segnaposto: resta gate, nessun token`, async () => {
+      const w = await asked({ gate: { ...UNCERTAIN, context: `deploy con il token ghp_${'c3D4'.repeat(9)}` } })
+      const q = w.stored()
+      expect(q.context).toBe('deploy con il token [REDACTED]')
+      await w.answer('q1', 'yes', q.context.replace('[REDACTED]', other))
+      expect(sentContext(w.memories()[0])).toBe(q.context)
+      expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: q.context, context_source: 'gate' })
+      expect(w.lines.join('\n')).not.toContain('[context')
+      expect(JSON.stringify([w.memories(), w.lines, w.events])).not.toContain(other)
+    })
+
+  // Finding 6 della seconda review di ICH-633: redact trova nel context una chiave dello slug con il testo che la segue
+  // (pwd=abc/settings) e la taglia in modo diverso dallo slug da solo; nessuna forma dello slug si trova più, ma un pezzo
+  // lungo dello slug resta: nel log solo il segnaposto.
+  test('slug nascosto che redact taglia diverso dentro il context del gate: nel log nessun pezzo della credenziale', async () => {
+    const slug = 'repo?key=abc123secretvalue&pwd=abc'
+    const w = await asked({ gate: { ...UNCERTAIN, context: `vedi ${slug}/settings ok` }, repo: { root: '/w/r', remote: `https://host/o/${slug}` } })
+    expect(w.stored().slugHidden).toBe(true)
+    expect(w.events.find(e => e.name === 'retain_question')?.fields).toMatchObject({ context: '[REDACTED]' })
+    await w.answer('q1', 'yes')
+    expect(last(w.events)?.fields).toMatchObject({ action: 'saved', context: '[REDACTED]', context_source: 'gate' })
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
   test('una riga che lancia: retain_error con where notice, retain_consent esce lo stesso', async () => {
