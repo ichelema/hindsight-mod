@@ -802,6 +802,15 @@ describe('POST del salvataggio', () => {
     expect(JSON.stringify([w.calls, w.events])).not.toContain(token)
   })
 
+  // ADR 0034: preview e claim del gate nascono redatti, e vanno in testa al content della POST.
+  test('preview e claim del gate con un segreto: segnaposto nel content della POST', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const w = gateWorld(verdict({ preview: `il token è ${token}`, durable_claims: [`usa ${token}`] }))
+    await retainGate(w.ports, LIVE, ID, WINDOW)
+    expect(postBody(w).items[0].content).toStartWith('il token è [REDACTED]\n\n- usa [REDACTED]\n\n')
+    expect(JSON.stringify([w.calls, w.events])).not.toContain(token)
+  })
+
   // Il context arriva redatto, e redact toglie un pezzo dello slug: la maschera lo cerca anche nella forma redatta.
   test('slug nascosto con un token che redact riconosce, ripetuto dal gate: nel log nessun pezzo dello slug', async () => {
     const token = `ghp_${'c3D4'.repeat(9)}`

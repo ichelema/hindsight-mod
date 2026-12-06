@@ -199,8 +199,8 @@ export async function askToInvalidate(
   const r = await ports.state.set(name, question)
   if (!r.ok) return skip(`${r.op} ${r.key}: ${r.error}`)
   notify(ports.ui)
-  // Il motivo è testo del modello e viene dai candidati, che non sono redatti (§16): si redige intero prima del taglio,
-  // che può spezzare un segreto e lasciarne un pezzo che il log non riconosce più. Può ripetere lo slug nascosto.
+  // Il motivo è testo del modello, che nasce redatto (ADR 0034): si redige comunque intero prima del taglio, che può
+  // spezzare un segreto e lasciarne un pezzo che il log non riconosce più (§16). Può ripetere lo slug nascosto.
   const hidden = hiddenSlug(banks)
   log('invalidate_question', { id, ids: question.memories.map(m => m.id), reason: clip(hidden ? hideInLog(reason, hidden) : redact(reason)) })
 }

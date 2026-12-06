@@ -130,18 +130,18 @@ function verdict(o: Record<string, unknown>, n: number): GateVerdict | string {
   const duplicate_of = action === 'skip' ? [...covered_by] : []
   // Azione e motivo male accoppiati restano come sono: l'azione del modello non cambia mai.
   const r = duplicate_of.length > 0 ? 'duplicate' : action === 'skip' && reason === 'duplicate' ? 'no_durable_knowledge' : reason
+  // Il modello può ripetere un segreto dei candidati, che non sono redatti: i testi del modello nascono redatti (ADR
+  // 0034), così domanda, UI, log, POST e PATCH hanno lo stesso testo. redact non dà mai un testo vuoto.
   return {
     action,
     reason: r,
-    preview: strip(preview),
-    // Il modello può ripetere un segreto dei candidati, che non sono redatti: il context nasce redatto (ADR 0034), così
-    // domanda, UI, log e POST hanno lo stesso testo.
+    preview: redact(strip(preview)),
     context: redact(strip(context)),
-    durable_claims: durable_claims.map(squeeze).filter(c => c !== ''),
+    durable_claims: durable_claims.map(squeeze).filter(c => c !== '').map(redact),
     covered_by,
     duplicate_of,
     contradicted: contra,
-    contradiction_reason: contra.length > 0 ? reasonText : '',
+    contradiction_reason: contra.length > 0 ? redact(reasonText) : '',
   }
 }
 

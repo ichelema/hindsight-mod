@@ -225,6 +225,15 @@ describe('validazione', () => {
     expect(out).toMatchObject({ error: null, context: 'deploy con il token [REDACTED]' })
     expect((await world(model({ ...VALID, context: token })).ask('f')).context).toBe('[REDACTED]')
   })
+
+  // ADR 0034: anche preview, claim e motivo della contraddizione nascono redatti, dopo strip e squeeze.
+  test('preview, claim e motivo con un segreto: redatti', async () => {
+    const token = `ghp_${'c3D4'.repeat(9)}`
+    const gate = { ...VALID, preview: ` il token è ${token} `, durable_claims: [`usa  ${token}`, token], contradicted: [0], contradiction_reason: `ora  è ${token}` }
+    const out = await world(model(gate)).ask('f', ['vecchio'])
+    expect(out).toMatchObject({ error: null, preview: 'il token è [REDACTED]', durable_claims: ['usa [REDACTED]', '[REDACTED]'], contradiction_reason: 'ora è [REDACTED]' })
+    expect(JSON.stringify(out)).not.toContain(token)
+  })
 })
 
 describe('errori', () => {

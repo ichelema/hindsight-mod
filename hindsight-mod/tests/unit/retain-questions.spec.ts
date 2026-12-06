@@ -379,13 +379,13 @@ describe('domanda di ritiro', () => {
     expect([w.changed(), w.patched(), w.lines]).toEqual([1, [], []])
   })
 
-  test('un segreto a cavallo dei 300 code point del motivo: redatto prima del taglio nel log, vero nello store', async () => {
+  test('un segreto a cavallo dei 300 code point del motivo: redatto prima del taglio nel log, redatto nello store', async () => {
     // Tagliato a 300 resta ghp_ con 10 caratteri, che la redazione del log non riconosce più.
     const reason = `${'a'.repeat(285)} ghp_${'A'.repeat(30)}`
     const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: reason } })
     await w.run()
     expect(last(w.events)?.fields.reason).toBe(`${'a'.repeat(285)} [REDACTED]`)
-    expect(w.stored().reason).toBe(reason)
+    expect(w.stored().reason).toBe(`${'a'.repeat(285)} [REDACTED]`)
   })
 
   test('bank e URL veri di ogni candidato, nell ordine della lista contradicted del gate', async () => {
@@ -514,15 +514,15 @@ describe('domanda di ritiro', () => {
     expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
   })
 
-  // Lo slug nascosto finisce con il nome di una chiave: la maschera dello slug toglie la chiave e redact non riconosce
-  // più il valore; redact per primo toglie solo un pezzo dello slug. I due ordini non concordano: resta il segnaposto.
-  test('slug nascosto che fa da chiave di un segreto nel motivo: nel log solo il segnaposto, né valore né slug; nello store il motivo vero', async () => {
+  // Lo slug nascosto finisce con il nome di una chiave: il motivo nasce redatto (ADR 0034) e redact toglie, con il
+  // valore, anche la fine dello slug. Il frammento dello slug che resta è il limite accettato nell'ADR 0034.
+  test('slug nascosto che fa da chiave di un segreto nel motivo: nato redatto, nel log e nello store né valore né slug intero', async () => {
     const remote = 'https://git.example.com/org/repo?password'
     const reason = 'ora vale repo?password=abcdefgh1234 e non altro'
     const w = await world({ gate: { ...CONTRADICTED, contradiction_reason: reason }, repo: { root: '/w/repo', remote } })
     await w.run()
-    expect(w.stored().reason).toBe(reason)
-    expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id: 'q1', ids: ['mem-c'], reason: '[REDACTED]' } })
+    expect(w.stored().reason).toBe('ora vale repo?[REDACTED] e non altro')
+    expect(last(w.events)).toEqual({ name: 'invalidate_question', fields: { session: SHORT, mode: 'live', id: 'q1', ids: ['mem-c'], reason: 'ora vale repo?[REDACTED] e non altro' } })
     const logged = JSON.stringify(w.events)
     expect([logged.includes('abcdefgh1234'), logged.includes('repo?password')]).toEqual([false, false])
   })
