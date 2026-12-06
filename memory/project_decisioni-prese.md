@@ -693,3 +693,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   dall'utente sul server locale e una issue a parte. Assunzioni approvate con il piano: bank `hsmod-prova-ich501`,
   server spento simulato fermando il proxy, 500 iniettato dal proxy sulla seconda PATCH, memoria cambiata a mano fra
   domanda e Sì. Esito e finding in `doc/prova-ich501.md`.
+- **2026-12-06 (finding di ICH-501, `doc/prova-ich501.md`): tre issue nuove in M3.** F1 → **ICH-661**, **rileggi e
+  salta**: prima della PATCH di un ritiro la mod rilegge ogni memoria; se il testo è cambiato dopo la domanda non la
+  ritira e lo dice nella riga. Scartati: rileggere e ritirare comunque mostrando il testo attuale; limite accettato.
+  F2 → **ICH-662**, issue di indagine: trovare se l'altezza di tre righe del pannello e il focus mancato con Ctrl+X Tab
+  dipendono da Claude Code, dalle altre mod o dal disegno della mod, poi correggere se la causa è nella mod. Scartati:
+  solo una riga nelle prove dal vivo; limite accettato. F3 → **ICH-663**, **suggerisci la PATCH REST**: la riga
+  «memoria ritirata» propone `PATCH <bankUrl>/memories/<id>` con `{"state":"valid"}`, che funziona su ogni bank, al
+  posto del tool MCP `invalidate_memory`, che agisce solo sul bank dello shim. Scartati: il tool MCP solo quando il
+  bank è quello dello shim; limite accettato. F1 e F3 si scostano dal legacy: l'ADR si scrive nella issue.

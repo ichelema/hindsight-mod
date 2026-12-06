@@ -157,6 +157,8 @@ torna ai 14 bank di prima. Proxy fermato, tmux chiuso.
 
 ### F1 — la mod ritira una memoria cambiata senza rileggerla (MEDIUM)
 
+Decisione dell'utente del 2026-12-06: ICH-661: rileggi e salta (`memory/project_decisioni-prese.md`).
+
 La domanda di ritiro conserva id e testo delle memorie al momento del gate. Alla risposta la mod fa la PATCH sugli id
 senza rileggere le memorie, quindi ritira anche una memoria cambiata nel frattempo, che può dire la cosa giusta, e la
 riga «memoria ritirata» mostra il testo vecchio. La spec del retain (§12, §13) non dice cosa fare in questo caso e
@@ -166,6 +168,8 @@ nuovo: chiede una decisione dell'utente, e un'ADR se si scosta dal legacy.
 
 ### F2 — pannello alto tre righe e focus (da confermare)
 
+Decisione dell'utente del 2026-12-06: ICH-662: issue di indagine (`memory/project_decisioni-prese.md`).
+
 A 200×50 il pannello `hindsight-domande` mostra solo titolo, domanda e preview: campo del context, bottoni e nota sotto
 il bordo non si vedono. Ctrl+X Tab non ha portato il focus sul pannello (il tasto `s` dopo è finito nel prompt);
 `/hindsight-domande` invece lo porta, e da lì `s` e `n` rispondono. Il pannello si apre senza focus, come vuole la
@@ -174,6 +178,8 @@ spec UI §4. Da capire se l'altezza dipende da Claude Code (spazio della fascia 
 dal vivo (righe ICH-260 e ICH-261 di `memory/project_prove-dal-vivo.md`).
 
 ### F3 — il suggerimento di ripristino nomina un tool MCP senza bank (LOW)
+
+Decisione dell'utente del 2026-12-06: ICH-663: suggerisci la PATCH REST (`memory/project_decisioni-prese.md`).
 
 La riga «memoria ritirata» dice `Per ripristinarla: invalidate_memory con restore=true.` e nomina il bank. Il tool MCP
 `invalidate_memory` del server 1.3.0 ha solo `memory_id`, `reason` e `restore`: agisce sul bank dello shim. Se il bank
