@@ -319,9 +319,10 @@ file.
   resta; forma non valida → `retain_error` `format: <campo>` (la chiave è già cancellata). Poi `changed()` e con No
   `retain_consent` `discarded`. `wait_ms` usa una lettura di `clock.now()` fatta all'ingresso, prima di `take`, dentro
   una funzione `async`: un orologio che rifiuta o che lancia in modo sincrono dà `null` (review #3 e #4). Con un
-  orologio che lancia in modo sincrono `fetchWithin` dà `network` senza richiesta, quindi la domanda torna nello store. Con Sì: context = `redact(strip(testo))` se non
-  vuoto e diverso da `redact` del context della domanda (`explicit`, ICH-633: la riga di ripiego non è redatta e
-  confermata com'è resta `fallback`), altrimenti quello della domanda; POST con `postItem` (estratta
+  orologio che lancia in modo sincrono `fetchWithin` dà `network` senza richiesta, quindi la domanda torna nello store. Con Sì: context = `redact(strip(testo))` con
+  `explicit` se `strip(testo)` è diverso dal context della domanda e, redatto, non è vuoto né uguale al context della
+  domanda (ICH-633: la riga di ripiego non è redatta, confermata com'è resta `fallback`, cambiata anche solo nel
+  segreto va alla POST redatta), altrimenti quello della domanda; POST con `postItem` (estratta
   da `saveMemory` in `retain-post.ts`, stessa POST del §11) sul `bankUrl` della domanda, item con il context scelto.
   Riuscita → riga ed evento `saved`. Fallita (anche una porta che lancia) → `state.set` della domanda con il context
   scelto, `changed()` solo se è tornata, riga, evento `error` con `restored`; mai `notArrived`. Non guarda
@@ -342,9 +343,12 @@ file.
   solo nel segreto) va alla POST redatto con `explicit`, salvo se redatto è vuoto o uguale al context. Il
   `context` di `retain`, `retain_question` e `retain_consent` con lo slug nascosto passa da `hideInLog`
   (`retain-post.ts`), la regola dei due ordini nata per il motivo di `invalidate_question`, con lo slug cercato vero,
-  compresso, redatto e redatto compresso; per il testo della persona i due ordini partono dal testo prima di `redact`. Limite: se `redact`
-  cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, un frammento dello
-  slug può restare nel log. Altro limite: un Sì arrivato durante la scrittura che crea la
+  compresso, redatto e redatto compresso; per il testo della persona i due ordini partono dal testo prima di `redact`. Se `redact`
+  cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, nessuna forma si
+  trova: se nel testo resta un pezzo dello slug di almeno 8 code point di fila (`SLUG_PIECE`), il log ha solo il
+  segnaposto (seconda review di ICH-633, slug `repo?key=<valore>&pwd=abc` e context con `pwd=abc/settings`). Costo
+  accettato: un testo che nomina il repo con lo slug nascosto va nel log come solo segnaposto. Resta un frammento
+  più corto di 8 code point, come `repo?`. Altro limite: un Sì arrivato durante la scrittura che crea la
   domanda si perde senza eventi (commento su ICH-260). **Limite aperto dalla seconda review:** la regola «una volta
   sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
   volo) possono leggere la stessa domanda: la porta dello store della mod non ha una cancellazione condizionale (ADR

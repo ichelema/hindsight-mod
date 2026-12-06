@@ -702,9 +702,10 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     Il `context` di `retain`, `retain_question` e `retain_consent` segue la regola del motivo di `invalidate_question`
     (sotto): i due ordini di redazione, e il solo segnaposto se non concordano. Per il testo della persona i due ordini
     partono dal testo prima di `redact`. La maschera cerca lo slug vero, con gli spazi compressi, redatto e redatto con
-    gli spazi compressi, perché il context del gate e della proposta nasce redatto (ADR 0034, ICH-633). Limite: se
-    `redact` cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, un
-    frammento dello slug può restare nel log;
+    gli spazi compressi, perché il context del gate e della proposta nasce redatto (ADR 0034, ICH-633). Se
+    `redact` cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo slug da solo, nessuna
+    forma si trova: se nel testo resta un pezzo dello slug di almeno 8 code point di fila, il log ha solo il segnaposto
+    (ADR 0034). Limite: un frammento più corto dello slug può restare nel log;
   - `retain_question`: `id`, `why`, `doc_id`, `context`, `context_source`, `proposal_error` (se la proposta è fallita),
     `preview` (primi 300 code point); `retain_consent`: `id`, `answer`, `action`
     (`saved`, `error`, `discarded`), `status`, `context`, `context_source`, `error`, `restored`, `wait_ms`, sempre

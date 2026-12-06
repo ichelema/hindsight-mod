@@ -51,9 +51,14 @@ contraddizione (finding 5) e ha approvato la regola del punto 3 sul campo cambia
 
 **Limite che resta.** Se `redact` cambia un pezzo dello slug dentro il context in modo diverso da come lo cambia sullo
 slug da solo (per esempio perché il testo dopo lo slug allunga il valore trovato), nessuna delle quattro forme si trova
-e un frammento dello slug può restare nel log. È lo stesso limite già accettato per una domanda rimessa dopo una POST
-fallita (ICH-258). Vale ora anche per il motivo di `invalidate_question`, che nasce redatto: con lo slug `repo?password`
-il log scrive `repo?[REDACTED]`, senza il valore.
+e un frammento dello slug può restare nel log. La seconda review del 2026-12-06 ha mostrato che il frammento può
+contenere la credenziale: slug `repo?key=<valore>&pwd=abc`, context con `pwd=abc/settings`; `redact` toglie
+`pwd=abc/settings` e lascia `repo?key=<valore>&`. Per questo, con una scelta dell'utente, `hideInLog` scrive solo il
+segnaposto anche quando nel testo, dopo la maschera, resta un pezzo dello slug di almeno 8 code point di fila. Costo
+accettato: un testo che nomina il repo con lo slug nascosto va nel log come solo segnaposto. Resta solo un frammento
+più corto, come nel motivo di `invalidate_question`, che nasce redatto: con lo slug `repo?password` il log scrive
+`repo?[REDACTED]`, senza il valore. È lo stesso tipo di limite già accettato per una domanda rimessa dopo una POST
+fallita (ICH-258).
 
 **Perché:** un segreto che il modello ripete dai candidati non deve diventare una memoria nuova. Redigere dove il
 context nasce dà un solo testo a tutte le uscite, e il confronto per `explicit` torna giusto da solo.

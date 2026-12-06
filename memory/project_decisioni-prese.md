@@ -718,3 +718,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Finding 1, fixato con l'approvazione dell'utente: A2 cambia, il campo si confronta con il context della domanda
   **prima** di `redact`; intatto resta della sua origine, cambiato anche solo nel segreto va alla POST redatto con
   `explicit` (con la formula di A2 una riga di ripiego col token sostituito da `[REDACTED]` mandava il token alla POST).
+- **2026-12-06 (ICH-633, seconda review soft, finding 6): regola prudente nel log.** Se dopo la maschera resta nel
+  testo un pezzo dello slug nascosto di almeno 8 code point di fila, `hideInLog` scrive solo `[REDACTED]`. Perché: con
+  lo slug `repo?key=<valore>&pwd=abc` e il gate che scrive `pwd=abc/settings`, `redact` taglia lo slug in modo diverso,
+  nessuna forma si trova e la credenziale `<valore>` restava nel log (su `master` no). Costo accettato: un testo che
+  nomina il repo con lo slug nascosto va nel log come solo segnaposto. Scartate: solo il limite scritto nell'ADR; il
+  context prima di `redact` passato al log, che non copre `retain_consent` (lo store ha il testo redatto).
