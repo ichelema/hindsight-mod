@@ -19,6 +19,9 @@ describe('redact: insieme stretto', () => {
     ['S3 password', 'password=hunter2hunter2 ok', `${R} ok`],
     ['S3 api_key con virgolette', 'API_KEY: "abcdefgh12"', R],
     ['S3 pwd di 8 caratteri esatti', 'pwd=12345678', R],
+    ['S3 virgoletta contata negli 8 caratteri', 'pwd:"1234567', R],
+    ['S3 valore che finisce a un a capo', 'password=hunter22\nresto', `${R}\nresto`],
+    ['S3 valore che finisce a un tab', 'password=hunter22\tresto', `${R}\tresto`],
     ['S4 GitHub', `token ${GH} fine`, `token ${R} fine`],
     ['S4 Anthropic', `chiave ${ANT}`, `chiave ${R}`],
     ['S4 Slack', `${SLACK} fine`, `${R} fine`],
@@ -29,6 +32,9 @@ describe('redact: insieme stretto', () => {
     ['S1 chiave pubblica', '-----BEGIN PUBLIC KEY-----\nMIIBfinto\n-----END PUBLIC KEY-----'],
     ['S2 schema Digest', 'Authorization: Digest username=x'],
     ['S3 valore di 7 caratteri', 'password=1234567'],
+    ['S3 virgoletta e 6 caratteri', "pwd:'123456"],
+    ['S3 valore corto prima di un a capo', 'pwd=abc\nparola-lunga-qualsiasi'],
+    ['S3 valore corto prima di un tab', 'pwd=abc\tparola-lunga-qualsiasi'],
     ['S3 parola attaccata davanti', 'mypassword=hunter2hunter2'],
     ['S4 token corto', `gh${'p_'}abc123`],
     ['S4 lettera attaccata davanti', `x${GH}`],
@@ -60,6 +66,7 @@ describe('redact: insieme stretto', () => {
 const SAMPLES = [
   'pwd: pwd: abcdefgh',
   'password: password: password: abcdefgh',
+  'pwd:abcdefgh-pwd: 12345678 api_key = "password: abcdefgh"',
   `password=${GH} ${JWT} Authorization: Bearer ${ANT}`,
   `${BEGIN}\n${BODY}`,
   `testo senza segreti, città e ${SHA}`,
@@ -77,13 +84,29 @@ describe('redact: proprietà', () => {
   })
 })
 
-// Esiti uguali a quelli delle passate ripetute di prima (ICH-526).
+// ADR 0035 (ICH-599): ogni chiave di S3 prende il suo valore prima della chiave alla sua sinistra.
+describe('redact: chiavi di S3 da destra a sinistra', () => {
+  test.each([
+    ['chiave dentro il valore di un\'altra', 'password: password: hunter22', R],
+    ['chiave attaccata al valore di un\'altra', 'pwd:abcdefgh-pwd: 12345678', R],
+    ['chiave dentro le virgolette di un\'altra', 'api_key = "password: abcdefgh"', R],
+    ['il valore a destra resta di una sola chiave', 'pwd: abc password: hunter22 x', `pwd: abc ${R} x`],
+    ['la chiave a destra senza valore non cambia quella a sinistra', 'pwd:x-pwd: 1234567', 'pwd:x-pwd: 1234567'],
+    ['la chiave a destra senza valore dentro un valore lungo', 'pwd:abcdefgh-pwd: 1234567', `${R} 1234567`],
+  ])('%s', (_: string, input: string, out: string) => expect(redact(input)).toBe(out))
+})
+
 describe('redact: catene e tempo lineare', () => {
   test.each([
     ['due catene separate', 'pwd: pwd: abcdefgh x pwd: pwd: abcdefgh', `${R} x ${R}`],
     ['la catena si ferma a una chiave senza valore', 'pwd: x pwd: abcdefgh', `pwd: x ${R}`],
     ['valore attaccato alla chiave dopo', 'pwd:x-pwd: 12345678', R],
-    ['chiave in coda a un token S4: S4 la consuma prima della catena', `sk-${'ant-'}${'a'.repeat(23)}-pwd: pwd: abcdefgh`, `${R}: ${R}`],
+    // S3 prende `pwd: pwd: abcdefgh` prima di S4, che poi trova il token fino al `-` (ADR 0035).
+    ['chiave in coda a un token S4', `sk-${'ant-'}${'a'.repeat(23)}-pwd: pwd: abcdefgh`, `${R}-${R}`],
+    // Un token S4 che arriva al minimo solo con il nome della chiave attaccata resta in chiaro, con una chiave sola
+    // come con una catena: S3 prende la chiave prima di S4 (ADR 0035, decisione dell'utente del 2026-12-07).
+    ['token S4 corto con una chiave attaccata', `sk-${'ant-'}${'a'.repeat(16)}-pwd: abcdefgh`, `sk-${'ant-'}${'a'.repeat(16)}-${R}`],
+    ['token S4 corto con una catena attaccata', `sk-${'ant-'}${'a'.repeat(16)}-pwd: pwd: abcdefgh`, `sk-${'ant-'}${'a'.repeat(16)}-${R}`],
     ['S5 dopo un gruppo di eyJ senza punto', `eyJ-eyJ-eyJ-x ${JWT}`, `eyJ-eyJ-eyJ-x ${R}`],
   ])('%s', (_: string, input: string, out: string) => expect(redact(input)).toBe(out))
 
@@ -93,9 +116,13 @@ describe('redact: catene e tempo lineare', () => {
     return { out, ms: performance.now() - start }
   }
 
-  test('catena di 40.000 chiavi che finisce con un valore: sotto 200 ms', () => {
-    const { out, ms } = timed(`${'pwd: '.repeat(40000)}abcdefgh`)
-    expect(out).toBe(R)
+  test.each([
+    ['catena di 40.000 chiavi che finisce con un valore', `${'pwd: '.repeat(40000)}abcdefgh`, R],
+    ['40.000 chiavi senza spazi', `${'pwd:'.repeat(40000)} 12345678`, R],
+    ['40.000 chiavi senza spazi, l\'ultima senza valore', `${'pwd:'.repeat(40000)} abc`, `${R} abc`],
+  ])('%s: sotto 200 ms', (_: string, input: string, expected: string) => {
+    const { out, ms } = timed(input)
+    expect(out).toBe(expected)
     expect(ms).toBeLessThan(200)
   })
 

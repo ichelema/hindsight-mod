@@ -685,7 +685,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   della proposta §12): store, log, UI e POST hanno il testo redatto e il confronto per `explicit` torna giusto.
   Scartati: `redact` solo prima della POST, nessun cambio. (8) ICH-599, opzione dell'ADR: **chiavi di S3 lette da
   destra a sinistra**, i tre esempi della issue diventano `[REDACTED]`. Scartati: redigere il gruppo dopo la chiave
-  consumata (copre solo una seconda chiave), nessun cambio. Le due ADR si scrivono nelle loro issue.
+  consumata (copre solo una seconda chiave), nessun cambio. Le due ADR si scrivono nelle loro issue: ADR 0034 per
+  ICH-633, ADR 0035 per ICH-599 (assunzioni approvate con il piano il 2026-12-07: il residuo fra due segnaposto può
+  cambiare con un token S4 o S5 attaccato a una chiave; il ciclo fino al punto fisso resta).
 - **2026-12-05 (ICH-501, piano approvato, commento su ICH-501): il ripristino di prova del `pg_dump` si fa su
   un'istanza PostgreSQL temporanea sulla VPS**, non sul server locale con ZFS chiesto dalla issue e da `PLAYBOOK.md`
   §12: la sessione girava sulla VPS senza accesso al server locale. L'istanza usa i binari di pg0 (con `vector`), un
@@ -724,3 +726,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   nessuna forma si trova e la credenziale `<valore>` restava nel log (su `master` no). Costo accettato: un testo che
   nomina il repo con lo slug nascosto va nel log come solo segnaposto. Scartate: solo il limite scritto nell'ADR; il
   context prima di `redact` passato al log, che non copre `retain_consent` (lo store ha il testo redatto).
+- **2026-12-07 (ICH-599, review soft della PR #62, finding 1): il token S4 o S5 troncato si accetta e si documenta**
+  (ADR 0035, punto 4). Un token che arriva al minimo del suo pattern solo con il nome della chiave attaccata resta in
+  chiaro anche con una catena (`sk-ant-<16>-pwd: pwd: abcdefgh` → `sk-ant-<16>-[REDACTED]`; prima
+  `[REDACTED]: [REDACTED]`). Perché: con una chiave sola la `redact` di prima faceva già lo stesso, e un token vero è
+  molto più lungo del minimo. Scartato: cambiare il codice per conservare l'esito di prima (meccanismo nuovo, altro
+  confronto).
