@@ -60,8 +60,9 @@ async function hasBand($: EngineInterface) {
 
 // Porta della UI per la pulizia delle sessioni morte (recordLostQuestions, spec/ui/spec.md §1, §11): con n maggiore di
 // 0 la pulizia scrive la chiave ui:lost: della morte, che una sessione con la fascia raccoglie, prima di cancellare le
-// chiavi della sessione morta. Se lo store rifiuta, quelle chiavi restano alla pulizia dopo e il rifiuto va in ui_error;
-// alla nascita dello stesso id no: la pulizia va avanti e il conteggio va fra i ripristini (bornSwept, ICH-653).
+// chiavi della sessione morta. Se lo store rifiuta, il rifiuto va in ui_error e, nella ricerca, quelle chiavi restano
+// alla pulizia dopo. Alla nascita dello stesso id le chiavi vanno via lo stesso, e il conteggio che rifiuta anche dopo
+// le delete va fra i ripristini (bornSwept, ICH-653).
 const reportLost = lostReporter(recordLost)
 
 // Adapter delle porte su $.
