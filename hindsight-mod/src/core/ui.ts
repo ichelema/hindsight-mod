@@ -161,6 +161,7 @@ async function raiseLost(store: StorePort, key: string, n: number, stop: Stop = 
 // recordLostQuestions (§1, §11): le domande di una sessione morta, contate dalla pulizia della fondamenta, sotto la
 // chiave della sua morte (life, il seenAt della scheda morta). Con n maggiore di 0 scrive la chiave (raiseLost); con 0
 // niente. Un rifiuto vale come conteggio non salvato: le chiavi della sessione morta restano, e la ricerca dopo riprova.
+// Alla nascita dello stesso id la pulizia va avanti lo stesso e riprova dopo le delete (sweepKeys con force, ICH-653).
 export async function recordLost(store: StorePort, sessionId: string, n: number, life?: number): Promise<StoreFailure | undefined> {
   return n > 0 ? raiseLost(store, lostKey(sessionId, life), n) : undefined
 }
