@@ -68,10 +68,11 @@ ICH-264 ogni ramo aggiunto ha prodotto finding nuovi, e i limiti rimasti sono sc
 mostra che lo store decide la condizione sotto il suo lock anche fra processi diversi, quindi le due finestre si
 chiudono senza regole nuove nei valori.
 
-Costo: la prima lettura versionata dopo una `set` normale riscrive il file dello store. Con lo store piccolo una coppia
-lettura versionata più `delete` condizionale costa circa 4 ms, contro 2 ms delle chiamate normali; con lo store vicino
-ai 4 MiB una scrittura costa 6–14 ms, a volte quasi 1 s (ICH-571). Nel conteggio di `session.end` la chiamata in più
-sta dentro la scadenza di 1 s, con le regole di oggi.
+Costo: la prima lettura versionata dopo una `set` normale riscrive il file dello store. Con lo store piccolo lo spike
+ha misurato circa 4 ms per una coppia lettura versionata più `delete` condizionale, contro 2 ms delle chiamate normali.
+Con lo store vicino ai 4 MiB lo spike non ha preso tempi; da ICH-571 una scrittura costa 6–14 ms, a volte quasi 1 s.
+Che nel conteggio di `session.end` le chiamate in più, con i fino a 3 giri di `raiseLost`, stiano dentro la scadenza
+di 1 s è quindi dedotto, non misurato: la issue di `raiseLost` lo misura. Oltre la scadenza valgono le regole di oggi.
 
 ## Scartati
 
