@@ -4767,7 +4767,9 @@ test('domande perse: dopo un reload l avviso aperto ricompare, e una raccolta nu
 
 // Review di ICH-264, #1: senza il conteggio nello store la pulizia non cancella le domande, che restano alla ricerca
 // delle sessioni morte.
-test('domande perse: a session.end una set di ui:lost: che rifiuta va in ui_error con where lost e le chiavi della sessione restano; passati 10 minuti la sessione dopo conta le domande e mostra l avviso', async ($, on) => {
+// Il limite dichiarato da ICH-653: se rifiuta anche il segno della scheda, la scheda resta viva e la ricerca di
+// un'altra sessione conta le domande solo passati 10 minuti, come prima di ICH-653.
+test('domande perse: a session.end una set di ui:lost: e il segno della scheda che rifiutano vanno in ui_error con where lost e le chiavi della sessione restano; la ricerca di un altra sessione le conta solo passati 10 minuti', async ($, on) => {
   const B = 'bbbbbbbb22222222'
   let id = ID
   let now = NOW
@@ -4775,15 +4777,23 @@ test('domande perse: a session.end una set di ui:lost: che rifiuta va in ui_erro
   await $.session.start(startTerminal as never)
   await settled(w)
   w.store.set(qKey('a'), saveQuestion())
-  w.refuse = op => op === `set ui:lost:${ID}:${NOW}`
+  w.refuse = op => op === `set ui:lost:${ID}:${NOW}` || op === `set s:${ID}:meta`
   await $.session.end({ sessionId: ID, reason: 'clear' } as never)
   expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
+  expect(w.store.get(`s:${ID}:meta`)).toMatchObject({ seenAt: NOW })
   // Il kit sostituisce il messaggio di un hook finto che lancia: contano operazione e chiave.
-  expect(lostErrorsOf(w.files, `set ui:lost:${ID}:${NOW}: `)).toEqual([['lost', true]])
+  expect(uiErrors(w.files)).toHaveLength(2)
+  expect(lostErrorsOf(w.files, `set ui:lost:${ID}:${NOW}: `)[0]).toEqual(['lost', true])
+  expect(lostErrorsOf(w.files, `set s:${ID}:meta: `)[1]).toEqual(['lost', true])
   expect(events(w.files).map(e => e.event).slice(-2)).toEqual(['ui_error', 'session_end'])
   w.refuse = () => false
   id = B
-  now += 10 * 60_000 + 1
+  now += 60_000
+  const keys = w.ops.filter(op => op === 'keys').length
+  await $.prompt.submit(composer as never)
+  await settled(w, keys + 3)
+  expect([w.store.has(qKey('a')), w.store.has(`s:${B}:ui:open`)]).toEqual([true, false])
+  now = NOW + 10 * 60_000 + 1
   await $.prompt.submit(composer as never)
   await until(() => w.store.has(`s:${B}:ui:open`))
   expect([...w.store.keys()]).toEqual([`s:${B}:meta`, `s:${B}:ui:open`])
