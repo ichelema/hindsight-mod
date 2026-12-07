@@ -6,6 +6,8 @@ declare const console: { log: (...args: unknown[]) => void }
 // E4 dello spike ICH-654: che cosa fa il kit di claude plugin test con le chiamate versionate di $.store. I test non
 // controllano un esito atteso: scrivono quello che succede, e il report dello spike lo riporta. Il gestore dello spike
 // rimette nel testo scartato l'errore di una chiamata: nel kit un gestore che lancia viene saltato senza dire perché.
+// Il fondo di prompt.submit serve solo se il gestore chiama next (un testo che non è SPIKE-…): con SPIKE-API non lo
+// chiama, e il fondo resta perché un testo cambiato dia un esito invece di «no implementation for prompt.submit».
 const composer = { text: 'SPIKE-API', wait: false, origin: { kind: 'composer' } }
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 

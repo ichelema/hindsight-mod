@@ -106,7 +106,9 @@ Il limite conta i caratteri del JSON: le righe delle versioni, dopo il JSON, non
 - Un finto che tiene le versioni funziona senza chiamare `next`: risponde `{ value, version }` alla lettura
   versionata e `{ value: { isSet | isDeleted, version } }` alle chiamate condizionali. `SPIKE-API` dà gli stessi esiti
   di E1.
-- Il fondo di `prompt.submit` va dato al kit (`{ text: e.text }`), altrimenti «no implementation for prompt.submit».
+- Il fondo di `prompt.submit` (`{ text: e.text }`) serve al kit solo quando un gestore chiama `next`, cioè qui con
+  un testo che non è `SPIKE-…`: senza, «no implementation for prompt.submit». Con `SPIKE-API` il gestore non chiama
+  `next`, e i tre test passano anche senza il fondo.
 - Il caricatore delle mod rifiuta un alias di `$` (`const s = $.store`): «$ is always spelled $.noun.event(...) at the
   call site».
 
