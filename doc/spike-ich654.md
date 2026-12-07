@@ -32,7 +32,9 @@ legacy spento, nessun server Hindsight. Gli esiti stanno nello store sotto `res:
 - Una `set` normale (senza `ifVersion`) cambia la versione: la `delete` condizionale con la versione di prima fallisce.
 - Niente ABA: `set`, `delete` condizionale, poi una `set` normale dello stesso valore danno una versione nuova, e la
   versione vecchia non cancella più.
-- `ifVersion: 0` vale «solo se assente»: la prima `set` passa, la seconda no.
+- `ifVersion: 0` vale «solo se assente»: la prima `set` passa, la seconda no. È provato su una chiave nata da una
+  `set` condizionale; non è provato su una chiave presente, scritta con una `set` normale e mai letta con la versione
+  (`memory/project_prove-dal-vivo.md`, riga ICH-654).
 - **`delete` con `ifVersion: 0` su una chiave assente risponde `isDeleted: true`.** Una lettura che trova la chiave
   assente non va seguita da una `delete` condizionale: non c'è niente da consumare.
 - Tre letture versionate di fila, anche con una `get` normale in mezzo, danno la stessa versione. I tipi però dicono

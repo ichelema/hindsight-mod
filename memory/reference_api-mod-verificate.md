@@ -181,7 +181,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     numero grande senza ordine, un gettone da restituire. Con una versione vecchia `set` e `delete` condizionali
     rispondono `isSet`/`isDeleted` `false`, non toccano niente e danno la versione attuale.
   - Una `set` normale cambia la versione. Niente ABA: dopo `delete` e una nuova `set` dello stesso valore la versione
-    è nuova. `ifVersion: 0` vale «solo se assente». **`delete` con `ifVersion: 0` su una chiave assente risponde
+    è nuova. `ifVersion: 0` vale «solo se assente», provato su una chiave nata da una `set` condizionale (non su una
+    chiave scritta con una `set` normale e mai letta con la versione: `project_prove-dal-vivo.md`). **`delete` con `ifVersion: 0` su una chiave assente risponde
     `isDeleted: true`.** Letture ripetute, anche con una `get` normale in mezzo, danno la stessa versione; i tipi però
     dicono che la versione «may change with none» (senza scritture): lo spike non l'ha visto e non lo esclude, quindi
     una condizione che non regge può essere un falso conflitto.
