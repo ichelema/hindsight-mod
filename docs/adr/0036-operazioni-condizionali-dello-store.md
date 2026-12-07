@@ -34,7 +34,10 @@ sessioni. Lo spike ICH-654 (`doc/spike-ich654.md`, Claude Code 2.1.337) le ha pr
    - il consumo di una domanda (`take` di `session-state.ts`, chiamato dalla risposta);
    - la rilettura prima della `delete` nella raccolta delle domande perse (`collectLost`);
    - la lettura e la scrittura di `raiseLost` (conteggio a `session.end`, `recordLostQuestions`, ripristino).
-2. **Una condizione che non regge vuol dire «un altro ha scritto la chiave».**
+2. **Una condizione che non regge vuol dire «un altro ha scritto la chiave».** Vale così anche un falso conflitto: i
+   tipi dicono che la versione può cambiare senza scritture, e lo spike non lo esclude. Le tre conseguenze qui sotto
+   reggono anche in quel caso: la domanda resta nello store e una nuova pressione la consuma, la chiave `ui:lost:`
+   resta alla raccolta dopo, `raiseLost` riprova.
    - Nel consumo di una domanda vale come domanda già presa: nessuna richiesta parte, come oggi per chi arriva secondo
      nella stessa istanza.
    - Nella raccolta la chiave resta, e la raccolta dopo consegna il conteggio intero: una ripetizione, come oggi con

@@ -182,7 +182,9 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     rispondono `isSet`/`isDeleted` `false`, non toccano niente e danno la versione attuale.
   - Una `set` normale cambia la versione. Niente ABA: dopo `delete` e una nuova `set` dello stesso valore la versione
     è nuova. `ifVersion: 0` vale «solo se assente». **`delete` con `ifVersion: 0` su una chiave assente risponde
-    `isDeleted: true`.** Letture ripetute, anche con una `get` normale in mezzo, danno la stessa versione.
+    `isDeleted: true`.** Letture ripetute, anche con una `get` normale in mezzo, danno la stessa versione; i tipi però
+    dicono che la versione «may change with none» (senza scritture): lo spike non l'ha visto e non lo esclude, quindi
+    una condizione che non regge può essere un falso conflitto.
   - Le versioni stanno nel file dello store, come righe di spazi e tabulazioni dopo il JSON; `keys()` non le mostra, e
     la versione resta da un processo all'altro. **La prima lettura versionata di una chiave scritta con una `set`
     normale riscrive il file** (la seconda no), quindi può rifiutare come una scrittura. Costo con lo store piccolo:

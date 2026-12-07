@@ -751,7 +751,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `$.store`** dove un altro processo o un'altra istanza può scrivere la stessa chiave fra una lettura e una scrittura:
   `take` (consumo di una domanda, decisione A1 di ICH-260), rilettura e `delete` di `collectLost`, `raiseLost`. Una
   condizione che non regge vuol dire «un altro ha scritto»: domanda già presa, chiave `ui:lost:` che resta,
-  `raiseLost` che riprova al massimo 3 volte e poi vale come rifiuto. Niente `delete` condizionale su una chiave letta
+  `raiseLost` che riprova al massimo 3 volte e poi vale come rifiuto. Vale così anche un falso conflitto (i tipi dicono
+  che la versione può cambiare senza scritture): la domanda resta nello store e una nuova pressione la consuma. Niente `delete` condizionale su una chiave letta
   assente (lo store risponde `isDeleted: true`); una lettura versionata può riscrivere il file e quindi rifiutare; la
   versione è un gettone. Il resto dell'ADR 0011 e la chiave per morte di ICH-650 restano; i finti dei test tengono le
   versioni. Perché: lo spike (`doc/spike-ich654.md`, 2.1.337) mostra che la condizione regge fra processi (160 su 160

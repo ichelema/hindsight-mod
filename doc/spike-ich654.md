@@ -35,7 +35,9 @@ legacy spento, nessun server Hindsight. Gli esiti stanno nello store sotto `res:
 - `ifVersion: 0` vale «solo se assente»: la prima `set` passa, la seconda no.
 - **`delete` con `ifVersion: 0` su una chiave assente risponde `isDeleted: true`.** Una lettura che trova la chiave
   assente non va seguita da una `delete` condizionale: non c'è niente da consumare.
-- Tre letture versionate di fila, anche con una `get` normale in mezzo, danno la stessa versione.
+- Tre letture versionate di fila, anche con una `get` normale in mezzo, danno la stessa versione. I tipi però dicono
+  che la versione «changes on every write of the key, and may change with none»: lo spike non ha visto un cambio
+  senza scritture, ma non lo esclude. Una condizione che non regge può quindi essere un falso conflitto.
 - `keys()` non mostra niente delle versioni.
 - La versione resta da un processo all'altro: due sessioni diverse leggono `126706646111585` per la stessa chiave.
 - **Le versioni stanno nel file dello store**, codificate come righe di spazi e tabulazioni dopo il JSON, che
@@ -117,5 +119,6 @@ Il limite conta i caratteri del JSON: le righe delle versioni, dopo il JSON, non
 `ifVersion` chiude le due finestre della issue: il consumo di una chiave da parte di più processi (ICH-260) e la
 `delete` dopo una rilettura con una scrittura in mezzo (ICH-264). La mod deve tenere conto di quattro fatti: una
 lettura versionata può riscrivere il file e quindi rifiutare; una chiave assente ha la versione 0 e la sua `delete`
-condizionale risponde `isDeleted: true`; una versione cambiata dice solo «qualcun altro ha scritto»; i finti dello
-store nei test vanno estesi con le versioni.
+condizionale risponde `isDeleted: true`; una versione cambiata si tratta come «qualcun altro ha scritto», anche se i
+tipi ammettono un cambio senza scritture (un falso conflitto); i finti dello store nei test vanno estesi con le
+versioni.
