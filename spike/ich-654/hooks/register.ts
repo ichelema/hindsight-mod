@@ -44,9 +44,10 @@ async function api($: EngineInterface) {
   out.unset = await vget($, 'a')
   await $.store.set('a', 1)
   const r1 = await vget($, 'a')
+  out.afterSet1 = r1
   await $.store.set('a', 2)
   const r2 = await vget($, 'a')
-  Object.assign(out, { afterSet1: r1, afterSet2: r2 })
+  out.afterSet2 = r2
   out.deleteStale = await $.store.delete('a', { ifVersion: r1.version })
   out.valueAfterDeleteStale = await $.store.get('a')
   out.setStale = await $.store.set('a', 3, { ifVersion: r1.version })
@@ -214,27 +215,27 @@ export const register: Register = on => {
     let r: unknown
     // Un errore torna nel testo scartato: nel kit un gestore che lancia viene saltato senza dire perché.
     try {
-    if (name === 'RESET') r = await reset($)
-    else if (name === 'API') r = await api($)
-    else if (name === 'PLAIN') r = await $.store.set(a[0] ?? 'c', { x: 1 })
-    // Solo la lettura versionata, senza scritture: dice se la lettura da sola riscrive il file.
-    else if (name === 'VPEEK') r = await vget($, a[0] ?? 'c')
-    else if (name === 'VREAD') {
-      r = { tag: a[0], read: await vget($, 'c'), at: await $.clock.now() }
-      await $.store.set(`res:vread-${a[0]}`, r)
-    } else if (name === 'SEED') {
-      await reset($)
-      const k = Number(a[0])
-      await $.store.set('count', 0)
-      await $.store.set('plain', 0)
-      for (let i = 0; i < k; i++) await $.store.set(`q${i}`, { i })
-      for (let i = 0; i < k; i++) await $.store.set(`l${i}`, { n: 1 })
-      r = { seeded: k }
-    } else if (name === 'CAS') r = await cas($, at, Number(a[1]), tag)
-    else if (name === 'TAKE') r = await take($, at, Number(a[1]), tag)
-    else if (name === 'RACE') r = await race($, at, Number(a[1]), tag)
-    else if (name === 'FULL') r = await full($)
-    else return next(e)
+      if (name === 'RESET') r = await reset($)
+      else if (name === 'API') r = await api($)
+      else if (name === 'PLAIN') r = await $.store.set(a[0] ?? 'c', { x: 1 })
+      // Solo la lettura versionata, senza scritture: dice se la lettura da sola riscrive il file.
+      else if (name === 'VPEEK') r = await vget($, a[0] ?? 'c')
+      else if (name === 'VREAD') {
+        r = { tag: a[0], read: await vget($, 'c'), at: await $.clock.now() }
+        await $.store.set(`res:vread-${a[0]}`, r)
+      } else if (name === 'SEED') {
+        await reset($)
+        const k = Number(a[0])
+        await $.store.set('count', 0)
+        await $.store.set('plain', 0)
+        for (let i = 0; i < k; i++) await $.store.set(`q${i}`, { i })
+        for (let i = 0; i < k; i++) await $.store.set(`l${i}`, { n: 1 })
+        r = { seeded: k }
+      } else if (name === 'CAS') r = await cas($, at, Number(a[1]), tag)
+      else if (name === 'TAKE') r = await take($, at, Number(a[1]), tag)
+      else if (name === 'RACE') r = await race($, at, Number(a[1]), tag)
+      else if (name === 'FULL') r = await full($)
+      else return next(e)
     } catch (x) {
       return { drop: `spike ICH-654 ${name} errore: ${err(x)}` }
     }
