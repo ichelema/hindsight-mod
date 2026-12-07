@@ -373,18 +373,18 @@ async function sweepKeys(store: StorePort, dead: Dead[], keys: string[], lost?: 
   const out: Swept = { sessions: 0, keys: 0, lost: [], errors: [] }
   for (const { id, life } of dead) {
     const n = keys.filter(k => k.startsWith(`${prefix(id)}q:`)).length
-    const retried = await lost?.save(store, id, n, life)
-    if (retried && !force) {
-      out.lost.push({ sessionId: id, n, refused: retried, life })
+    const first = await lost?.save(store, id, n, life)
+    if (first && !force) {
+      out.lost.push({ sessionId: id, n, refused: first, life })
       continue
     }
     const r = await clearKeys(store, id, keys)
-    const refused = retried && (await lost?.save(store, id, n, life))
+    const refused = first && (await lost?.save(store, id, n, life))
     lost?.done(id, r.errors.length > 0, life)
     if (r.errors.length === 0) out.sessions++
     out.keys += r.deleted
     out.errors.push(...r.errors)
-    out.lost.push({ sessionId: id, n, ...(retried && { retried }), ...(refused && { refused, life }) })
+    out.lost.push({ sessionId: id, n, ...(first && { retried: first }), ...(refused && { refused, life }) })
   }
   return out
 }
