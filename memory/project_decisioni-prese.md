@@ -726,3 +726,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   nessuna forma si trova e la credenziale `<valore>` restava nel log (su `master` no). Costo accettato: un testo che
   nomina il repo con lo slug nascosto va nel log come solo segnaposto. Scartate: solo il limite scritto nell'ADR; il
   context prima di `redact` passato al log, che non copre `retain_consent` (lo store ha il testo redatto).
+- **2026-12-07 (ICH-599, review soft della PR #62, finding 1): il token S4 o S5 troncato si accetta e si documenta**
+  (ADR 0035, punto 4). Un token che arriva al minimo del suo pattern solo con il nome della chiave attaccata resta in
+  chiaro anche con una catena (`sk-ant-<16>-pwd: pwd: abcdefgh` → `sk-ant-<16>-[REDACTED]`; prima
+  `[REDACTED]: [REDACTED]`). Perché: con una chiave sola la `redact` di prima faceva già lo stesso, e un token vero è
+  molto più lungo del minimo. Scartato: cambiare il codice per conservare l'esito di prima (meccanismo nuovo, altro
+  confronto).

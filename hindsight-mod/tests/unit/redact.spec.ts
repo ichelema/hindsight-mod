@@ -103,6 +103,10 @@ describe('redact: catene e tempo lineare', () => {
     ['valore attaccato alla chiave dopo', 'pwd:x-pwd: 12345678', R],
     // S3 prende `pwd: pwd: abcdefgh` prima di S4, che poi trova il token fino al `-` (ADR 0035).
     ['chiave in coda a un token S4', `sk-${'ant-'}${'a'.repeat(23)}-pwd: pwd: abcdefgh`, `${R}-${R}`],
+    // Un token S4 che arriva al minimo solo con il nome della chiave attaccata resta in chiaro, con una chiave sola
+    // come con una catena: S3 prende la chiave prima di S4 (ADR 0035, decisione dell'utente del 2026-12-07).
+    ['token S4 corto con una chiave attaccata', `sk-${'ant-'}${'a'.repeat(16)}-pwd: abcdefgh`, `sk-${'ant-'}${'a'.repeat(16)}-${R}`],
+    ['token S4 corto con una catena attaccata', `sk-${'ant-'}${'a'.repeat(16)}-pwd: pwd: abcdefgh`, `sk-${'ant-'}${'a'.repeat(16)}-${R}`],
     ['S5 dopo un gruppo di eyJ senza punto', `eyJ-eyJ-eyJ-x ${JWT}`, `eyJ-eyJ-eyJ-x ${R}`],
   ])('%s', (_: string, input: string, out: string) => expect(redact(input)).toBe(out))
 

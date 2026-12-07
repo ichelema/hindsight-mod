@@ -750,13 +750,23 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   non-spazi arriva al tratto più vicino lo assorbe; altrimenti il valore finisce al primo spazio e
   serve di almeno 8 caratteri. La virgoletta facoltativa di S3 non cambia l'esito, quindi `S3_KEY`
   è il pattern S3 fino a `['"]?`. La catena si risolve dentro S3, perciò `chains` e `keyBefore` di
-  ICH-526 non ci sono più. Effetto approvato: con un token S4 attaccato a una chiave il residuo fra
-  i segnaposto può cambiare (`[REDACTED]: [REDACTED]` → `[REDACTED]-[REDACTED]`).
-- Confronto differenziale del 2026-12-07 su 1,6 milioni di testi casuali, anche con token S4 e S5
-  attaccati alle chiavi con `-`, `_` e `.`: esiti identici a un riferimento letterale della regola
-  (pattern S3 applicato chiave per chiave da destra a sinistra, con splice del testo); contro la
-  versione di prima ogni differenza lascia meno testo in chiaro. Un cambio a `pass` o a `s3` va
-  riprovato con lo stesso doppio confronto.
+  ICH-526 non ci sono più. Effetti approvati (ADR 0035, punti 3 e 4): con un token S4 o S5 attaccato
+  a una chiave la punteggiatura fra i segnaposto può cambiare (`[REDACTED]: [REDACTED]` →
+  `[REDACTED]-[REDACTED]`); un token che arriva al minimo del suo pattern solo con il nome della
+  chiave attaccata resta in chiaro, troncato, anche con una catena (`sk-ant-<16>-pwd: pwd: abcdefgh`
+  → `sk-ant-<16>-[REDACTED]`), come già con una chiave sola.
+- Confronto differenziale del 2026-12-07: 1,6 milioni di testi casuali in quattro semi (circa 1,4
+  milioni distinti), con chiavi vicine e token S4 e S5 attaccati alle chiavi con `-`, `_` e `.`,
+  anche di lunghezza vicina al minimo. Esiti identici a un riferimento letterale della regola
+  (pattern S3 applicato chiave per chiave da destra a sinistra, con splice del testo). Contro la
+  versione di prima le differenze stanno solo in tre classi: meno caratteri alfanumerici in chiaro,
+  sola punteggiatura fra segnaposto, token troncato. Un cambio a `pass` o a `s3` va riprovato con lo
+  stesso doppio confronto.
+- Insidie del confronto (review di ICH-599): servono token di lunghezza vicina al minimo, perché
+  quelli lunghi fissi non trovano il token troncato; il generatore pseudo-casuale va scritto con
+  `Math.imul` (per esempio mulberry32), perché un LCG in `double` perde precisione e semi diversi
+  finiscono nella stessa sequenza; conta i testi distinti; confronta i caratteri alfanumerici in
+  chiaro, non la lunghezza, perché la punteggiatura fra segnaposto cambia da sola.
 - L'insieme largo (`hasOutcomeSecret`, W6–W11) non c'è più dal 2026-11-28 (ADR 0031, ICH-598): serviva solo agli
   esiti dei comandi del retain. `redact.ts` esporta solo `redact`.
 

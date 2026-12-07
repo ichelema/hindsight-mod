@@ -555,7 +555,10 @@ non calcola.
 - S3 legge le chiavi da destra a sinistra: ogni chiave prende il suo valore prima della chiave alla sua sinistra, e una
   chiave il cui valore arriva a un segnaposto lo comprende. Così `pwd:abcdefgh-pwd: 12345678` e
   `api_key = "password: abcdefgh"` diventano `[REDACTED]`; con la sostituzione da sinistra a destra il valore della
-  seconda chiave restava in chiaro. **Decisione dell'utente del 2026-12-05, ADR 0035.**
+  seconda chiave restava in chiaro. **Decisione dell'utente del 2026-12-05, ADR 0035.** Due effetti accettati
+  (ADR 0035, punti 3 e 4): con un token S4 o S5 attaccato a una chiave la punteggiatura fra due segnaposto può
+  cambiare; un token che arriva al minimo del suo pattern solo con il nome della chiave attaccata resta in chiaro,
+  troncato, anche con una catena (`sk-ant-<16 caratteri>-pwd: pwd: abcdefgh` → `sk-ant-<16 caratteri>-[REDACTED]`).
 - `redact` è idempotente: `redact(redact(x)) = redact(x)`.
 - **Differenza nota:** in JavaScript `\b` considera parola solo `A-Z a-z 0-9 _`, in Python anche le
   lettere accentate. Davanti a una lettera accentata (`èpassword=…`) JavaScript redige e Python no.
