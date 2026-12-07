@@ -186,7 +186,8 @@ file.
 - Da ICH-597 la chiave `fc:rr:<id>` della sessione del controllo (`FailcheckPorts.sessionId`, da
   `cur.id`) non si cancella intera ai passi 4 e 5: `dropRr` passa da `inRrQueue`, la stessa coda di
   `recordRerankDegraded`, e `dropRead` la rilegge e toglie solo i `ts` letti all'inizio. Le chiavi
-  delle altre sessioni restano cancellate intere (nessun compare-and-set, ADR 0011).
+  delle altre sessioni restano cancellate intere, senza condizione (ADR 0011; l'ADR 0036 non mette questo caso fra
+  i suoi tre).
 - `recordRetainNotArrived` e `recordRerankDegraded` (core, porte `MarkerPorts` + config, id della sessione
   per il reranker) scrivono solo con `live` e `surfaces()` non vuoto e restituiscono il rifiuto
   (`StoreFailure`) senza lanciare. Il reranker ha una coda per processo (`rrQueue`): un processo ha una
@@ -355,7 +356,8 @@ file.
   domanda si perde senza eventi (commento su ICH-260). **Limite aperto dalla seconda review:** la regola «una volta
   sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
   volo) possono leggere la stessa domanda: la porta dello store della mod non ha una cancellazione condizionale (ADR
-  0011; i tipi 2.1.335 di `$.store` hanno `delete` con `ifVersion`, che la mod non usa). ICH-260 lo ha deciso con la
+  0011; i tipi 2.1.335 di `$.store` hanno `delete` con `ifVersion`, che la mod non usa ancora: l'ADR 0036, dopo lo
+  spike ICH-654, decide di usarla in `take`, con il codice in una issue nuova). ICH-260 lo ha deciso con la
   decisione A1 (attesa di `sealed`, punto «Pressione» più sotto). Limite: una
   risposta arrivata dopo `/clear` o `session.end` non salva (lo stato sigillato rifiuta `take`); una POST in volo alla
   chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
@@ -543,8 +545,8 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, ha due chiavi, una per morte, e
     l'avviso dice la somma (ICH-650). Due limiti di ICH-264 (resume entro 10 minuti dopo un conteggio rifiutato a
     `session.end`; store che rifiuta sempre la chiave `ui:lost:` della morte) sono chiusi da ICH-653 (sotto). Un avviso già disegnato va
-    via con le chiavi della sessione che esce (spec §14). Senza un'operazione condizionale dello store (ADR 0011;
-    `delete` con `ifVersion` esiste nei tipi 2.1.335 ma nessuno l'ha provata dal vivo) restano due finestre fra due
+    via con le chiavi della sessione che esce (spec §14). Finché la mod non usa le operazioni condizionali dello store (provate
+    dal vivo dallo spike ICH-654; l'ADR 0036 le decide, il codice è in una issue nuova) restano due finestre fra due
     chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra get e
     `set` di `raiseLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
     consegnata. Due morti orfane dello stesso id hanno la stessa chiave, e la seconda può restare senza un avviso

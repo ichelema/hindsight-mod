@@ -5,6 +5,10 @@ date: 2026-10-23
 
 # Stato in `$.store`: una chiave per sessione o per domanda, niente lock
 
+**Rivista dall'ADR 0036 (2026-12-07):** dalla 2.1.335 `$.store` ha la lettura con la versione e `set`/`delete`
+condizionali (`ifVersion`), provati dal vivo dallo spike ICH-654. Dove un altro processo può scrivere la stessa chiave
+fra una lettura e una scrittura, la mod usa la condizione; le regole qui sotto restano.
+
 Lo stato che deve sopravvivere a un reload della mod sta in `$.store`: un file JSON per plugin,
 4 MiB in tutto, permessi `0600`. `$.store` ha solo `get`, `set`, `delete` e `keys`, senza
 compare-and-set. Lo spike ICH-191 (`doc/spike-ich191.md` §1) ha mostrato due fatti: le chiavi

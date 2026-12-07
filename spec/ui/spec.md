@@ -380,8 +380,9 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
   pressioni sulla stessa domanda a cavallo del reload, dentro i pochi millisecondi di una lettura dello store, danno
   due richieste con lo stesso `document_id` (il server tiene una memoria sola). La porta dello store della mod non ha
   una cancellazione condizionale (ADR 0011, scritta sui tipi di allora). I tipi 2.1.335 di `$.store` hanno una lettura
-  con versione e `set` e `delete` con `ifVersion`: la mod non li usa e nessuno li ha provati dal vivo; usarli per
-  togliere questo limite chiede di rivedere l'ADR 0011. Da provare dal vivo quale dei due casi di reload vale.
+  con versione e `set` e `delete` con `ifVersion`. Lo spike ICH-654 li ha provati dal vivo, e l'ADR 0036 (decisione
+  dell'utente del 2026-12-07) decide di usarli per il consumo della domanda: chiude questo limite, con il codice in una
+  issue nuova. Fino a lì il limite resta. Da provare dal vivo quale dei due casi di reload vale.
 - **Sì durante la scrittura che crea la domanda (decisione dell'utente del 2026-12-03, ICH-260):** quel Sì non fa
   niente, come ogni risposta arrivata con un'operazione in corso sulla chiave (spec del retain §13); la domanda resta
   nel pannello e la persona preme di nuovo. Scartato un evento di debug per la risposta ignorata: scriverebbe una riga
@@ -516,7 +517,9 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     è cambiato (un'altra vita dello stesso id ha scritto il suo), la chiave resta e la raccolta dopo la consegna
     intera. È una ripetizione, non un avviso perso. Il ripristino dopo la fine della sessione si somma al conteggio
     presente, non lo sostituisce (da ICH-650 vale la regola del più grande sulla stessa chiave). Limite: rilettura e `delete`, come lettura e scrittura, sono due chiamate; lo store
-    non ha un'operazione condizionale in uso (ADR 0011), quindi una scrittura arrivata in mezzo si perde ancora;
+    non ha un'operazione condizionale in uso (ADR 0011), quindi una scrittura arrivata in mezzo si perde ancora.
+    L'ADR 0036 (2026-12-07, spike ICH-654) decide la rilettura con la versione e la `delete` condizionale, e lo stesso
+    per `raiseLost`: chiude le due finestre, con il codice in una issue nuova;
   - finita la sessione che raccoglie, la raccolta non avvia altre `delete` e rimette solo le chiavi cancellate
     davvero. Un rifiuto su una chiave `ui:lost:` va in `ui_error` nel log della sessione aperta in quel momento, se
     c'è: quelle chiavi non sono di una sessione;
@@ -634,7 +637,8 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     ultima `delete` può togliere la scheda nuova della sessione ripresa; fino al battito dopo (al massimo 60 s) le
     domande nuove restano senza scheda, e la ricerca di un'altra sessione può contarle come perse. Esisteva già per le
     schede morte da oltre 10 minuti; con la scheda segnata vale anche per un resume entro 10 minuti. Chiuderla del tutto
-    chiede un'operazione condizionale dello store (ADR 0011).
+    chiede una `delete` condizionale della scheda nella pulizia delle sessioni morte: l'ADR 0036 lo permette, ma questo
+    caso non è fra i suoi tre.
 
 ### 12. Inspector
 

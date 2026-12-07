@@ -747,3 +747,16 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   di un'altra forma o già morta, o dopo una lettura rifiutata della scheda; il rifiuto del segno va in `ui_error`; la
   ricerca degli altri id non cambia; ogni rifiuto della nascita va in `ui_error` una volta. Nessuno scostamento dal
   legacy (ADR 0007); le ADR 0007 e 0011 non cambiano.
+- **2026-12-07 (ICH-654, spike dal vivo e ADR 0036 approvata dall'utente): la mod userà le operazioni condizionali di
+  `$.store`** dove un altro processo o un'altra istanza può scrivere la stessa chiave fra una lettura e una scrittura:
+  `take` (consumo di una domanda, decisione A1 di ICH-260), rilettura e `delete` di `collectLost`, `raiseLost`. Una
+  condizione che non regge vuol dire «un altro ha scritto»: domanda già presa, chiave `ui:lost:` che resta,
+  `raiseLost` che riprova al massimo 3 volte e poi vale come rifiuto. Niente `delete` condizionale su una chiave letta
+  assente (lo store risponde `isDeleted: true`); una lettura versionata può riscrivere il file e quindi rifiutare; la
+  versione è un gettone. Il resto dell'ADR 0011 e la chiave per morte di ICH-650 restano; i finti dei test tengono le
+  versioni. Perché: lo spike (`doc/spike-ich654.md`, 2.1.337) mostra che la condizione regge fra processi (160 su 160
+  con 4 sessioni, 30 chiavi con 30 vincitori distinti, `delete` che fallisce dopo una scrittura di un altro processo),
+  mentre senza condizione ogni fix delle gare ha spostato la finestra. Scartati: lasciare i limiti; un lock della mod
+  con una chiave di possesso; `{ n, life }` nel valore; la condizione su ogni scrittura. Il codice va in issue nuove,
+  una per finestra. Assunzioni approvate con il piano dello spike (commento su ICH-654): nessun codice della mod nello
+  spike; sessioni isolate con `avvia.sh`; nello stesso spike la prova (1) di ICH-653, che passa.
