@@ -1,0 +1,6 @@
+{
+  "name": "ich654-spike",
+  "version": "0.0.1",
+  "description": "Spike usa-e-getta di ICH-654: get versionata, set e delete con ifVersion di $.store",
+  "author": { "name": "Ichelema", "url": "" }
+}

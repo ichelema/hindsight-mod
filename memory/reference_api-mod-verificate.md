@@ -24,7 +24,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
 | `$.model.fork({prompt})` | Riusa il transcript con il modello **principale**: non serve per Haiku. |
 | `$.http.fetch(url, {method, headers, body})` | HTTP dal processo host; raggiunge `127.0.0.1:8888`. Niente `signal` né timeout: limite interno 30000 ms (`aborted: no complete answer within 30000ms`). Un gate lanciato senza `await` a `turn.complete` tiene aperta `claude -p` fino alla sua fine. Il fetch che perde un `Promise.race` resta in volo e `claude -p` lo aspetta: con 2.1.308 `session.end` arriva 30082 ms dopo l'avvio del fetch; con 2.1.301 25,5 s dopo il turno, prima dei 30 s (differenza non spiegata). Recall vero della VPS in `prompt.submit`: p50 775 ms, p95 1462 ms, +14 ms (p50) su un fetch diretto da Bun, 57 query (spike ICH-191, `doc/spike-ich191.md` §4). |
 | Budget degli hook | `prompt.submit` 10000 ms. Il budget non scende mentre una chiamata `$` è in volo (fetch, `$.process.run`), anche con un `$.clock.sleep` nello stesso race; scende solo con le attese di `$.clock` da sole (`sleep(800)`: da 9999 a 9198 ms). Quindi `prompt.submit` può aspettare un clic con un ciclo su `$.process.run(['sleep', '0.25'])`: 26,3 s di attesa, budget da 10000 a 9956 (spike ICH-191). |
-| `$.store.get/set/delete/keys` | Un file JSON per plugin in `~/.claude/plugins/store/<plugin>_inline-<hash>.json` (caricato con `--plugin-dir`), 4 MiB in tutto. Con 2 e 4 sessioni in parallelo nessuna chiave distinta si perde; il read-modify-write della stessa chiave perde aggiornamenti: niente compare-and-set. File `0600` (umask `022`), cartella `0700`; ogni scrittura riscrive il file intero con un inode nuovo e riporta i permessi a `0600` (spike ICH-191). Costo di una `delete` dal vivo (2.1.330, VPS, ICH-571, `spike/ich-571/`): con lo store piccolo circa 1 ms (200 in serie 214 ms); a 3,9 MiB mediana 6–14 ms, con punte di una sola `delete` di 492 e 910 ms (50 in serie 1015 ms, 200 in serie 4127 ms). Le `delete` in parallelo non aiutano (200 in 5743 ms): lo store le esegue una alla volta. |
+| `$.store.get/set/delete/keys` | Un file JSON per plugin in `~/.claude/plugins/store/<plugin>_inline-<hash>.json` (caricato con `--plugin-dir`), 4 MiB in tutto. Con 2 e 4 sessioni in parallelo nessuna chiave distinta si perde; il read-modify-write della stessa chiave perde aggiornamenti senza `ifVersion` (2.1.308, quando le operazioni con versione non c'erano; dal vivo con 2.1.337 il compare-and-set regge: voce ICH-654 sotto). File `0600` (umask `022`), cartella `0700`; ogni scrittura riscrive il file intero con un inode nuovo e riporta i permessi a `0600` (spike ICH-191). Costo di una `delete` dal vivo (2.1.330, VPS, ICH-571, `spike/ich-571/`): con lo store piccolo circa 1 ms (200 in serie 214 ms); a 3,9 MiB mediana 6–14 ms, con punte di una sola `delete` di 492 e 910 ms (50 in serie 1015 ms, 200 in serie 4127 ms). Le `delete` in parallelo non aiutano (200 in 5743 ms): lo store le esegue una alla volta. |
 | `session.end` | `next.budget.ms` 1499 ms per tutta la catena; 60 KB salvati in `$.store` in 2–6 ms. `reason`: `other` in `-p` e con SIGTERM; `prompt_input_exit` con `/exit` e Ctrl+C; `clear` con `/clear`, e dopo `/clear` arriva un id di sessione nuovo **senza `session.start`**. La coda è salvata in tutti i modi di chiusura provati; non provati la finestra chiusa (SIGHUP) e un crash (spike ICH-191). Dai tipi 2.1.330 (`SessionEndInput`, `budget.remainingMs`; non provato dal vivo, ICH-543): il limite è di orologio per tutta la catena e, a differenza degli altri hook, scorre anche durante le attese `$`; alla scadenza `next.signal` interrompe le chiamate `$` in volo; `$.clock.sleep(ms, { signal })` si annulla con un `AbortController`. Dal vivo 2.1.330 (ICH-571): `next.budget.ms` 1498, ma `next.budget.remainingMs` resta fermo durante le chiamate `$` (1445 prima e dopo 434 ms di `delete`); con 200 `delete` a 3,9 MiB Claude Code taglia lo stesso la catena dopo circa 90, e il codice dopo non gira. Per una scadenza dentro `session.end` serve `$.clock.now()`. |
 | `session.start` e cartelle | `e.cwd` = `$.session.root()` = `$.session.cwd()` = cartella di avvio = `CLAUDE_PROJECT_DIR` degli hook classici, anche da una sottocartella del repo (e da lì partono solo i settings di quella sottocartella). `$.session.repo()` dà un oggetto `SessionRepo` con la radice git nel campo `root`, `null` fuori da un repo. I tipi 2.1.309 dicono che `root()` segue anche `/cd`, un cambio di cartella dell'host e lo spostamento in un worktree, non un `cd` nella shell: non è sempre la cartella di avvio (ADR 0005). Nella mod `$.env.get('CLAUDE_PROJECT_DIR')` vale `null` (spike ICH-191). |
 | `$.command.register({name, description})` | Crea `/<name>` **senza prefisso** (`/<plugin>:<name>` non esiste); il testo della risposta compare con `<plugin>: ` davanti. Un hook `command.run` che risponde `{text}` senza `next` sostituisce il comando, anche `/exit` (la sessione resta aperta). I tipi: un nome registrato di nuovo sostituisce il precedente (spike ICH-191). |
@@ -174,7 +174,39 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   { ifVersion })` risponde `{ isDeleted, version }`. Una scrittura tiene il lock dello store e rifiuta se non lo
   ottiene in tempo. La riga `$.store` della tabella sopra («niente compare-and-set») è delle prove del 2026-10 con
   2.1.308. La porta `StorePort` della mod non passa queste opzioni e l'ADR 0011 è scritta senza: usarle è una
-  decisione da prendere, dopo una prova dal vivo.
+  decisione da prendere, dopo una prova dal vivo. Provate dal vivo il 2026-12-07 (voce ICH-654 sotto).
+- **Operazioni condizionali di `$.store` dal vivo (2026-12-07, ICH-654, Claude Code 2.1.337, VPS, `spike/ich-654/`,
+  report in `doc/spike-ich654.md`):** `ifVersion` regge, anche fra processi.
+  - Forma: la lettura versionata risponde `{ value, version }`, una chiave assente `{ version: 0 }`. La versione è un
+    numero grande senza ordine, un gettone da restituire. Con una versione vecchia `set` e `delete` condizionali
+    rispondono `isSet`/`isDeleted` `false`, non toccano niente e danno la versione attuale.
+  - Una `set` normale cambia la versione. Niente ABA: dopo `delete` e una nuova `set` dello stesso valore la versione
+    è nuova. `ifVersion: 0` vale «solo se assente», provato su una chiave nata da una `set` condizionale (non su una
+    chiave scritta con una `set` normale e mai letta con la versione: `project_prove-dal-vivo.md`). **`delete` con `ifVersion: 0` su una chiave assente risponde
+    `isDeleted: true`.** Letture ripetute, anche con una `get` normale in mezzo, danno la stessa versione; i tipi però
+    dicono che la versione «may change with none» (senza scritture): lo spike non l'ha visto e non lo esclude, quindi
+    una condizione che non regge può essere un falso conflitto.
+  - Le versioni stanno nel file dello store, come righe di spazi e tabulazioni dopo il JSON; `keys()` non le mostra, e
+    la versione resta da un processo all'altro. **La prima lettura versionata di una chiave scritta con una `set`
+    normale riscrive il file** (la seconda no), quindi può rifiutare come una scrittura. Costo con lo store piccolo:
+    200 coppie lettura versionata + `delete` condizionale in 825 ms, contro 423 ms delle coppie normali.
+  - Fra processi (2 e 4 sessioni `claude -p` in parallelo): un contatore con `set` condizionale e ritentativi arriva
+    esatto (160 su 160 con 4 sessioni e 328 ritentativi; il contatore normale 140). 30 chiavi consumate da tutte le
+    sessioni con lettura versionata e `delete` condizionale: 30 vincitori distinti (con 4 sessioni la gara è stata quasi
+    solo fra due, perché le chiavi di partenza erano vicine). Una `set` normale di un altro
+    processo fra lettura e `delete` fa fallire la `delete`, e il valore nuovo resta.
+  - Store al limite dei 4 MiB: una chiave nuova rifiuta («the store would be N characters, over the 4194304 limit»;
+    il limite conta i caratteri del JSON). La lettura versionata, anche di una chiave mai versionata, e `set`/`delete`
+    condizionali su chiavi esistenti di pari dimensione passano. **Anche la `set` normale della scheda con un
+    `seenAt` di pari cifre passa** (prova (1) di ICH-653).
+  - Nessun rifiuto per il lock dello store nemmeno con 4 sessioni; resta possibile, dai tipi.
+  - Kit di `claude plugin test`: nessuno store di fondo («no implementation for store.delete»). Un finto che risponde
+    `{ value }` fa rifiutare la lettura versionata («a hook answered with no version»); un finto che tiene le versioni
+    funziona senza `next`, con `{ value, version }` per la lettura e `{ value: { isSet | isDeleted, version } }` per le
+    chiamate condizionali.
+  - Gestori: `prompt.submit` ha un budget di 10 s; oltre, Claude Code salta il gestore e manda il prompt al modello,
+    mentre il gestore continua finché il processo non si chiude. Il caricatore rifiuta un alias di `$`
+    (`const s = $.store`): «$ is always spelled $.noun.event(...) at the call site».
 - **Kit di test, comandi e pannelli (2026-12-03, ICH-260, Claude Code 2.1.335):** senza un hook finto
   `$.command.register` rifiuta; il finto `on('command.register', (_, e) => ({ value: { command: e.name } }))` riceve il
   `CommandSpec` intero (`fakeCommands` in `tests/mod/hooks.test.ts`, chiamato da `fakeFs`). `$.command.run({ command,
