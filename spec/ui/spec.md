@@ -1,7 +1,7 @@
 # Spec — Interfaccia della mod `hindsight-mod`
 
 Milestone: M4 — Native Control UI · Area: UI · Stato: approvata (2026-10-27) · Issue: ICH-193, spec su Linear ICH-233 ·
-ADR: 0002, 0005, 0006, 0007, 0008, 0009, 0011, 0013, 0016, 0020
+ADR: 0002, 0005, 0006, 0007, 0008, 0009, 0011, 0013, 0016, 0020, 0036
 
 Fonti: `PLAYBOOK.md` §3, §6 (M4) e allegato B.E; `spec/00-macro.md` §4; `spec/fondamenta/spec.md` (§2, §5, §9, §10);
 `spec/knowledge-page-failcheck/spec.md` (§8, §10); `spec/recall/spec.md` (§12); `spec/retain/spec.md` (§1, §10,
