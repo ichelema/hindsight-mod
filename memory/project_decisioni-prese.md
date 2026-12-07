@@ -732,3 +732,18 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `[REDACTED]: [REDACTED]`). Perché: con una chiave sola la `redact` di prima faceva già lo stesso, e un token vero è
   molto più lungo del minimo. Scartato: cambiare il codice per conservare l'esito di prima (meccanismo nuovo, altro
   confronto).
+- **2026-12-07 (ICH-653, domande perse con uno store che rifiuta, dopo due pareri di design, commento su ICH-653):**
+  (A) **scheda segnata morta.** A `session.end`, quando il conteggio resta `unsaved` per `keys` o per la chiave
+  `ui:lost:`, la mod riscrive la scheda con `seenAt` = min(`seenAt`, ora) − 10 min − 1 ms: un `claude --resume` entro
+  10 minuti conta le domande della vita finita, mostra l'avviso e le cancella, e un'altra sessione le pulisce alla
+  prima ricerca. Forma della scheda invariata; cambia il significato di `seenAt` dopo una fine senza conteggio.
+  Scartati: il resume da `classic.SessionStart` `source: resume` (serve uno spike: un reload che rilancia il segnale
+  cancellerebbe domande vive), un archivio di riserva fuori da `$.store` (spike sul percorso dati, ADR 0011 rivista),
+  la lettura del log. (B) **alla nascita pulire e riprovare.** Con il conteggio rifiutato la mod cancella lo stesso
+  le chiavi del processo morto, riprova il conteggio e, se rifiuta ancora, lo tiene fra i ripristini in memoria.
+  Costo accettato: con due rifiuti un reload o l'uscita prima del ripristino perdono l'avviso; riapre in parte lo
+  scarto del conteggio in memoria della prima review di ICH-264. Scartati: pulire solo al secondo rifiuto; archivio
+  di riserva. Assunzioni approvate con il piano: nessun segno senza l'ora, dopo la scadenza, con la scheda assente,
+  di un'altra forma o già morta, o dopo una lettura rifiutata della scheda; il rifiuto del segno va in `ui_error`; la
+  ricerca degli altri id non cambia; ogni rifiuto della nascita va in `ui_error` una volta. Nessuno scostamento dal
+  legacy (ADR 0007); le ADR 0007 e 0011 non cambiano.
