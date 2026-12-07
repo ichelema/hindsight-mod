@@ -77,6 +77,10 @@ partendo da una chiave diversa, legge ogni chiave con la versione, aspetta 2 ms 
 | 2 | 30 | 30 | 7 | 0 |
 | 4 | 30 | 30 | 20 | 0 |
 
+La chiave di partenza viene dal tag, e con i tag `s1`…`s4` le partenze sono vicine (14, 15, 16 e 17): le sessioni
+vanno quasi in fila. Con 2 sessioni le vittorie sono 7 e 23. Con 4 sessioni sono 1, 16, 1 e 12: `s1` e `s3` trovano
+quasi tutte le chiavi già consumate, e la gara è quasi solo fra `s2` e `s4`.
+
 **Rilettura e `delete` contro una scrittura** (`SPIKE-RACE <at> 30 reader|writer`, la finestra di ICH-264): il
 lettore legge 30 chiavi `l<i>` con la versione all'ora comune e le cancella con `ifVersion` 400 ms dopo; lo
 scrittore, in un altro processo, riscrive con una `set` normale le 15 pari 150 ms dopo l'ora comune. Esito: le 15

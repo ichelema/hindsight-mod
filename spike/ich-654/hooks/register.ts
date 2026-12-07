@@ -122,7 +122,8 @@ async function take($: EngineInterface, at: number, k: number, tag: string) {
   const entered = await $.clock.now()
   await sleepUntil($, at)
   const t0 = await $.clock.now()
-  // Ogni sessione parte da una chiave diversa, così non vanno tutte in fila.
+  // Ogni sessione parte da una chiave diversa: la somma dei codici del tag, modulo k. Con i tag s1…s4 e k = 30 le
+  // partenze sono 14, 15, 16 e 17, vicine: le sessioni vanno quasi in fila (doc/spike-ich654.md, E2).
   const shift = [...tag].reduce((h, c) => h + c.charCodeAt(0), 0) % k
   const won: number[] = []
   const missed: number[] = []

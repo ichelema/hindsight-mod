@@ -192,7 +192,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     200 coppie lettura versionata + `delete` condizionale in 825 ms, contro 423 ms delle coppie normali.
   - Fra processi (2 e 4 sessioni `claude -p` in parallelo): un contatore con `set` condizionale e ritentativi arriva
     esatto (160 su 160 con 4 sessioni e 328 ritentativi; il contatore normale 140). 30 chiavi consumate da tutte le
-    sessioni con lettura versionata e `delete` condizionale: 30 vincitori distinti. Una `set` normale di un altro
+    sessioni con lettura versionata e `delete` condizionale: 30 vincitori distinti (con 4 sessioni la gara è stata quasi
+    solo fra due, perché le chiavi di partenza erano vicine). Una `set` normale di un altro
     processo fra lettura e `delete` fa fallire la `delete`, e il valore nuovo resta.
   - Store al limite dei 4 MiB: una chiave nuova rifiuta («the store would be N characters, over the 4194304 limit»;
     il limite conta i caratteri del JSON). La lettura versionata, anche di una chiave mai versionata, e `set`/`delete`
