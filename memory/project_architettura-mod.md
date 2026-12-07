@@ -743,17 +743,20 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
 
 - `redact` fa una passata S1 (blocco PEM), S2, S3, S4, S5 e la ripete finché il testo non cambia:
   il ciclo garantisce l'idempotenza.
-- Da ICH-526 il tempo è lineare, con gli stessi esiti delle passate ripetute: dopo una passata
-  intera, ogni segnaposto seguito da uno spazio o dalla fine del testo si allarga a sinistra finché
-  una chiave lo raggiunge (`chains`, `keyBefore`), invece di una passata per anello; S5 prova solo
-  dove inizia `eyJ` e, dopo un tentativo fallito, salta alla fine del gruppo `[A-Za-z0-9_-]`.
-  L'allargamento va dopo S4 e S5: un token `sk-ant-…-` può consumare la chiave (finding della
-  review). Confronto con la versione a passate su circa 4,7 milioni di testi casuali, anche con token
-  S4 e S5 attaccati alle chiavi: esiti identici (2026-11-24). Un cambio a `pass` o a `chains` va
-  riprovato con lo stesso confronto.
-- Limite noto, di prima di ICH-526: un tratto di S3 trovato per primo può consumare la chiave
-  dopo e lasciarne il valore in chiaro (`pwd:abcdefgh-pwd: 12345678` → `[REDACTED] 12345678`). È la
-  semantica di `replace` con i pattern del §11: cambiarla chiede un'ADR (ICH-599).
+- Da ICH-526 il tempo è lineare (catene di 40.000 chiavi sotto 200 ms); S5 prova solo dove inizia
+  `eyJ` e, dopo un tentativo fallito, salta alla fine del gruppo `[A-Za-z0-9_-]`.
+- Da ICH-599 (ADR 0035) S3 non usa `replace`: `s3` trova tutte le chiavi in una passata e le
+  risolve da destra a sinistra con una pila dei tratti redatti. Una chiave il cui gruppo di
+  non-spazi arriva al tratto più vicino lo assorbe; altrimenti il valore finisce al primo spazio e
+  serve di almeno 8 caratteri. La virgoletta facoltativa di S3 non cambia l'esito, quindi `S3_KEY`
+  è il pattern S3 fino a `['"]?`. La catena si risolve dentro S3, perciò `chains` e `keyBefore` di
+  ICH-526 non ci sono più. Effetto approvato: con un token S4 attaccato a una chiave il residuo fra
+  i segnaposto può cambiare (`[REDACTED]: [REDACTED]` → `[REDACTED]-[REDACTED]`).
+- Confronto differenziale del 2026-12-07 su 1,6 milioni di testi casuali, anche con token S4 e S5
+  attaccati alle chiavi con `-`, `_` e `.`: esiti identici a un riferimento letterale della regola
+  (pattern S3 applicato chiave per chiave da destra a sinistra, con splice del testo); contro la
+  versione di prima ogni differenza lascia meno testo in chiaro. Un cambio a `pass` o a `s3` va
+  riprovato con lo stesso doppio confronto.
 - L'insieme largo (`hasOutcomeSecret`, W6–W11) non c'è più dal 2026-11-28 (ADR 0031, ICH-598): serviva solo agli
   esiti dei comandi del retain. `redact.ts` esporta solo `redact`.
 

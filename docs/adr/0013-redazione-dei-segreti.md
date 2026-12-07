@@ -29,7 +29,8 @@ INTENTIONAL CHANGE.
 L'insieme stretto trova solo forme esplicite: chiavi private PEM, header `Authorization`,
 `password=` e simili con almeno 8 caratteri, token GitHub e Slack, chiavi `sk-ant-`, JWT. Quindi
 raramente cambia un testo normale. Pattern e segnaposto esatti li copia la spec (clean room, ADR
-0003).
+0003). Le chiavi di S3 si leggono da destra a sinistra, così una chiave dentro il valore di un'altra non
+lascia il suo valore in chiaro (ADR 0035, 2026-12-07).
 
 **Chiave PEM (precisazione dell'utente, 2026-10-24, ICH-193):** il pattern trova solo la riga
 `BEGIN`. Il segnaposto copre tutto il blocco, dalla riga `BEGIN` alla riga `END` compresa, o fino
