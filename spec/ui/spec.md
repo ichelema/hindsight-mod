@@ -629,7 +629,12 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   - limiti che restano: uno store che rifiuta anche la scrittura della scheda lascia il comportamento di prima; la
     pulizia di `session.end` fermata dalla scadenza resta il limite accettato di ICH-264; due processi con lo stesso id
     non sono gestiti; dopo un `claude --resume`, prima del primo evento, pannello e fascia possono mostrare le domande
-    del processo morto, perché leggono le chiavi `s:<sessionId>:q:` dello store per id.
+    del processo morto, perché leggono le chiavi `s:<sessionId>:q:` dello store per id. Gara fra processi (review di
+    ICH-653): se la ricerca di un'altra sessione pulisce la scheda segnata negli stessi millisecondi del resume, la sua
+    ultima `delete` può togliere la scheda nuova della sessione ripresa; fino al battito dopo (al massimo 60 s) le
+    domande nuove restano senza scheda, e la ricerca di un'altra sessione può contarle come perse. Esisteva già per le
+    schede morte da oltre 10 minuti; con la scheda segnata vale anche per un resume entro 10 minuti. Chiuderla del tutto
+    chiede un'operazione condizionale dello store (ADR 0011).
 
 ### 12. Inspector
 

@@ -586,7 +586,10 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     vive: serve uno spike), archivio di riserva fuori da `$.store`, lettura del log. Limiti: store che rifiuta anche
     la `set` della scheda; reload o uscita con il conteggio solo in `unrestored`; due processi con lo stesso id; il
     disegno legge `s:<id>:q:` per id (`questions` in `register.ts`), quindi dopo un resume, prima del primo evento,
-    pannello e fascia possono mostrare le domande del processo morto.
+    pannello e fascia possono mostrare le domande del processo morto. Gara (review di ICH-653, LOW): la ricerca di
+    un altro processo che pulisce la scheda segnata negli stessi millisecondi del resume cancella per ultima la
+    scheda nuova (`clearKeys` toglie `meta` per ultima, la nascita non la rilegge); fino al battito dopo le domande
+    nuove sono orfane. Esisteva già per le schede morte da oltre 10 minuti (ICH-241).
   - *Test:* `ui.spec.ts` (testi, conteggio, chiave per morte, regola del più grande, letture rifiutate, `unsaved`,
     `stop` dopo 0–4 chiamate, `alive`, scheda segnata e casi senza segno), `failcheck.spec.ts` (lista con un altro
     nome), `session-state.spec.ts` (conteggio prima delle `delete`, `refused`, nascita forzata, store pieno, nascita
