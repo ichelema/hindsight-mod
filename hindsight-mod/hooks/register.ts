@@ -60,7 +60,9 @@ async function hasBand($: EngineInterface) {
 
 // Porta della UI per la pulizia delle sessioni morte (recordLostQuestions, spec/ui/spec.md §1, §11): con n maggiore di
 // 0 la pulizia scrive la chiave ui:lost: della morte, che una sessione con la fascia raccoglie, prima di cancellare le
-// chiavi della sessione morta. Se lo store rifiuta, quelle chiavi restano alla pulizia dopo e il rifiuto va in ui_error.
+// chiavi della sessione morta. Se lo store rifiuta, il rifiuto va in ui_error e, nella ricerca, quelle chiavi restano
+// alla pulizia dopo. Alla nascita dello stesso id le chiavi vanno via lo stesso, e il conteggio che rifiuta anche dopo
+// le delete va fra i ripristini (bornSwept, ICH-653).
 const reportLost = lostReporter(recordLost)
 
 // Adapter delle porte su $.
@@ -151,15 +153,19 @@ async function logSwept(cur: Current, swept: Swept) {
   if (swept.sessions > 0 || swept.keys > 0) await cur.log.event('store_sweep', { sessions: swept.sessions, keys: swept.keys })
 }
 
-// I conteggi delle domande perse che la UI non ha salvato durante una pulizia (§11): ui_error.
+// I conteggi delle domande perse che la UI non ha salvato durante una pulizia (§11): ui_error, anche per un rifiuto
+// della nascita dopo il quale la pulizia è andata avanti (retried, ICH-653).
 function lostRefused(cur: Current | undefined, swept: Swept) {
-  lostErrors(cur, swept.lost.map(l => l.refused))
+  lostErrors(cur, swept.lost.flatMap(l => [l.retried, l.refused]))
 }
 
-// Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita.
+// Pulizia della scheda di un processo morto con lo stesso id (claude --resume dopo un crash), fatta alla nascita. Qui
+// le chiavi del processo morto vanno via anche con il conteggio rifiutato (ICH-653): il conteggio rimasto senza store va
+// fra quelli da rimettere (unrestored), che ogni raccolta riprova; un reload o l'uscita del processo lo perdono.
 async function bornSwept(cur: Current, swept: Swept | undefined) {
   if (!swept) return
   lostRefused(cur, swept)
+  for (const l of swept.lost) if (l.refused) unrestored.push({ key: lostKey(l.sessionId, l.life), n: l.n })
   await logSwept(cur, swept)
 }
 
@@ -623,15 +629,18 @@ async function lostOn(store: StorePort, sessionId: string, until: Until | undefi
     const now = await until.clock.now().catch(() => until.deadline)
     return late || now >= until.deadline
   }
-  const count = async () => {
+  // now: l'ora della fine, con cui il conteggio segna morta la scheda se lo store lo rifiuta (ICH-653). Senza scadenza
+  // (orologio che rifiuta) niente ora, e la scheda resta com'è.
+  const count = async (now?: number) => {
     await state?.seal()
-    return lostAtEnd(store, sessionId, stop)
+    return lostAtEnd(store, sessionId, stop, now)
   }
   if (!until) return count()
-  const left = until.deadline - (await until.clock.now().catch(() => until.deadline))
+  const now = await until.clock.now().catch(() => until.deadline)
+  const left = until.deadline - now
   if (left <= 0) return NOT_LOST
   let counting = true
-  const counted = count().finally(() => {
+  const counted = count(now).finally(() => {
     counting = false
   })
   const expired = () => {

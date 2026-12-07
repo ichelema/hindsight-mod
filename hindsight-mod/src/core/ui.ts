@@ -1,7 +1,7 @@
 import type { StorePort } from '../ports/ports'
 import { strip } from './knowledge-page'
 import { ellipsize, LABELS, type OpenQuestion, type Question } from './retain-questions'
-import { failure, lifeOf, type StoreFailure, type StoreResult } from './session-state'
+import { endLife, failure, lifeOf, type StoreFailure, type StoreResult } from './session-state'
 
 // Interfaccia della mod (spec/ui/spec.md §3, §5): cosa disegnare dalle domande aperte, senza $. Il modulo di hook
 // traduce le righe in elementi e ci mette i bottoni.
@@ -161,14 +161,15 @@ async function raiseLost(store: StorePort, key: string, n: number, stop: Stop = 
 // recordLostQuestions (§1, §11): le domande di una sessione morta, contate dalla pulizia della fondamenta, sotto la
 // chiave della sua morte (life, il seenAt della scheda morta). Con n maggiore di 0 scrive la chiave (raiseLost); con 0
 // niente. Un rifiuto vale come conteggio non salvato: le chiavi della sessione morta restano, e la ricerca dopo riprova.
+// Alla nascita dello stesso id la pulizia va avanti lo stesso e riprova dopo le delete (sweepKeys con force, ICH-653).
 export async function recordLost(store: StorePort, sessionId: string, n: number, life?: number): Promise<StoreFailure | undefined> {
   return n > 0 ? raiseLost(store, lostKey(sessionId, life), n) : undefined
 }
 
 // Il conteggio a session.end (§11), prima che la fondamenta cancelli le chiavi della sessione: se almeno una domanda
-// aperta non era nell'ultimo avviso di /exit (exitStop), scrive ui:lost:<sessionId> con tutte le domande aperte. Conta
-// le chiavi s:<sessionId>:q:, come la pulizia delle sessioni morte, senza leggere le domande. Un avviso di /exit che
-// non si legge vale come nessun avviso: una ripetizione costa meno di un avviso perso.
+// aperta non era nell'ultimo avviso di /exit (exitStop), scrive la chiave della morte (lostKey) con tutte le domande
+// aperte. Conta le chiavi s:<sessionId>:q:, come la pulizia delle sessioni morte, senza leggere le domande. Un avviso di
+// /exit che non si legge vale come nessun avviso: una ripetizione costa meno di un avviso perso.
 // La chiave è quella della morte che la ricerca delle sessioni morte darebbe a questa vita (ICH-650): il seenAt della
 // scheda com'è nello store, letto dopo seal(). Così una pulizia della nascita rimasta a metà (claude --resume dopo un
 // crash) e questo conteggio scrivono la stessa chiave, e le domande del processo morto non si contano due volte.
@@ -177,17 +178,27 @@ export async function recordLost(store: StorePort, sessionId: string, n: number,
 // unsaved: lo store ha rifiutato keys, la lettura della scheda o la lettura o la scrittura della chiave, e le domande
 // non hanno un conteggio: chi chiama non cancella le chiavi della sessione, così le trova la ricerca delle sessioni
 // morte (review #1; ICH-650 per le letture).
-export async function lostAtEnd(store: StorePort, sessionId: string, stop: Stop = () => false): Promise<{ errors: StoreFailure[]; unsaved: boolean }> {
+// now: l'ora della fine. Con now, quando keys o la chiave ui:lost: rifiutano, la scheda si segna morta (endLife,
+// ICH-653): un claude --resume entro DEAD_MS conta le domande della vita finita invece di riusarle, e la ricerca di
+// un'altra sessione le trova subito. Non dopo una lettura rifiutata della scheda, che endLife rifarebbe.
+export async function lostAtEnd(store: StorePort, sessionId: string, stop: Stop = () => false, now?: number): Promise<{ errors: StoreFailure[]; unsaved: boolean }> {
   const prefix = `s:${sessionId}:q:`
   const errors: StoreFailure[] = []
   const out = (unsaved = false) => ({ errors, unsaved })
+  const unsaved = async () => {
+    if (now !== undefined && !(await stop())) {
+      const refused = await endLife(store, sessionId, now, stop)
+      if (refused) errors.push(refused)
+    }
+    return out(true)
+  }
   if (await stop()) return out()
   let open: { id: string }[]
   try {
     open = (await store.keys()).filter(k => k.startsWith(prefix)).map(k => ({ id: k.slice(prefix.length) }))
   } catch (e) {
     errors.push(failure('keys', `${prefix}*`, e))
-    return out(true)
+    return unsaved()
   }
   if (open.length === 0 || (await stop())) return out()
   let warned: unknown
@@ -204,8 +215,9 @@ export async function lostAtEnd(store: StorePort, sessionId: string, stop: Stop 
   }
   if (await stop()) return out()
   const refused = await raiseLost(store, lostKey(sessionId, card.life), open.length, stop)
-  if (refused) errors.push(refused)
-  return out(refused !== undefined)
+  if (!refused) return out()
+  errors.push(refused)
+  return unsaved()
 }
 
 // Un conteggio che la raccolta ha cancellato e deve rimettere nello store, con la sua chiave intera.

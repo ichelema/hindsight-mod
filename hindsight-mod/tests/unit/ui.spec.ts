@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
-import type { StoreResult } from '../../src/core/session-state'
+import { DEAD_MS, type StoreResult } from '../../src/core/session-state'
 import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../../src/core/ui'
 import type { StorePort } from '../../src/ports/ports'
 
@@ -477,6 +477,62 @@ describe('domande perse', () => {
       expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'get s:abc:meta', `get ${LIFE_KEY}`].slice(0, done))
       expect(s.m.has(LIFE_KEY)).toBe(false)
     })
+
+  // ICH-653 (decisione dell'utente del 2026-12-07): senza conteggio nello store la scheda si segna morta, con un seenAt
+  // più vecchio di 10 minuti, così un claude --resume conta le domande della vita finita invece di riusarle.
+  const END = 7 + 60_000
+  const MARKED = { startedAt: 1, seenAt: 7 - DEAD_MS - 1, root: '/w' }
+  test('session.end con keys, lettura o scrittura di ui:lost: rifiutate e l ora della fine: la scheda si segna morta, le domande restano', async () => {
+    for (const refused of ['keys', `get ${LIFE_KEY}`, `set ${LIFE_KEY}`]) {
+      const s = memStore([CARD, ['s:abc:q:q1', 'a']], op => op === refused)
+      expect(await lostAtEnd(s.port, 'abc', () => false, END)).toMatchObject({ unsaved: true })
+      expect(s.ops.slice(-2)).toEqual(['get s:abc:meta', 'set s:abc:meta'])
+      expect([s.m.get('s:abc:meta'), s.m.has('s:abc:q:q1')]).toEqual([MARKED, true])
+    }
+    // Un battito arrivato dopo l'ora della fine non sposta il segno: vale la più piccola delle due.
+    const s = memStore([['s:abc:meta', { startedAt: 1, seenAt: END + 5, root: '/w' }], ['s:abc:q:q1', 'a']], op => op === 'keys')
+    await lostAtEnd(s.port, 'abc', () => false, END)
+    expect(s.m.get('s:abc:meta')).toEqual({ ...MARKED, seenAt: END - DEAD_MS - 1 })
+  })
+
+  test('session.end senza conteggio non segna la scheda senza l ora, con la scheda già morta, assente o di un altra forma, o con la scadenza', async () => {
+    const q: [string, unknown] = ['s:abc:q:q1', 'a']
+    const noLost = (op: string) => op.startsWith('set ui:lost:')
+    const none = memStore([CARD, q], noLost)
+    await lostAtEnd(none.port, 'abc')
+    // Una pulizia della nascita rimasta a metà lascia la scheda morta, con il conteggio sotto il suo seenAt.
+    const dead = memStore([CARD, q], noLost)
+    await lostAtEnd(dead.port, 'abc', () => false, 7 + DEAD_MS + 1)
+    const other = memStore([['s:abc:meta', {}], q], noLost)
+    await lostAtEnd(other.port, 'abc', () => false, END)
+    const absent = memStore([q], noLost)
+    await lostAtEnd(absent.port, 'abc', () => false, END)
+    const late = memStore([CARD, q], noLost)
+    await lostAtEnd(late.port, 'abc', async () => late.ops.includes(`set ${LIFE_KEY}`), END)
+    const lateSet = memStore([CARD, q], noLost)
+    await lostAtEnd(lateSet.port, 'abc', async () => lateSet.ops.filter(op => op === 'get s:abc:meta').length > 1, END)
+    for (const s of [none, dead, other, absent, late, lateSet]) expect(s.ops.filter(op => op.startsWith('set s:'))).toEqual([])
+    expect(late.ops.at(-1)).toBe(`set ${LIFE_KEY}`)
+  })
+
+  // La lettura della scheda ha già rifiutato: il segno la rifarebbe.
+  test('session.end con la scheda che non si legge e l ora della fine: nessuna chiamata in più', async () => {
+    const s = memStore([CARD, ['s:abc:q:q1', 'a']], op => op === 'get s:abc:meta')
+    expect(await lostAtEnd(s.port, 'abc', () => false, END)).toEqual({ errors: [{ op: 'get', key: 's:abc:meta', error: 'store fermo' }], unsaved: true })
+    expect(s.ops).toEqual(['keys', 'get s:abc:ui:exit', 'get s:abc:meta'])
+  })
+
+  test('session.end con il segno della scheda che rifiuta: anche quel rifiuto torna, e la scheda resta viva', async () => {
+    const s = memStore([CARD, ['s:abc:q:q1', 'a']], op => op.startsWith('set'))
+    expect(await lostAtEnd(s.port, 'abc', () => false, END)).toEqual({
+      errors: [
+        { op: 'set', key: LIFE_KEY, error: 'store fermo' },
+        { op: 'set', key: 's:abc:meta', error: 'store fermo' },
+      ],
+      unsaved: true,
+    })
+    expect(s.m.get('s:abc:meta')).toEqual(CARD[1])
+  })
 
   test('raccolta: somma le chiavi, consegna un solo testo e solo dopo cancella le chiavi', async () => {
     const s = memStore([['ui:lost:a', { n: 2 }], ['s:viva:meta', {}], ['ui:lost:b', { n: 1 }], ['fc:seen:x', 1]])

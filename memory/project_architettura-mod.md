@@ -115,13 +115,16 @@ file.
 - La ricerca (`sweeper`, una al minuto, senza `await` e fuori da `serial`) cancella le sessioni senza
   battito da oltre 10 minuti e le orfane, mai la corrente né le chiavi senza `s:`.
 - Alla nascita la scheda dello stesso id senza battito vale come morta (`claude --resume` dopo un
-  crash). Con una `delete` rifiutata niente stato, e nuovo tentativo all'evento dopo.
+  crash), anche quella segnata da un `session.end` senza conteggio (`endLife`, ICH-653). Con una
+  `delete` rifiutata niente stato, e nuovo tentativo all'evento dopo.
 - `lostReporter(record)` passa le domande perse a `recordLostQuestions` una volta per morte di un id.
   Da ICH-264 `sweeper` e `openSession` lo ricevono come argomento (`lost`) e `sweepKeys` lo chiama
   **prima** delle `delete` (`save`), poi gli dice se la cancellazione è rimasta a metà (`done`). Se la
-  porta restituisce un rifiuto, le chiavi di quella sessione restano e `Swept.lost` porta `refused`:
-  la ricerca dopo riprova (sezione UI, «Domande perse»). Alla nascita un `refused` vale come una
-  `delete` rifiutata: niente stato. `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
+  porta restituisce un rifiuto, le chiavi di quella sessione restano e `Swept.lost` porta `refused`
+  (con `life`): la ricerca dopo riprova (sezione UI, «Domande perse»). Da ICH-653 alla nascita no:
+  `openSession` chiama `sweepKeys` con `force`, che cancella lo stesso, poi richiama `save`; il primo
+  rifiuto torna in `retried`, uno rimasto in `refused` con `life`, e lo stato nasce (niente stato solo
+  con una `delete` rifiutata). `store_sweep` solo se la ricerca pulisce o cancella qualcosa.
   Con l'id il reporter ricorda la vita morta (`life`, il `seenAt` della scheda; `sweepKeys` riceve
   `{ id, life }`): un'altra morte dello stesso id passa anche se la pulizia della prima l'ha finita
   un altro processo (seconda review di ICH-264, #3). Le orfane hanno `life` `undefined`.
@@ -483,9 +486,10 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     nello store (`claude -p`: né `state` né `stored`) nessuna lettura. Un avviso di `/exit` che non si legge vale come
     nessun avviso. I rifiuti vanno in `ui_error` `where: lost` prima di `session_end`; nel ramo senza sessione
     corrente (reload e uscita, sessione lasciata da `/clear`) niente righe. Dalla review (PR #58): `lostAtEnd`
-    restituisce `{ errors, unsaved }`. Con `unsaved` (`keys` o la `set` di `ui:lost:` rifiutate) `end()` salta la
+    restituisce `{ errors, unsaved }`. Con `unsaved` (`keys`, la get della scheda o la get o la `set` di `ui:lost:`
+    rifiutate) `end()` salta la
     pulizia: le chiavi restano con la scheda, e passati 10 minuti la ricerca delle sessioni morte conta le domande
-    (#1). Il #2 (somma con un conteggio di un'altra vita dello stesso id) è sostituito da ICH-650: una chiave per
+    (#1; da ICH-653 la scheda si segna morta e la ricerca le conta subito, sotto). Il #2 (somma con un conteggio di un'altra vita dello stesso id) è sostituito da ICH-650: una chiave per
     morte, niente somma (sotto). `lostOn` passa a `lostAtEnd` il flag `late`, vero quando vince lo sleep della
     scadenza: da lì nessuna chiamata nuova allo store, e una chiamata in volo finisce da sola (#3). La scadenza
     non è `unsaved`: la pulizia parte lo stesso e dopo la scadenza non cancella niente. Dalla seconda review: `stop`
@@ -537,10 +541,8 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   - *Limiti:* con la pulizia di `session.end` non finita (scadenza, gestore fermo) la ricerca delle sessioni morte
     riconta le domande rimaste: avviso doppio, o avviso dopo un `/exit` ripetuto (accettato). Una sessione finita
     con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, ha due chiavi, una per morte, e
-    l'avviso dice la somma (ICH-650). Dopo un rifiuto del conteggio a `session.end` le
-    chiavi restano con la scheda: un
-    `claude --resume` entro 10 minuti ritrova le domande aperte, come dopo una pulizia fermata dalla scadenza. Con uno
-    store che rifiuta sempre la chiave `ui:lost:` della morte, la ripresa di un id morto resta senza stato. Un avviso già disegnato va
+    l'avviso dice la somma (ICH-650). Due limiti di ICH-264 (resume entro 10 minuti dopo un conteggio rifiutato a
+    `session.end`; store che rifiuta sempre la chiave `ui:lost:` della morte) sono chiusi da ICH-653 (sotto). Un avviso già disegnato va
     via con le chiavi della sessione che esce (spec §14). Senza un'operazione condizionale dello store (ADR 0011;
     `delete` con `ifVersion` esiste nei tipi 2.1.335 ma nessuno l'ha provata dal vivo) restano due finestre fra due
     chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra get e
@@ -569,9 +571,29 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     `session.end`, quindi le sue domande non entrano nell'avviso (prima si sommavano). Causa comune dei doppi
     conteggi: `seenAt` cambia a ogni battito; un'identità della vita scritta una volta nella scheda li chiuderebbe
     (decisione dell'utente aperta).
+  - *Store che rifiuta il conteggio* (ICH-653, decisioni dell'utente del 2026-12-07, spec §11): due regole nel core.
+    (A) `lostAtEnd` riceve `now` (l'ora che `lostOn` legge per la scadenza; senza `until` niente) e, quando resta
+    `unsaved` per `keys` o per get o `set` di `ui:lost:`, chiama `endLife` di `session-state.ts`: get della scheda e,
+    se è valida e viva a `now`, `set` con `seenAt = min(seenAt, now) - DEAD_MS - 1`, con `stop` prima della `set`.
+    Non dopo una get della scheda rifiutata, né con la scheda già morta (pulizia della nascita a metà). Un rifiuto va
+    in `errors` (`ui_error` `where: lost`). La nascita dello stesso id e la ricerca di ogni altra sessione trovano la
+    scheda morta e contano sotto `ui:lost:<id>:<seenAt segnato>`; `end()` non cambia. (B) `sweepKeys(…, force)`:
+    solo `openSession` passa `force`; un primo rifiuto di `save` non ferma `clearKeys`, poi `save` gira di nuovo (lo
+    spazio liberato basta a uno store pieno). `bornSwept` mette ogni `refused` in `unrestored` come
+    `{ key: lostKey(id, life), n }`, e `lostRefused` scrive `retried` e `refused` in `ui_error`. `lostReporter.pending`
+    non cambia: dopo una pulizia forzata a metà l'evento dopo non richiama `record`. Scartati: resume da
+    `classic.SessionStart` (`injectsOn` esclude `resume`, e un reload che rilancia il segnale cancellerebbe domande
+    vive: serve uno spike), archivio di riserva fuori da `$.store`, lettura del log. Limiti: store che rifiuta anche
+    la `set` della scheda; reload o uscita con il conteggio solo in `unrestored`; due processi con lo stesso id; il
+    disegno legge `s:<id>:q:` per id (`questions` in `register.ts`), quindi dopo un resume, prima del primo evento,
+    pannello e fascia possono mostrare le domande del processo morto. Gara (review di ICH-653, LOW): la ricerca di
+    un altro processo che pulisce la scheda segnata negli stessi millisecondi del resume cancella per ultima la
+    scheda nuova (`clearKeys` toglie `meta` per ultima, la nascita non la rilegge); fino al battito dopo le domande
+    nuove sono orfane. Esisteva già per le schede morte da oltre 10 minuti (ICH-241).
   - *Test:* `ui.spec.ts` (testi, conteggio, chiave per morte, regola del più grande, letture rifiutate, `unsaved`,
-    `stop` dopo 0–4 chiamate, `alive`), `failcheck.spec.ts` (lista con un altro nome), `session-state.spec.ts` (conteggio prima
-    delle `delete`, `refused`, nascita senza stato), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep
+    `stop` dopo 0–4 chiamate, `alive`, scheda segnata e casi senza segno), `failcheck.spec.ts` (lista con un altro
+    nome), `session-state.spec.ts` (conteggio prima delle `delete`, `refused`, nascita forzata, store pieno, nascita
+    dopo una scheda segnata), `hooks.test.ts` con `lostWorld` (senza `clock.sleep`: uno sleep
     finto che risponde subito vince la gara con il conteggio, come in `fakeRetain`; `heldOp` trattiene una chiamata
     allo store; `gate` dà una promessa da liberare o far rifiutare; `now` di `lostWorld` e di `fakeSessionState` può
     restituire una promessa, per tenere in volo una lettura dell'orologio). I test dei fix delle tre review

@@ -423,7 +423,11 @@ Regole dell'ADR 0011, rese concrete:
   sessione nuova può arrivare prima di `session.end` della vecchia: da quell'evento lo stato della
   vecchia non scrive più, e `session.end` aspetta le scritture già in volo (un battito), al massimo
   1 s e mai oltre la scadenza qui sotto, prima di cancellare le chiavi (ICH-579). Lo stesso vale per lo stato che la mod lascia a un
-  reload. Una scheda scritta dopo la scadenza la toglie la ricerca delle sessioni morte.
+  reload. Una scheda scritta dopo la scadenza la toglie la ricerca delle sessioni morte. Se l'interfaccia non salva
+  il conteggio delle domande perse, le chiavi restano, e la mod riscrive la scheda con un `seenAt` più vecchio di 10
+  minuti: la nascita dello stesso id (`claude --resume`) e la ricerca la trattano subito come un processo morto
+  (spec UI §11, ICH-653, decisione dell'utente del 2026-12-07). Dopo un `session.end` così, `seenAt` non è più l'ora
+  dell'ultimo battito.
 - **Fine sessione dietro un gestore fermo (ICH-543, decisione dell'utente del 2026-11-21):** i
   gestori lavorano uno alla volta, e il limite di 1,5 s di `session.end` scorre anche durante le
   attese `$` (tipi 2.1.330). Quindi `session.end` scrive subito nel file il buffer del log, fuori
@@ -470,14 +474,18 @@ Regole dell'ADR 0011, rese concrete:
     sessioni morte, conta le loro domande aperte, passa il conteggio all'interfaccia per l'avviso
     (ADR 0007; il testo lo dà la spec del consenso) e poi cancella le loro chiavi. Se l'interfaccia
     non salva il conteggio, le chiavi di quella sessione restano e la ricerca dopo riprova (review
-    di ICH-264: prima la mod cancellava, e un rifiuto dello store perdeva l'avviso);
+    di ICH-264: prima la mod cancellava, e un rifiuto dello store perdeva l'avviso). Alla nascita
+    dello stesso id no (voce sotto);
   - limite noto, solo sul PC: dopo la sospensione, una sessione nuova aperta nel primo minuto può
     scambiare per morte le sessioni vive, prima del loro primo battito;
   - una chiave `s:<id>:` senza scheda vale come orfana e si cancella;
   - alla nascita, una scheda dello stesso id con `seenAt` più vecchio di 10 minuti è di un processo
     morto (`claude --resume` dopo un crash): la mod conta e cancella le sue chiavi come per una
     sessione morta, scrive una scheda nuova e `session_start` (decisione dell'utente del 2026-11-21,
-    ICH-241);
+    ICH-241). Se l'interfaccia non salva il conteggio, la mod cancella lo stesso, poi riprova il
+    conteggio, e un rifiuto rimasto torna all'interfaccia, che lo riprova più tardi: la sessione ha lo
+    stato, tranne con una `delete` rifiutata (spec UI §11, ICH-653, decisione dell'utente del
+    2026-12-07);
   - evento `store_sweep` nel log, con il numero di sessioni e di chiavi cancellate.
 - **Errori dello store:** una `set` o `delete` che rifiuta (per esempio lo store pieno, 4 MiB per
   tutte le sessioni) non rompe l'hook: l'esito torna a chi ha chiamato e va nel log.

@@ -4767,7 +4767,9 @@ test('domande perse: dopo un reload l avviso aperto ricompare, e una raccolta nu
 
 // Review di ICH-264, #1: senza il conteggio nello store la pulizia non cancella le domande, che restano alla ricerca
 // delle sessioni morte.
-test('domande perse: a session.end una set di ui:lost: che rifiuta va in ui_error con where lost e le chiavi della sessione restano; passati 10 minuti la sessione dopo conta le domande e mostra l avviso', async ($, on) => {
+// Il limite dichiarato da ICH-653: se rifiuta anche il segno della scheda, la scheda resta viva e la ricerca di
+// un'altra sessione conta le domande solo passati 10 minuti, come prima di ICH-653.
+test('domande perse: a session.end una set di ui:lost: e il segno della scheda che rifiutano vanno in ui_error con where lost e le chiavi della sessione restano; la ricerca di un altra sessione le conta solo passati 10 minuti', async ($, on) => {
   const B = 'bbbbbbbb22222222'
   let id = ID
   let now = NOW
@@ -4775,15 +4777,23 @@ test('domande perse: a session.end una set di ui:lost: che rifiuta va in ui_erro
   await $.session.start(startTerminal as never)
   await settled(w)
   w.store.set(qKey('a'), saveQuestion())
-  w.refuse = op => op === `set ui:lost:${ID}:${NOW}`
+  w.refuse = op => op === `set ui:lost:${ID}:${NOW}` || op === `set s:${ID}:meta`
   await $.session.end({ sessionId: ID, reason: 'clear' } as never)
   expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
+  expect(w.store.get(`s:${ID}:meta`)).toMatchObject({ seenAt: NOW })
   // Il kit sostituisce il messaggio di un hook finto che lancia: contano operazione e chiave.
-  expect(lostErrorsOf(w.files, `set ui:lost:${ID}:${NOW}: `)).toEqual([['lost', true]])
+  expect(uiErrors(w.files)).toHaveLength(2)
+  expect(lostErrorsOf(w.files, `set ui:lost:${ID}:${NOW}: `)[0]).toEqual(['lost', true])
+  expect(lostErrorsOf(w.files, `set s:${ID}:meta: `)[1]).toEqual(['lost', true])
   expect(events(w.files).map(e => e.event).slice(-2)).toEqual(['ui_error', 'session_end'])
   w.refuse = () => false
   id = B
-  now += 10 * 60_000 + 1
+  now += 60_000
+  const keys = w.ops.filter(op => op === 'keys').length
+  await $.prompt.submit(composer as never)
+  await settled(w, keys + 3)
+  expect([w.store.has(qKey('a')), w.store.has(`s:${B}:ui:open`)]).toEqual([true, false])
+  now = NOW + 10 * 60_000 + 1
   await $.prompt.submit(composer as never)
   await until(() => w.store.has(`s:${B}:ui:open`))
   expect([...w.store.keys()]).toEqual([`s:${B}:meta`, `s:${B}:ui:open`])
@@ -4800,6 +4810,93 @@ test('domande perse: a session.end una keys che rifiuta una volta sola non fa ca
   await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
   expect([...w.store.keys()]).toEqual([`s:${ID}:meta`, qKey('a')])
   expect(lostErrorsOf(w.files, `keys s:${ID}:q:*: `)).toEqual([['lost', true]])
+})
+
+// ICH-653 (decisione dell'utente del 2026-12-07): session.end senza conteggio segna la scheda morta (seenAt più vecchio
+// di 10 minuti). Prima un claude --resume entro 10 minuti riusava lo stato: la domanda della vita finita tornava aperta,
+// senza avviso, e la ricerca di un'altra sessione aspettava 10 minuti.
+test('domande perse: a session.end una set di ui:lost: che rifiuta segna la scheda morta; claude --resume un minuto dopo conta la domanda, mostra l avviso e la cancella', async ($, on) => {
+  let now = NOW
+  const w = lostWorld(on, [], { now: () => now })
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  w.refuse = op => op === `set ui:lost:${ID}:${NOW}`
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(w.store.get(`s:${ID}:meta`)).toMatchObject({ seenAt: DEAD })
+  expect(w.store.has(qKey('a'))).toBe(true)
+  w.refuse = () => false
+  now += 60_000
+  await $.session.start(startTerminal as never)
+  await until(() => w.store.has(UI_OPEN))
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(1)])
+  expect(w.store.has(qKey('a'))).toBe(false)
+  expect(w.store.get(`s:${ID}:meta`)).toMatchObject({ seenAt: NOW + 60_000 })
+  expect(events(w.files).filter(e => e.event === 'session_start')).toHaveLength(2)
+})
+
+test('domande perse: a session.end una set di ui:lost: che rifiuta segna la scheda morta; un altra sessione un minuto dopo conta la domanda e mostra l avviso', async ($, on) => {
+  const B = 'bbbbbbbb22222222'
+  let id = ID
+  let now = NOW
+  const w = lostWorld(on, [], { id: () => id, now: () => now })
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  w.refuse = op => op === `set ui:lost:${ID}:${NOW}`
+  await $.session.end({ sessionId: ID, reason: 'clear' } as never)
+  w.refuse = () => false
+  id = B
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => w.store.has(`s:${B}:ui:open`))
+  expect([...w.store.keys()]).toEqual([`s:${B}:meta`, `s:${B}:ui:open`])
+  expect(w.store.get(`s:${B}:ui:open`)).toEqual([lostNotice(1)])
+})
+
+test('domande perse: senza la sessione aperta nella mod (reload e subito /exit) una set di ui:lost: che rifiuta segna lo stesso la scheda morta', async ($, on) => {
+  const w = lostWorld(on, [LIVE_META, [qKey('a'), saveQuestion()]])
+  w.refuse = op => op === `set ui:lost:${ID}:${ALIVE}`
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(w.store.get(`s:${ID}:meta`)).toEqual({ startedAt: NOW - 3_600_000, seenAt: ALIVE - 10 * 60_000 - 1, root: '/w' })
+  expect(w.store.has(qKey('a'))).toBe(true)
+})
+
+// ICH-653 (decisione dell'utente del 2026-12-07): alla nascita un conteggio rifiutato non ferma la pulizia. Prima la
+// sessione ripresa restava senza stato, con un ui_error a ogni evento, e le chiavi del processo morto restavano.
+test('domande perse: claude --resume di una sessione morta con la set di ui:lost: sempre rifiutata: la sessione ha lo stato, e l avviso compare quando lo store accetta', async ($, on) => {
+  let now = NOW
+  const w = lostWorld(on, [[`s:${ID}:meta`, deadMeta], [qKey('v1'), 'a'], [qKey('v2'), 'b']], { now: () => now })
+  w.refuse = op => op.startsWith('set ui:lost:')
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  expect([...w.store.keys()]).toEqual([`s:${ID}:meta`])
+  expect(w.store.get(`s:${ID}:meta`)).toMatchObject({ seenAt: NOW })
+  // Il rifiuto prima delle delete, quello dopo e il ripristino della raccolta di session.start.
+  await until(() => uiErrors(w.files).length >= 3)
+  expect(lostErrorsOf(w.files, `set ui:lost:${ID}:${DEAD}: `)).toEqual([['lost', true], ['lost', true], ['lost', true]])
+  w.refuse = () => false
+  now += 60_000
+  await $.prompt.submit(composer as never)
+  await until(() => w.store.has(UI_OPEN))
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(2)])
+})
+
+test('domande perse: con lo store pieno, session.end segna la scheda morta e claude --resume un minuto dopo, liberato lo spazio, mostra l avviso', async ($, on) => {
+  let now = NOW
+  const w = lostWorld(on, [], { now: () => now })
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  // Lo store pieno rifiuta la chiave nuova finché la domanda occupa il suo spazio.
+  w.refuse = op => op.startsWith('set ui:lost:') && w.store.has(qKey('a'))
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect(w.store.has(qKey('a'))).toBe(true)
+  now += 60_000
+  await $.session.start(startTerminal as never)
+  await until(() => w.store.has(UI_OPEN))
+  expect(w.store.get(UI_OPEN)).toEqual([lostNotice(1)])
+  expect(w.store.has(qKey('a'))).toBe(false)
 })
 
 // Review di ICH-264, #2: il conteggio del processo morto, non raccolto, non va via sotto quello della sessione ripresa.
