@@ -763,3 +763,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Decisione dell'utente (2026-12-08): in catena, ICH-676 blocca ICH-677 e porta la base comune (`StorePort` versionata,
   adattatore, finti dei test con le versioni), così le due issue non toccano la porta in parallelo. Assunzioni approvate con il piano dello spike (commento su ICH-654): nessun codice della mod nello
   spike; sessioni isolate con `avvia.sh`; nello stesso spike la prova (1) di ICH-653, che passa.
+- **2026-12-08 (ICH-676, piano approvato dall'utente, commenti su ICH-676): consumo condizionale delle domande.**
+  `StorePort` riceve tre metodi nuovi, `getVersioned(key)` → `{ value, version }`, `setIf(key, value, version)` e
+  `deleteIf(key, version)`, al posto dei sovraccarichi di `$.store`: `setIf` e `deleteIf` rispondono solo vero o falso,
+  così la versione esce dalla porta solo dalla lettura (ADR 0036, regola 4); `setIf` è la base di ICH-677. La mappa
+  `sealed` della decisione A1 resta: dentro lo stesso caricamento del modulo tiene in ordine la risposta e la domanda
+  rimessa dopo una POST o una PATCH fallita; fra due caricamenti decide la cancellazione condizionale di `take`. Tutti i
+  finti di `StorePort` hanno le versioni, da un helper comune (`tests/unit/versions.ts`), anche quelli che non passano
+  da `take`: `claude plugin validate` controlla i tipi anche di `tests/unit`. Perché: una porta piccola e senza
+  versioni da conservare; nessun cambio al meccanismo di A1, che resta corretto dentro un caricamento. Dalla review
+  (#6): una lettura versionata senza versione numerica (un Claude Code senza versioni) vale come lettura rifiutata,
+  non come domanda già presa.
