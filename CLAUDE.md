@@ -32,9 +32,10 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 
 ## Riprendere il lavoro
 
-1. Fai `git pull` su `master`: anche il loop della VPS lavora su `master` (orari e pausa in `LOOP.md`).
-2. Fai il recall in Hindsight (sezione «Memoria Hindsight»).
+1. Controlla di essere nel checkout principale su `master`. Se sei su un altro branch o in un worktree, fermati e chiedi all'utente.
+2. Fai `git pull --ff-only origin master`: anche il loop della VPS lavora su `master` (orari e pausa in `LOOP.md`).
 3. Se l'utente chiede di riprendere, leggi `handoff.md` e parti dal suo «Prossimo passo». L'hook `SessionStart` lo ricorda a ogni avvio e dopo `/clear`.
+4. Fai il recall in Hindsight sul lavoro da fare (sezione «Memoria Hindsight»).
 
 ## Workflow delle issue
 
@@ -63,7 +64,7 @@ La regola vale anche quando il command dice di non proporlo, per esempio dopo i 
 | 2 | `/trinity:workflow:2_work-issue ICH-NNN` | Piano, implementazione e PR, senza merge |
 | 3 | `/trinity:workflow:2_work-simplify ICH-NNN` | Semplifica il codice della PR |
 | 4 | `/trinity:workflow:2_work-verify ICH-NNN` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
-| 5 | `/trinity:workflow:3_independent-review ICH-NNN soft` | Review in sola lettura: reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW e nessun fix ha introdotto un meccanismo nuovo (una regola, un controllo, un ordine diverso delle trasformazioni) |
+| 5 | `/trinity:workflow:3_independent-review ICH-NNN [hard|soft]` | Review in sola lettura (di solito `soft`; `hard` per modifiche più delicate): reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW e nessun fix ha introdotto un meccanismo nuovo (una regola, un controllo, un ordine diverso delle trasformazioni) |
 | 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN` | Al posto della review mirata, se l'utente lo sceglie |
 | 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, dopo aver unito `master` nel branch e senza finding BLOCKER o HIGH aperti |
 | 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
@@ -106,7 +107,7 @@ Prima di scrivere controlla che il checkout principale sia su `master`, in pari 
 La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più. Usa i tool `mcp__hindsight__*` come dice la skill `trinity:hindsight`; il bank lo risolve lo shim MCP. Tag sempre e solo `["claude-code", "repo:hindsight-mod"]`.
 
 - **Recall** (`budget: "high"`, `tags_match: "any"`): all'inizio della sessione, dopo `/clear` o una compattazione, all'inizio di ogni issue (query sul tema della issue), prima di una decisione architetturale, prima di una domanda all'utente e davanti a un fallimento inatteso (regole in «Workflow delle issue»). Ogni fatto mutabile richiamato si controlla nel repo.
-- **Pagine:** all'avvio l'hook mostra solo «Apprendimenti ricorrenti e criticità». Le altre pagine del bank («Decisions», «Conventions», «Components», «Concepts», «Feature Work») si leggono con `mcp__hindsight__search_pages`, con una query sul tema, e poi con `mcp__hindsight__get_page` sull'id trovato. È testo già sintetizzato, senza chiamate LLM; come il recall, vale meno di `memory/` e del repo.
+- **Pagine:** all'avvio l'hook mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank («Decisions», «Conventions», «Components», «Concepts», «Feature Work») non vengono iniettate all'avvio: si leggono con `mcp__hindsight__search_pages`, con una query sul tema, e poi con `mcp__hindsight__get_page` sull'id trovato. È testo già sintetizzato, senza chiamate LLM; come il recall, vale meno di `memory/` e del repo.
 - **Reflect** (`mcp__hindsight__reflect`): solo nelle sessioni interattive, prima di proporre un'ADR o una decisione architetturale, per mettere insieme decisioni, ADR, misure dei benchmark e approcci scartati. Costa una decina di chiamate LLM: per un fatto singolo bastano recall, pagine e `memory/`.
 - **Retain subito, non a fine sessione,** quando succede una di queste cose: una decisione dell'utente o un'ADR; una scelta architetturale o un cambio di convenzione; una causa radice non ovvia, un workaround, un'incompatibilità o un requisito di versione; un comportamento di Claude Code, del server o degli strumenti provato dal vivo; un vincolo o una preferenza dell'utente; lavoro aperto che una sessione futura deve conoscere.
 - **Forma:** `content` ricco e crudo, con il perché e i riferimenti (issue, PR, commit, file); azioni in forma attiva con soggetto `Claude Code`; `context` di una riga che comincia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio. Nessun tag oltre ai due.
