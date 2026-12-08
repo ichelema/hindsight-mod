@@ -203,7 +203,11 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - Kit di `claude plugin test`: nessuno store di fondo («no implementation for store.delete»). Un finto che risponde
     `{ value }` fa rifiutare la lettura versionata («a hook answered with no version»); un finto che tiene le versioni
     funziona senza `next`, con `{ value, version }` per la lettura e `{ value: { isSet | isDeleted, version } }` per le
-    chiamate condizionali.
+    chiamate condizionali. I finti di ICH-676 prendono le versioni da `tests/unit/versions.ts`.
+  - Kit con i prototipi congelati (2026-12-08, ICH-676, Claude Code 2.1.339): assegnare un metodo a un'istanza
+    (`map.set = …`) lancia «Attempted to assign to readonly property», perché la proprietà del prototipo non è
+    scrivibile; `Object.defineProperty(map, 'set', { value: … })` sull'istanza funziona. In `bun test` passano tutte e
+    due. Una seconda `defineProperty` sulla stessa istanza lancia: `versions()` va chiamata una volta per `Map`.
   - Gestori: `prompt.submit` ha un budget di 10 s; oltre, Claude Code salta il gestore e manda il prompt al modello,
     mentre il gestore continua finché il processo non si chiude. Il caricatore rifiuta un alias di `$`
     (`const s = $.store`): «$ is always spelled $.noun.event(...) at the call site».
