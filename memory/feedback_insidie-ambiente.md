@@ -28,7 +28,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   reviewer in coda (copie per le mutazioni) è stato approvato dopo che la sessione aveva già rimosso il worktree di
   review; è partito, è fallito e il suo `mkdir -p` ha lasciato `.claude/worktrees/review+ICH-261/.review-tmp/mut`
   vuota. A review finita chiedi all'utente di rispondere «No» ai comandi del reviewer ancora in coda, e dopo la
-  pulizia controlla che `.claude/worktrees/` non abbia cartelle orfane (vuote: `rmdir`).
+  pulizia controlla che `.claude/worktrees/` non abbia cartelle orfane (vuote: `rmdir`). Ripetuto il 2026-12-08
+  (prima review di ICH-676): lo stesso `mkdir -p` di un comando del reviewer approvato tardi; la pulizia con
+  `rm -rf` è finita a sua volta in coda, mentre `rmdir` sulle cartelle vuote passa subito.
 - **Subagenti `litellm-bridge:*` assenti** (2026-12-04, macchina Linux locale, ICH-261): tra i tipi di subagente della
   sessione c'era solo `gpt-bridge:worker`, nessun `litellm-bridge:reviewer`. La causa non è controllata (forse il
   plugin non ancora aggiornato alla rinomina). Le due review di ICH-261 sono girate su `trinity:reviewer` (Opus), il
