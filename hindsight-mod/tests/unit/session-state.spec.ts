@@ -30,8 +30,8 @@ function fakeStore(data = new Map<string, unknown>()) {
   }
   const store: StorePort = {
     get: async k => (await step('get', k), data.get(k)),
-    set: async (k, v) => void (await step('set', k), data.set(k, v), ver.touch(k)),
-    delete: async k => void (await step('delete', k), data.delete(k), ver.touch(k)),
+    set: async (k, v) => void (await step('set', k), data.set(k, v)),
+    delete: async k => void (await step('delete', k), data.delete(k)),
     keys: async () => (await step('keys', '*'), [...data.keys()]),
     getVersioned: async k => (await step('vget', k), ver.port.getVersioned(k)),
     setIf: async (k, v, version) => (await step('vset', k), ver.port.setIf(k, v, version)),
@@ -360,6 +360,24 @@ describe('lettura e cancellazione (take)', () => {
     expect(await take).toEqual({ value: undefined })
     expect(f.data.get(KEY)).toBe('riscritta')
   })
+
+  // Il finto come lo store vero (spike ICH-654): ogni scrittura dalla porta cambia la versione, anche con lo stesso
+  // valore, e dopo delete e set la versione è nuova (niente ABA).
+  for (const [label, write] of [
+    ['una set normale dello stesso valore', (f: ReturnType<typeof fakeStore>) => f.store.set(KEY, 'domanda')],
+    ['delete e set dello stesso valore', async (f: ReturnType<typeof fakeStore>) => (await f.store.delete(KEY), await f.store.set(KEY, 'domanda'))],
+  ] as const)
+    test(`${label} dalla porta fra lettura e cancellazione: il gettone vecchio non regge, la chiave resta`, async () => {
+      const f = fakeStore(new Map([[KEY, 'domanda']]))
+      const s = await open(f.store)
+      f.hold.add(`vdelete ${KEY}`)
+      const take = s.state.take('q:1')
+      await tick()
+      await write(f)
+      f.release(`vdelete ${KEY}`)
+      expect(await take).toEqual({ value: undefined })
+      expect(f.data.get(KEY)).toBe('domanda')
+    })
 
   test('una versione cambiata senza scritture fra lettura e cancellazione (falso conflitto): valore undefined, la chiave resta e la take dopo la prende', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))

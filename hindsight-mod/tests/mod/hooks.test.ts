@@ -49,12 +49,11 @@ function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refu
     if (refuse?.(e.key)) throw new Error('store pieno')
     if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } } as never
     store.set(e.key, e.value)
-    ver.touch(e.key)
     return { value: undefined } as never
   })
   on('store.delete', async (_, e) => {
     ops.push(`delete ${e.key}`)
-    if (e.ifVersion === undefined) return (store.delete(e.key), ver.touch(e.key), { value: undefined }) as never
+    if (e.ifVersion === undefined) return (store.delete(e.key), { value: undefined }) as never
     deleting?.(e.key)
     return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } } as never
   })

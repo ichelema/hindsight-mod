@@ -111,9 +111,8 @@ async function world(o: Options = {}) {
       if (k.includes(':q:') && (typeof fails.set === 'string' ? k.endsWith(fails.set) : fails.set)) throw new Error('store pieno')
       if (k.includes(':q:')) await fails.hold
       data.set(k, v)
-      ver.touch(k)
     },
-    delete: async k => void (data.delete(k), ver.touch(k)),
+    delete: async k => void data.delete(k),
     keys: async () => [...data.keys()],
     ...ver.port,
   }
