@@ -173,8 +173,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   { ifVersion })` scrive solo se la chiave è a quella versione e risponde `{ isSet, version }`; `delete(key,
   { ifVersion })` risponde `{ isDeleted, version }`. Una scrittura tiene il lock dello store e rifiuta se non lo
   ottiene in tempo. La riga `$.store` della tabella sopra («niente compare-and-set») è delle prove del 2026-10 con
-  2.1.308. La porta `StorePort` della mod non passa queste opzioni e l'ADR 0011 è scritta senza: usarle è una
-  decisione da prendere, dopo una prova dal vivo. Provate dal vivo il 2026-12-07 (voce ICH-654 sotto).
+  2.1.308. Provate dal vivo il 2026-12-07 (voce ICH-654 sotto); l'ADR 0036 decide dove usarle, e da ICH-676 la porta
+  `StorePort` le passa (`getVersioned`, `setIf`, `deleteIf`).
 - **Operazioni condizionali di `$.store` dal vivo (2026-12-07, ICH-654, Claude Code 2.1.337, VPS, `spike/ich-654/`,
   report in `doc/spike-ich654.md`):** `ifVersion` regge, anche fra processi.
   - Forma: la lettura versionata risponde `{ value, version }`, una chiave assente `{ version: 0 }`. La versione è un
@@ -203,7 +203,11 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - Kit di `claude plugin test`: nessuno store di fondo («no implementation for store.delete»). Un finto che risponde
     `{ value }` fa rifiutare la lettura versionata («a hook answered with no version»); un finto che tiene le versioni
     funziona senza `next`, con `{ value, version }` per la lettura e `{ value: { isSet | isDeleted, version } }` per le
-    chiamate condizionali.
+    chiamate condizionali. I finti di ICH-676 prendono le versioni da `tests/unit/versions.ts`.
+  - Kit con i prototipi congelati (2026-12-08, ICH-676, Claude Code 2.1.339): assegnare un metodo a un'istanza
+    (`map.set = …`) lancia «Attempted to assign to readonly property», perché la proprietà del prototipo non è
+    scrivibile; `Object.defineProperty(map, 'set', { value: … })` sull'istanza funziona. In `bun test` passano tutte e
+    due. Una seconda `defineProperty` sulla stessa istanza lancia: `versions()` va chiamata una volta per `Map`.
   - Gestori: `prompt.submit` ha un budget di 10 s; oltre, Claude Code salta il gestore e manda il prompt al modello,
     mentre il gestore continua finché il processo non si chiude. Il caricatore rifiuta un alias di `$`
     (`const s = $.store`): «$ is always spelled $.noun.event(...) at the call site».

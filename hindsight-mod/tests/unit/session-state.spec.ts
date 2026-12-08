@@ -2,13 +2,16 @@ import { describe, expect, test } from 'bun:test'
 import { BEAT_MS, bornState, clearSession, DEAD_MS, heartbeat, lostReporter, openSession, openWithoutCard, startedAtOf, sweeper } from '../../src/core/session-state'
 import { collectLost, lostAtEnd, lostText, recordLost } from '../../src/core/ui'
 import type { ClockPort, StorePort } from '../../src/ports/ports'
+import { versions } from './versions'
 
 const ID = 'abcdef1234567890'
 const META = `s:${ID}:meta`
 const FRESH = { startedAt: 1000, seenAt: 1000, root: '/w' }
 
 // Store finto: ops registra "<op> <chiave>" all'inizio di ogni chiamata; hold trattiene una chiamata fino a release.
+// vget, vset e vdelete: la lettura versionata e le chiamate condizionali (ADR 0036), con le versioni di versions().
 function fakeStore(data = new Map<string, unknown>()) {
+  const ver = versions(data)
   const ops: string[] = []
   const fail = new Map<string, number>()
   const held = new Map<string, () => void>()
@@ -30,9 +33,12 @@ function fakeStore(data = new Map<string, unknown>()) {
     set: async (k, v) => void (await step('set', k), data.set(k, v)),
     delete: async k => void (await step('delete', k), data.delete(k)),
     keys: async () => (await step('keys', '*'), [...data.keys()]),
+    getVersioned: async k => (await step('vget', k), ver.port.getVersioned(k)),
+    setIf: async (k, v, version) => (await step('vset', k), ver.port.setIf(k, v, version)),
+    deleteIf: async (k, version) => (await step('vdelete', k), ver.port.deleteIf(k, version)),
   }
   const release = (call: string) => held.get(call)?.()
-  return { store, data, ops, fail, hold, release }
+  return { store, data, ops, fail, hold, release, bump: ver.bump }
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0))
 // Apertura con la scheda leggibile: lo stato c'è sempre.
@@ -270,28 +276,29 @@ describe('lettura e cancellazione (take)', () => {
     const f = fakeStore(new Map([[KEY, { kind: 'save' }]]))
     const s = await open(f.store)
     expect(await s.state.take('q:1')).toEqual({ value: { kind: 'save' } })
-    expect(f.ops.slice(-2)).toEqual([`get ${KEY}`, `delete ${KEY}`])
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`vget ${KEY}`, `vdelete ${KEY}`])
     expect(f.data.has(KEY)).toBe(false)
   })
 
-  test('chiave assente: valore undefined, nessuna cancellazione', async () => {
+  // ADR 0036, regola 3: con la versione 0 la cancellazione condizionale risponde vero anche senza chiave.
+  test('chiave assente: valore undefined, nessuna cancellazione, nemmeno condizionale', async () => {
     const f = fakeStore()
     const s = await open(f.store)
     expect(await s.state.take('q:1')).toEqual({ value: undefined })
-    expect(f.ops).not.toContain(`delete ${KEY}`)
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`vget ${KEY}`])
   })
 
   test('due take insieme: il secondo trova la chiave assente senza leggere lo store, anche prima che il primo abbia cancellato', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))
     const s = await open(f.store)
-    f.hold.add(`delete ${KEY}`)
+    f.hold.add(`vdelete ${KEY}`)
     const first = s.state.take('q:1')
     expect(await s.state.take('q:1')).toEqual({ value: undefined })
     await tick()
-    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`get ${KEY}`, `delete ${KEY}`])
-    f.release(`delete ${KEY}`)
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`vget ${KEY}`, `vdelete ${KEY}`])
+    f.release(`vdelete ${KEY}`)
     expect(await first).toEqual({ value: 'domanda' })
-    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`get ${KEY}`, `delete ${KEY}`])
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`vget ${KEY}`, `vdelete ${KEY}`])
   })
 
   test('una take arrivata con una set della stessa chiave in corso (la domanda rimessa dopo una POST fallita) trova la chiave assente; dopo la set la prende', async () => {
@@ -303,7 +310,7 @@ describe('lettura e cancellazione (take)', () => {
     await tick()
     f.release(`set ${KEY}`)
     await set
-    expect(f.ops).not.toContain(`get ${KEY}`)
+    expect(f.ops).not.toContain(`vget ${KEY}`)
     expect(f.data.get(KEY)).toBe('rimessa')
     expect(await s.state.take('q:1')).toEqual({ value: 'rimessa' })
     expect(f.data.has(KEY)).toBe(false)
@@ -312,12 +319,12 @@ describe('lettura e cancellazione (take)', () => {
   test('una set chiamata dopo una take in corso aspetta la take: la chiave rimessa resta', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))
     const s = await open(f.store)
-    f.hold.add(`get ${KEY}`)
+    f.hold.add(`vget ${KEY}`)
     const take = s.state.take('q:1')
     const set = s.state.set('q:1', 'rimessa')
     await tick()
     expect(f.ops).not.toContain(`set ${KEY}`)
-    f.release(`get ${KEY}`)
+    f.release(`vget ${KEY}`)
     expect(await take).toEqual({ value: 'domanda' })
     await set
     expect(f.data.get(KEY)).toBe('rimessa')
@@ -326,19 +333,86 @@ describe('lettura e cancellazione (take)', () => {
   test('una lettura che rifiuta: l errore, nessun valore, la chiave resta; la coda va avanti', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))
     const s = await open(f.store)
-    f.fail.set(`get ${KEY}`, 1)
-    expect(await s.state.take('q:1')).toEqual({ error: { op: 'get', key: KEY, error: 'no get' } })
-    expect(f.ops).not.toContain(`delete ${KEY}`)
+    f.fail.set(`vget ${KEY}`, 1)
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'get', key: KEY, error: 'no vget' } })
+    expect(f.ops).not.toContain(`vdelete ${KEY}`)
     expect(await s.state.take('q:1')).toEqual({ value: 'domanda' })
   })
 
   test('una cancellazione che rifiuta: l errore, nessun valore, la chiave resta a chi riprova', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))
     const s = await open(f.store)
-    f.fail.set(`delete ${KEY}`, 1)
-    expect(await s.state.take('q:1')).toEqual({ error: { op: 'delete', key: KEY, error: 'no delete' } })
+    f.fail.set(`vdelete ${KEY}`, 1)
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'delete', key: KEY, error: 'no vdelete' } })
     expect(f.data.get(KEY)).toBe('domanda')
     expect(await s.state.take('q:1')).toEqual({ value: 'domanda' })
+  })
+
+  test('una lettura versionata senza versione numerica (il valore nudo): l errore della lettura, nessuna cancellazione, la chiave resta', async () => {
+    const f = fakeStore(new Map([[KEY, { kind: 'save' }]]))
+    const s = await open({ ...f.store, getVersioned: async k => f.data.get(k) as never })
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'get', key: KEY, error: '$.store senza versioni' } })
+    expect(f.ops).not.toContain(`vdelete ${KEY}`)
+    expect(f.data.get(KEY)).toEqual({ kind: 'save' })
+  })
+
+  // ADR 0036, regola 2: la condizione che non regge non è un errore. Vale come chiave già presa, e la chiave resta.
+  test('una set normale di un altro processo fra lettura e cancellazione: valore undefined senza errore, il valore nuovo resta', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    f.hold.add(`vdelete ${KEY}`)
+    const take = s.state.take('q:1')
+    await tick()
+    f.data.set(KEY, 'riscritta')
+    f.release(`vdelete ${KEY}`)
+    expect(await take).toEqual({ value: undefined })
+    expect(f.data.get(KEY)).toBe('riscritta')
+  })
+
+  // Il finto come lo store vero (spike ICH-654): ogni scrittura dalla porta cambia la versione, anche con lo stesso
+  // valore, e dopo delete e set la versione è nuova (niente ABA).
+  for (const [label, write] of [
+    ['una set normale dello stesso valore', (f: ReturnType<typeof fakeStore>) => f.store.set(KEY, 'domanda')],
+    ['delete e set dello stesso valore', async (f: ReturnType<typeof fakeStore>) => (await f.store.delete(KEY), await f.store.set(KEY, 'domanda'))],
+  ] as const)
+    test(`${label} dalla porta fra lettura e cancellazione: il gettone vecchio non regge, la chiave resta`, async () => {
+      const f = fakeStore(new Map([[KEY, 'domanda']]))
+      const s = await open(f.store)
+      f.hold.add(`vdelete ${KEY}`)
+      const take = s.state.take('q:1')
+      await tick()
+      await write(f)
+      f.release(`vdelete ${KEY}`)
+      expect(await take).toEqual({ value: undefined })
+      expect(f.data.get(KEY)).toBe('domanda')
+    })
+
+  test('una versione cambiata senza scritture fra lettura e cancellazione (falso conflitto): valore undefined, la chiave resta e la take dopo la prende', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const s = await open(f.store)
+    f.hold.add(`vdelete ${KEY}`)
+    const take = s.state.take('q:1')
+    await tick()
+    f.bump(KEY)
+    f.release(`vdelete ${KEY}`)
+    expect(await take).toEqual({ value: undefined })
+    expect(f.data.get(KEY)).toBe('domanda')
+    expect(await s.state.take('q:1')).toEqual({ value: 'domanda' })
+    expect(f.data.has(KEY)).toBe(false)
+  })
+
+  test('due stati della stessa sessione (due istanze della mod), il secondo legge prima che il primo cancelli: uno solo prende il valore', async () => {
+    const f = fakeStore(new Map([[KEY, 'domanda']]))
+    const a = await open(f.store)
+    const b = await open(f.store)
+    f.hold.add(`vdelete ${KEY}`)
+    const first = a.state.take('q:1')
+    await tick()
+    expect(await b.state.take('q:1')).toEqual({ value: 'domanda' })
+    f.release(`vdelete ${KEY}`)
+    expect(await first).toEqual({ value: undefined })
+    expect(f.ops.filter(op => op.endsWith(KEY))).toEqual([`vget ${KEY}`, `vdelete ${KEY}`, `vget ${KEY}`, `vdelete ${KEY}`])
+    expect(f.data.has(KEY)).toBe(false)
   })
 
   test('dopo seal niente letture né cancellazioni: session closed', async () => {
@@ -346,7 +420,7 @@ describe('lettura e cancellazione (take)', () => {
     const s = await open(f.store)
     await s.state.seal()
     expect(await s.state.take('q:1')).toEqual({ error: { op: 'delete', key: KEY, error: 'session closed' } })
-    expect(f.ops).not.toContain(`get ${KEY}`)
+    expect(f.ops).not.toContain(`vget ${KEY}`)
     expect(f.data.get(KEY)).toBe('domanda')
   })
 

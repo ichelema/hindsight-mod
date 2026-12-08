@@ -11,7 +11,7 @@ fra una lettura e una scrittura, la mod usa la condizione; le regole qui sotto r
 
 Lo stato che deve sopravvivere a un reload della mod sta in `$.store`: un file JSON per plugin,
 4 MiB in tutto, permessi `0600`. `$.store` ha solo `get`, `set`, `delete` e `keys`, senza
-compare-and-set. Lo spike ICH-191 (`doc/spike-ich191.md` §1) ha mostrato due fatti: le chiavi
+compare-and-set (così con Claude Code 2.1.308; dalla 2.1.335 c'è, e l'ADR 0036 dice dove si usa). Lo spike ICH-191 (`doc/spike-ich191.md` §1) ha mostrato due fatti: le chiavi
 distinte di più sessioni non si perdono, ma il read-modify-write della stessa chiave da due sessioni
 perde scritture. Da qui le regole:
 

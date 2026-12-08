@@ -73,6 +73,9 @@ function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPo
       set: (key, value) => $.store.set(key, value),
       delete: key => $.store.delete(key),
       keys: () => $.store.keys(),
+      getVersioned: key => $.store.get(key, { isVersioned: true }),
+      setIf: (key, value, version) => $.store.set(key, value, { ifVersion: version }).then(r => r.isSet),
+      deleteIf: (key, version) => $.store.delete(key, { ifVersion: version }).then(r => r.isDeleted),
     },
     fs: {
       read: path => $.fs.read(path),
@@ -853,8 +856,8 @@ function entered($: EngineInterface) {
 // dallo store e chiama changed() prima. Lo stato è quello della sessione aperta al momento della pressione, che dopo un
 // reload apre la sessione come ogni altro evento. Prima della risposta aspetta le operazioni che lo stato lasciato dallo stesso id aveva già accettato
 // (decisione A1 su ICH-260): una risposta presa dallo stato vecchio ha già tolto la chiave. Tra due caricamenti del
-// modulo la mod non vede le operazioni dell'altro: la porta dello store non ha una cancellazione condizionale (ADR
-// 0011; i tipi 2.1.335 di $.store hanno delete con ifVersion, che la mod non usa e nessuno ha provato dal vivo).
+// modulo la mod non vede le operazioni dell'altro: lì la domanda la protegge la cancellazione condizionale di take
+// (ADR 0036, ICH-676), e una sola delle due risposte la consuma.
 // attempt: il numero di pressioni accettate per la domanda quando il bottone è stato disegnato. Un disegno vale una
 // pressione sola: una seconda pressione dello stesso disegno, o di un disegno più vecchio su un'altra superficie, non
 // fa niente, nemmeno se arriva dopo che una richiesta fallita ha rimesso la domanda (§9). Per riprovare serve il

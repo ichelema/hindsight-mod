@@ -8,6 +8,7 @@ import { redact } from '../../src/core/redact'
 import { answerQuestion, askToSave, fallbackContext, type InvalidateQuestion, openQuestions, PROPOSE_PROMPT, PROPOSE_SCHEMA, type SaveQuestion } from '../../src/core/retain-questions'
 import { openSession } from '../../src/core/session-state'
 import type { GitInfo, HttpInit, SessionRepo, StorePort } from '../../src/ports/ports'
+import { versions } from './versions'
 
 // Domande di salvataggio e di ritiro (spec/retain/spec.md §10, §12, §13, §14, §16, «Decisioni sui test», domande e
 // context): scrittura con lo stato della sessione su uno store finto, context iniziale, proposta del modello,
@@ -103,6 +104,7 @@ async function world(o: Options = {}) {
   // set: la scrittura di una domanda rifiuta (con una stringa, solo la chiave che finisce così); hold: la scrittura di
   // una domanda aspetta questa promessa.
   const fails: { set: boolean | string; hold?: Promise<void> } = { set: o.setFails ?? false }
+  const ver = versions(data)
   const store: StorePort = {
     get: async k => data.get(k),
     set: async (k, v) => {
@@ -112,6 +114,7 @@ async function world(o: Options = {}) {
     },
     delete: async k => void data.delete(k),
     keys: async () => [...data.keys()],
+    ...ver.port,
   }
   const opened = await openSession(store, ID, { startedAt: 0, seenAt: 0, root: null })
   const events: RetainEvent[] = []
@@ -200,6 +203,7 @@ async function world(o: Options = {}) {
     ports,
     store,
     data,
+    ver,
     fails,
     state: opened.state,
     events,
@@ -737,6 +741,7 @@ function storeOf(entries: Record<string, unknown>, fail: Partial<Record<'keys' |
       if (fail.keys) throw new Error(fail.keys)
       return [...data.keys()]
     },
+    ...versions(data).port,
   }
   const events: RetainEvent[] = []
   const read = () => openQuestions({ store, log: ev => void events.push(ev) }, cfg(), ID)
@@ -957,12 +962,13 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
   })
 
   // Decisione A1 su ICH-260: dopo un reload la mod risponde con lo stato nuovo solo quando seal() dello stato vecchio è
-  // finito. La coda per chiave vale dentro uno stato solo, e $.store non ha una cancellazione condizionale (ADR 0011).
+  // finito. La coda per chiave vale dentro uno stato solo; fra due caricamenti del modulo vale la cancellazione
+  // condizionale (ADR 0036, test dopo).
   test('due stati della stessa sessione, lettura trattenuta: seal() aspetta la risposta presa dal vecchio, poi il nuovo trova la chiave assente e la POST è una', async () => {
     const w = await asked()
     let release = () => {}
     const held = new Promise<void>(r => (release = r))
-    const slow: StorePort = { ...w.store, get: async k => (k === QKEY && (await held), w.store.get(k)) }
+    const slow: StorePort = { ...w.store, getVersioned: async k => (k === QKEY && (await held), w.store.getVersioned(k)) }
     const card = { startedAt: 0, seenAt: 0, root: null }
     const old = (await openSession(slow, ID, card)).state
     const fresh = (await openSession(w.store, ID, card)).state
@@ -982,6 +988,66 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     w.data.set(QKEY, question(AT))
     await answerQuestion({ ...w.ports, state: old }, cfg(), ID, 'q1', 'yes')
     expect([w.memories().length, w.questions(), last(w.after())]).toEqual([1, [QKEY], questionError(`delete ${QKEY}: session closed`)])
+  })
+
+  // ADR 0036: due istanze della mod (un reload che rilegge il modulo da zero) non hanno una coda comune. Le due letture
+  // della stessa domanda arrivano prima di ogni cancellazione; la cancellazione condizionale lascia un solo consumo.
+  for (const answer of ['yes', 'no'] as const)
+    test(`due istanze della mod, ${answer === 'yes' ? 'Sì' : 'No'} da tutte e due, le due letture prima di ogni cancellazione: un solo consumo${answer === 'yes' ? ', una sola POST' : ''}`, async () => {
+      const w = await asked()
+      let reads = 0
+      let both = () => {}
+      const gate = new Promise<void>(r => (both = r))
+      const held = async (k: string) => {
+        if (k !== QKEY) return
+        if (++reads === 2) both()
+        await gate
+      }
+      const racing: StorePort = {
+        ...w.store,
+        get: async k => (await held(k), w.store.get(k)),
+        getVersioned: async k => (await held(k), w.store.getVersioned(k)),
+      }
+      const card = { startedAt: 0, seenAt: 0, root: null }
+      const a = (await openSession(racing, ID, card)).state
+      const b = (await openSession(racing, ID, card)).state
+      if (!a || !b) throw new Error('stato assente')
+      await Promise.all([a, b].map(state => answerQuestion({ ...w.ports, state }, cfg(), ID, 'q1', answer)))
+      expect(reads).toBe(2)
+      expect([w.memories().length, w.lines.length, w.questions()]).toEqual([answer === 'yes' ? 1 : 0, answer === 'yes' ? 1 : 0, []])
+      expect(w.after().map(e => e.name)).toEqual(['retain_consent'])
+    })
+
+  test('versione cambiata senza scritture fra lettura e cancellazione (falso conflitto): nessuna richiesta, evento o riga; la domanda resta e la pressione dopo la consuma', async () => {
+    const w = await asked()
+    const before = w.changed()
+    let bumped = false
+    const bumping: StorePort = {
+      ...w.store,
+      getVersioned: async k => {
+        const r = await w.store.getVersioned(k)
+        if (k === QKEY && !bumped) {
+          bumped = true
+          w.ver.bump(k)
+        }
+        return r
+      },
+    }
+    const state = (await openSession(bumping, ID, { startedAt: 0, seenAt: 0, root: null })).state
+    if (!state) throw new Error('stato assente')
+    await answerQuestion({ ...w.ports, state }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.lines, w.after(), w.questions(), w.changed() - before]).toEqual([0, [], [], [QKEY], 0])
+    await w.answer('q1', 'yes')
+    expect([w.memories().length, w.questions()]).toEqual([1, []])
+  })
+
+  test('lettura versionata senza versione numerica (un Claude Code senza versioni): nessuna POST, retain_error con op get, la domanda resta', async () => {
+    const w = await asked()
+    const bare: StorePort = { ...w.store, getVersioned: async k => w.data.get(k) as never }
+    const state = (await openSession(bare, ID, { startedAt: 0, seenAt: 0, root: null })).state
+    if (!state) throw new Error('stato assente')
+    await answerQuestion({ ...w.ports, state }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.lines, w.questions(), w.after()]).toEqual([0, [], [QKEY], [questionError(`get ${QKEY}: $.store senza versioni`)]])
   })
 
   test('chiave assente: nessuna azione, nessun evento, nessuna riga', async () => {
