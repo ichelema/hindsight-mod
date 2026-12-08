@@ -30,5 +30,5 @@ export function versions(data: Map<string, unknown>) {
       return true
     },
   }
-  return { port, touch, bump: (k: string) => void (data.has(k) && seen.set(k, { value: data.get(k), version: ++last })) }
+  return { port, touch, version, bump: (k: string) => void (data.has(k) && seen.set(k, { value: data.get(k), version: ++last })) }
 }

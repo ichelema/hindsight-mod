@@ -38,7 +38,6 @@ function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRea
 // { value: { isSet | isDeleted, version } } alle chiamate condizionali, senza next (ADR 0036, regola 6).
 function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean, reading?: (key: string) => void | Promise<void>, deleting?: (key: string) => void) {
   const ver = versions(store)
-  const version = async (key: string) => (await ver.port.getVersioned(key)).version
   on('store.get', (_, e) => {
     ops.push(`get ${e.key}`)
     const value = () => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: store.get(e.key) }) as never
@@ -48,7 +47,7 @@ function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refu
   on('store.set', async (_, e) => {
     ops.push(`set ${e.key}`)
     if (refuse?.(e.key)) throw new Error('store pieno')
-    if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: await version(e.key) } } as never
+    if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } } as never
     store.set(e.key, e.value)
     ver.touch(e.key)
     return { value: undefined } as never
@@ -57,7 +56,7 @@ function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refu
     ops.push(`delete ${e.key}`)
     if (e.ifVersion === undefined) return (store.delete(e.key), ver.touch(e.key), { value: undefined }) as never
     deleting?.(e.key)
-    return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: await version(e.key) } } as never
+    return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } } as never
   })
   on('store.keys', () => (ops.push('keys'), { value: [...store.keys()] }) as never)
 }
