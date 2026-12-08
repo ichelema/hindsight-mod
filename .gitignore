@@ -1,6 +1,8 @@
 *.bak
 # worktree creati dai workflow di Trinity (/trinity:workflow:1_create-worktree)
 .claude/worktrees/
+# file di appoggio dei reviewer nei worktree di review (cancellati da git worktree remove)
+/.review-tmp/
 # pausa del loop creata a mano sulla VPS (LOOP.md §6); se arriva da un commit resta tracciata
 loop/STOP
 # valori aziendali che fixtures/redact.py deve redigere: non vanno mai in un commit

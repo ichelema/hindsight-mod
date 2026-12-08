@@ -10,10 +10,12 @@ Qui stanno spec, decisioni, memorie e il **codice** della mod in `hindsight-mod/
 | `PLAYBOOK.md` | piano unico: decisioni, fasi M0–M6, ciclo per issue |
 | `memory/` | conoscenza durevole del progetto, con l'indice `memory/MEMORY.md` |
 | `hindsight-mod/` | codice della mod |
-| `spec/`, `docs/adr/` | spec per area e ADR |
+| `mise.toml` | task mise (`mise run test-mod` e altri comandi di verifica) |
+| `spec/`, `docs/adr/`, `docs/agents/` | spec per area, ADR e guida al tracker (`docs/agents/issue-tracker.md`) |
 | `doc/` | contratto API di Hindsight (`doc/api/`), inventario, baseline e benchmark del legacy |
 | `fixtures/`, `spike/` | dataset redatti del benchmark, spike usa-e-getta |
 | `LOOP.md`, `loop/` | loop autonomo sulla VPS |
+| `hindsight.config.json` | missioni, mental model e pagine del bank Hindsight `hindsight-mod` |
 | `.claude/` | hook `SessionStart`, hook della clean room (`hooks/clean-room.sh`), permessi, ricetta `skills/verify/` per le prove dal vivo, worktree delle issue |
 
 Ogni file e cartella in dettaglio: `memory/reference_struttura-cartella.md`.
@@ -48,6 +50,7 @@ Spike, misure e benchmark si fanno solo sulla VPS (`PLAYBOOK.md` §1). Le prove 
 - Chiedi le decisioni all'utente con `AskUserQuestion`: comportamenti e non funzioni, una domanda per dialogo, la scelta consigliata per prima (`memory/feedback_decisioni-utente.md`). Nel loop la domanda va in `handoff.md` e sulla issue.
 - **Prima di una domanda all'utente** cerca la risposta in `memory/project_decisioni-prese.md`, nella pagina «Decisions» del bank e con un recall sul tema. Se una decisione dell'utente o un'ADR risponde già per questo caso, applicala e dillo all'utente in una riga, con la fonte. Se la memoria non risponde, o il caso è diverso da quello deciso, chiedi e scrivi nella domanda cosa hai trovato, oppure «niente in memoria». Uno scostamento dal legacy richiede comunque un'ADR approvata dall'utente (`memory/feedback_regole-porting.md`).
 - **Memoria nel piano:** il piano di `2_work-issue` ha una sezione «Memoria consultata» con la query del recall e i fatti utili trovati, con la data (vale il recall fatto all'inizio della issue nella stessa sessione), i file di `memory/` aperti secondo l'indice e cosa dicono per la issue, e le pagine del bank lette. Copia questi fatti nel prompt dei subagenti, che non leggono Hindsight: solo comportamenti, decisioni e insidie, mai dettagli del codice Python del legacy (clean room, regola 3 di `memory/feedback_regole-porting.md`), e scrivi che il Python del legacy non si legge.
+- **Verifica prima della PR, dopo `2_work-simplify` e dopo ogni fix della review:** esegui `mise run test-mod` dal worktree e assicurati che esca verde prima di aprire la PR o spingere i fix (il repo non ha CI).
 - **Fallimento inatteso:** quando `mise run test-mod`, un comando o una prova dal vivo falliscono per un motivo che il diff non spiega, prima del debug apri `memory/reference_comandi.md` e `memory/feedback_insidie-ambiente.md` (per una prova dal vivo anche `memory/reference_verifica-dal-vivo.md`) e fai un recall sul sintomo: comando, messaggio d'errore, macchina. Se il problema è già noto, segui quello che dice la memoria.
 - Sulla mod valgono le regole di `memory/feedback_regole-porting.md`: stessa logica del legacy, un'ADR approvata dall'utente per ogni scostamento (anche per un bug evidente, ADR 0001), clean room.
 - **Documenti allineati a ogni commit, non solo nel passo 2.** Quando un commit (fix, semplificazione, fix della review) cambia una regola o toglie un simbolo, prima del commit cerca con `ugrep` il nome della funzione o del campo che la regola governa (es. `explicit`, `hideInLog`) in `memory/`, `spec/`, `docs/adr/`, nei commenti dei test toccati e nel corpo della PR, e rileggi ogni riga trovata. Correggi nello stesso commit, o in un commit `docs:` subito dopo. Perché: nelle due review di ICH-633 5 finding su 11 erano documenti rimasti alla regola o al simbolo di prima.
@@ -66,7 +69,7 @@ La regola vale anche quando il command dice di non proporlo, per esempio dopo i 
 | 4 | `/trinity:workflow:2_work-verify ICH-NNN` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
 | 5 | `/trinity:workflow:3_independent-review ICH-NNN [hard|soft]` | Review in sola lettura (di solito `soft`; `hard` per modifiche più delicate): reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW e nessun fix ha introdotto un meccanismo nuovo (una regola, un controllo, un ordine diverso delle trasformazioni) |
 | 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN` | Al posto della review mirata, se l'utente lo sceglie |
-| 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, dopo aver unito `master` nel branch e senza finding BLOCKER o HIGH aperti |
+| 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, con `mise run test-mod` verde sull'ultimo commit, `master` unito nel branch e nessun finding BLOCKER o HIGH aperto |
 | 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
 
 ## Chiusura dopo il merge
@@ -106,8 +109,19 @@ Prima di scrivere controlla che il checkout principale sia su `master`, in pari 
 
 La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più. Usa i tool `mcp__hindsight__*` come dice la skill `trinity:hindsight`; il bank lo risolve lo shim MCP. Tag sempre e solo `["claude-code", "repo:hindsight-mod"]`.
 
-- **Recall** (`budget: "high"`, `tags_match: "any"`): all'inizio della sessione, dopo `/clear` o una compattazione, all'inizio di ogni issue (query sul tema della issue), prima di una decisione architetturale, prima di una domanda all'utente e davanti a un fallimento inatteso (regole in «Workflow delle issue»). Ogni fatto mutabile richiamato si controlla nel repo.
-- **Pagine:** all'avvio l'hook mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank («Decisions», «Conventions», «Components», «Concepts», «Feature Work») non vengono iniettate all'avvio: si leggono con `mcp__hindsight__search_pages`, con una query sul tema, e poi con `mcp__hindsight__get_page` sull'id trovato. È testo già sintetizzato, senza chiamate LLM; come il recall, vale meno di `memory/` e del repo.
+- **Recall** (`budget: "high"`, `tags_match: "any"`): dopo aver letto `handoff.md` (se la sessione apre un lavoro, non nel turno che propone solo `1_create-worktree`), dopo `/clear` o una compattazione, all'avvio di `2_work-issue` (query sul tema della issue), prima di una decisione architetturale, prima di una domanda all'utente e davanti a un fallimento inatteso (regole in «Workflow delle issue»). Ogni fatto mutabile richiamato si controlla nel repo.
+- **Pagine:** all'avvio l'hook mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con `mcp__hindsight__get_page` e il loro id:
+
+  <!-- prettier-ignore -->
+  | Pagina | `page_id` |
+  |---|---|
+  | Decisions | `kp-fe703c345cc04b1abac7e149c6a814c4` |
+  | Conventions | `kp-63c6a38fe3454cb3ae6f5edfe33f38dc` |
+  | Feature Work | `kp-1a08ff9ca4904970a1c25ea570a48fa3` |
+  | Components | `kp-77d5838f1cdb48afbd6950247c0a8ce6` |
+  | Concepts | `kp-ed6ac91e157e468c98c57a2422d7323b` |
+
+  Se `get_page` risponde che la pagina non esiste, trova l'id con `mcp__hindsight__search_pages` e correggi questa tabella. È testo già sintetizzato, senza chiamate LLM; come il recall, vale meno di `memory/` e del repo.
 - **Reflect** (`mcp__hindsight__reflect`): solo nelle sessioni interattive, prima di proporre un'ADR o una decisione architetturale, per mettere insieme decisioni, ADR, misure dei benchmark e approcci scartati. Costa una decina di chiamate LLM: per un fatto singolo bastano recall, pagine e `memory/`.
 - **Retain subito, non a fine sessione,** quando succede una di queste cose: una decisione dell'utente o un'ADR; una scelta architetturale o un cambio di convenzione; una causa radice non ovvia, un workaround, un'incompatibilità o un requisito di versione; un comportamento di Claude Code, del server o degli strumenti provato dal vivo; un vincolo o una preferenza dell'utente; lavoro aperto che una sessione futura deve conoscere.
 - **Forma:** `content` ricco e crudo, con il perché e i riferimenti (issue, PR, commit, file); azioni in forma attiva con soggetto `Claude Code`; `context` di una riga che comincia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio. Nessun tag oltre ai due.

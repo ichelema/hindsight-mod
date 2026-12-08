@@ -7,13 +7,18 @@ Ultimo aggiornamento: 2026-12-08 · Sessione: interattiva-20261208-ich-676 · Mi
 
 ## Prossimo passo
 
-1. `git pull --ff-only origin master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in modo
-   interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
+1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17):
+   l'utente lavora in modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di
+   `CLAUDE.md`.
 2. **ICH-677** (seconda finestra dell'ADR 0036: raccolta delle domande perse e `raiseLost` con `ifVersion`), libera
-   dopo ICH-676. Prima del codice leggi i due commenti su ICH-677 (test del kit su `setIf`, finti di `ui.spec.ts`) e
-   le voci ICH-654/ICH-676 di `memory/reference_api-mod-verificate.md`; porta le due prove della riga ICH-654 di
-   `memory/project_prove-dal-vivo.md` (misura dei tempi solo sulla VPS). L'utente avvia
-   `/trinity:workflow:1_create-worktree master ICH-677`.
+   dopo ICH-676 (su Linear risulta già `In Progress`, senza worktree locale). Prima del codice leggi i due commenti su
+   ICH-677 (test del kit su `setIf`, finti di `ui.spec.ts`) e le voci ICH-654/ICH-676 di
+   `memory/reference_api-mod-verificate.md`; porta le due prove della riga ICH-654 di `memory/project_prove-dal-vivo.md`
+   (misura dei tempi solo sulla VPS). Proponi il comando e fermati:
+
+   ```text
+   /trinity:workflow:1_create-worktree master ICH-677
+   ```
 3. Issue libere, con le decisioni già prese dal 2026-12-05 (`memory/project_decisioni-prese.md`): **ICH-652** (solo
    test, bassa); dai finding di ICH-501: **ICH-661** (ADR: rileggi la memoria prima del ritiro e salta quella
    cambiata), **ICH-662** (indagine dal vivo su altezza e focus del pannello), **ICH-663** (ADR: la riga di ripristino
@@ -27,12 +32,7 @@ Ultimo aggiornamento: 2026-12-08 · Sessione: interattiva-20261208-ich-676 · Mi
 6. Sulla VPS: **ICH-496** (benchmark del gate con Jev su `jev2`, blocca ICH-502), ICH-499 e ICH-500. ICH-508 (live sui
    bank di produzione) non è più bloccata da ICH-501.
 7. Ticket liberi fuori dalla VPS: ICH-572, ICH-265, ICH-266, ICH-504; bug ICH-545, ICH-546, ICH-547 (basso).
-8. Review: leggi `memory/feedback_insidie-ambiente.md` («Clean room e subagenti», `litellm-bridge:reviewer`,
-   «Blast Radius») prima di lanciare reviewer o implementer; nel prompt scrivi che il Python del legacy non si legge.
-   A review finita, cartelle orfane in `.claude/worktrees/` con `rmdir`, non con `rm -rf`.
-9. Un cambio a `redact` va riprovato con il doppio confronto differenziale: leggi prima le insidie del confronto in
-   `memory/project_architettura-mod.md`, sezione «Redazione».
-10. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+8. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
