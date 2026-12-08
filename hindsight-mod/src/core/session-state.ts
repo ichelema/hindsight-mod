@@ -258,6 +258,10 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
     // un'operazione in corso: un'altra take, o la set che rimette la domanda dopo una POST fallita, che la persona non
     // ha ancora visto tornare. Una lettura o una cancellazione rifiutata, o la sessione chiusa, danno l'errore senza
     // valore: la chiave resta a chi riprova.
+    // Fra due istanze della mod (un reload che rilegge il modulo) la coda non è comune: la lettura è versionata e la
+    // cancellazione condizionale (ADR 0036). Se la chiave non è più a quella versione, un altro l'ha presa o riscritta:
+    // vale come assente, e la chiave rimasta la prende la pressione dopo. Una chiave assente non si cancella: con la
+    // versione 0 la cancellazione risponde vero anche senza chiave.
     take: async (name: string): Promise<{ value: unknown; error?: undefined } | { value?: undefined; error: StoreFailure }> => {
       const key = prefix(id) + name
       let value: unknown
@@ -266,12 +270,13 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       const r =
         no ??
         (await run('delete', key, async () => {
+          let read: { value: unknown; version: number }
           try {
-            value = await store.get(key)
+            read = await store.getVersioned(key)
           } catch (e) {
             return { ok: false, ...failure('get', key, e) }
           }
-          if (value !== undefined) await store.delete(key)
+          if (read.value !== undefined && (await store.deleteIf(key, read.version))) value = read.value
         }))
       return r.ok ? { value } : { error: { op: r.op, key: r.key, error: r.error } }
     },

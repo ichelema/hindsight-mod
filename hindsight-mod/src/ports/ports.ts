@@ -15,12 +15,18 @@ export type FsPort = {
   exists: (path: string) => Promise<boolean>
 }
 
-// Un solo file JSON per plugin, 4 MiB per tutte le sessioni, senza compare-and-set (ADR 0011).
+// Un solo file JSON per plugin, 4 MiB per tutte le sessioni (ADR 0011). Dove un altro processo può scrivere la stessa
+// chiave fra una lettura e una scrittura, il core legge con getVersioned e scrive o cancella con setIf o deleteIf (ADR
+// 0036): vero solo se la chiave era ancora a quella versione (0: assente). La versione è un gettone da restituire, mai da
+// confrontare o salvare; può cambiare anche senza scritture. getVersioned può rifiutare come una scrittura.
 export type StorePort = {
   get: (key: string) => Promise<unknown>
   set: (key: string, value: unknown) => Promise<void>
   delete: (key: string) => Promise<void>
   keys: () => Promise<string[]>
+  getVersioned: (key: string) => Promise<{ value: unknown; version: number }>
+  setIf: (key: string, value: unknown, version: number) => Promise<boolean>
+  deleteIf: (key: string, version: number) => Promise<boolean>
 }
 
 export type Timer = { cancel: () => void }

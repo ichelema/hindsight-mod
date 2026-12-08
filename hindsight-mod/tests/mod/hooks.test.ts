@@ -1,5 +1,6 @@
 import type { On } from 'claude-code'
 import { type Engine, expect, test } from 'claude-code/testing'
+import { versions } from '../unit/versions'
 
 // $.command.register finto: la registrazione di /hindsight-domande riesce (senza, ogni primo evento lascia un ui_error
 // nel log). commands riceve ogni richiesta.
@@ -32,20 +33,32 @@ function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRea
 
 // Store finto in memoria; ops riceve "<op> <chiave>" per ogni chiamata, nell'ordine. refuse: le chiavi che set rifiuta.
 // reading: prima di ogni lettura di una chiave; se lancia la get rifiuta, se dà una promessa la get la aspetta.
-function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean, reading?: (key: string) => void | Promise<void>) {
+// deleting: prima di ogni cancellazione condizionale, dopo la lettura (un altro processo che scrive in mezzo).
+// Il kit non ha uno store di fondo: il finto tiene le versioni e risponde { value, version } alla lettura versionata e
+// { value: { isSet | isDeleted, version } } alle chiamate condizionali, senza next (ADR 0036, regola 6).
+function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean, reading?: (key: string) => void | Promise<void>, deleting?: (key: string) => void) {
+  const ver = versions(store)
+  const version = async (key: string) => (await ver.port.getVersioned(key)).version
   on('store.get', (_, e) => {
     ops.push(`get ${e.key}`)
-    const value = () => ({ value: store.get(e.key) }) as never
+    const value = () => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: store.get(e.key) }) as never
     const held = reading?.(e.key)
     return held ? held.then(value) : value()
   })
-  on('store.set', (_, e) => {
+  on('store.set', async (_, e) => {
     ops.push(`set ${e.key}`)
     if (refuse?.(e.key)) throw new Error('store pieno')
+    if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: await version(e.key) } } as never
     store.set(e.key, e.value)
+    ver.touch(e.key)
     return { value: undefined } as never
   })
-  on('store.delete', (_, e) => (ops.push(`delete ${e.key}`), store.delete(e.key), { value: undefined }) as never)
+  on('store.delete', async (_, e) => {
+    ops.push(`delete ${e.key}`)
+    if (e.ifVersion === undefined) return (store.delete(e.key), ver.touch(e.key), { value: undefined }) as never
+    deleting?.(e.key)
+    return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: await version(e.key) } } as never
+  })
   on('store.keys', () => (ops.push('keys'), { value: [...store.keys()] }) as never)
 }
 
@@ -2805,9 +2818,9 @@ const ROWS = [
 // id: l id della sessione (senza, RETAIN_ID); se lancia, $.session.id() rifiuta. patch: lo stato della PATCH del ritiro
 // per URL (200 senza). placed false: ui.open risponde che il pannello non è collocato. opening: ui.open risponde quando finisce.
 // reading: il gancio delle letture dello store di fakeStore.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; reading?: (key: string) => void | Promise<void> }) {
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; deleting?: (key: string) => void }) {
   fakeFs(on, o.files, false, undefined, o.commands)
-  fakeStore(on, o.store, o.ops, o.refuse, o.reading)
+  fakeStore(on, o.store, o.ops, o.refuse, o.reading, o.deleting)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
   on('ui.open', async (_, e) => {
     o.opened?.push(e)
@@ -3163,7 +3176,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // Il mondo del retain con ui.open e ui.close raccolti in opened e closed, e sotto la mod il disegno «sotto». questions: le
 // domande già nello store, per id, con la scheda viva della sessione come dopo un reload: senza la scheda la nascita
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
-function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean } = {}) {
+function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean; deleting?: (key: string) => void } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
   if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
@@ -3363,6 +3376,24 @@ test('Sì: una POST sul bank della domanda con il context della domanda, e la ri
   expect(openKeys(w.store)).toEqual([])
   expect(retainEvents(w.files).at(-1)).toMatchObject({ event: 'retain_consent', id: 'a', answer: 'yes', action: 'saved', status: 200, context: 'dominio del progetto', context_source: 'proposal' })
   await ui.unmount()
+})
+
+// ADR 0036: la risposta legge la domanda con la versione e la cancella con ifVersion. Un altro processo (un'altra
+// istanza della mod dopo un reload) che riscrive la domanda fra le due chiamate fa fallire la cancellazione.
+test('Sì con la domanda riscritta da un altro processo fra lettura e cancellazione: nessuna POST, nessuna riga e nessun evento; la domanda resta e il Sì dopo la salva', async ($, on) => {
+  let other = true
+  const w = questionsWorld(on, { a: saveQuestion() }, { deleting: key => void (other && key === qKey('a') && ((other = false), w.store.set(key, saveQuestion()))) })
+  const ui = await $.ui.mount(questionsPane())
+  await ui.press(YES)
+  await until(() => !other)
+  await wait(20)
+  expect([w.fetched, w.lines, retainEvents(w.files).filter(e => e.event === 'retain_consent' || e.event === 'retain_error'), openKeys(w.store)]).toEqual([[], [], [], [qKey('a')]])
+  await ui.unmount()
+  const again = await $.ui.mount(questionsPane())
+  await again.press(YES)
+  await until(() => w.lines.length > 0)
+  expect([w.fetched.length, openKeys(w.store)]).toEqual([1, []])
+  await again.unmount()
 })
 
 // Campo del context (spec/ui/spec.md §6; ICH-261). consented: la risposta è arrivata in fondo, con la riga e l'evento.

@@ -3,6 +3,7 @@ import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/c
 import { DEAD_MS, type StoreResult } from '../../src/core/session-state'
 import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../../src/core/ui'
 import type { StorePort } from '../../src/ports/ports'
+import { versions } from './versions'
 
 // Testi del pannello delle domande e del comando (spec/ui/spec.md §3, §5, «Decisioni sui test», punto secondario).
 
@@ -303,6 +304,7 @@ describe('domande perse', () => {
       set: async (k, v) => (call(`set ${k}`), void m.set(k, v)),
       delete: async k => (call(`delete ${k}`), void m.delete(k)),
       keys: async () => (call('keys'), [...m.keys()]),
+      ...versions(m).port,
     }
     return { m, ops, port }
   }

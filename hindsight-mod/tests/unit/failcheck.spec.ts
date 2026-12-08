@@ -3,6 +3,7 @@ import { resolveConfig } from '../../src/core/config'
 import { bandRows, failcheck, isoDate, openBand, recordRerankDegraded, recordRetainNotArrived } from '../../src/core/failcheck'
 import type { StoreResult } from '../../src/core/session-state'
 import type { ClockPort, SessionPort, SessionRepo, StorePort } from '../../src/ports/ports'
+import { versions } from './versions'
 
 // Spec knowledge page e failcheck §7, §8, §10, §11 e «Decisioni sui test» (shadow: ICH-243; live: ICH-244).
 
@@ -82,6 +83,7 @@ function world(server: Server, repo: SessionRepo | null = null) {
       if (refused('keys')) throw new Error('store illeggibile')
       return [...store.keys()]
     },
+    ...versions(store).port,
   }
   // duringDeliver: lavoro di un altro modulo mentre il controllo consegna (dopo la lettura dello store).
   const hooks = { duringDeliver: async () => {} }
@@ -912,6 +914,7 @@ function markerWorld(surfaces: () => Promise<readonly string[]> = async () => ['
       },
       delete: async (k: string) => void store.delete(k),
       keys: async () => [...store.keys()],
+      ...versions(store).port,
     } satisfies StorePort,
     clock: { now: async () => NOW, sleep: async () => {}, after: () => ({ cancel() {} }), every: () => ({ cancel() {} }) } satisfies ClockPort,
     session: { root: async () => '/w', repo: async () => null, surfaces, cwd: async () => '/w', git: async () => ({ branch: '', commit: '' }) } satisfies SessionPort,
@@ -1031,6 +1034,7 @@ describe('fascia: avvisi aperti (§8)', () => {
       set: async (k, v) => void m.set(k, v),
       delete: async k => void m.delete(k),
       keys: async () => [...m.keys()],
+      ...versions(m).port,
     }
     return { m, port }
   }

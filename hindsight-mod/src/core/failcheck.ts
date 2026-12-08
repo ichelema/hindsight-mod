@@ -326,7 +326,7 @@ export async function failcheck(ports: FailcheckPorts, cfg: Config): Promise<{ e
   const del = (n: 3 | 4 | 5, key: string) => failed(n, 'delete', key, () => ports.store.delete(key))
   // La chiave fc:rr: della sessione del controllo (ICH-597): recordRerankDegraded può scriverla dopo la lettura. In
   // serie con lui la mod la rilegge e toglie solo i ts letti all'inizio: un evento nuovo resta. Le chiavi delle altre
-  // sessioni si cancellano intere (nessun compare-and-set, ADR 0011).
+  // sessioni si cancellano intere, senza condizione (ADR 0011; l'ADR 0036 lascia fuori questo caso).
   const dropRr = async (n: 4 | 5, key: string) => {
     if (key !== `${RR}${ports.sessionId}`) return del(n, key)
     const refused = await inRrQueue(() => dropRead(ports.store, key, tsList(values.get(key))))
