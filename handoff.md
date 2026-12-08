@@ -9,9 +9,10 @@ Ultimo aggiornamento: 2026-12-07 · Sessione: interattiva-20261207-ich-654 · Mi
 
 1. `git pull` su `master`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17): l'utente lavora in
    modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di `CLAUDE.md`.
-2. ADR 0036 (operazioni condizionali di `$.store`, accettata): le due issue di implementazione, una per finestra, non
-   esistono ancora (vedi «In attesa dell'utente»). Quella di `raiseLost` porta anche le due prove della riga ICH-654
-   di `memory/project_prove-dal-vivo.md` e rifà il commento vecchio in `hindsight-mod/hooks/register.ts` (~r.857).
+2. ADR 0036 (operazioni condizionali di `$.store`, accettata), in catena: **ICH-676** (consumo delle domande con
+   `take`, porta anche `StorePort` versionata e i finti; worktree `improvments+ICH-676` pronto, prossimo passo
+   `/trinity:workflow:2_work-issue ICH-676`), poi **ICH-677** (raccolta e `raiseLost`, con le due prove della riga
+   ICH-654 di `memory/project_prove-dal-vivo.md`), bloccata da ICH-676.
 3. Issue libere, con le decisioni già prese dal 2026-12-05 (`memory/project_decisioni-prese.md`): **ICH-652** (solo
    test, bassa); dai finding di ICH-501: **ICH-661** (ADR: rileggi la memoria prima del ritiro e salta quella
    cambiata), **ICH-662** (indagine dal vivo su altezza e focus del pannello), **ICH-663** (ADR: la riga di ripristino
@@ -33,6 +34,4 @@ Ultimo aggiornamento: 2026-12-07 · Sessione: interattiva-20261207-ich-654 · Mi
 
 ## In attesa dell'utente
 
-- Aprire le due issue dell'ADR 0036 con `/trinity:to-tickets` (la avvia solo l'utente): il consumo delle domande
-  (`take`, decisione A1 di ICH-260) e la raccolta delle domande perse con `raiseLost` e `collectLost`.
 - Il catalogo delle chiavi è su Linear (ICH-631, M5): la valutazione si fa con la mod in uso.

@@ -759,5 +759,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   con 4 sessioni, 30 chiavi con 30 vincitori distinti, `delete` che fallisce dopo una scrittura di un altro processo),
   mentre senza condizione ogni fix delle gare ha spostato la finestra. Scartati: lasciare i limiti; un lock della mod
   con una chiave di possesso; `{ n, life }` nel valore; la condizione su ogni scrittura. Il codice va in issue nuove,
-  una per finestra. Assunzioni approvate con il piano dello spike (commento su ICH-654): nessun codice della mod nello
+  una per finestra: **ICH-676** (consumo delle domande) e **ICH-677** (raccolta e `raiseLost`), aperte il 2026-12-08.
+  Decisione dell'utente (2026-12-08): in catena, ICH-676 blocca ICH-677 e porta la base comune (`StorePort` versionata,
+  adattatore, finti dei test con le versioni), così le due issue non toccano la porta in parallelo. Assunzioni approvate con il piano dello spike (commento su ICH-654): nessun codice della mod nello
   spike; sessioni isolate con `avvia.sh`; nello stesso spike la prova (1) di ICH-653, che passa.
