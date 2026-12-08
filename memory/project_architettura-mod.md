@@ -89,7 +89,12 @@ file.
   chiave assente (`value` `undefined`); una lettura o una cancellazione rifiutata, o lo stato sigillato, danno `error`
   senza valore e la chiave resta. Una `take` arrivata mentre la chiave ha un'operazione in corso (un'altra `take`, o la
   `set` che rimette una domanda) dà subito chiave assente, senza leggere lo store (review #2 di ICH-258): senza questa
-  regola un Sì arrivato durante il ripristino faceva una seconda POST. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
+  regola un Sì arrivato durante il ripristino faceva una seconda POST. Da ICH-676 (ADR 0036) `take` legge con
+  `getVersioned` e cancella con `deleteIf`: fra due istanze della mod, senza coda comune, la domanda si consuma al più
+  una volta; una cancellazione condizionale che risponde falso vale come chiave assente (la chiave resta alla
+  pressione dopo), e una chiave letta assente non si cancella. `StorePort` ha `getVersioned`, `setIf` e `deleteIf`
+  (vero o falso, la versione non esce dalla porta); i finti dei test tengono le versioni con `tests/unit/versions.ts`,
+  anche il `fakeStore` del kit. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
   rifiutata vale come chiave assente e la chiave non si riscrive (review), e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda
   o dopo `seal()`, insieme agli errori.
 - `session.end` chiude solo `e.sessionId`, con flush del log e pulizia dello store in parallelo. Un
@@ -353,12 +358,11 @@ file.
   segnaposto (seconda review di ICH-633, slug `repo?key=<valore>&pwd=abc` e context con `pwd=abc/settings`). Costo
   accettato: un testo che nomina il repo con lo slug nascosto va nel log come solo segnaposto. Resta un frammento
   più corto di 8 code point, come `repo?`. Altro limite: un Sì arrivato durante la scrittura che crea la
-  domanda si perde senza eventi (commento su ICH-260). **Limite aperto dalla seconda review:** la regola «una volta
-  sola» vale dentro una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in
-  volo) possono leggere la stessa domanda: la porta dello store della mod non ha una cancellazione condizionale (ADR
-  0011; i tipi 2.1.335 di `$.store` hanno `delete` con `ifVersion`, che la mod non usa ancora: l'ADR 0036, dopo lo
-  spike ICH-654, decide di usarla in `take`, con il codice in una issue nuova). ICH-260 lo ha deciso con la
-  decisione A1 (attesa di `sealed`, punto «Pressione» più sotto). Limite: una
+  domanda si perde senza eventi (commento su ICH-260). Dalla seconda review: la coda di «una volta sola» vale dentro
+  una istanza di `SessionState`, quindi due stati della stessa sessione (reload con una risposta in volo) possono
+  leggere la stessa domanda. Dentro lo stesso caricamento del modulo lo chiude la decisione A1 di ICH-260 (attesa di
+  `sealed`, punto «Pressione» più sotto); fra due caricamenti la cancellazione condizionale di `take` (ADR 0036,
+  ICH-676). Limite: una
   risposta arrivata dopo `/clear` o `session.end` non salva (lo stato sigillato rifiuta `take`); una POST in volo alla
   chiusura parte, ma se fallisce la domanda non torna. Decisioni 1–11 dell'utente (`project_decisioni-prese.md`).
   Test: `tests/unit/retain-questions.spec.ts` (due Sì insieme, POST fallita e ripristino, context, righe esatte, slug
@@ -671,7 +675,8 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   `await sealed.get(id)` e `answerQuestion` con il `context` del campo, se c'è (punto «Campo del context»). L'attesa di `sealed` chiude la gara tra gli stati della
   stessa sessione dentro lo stesso caricamento del modulo (decisione A1): `retire` fa aspettare alla voce nuova anche
   quella vecchia, per due reload di fila (review #13, senza test: il kit non ricarica la mod). Tra due caricamenti
-  resta il limite scritto nella spec §9.
+  la domanda la protegge la cancellazione condizionale di `take` (ADR 0036, ICH-676; test con due stati in
+  `tests/unit/retain-questions.spec.ts` e la domanda riscritta fra lettura e cancellazione nel kit).
 - **Tentativi e contenuto del disegno** (seconda review, #2): il disegno copia `tries` prima di leggere lo store
   (`seen`), e la seconda `changed()` di una risposta, quella della domanda rimessa, aggiunge uno a `tries`. Così un
   disegno che ha letto la domanda prima di una risposta, o tra la pressione e il ripristino, porta un numero vecchio:

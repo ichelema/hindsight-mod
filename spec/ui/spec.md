@@ -376,13 +376,10 @@ Context: <context> (<etichetta>)                            dim; ritiro: "Motivo
   quella sessione torna la domanda dopo una richiesta fallita, e lì vanno la riga e l'evento (review mirata di ICH-260).
   Dopo `/clear` o `session.end` nessuna sessione la continua: vale il limite della spec del retain §13, la domanda non
   torna.
-  Limite: se Claude Code ricarica il modulo da zero, la mod nuova non vede le operazioni di quella vecchia, e due
-  pressioni sulla stessa domanda a cavallo del reload, dentro i pochi millisecondi di una lettura dello store, danno
-  due richieste con lo stesso `document_id` (il server tiene una memoria sola). La porta dello store della mod non ha
-  una cancellazione condizionale (ADR 0011, scritta sui tipi di allora). I tipi 2.1.335 di `$.store` hanno una lettura
-  con versione e `set` e `delete` con `ifVersion`. Lo spike ICH-654 li ha provati dal vivo, e l'ADR 0036 (decisione
-  dell'utente del 2026-12-07) decide di usarli per il consumo della domanda: chiude questo limite, con il codice in una
-  issue nuova. Fino a lì il limite resta. Da provare dal vivo quale dei due casi di reload vale.
+  Se Claude Code ricarica il modulo da zero, la mod nuova non vede le operazioni di quella vecchia, e due pressioni
+  sulla stessa domanda a cavallo del reload possono leggere tutte e due la domanda. La risposta la legge con la
+  versione e la cancella con `ifVersion` (ADR 0036, ICH-676): la domanda si consuma al più una volta, e la pressione
+  che perde vale come risposta già data (spec del retain §13). Da provare dal vivo quale dei due casi di reload vale.
 - **Sì durante la scrittura che crea la domanda (decisione dell'utente del 2026-12-03, ICH-260):** quel Sì non fa
   niente, come ogni risposta arrivata con un'operazione in corso sulla chiave (spec del retain §13); la domanda resta
   nel pannello e la persona preme di nuovo. Scartato un evento di debug per la risposta ignorata: scriverebbe una riga

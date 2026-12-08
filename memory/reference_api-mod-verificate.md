@@ -173,8 +173,8 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   { ifVersion })` scrive solo se la chiave è a quella versione e risponde `{ isSet, version }`; `delete(key,
   { ifVersion })` risponde `{ isDeleted, version }`. Una scrittura tiene il lock dello store e rifiuta se non lo
   ottiene in tempo. La riga `$.store` della tabella sopra («niente compare-and-set») è delle prove del 2026-10 con
-  2.1.308. La porta `StorePort` della mod non passa queste opzioni e l'ADR 0011 è scritta senza: usarle è una
-  decisione da prendere, dopo una prova dal vivo. Provate dal vivo il 2026-12-07 (voce ICH-654 sotto).
+  2.1.308. Provate dal vivo il 2026-12-07 (voce ICH-654 sotto); l'ADR 0036 decide dove usarle, e da ICH-676 la porta
+  `StorePort` le passa (`getVersioned`, `setIf`, `deleteIf`).
 - **Operazioni condizionali di `$.store` dal vivo (2026-12-07, ICH-654, Claude Code 2.1.337, VPS, `spike/ich-654/`,
   report in `doc/spike-ich654.md`):** `ifVersion` regge, anche fra processi.
   - Forma: la lettura versionata risponde `{ value, version }`, una chiave assente `{ version: 0 }`. La versione è un

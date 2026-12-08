@@ -1,7 +1,8 @@
 # Spec — Retain della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
-ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032, 0034
+ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032, 0034,
+0036
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
@@ -601,6 +602,11 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   di ICH-258). Lo stesso vale per la scrittura che crea la domanda: un Sì arrivato in quel momento si perde senza
   eventi, e la persona lo ripete. Se la UI può mostrare una domanda prima della fine di quella scrittura lo decide la
   spec della UI (ICH-260). Tolta la domanda, la mod chiama `changed()` prima della POST, così la UI mostra subito la domanda dopo.
+  Fra due istanze della mod (un reload che rilegge il modulo da zero) la coda non è comune: la mod legge la domanda con
+  la versione e la cancella con `ifVersion` (ADR 0036, ICH-676), così due risposte che leggono la stessa domanda la
+  consumano al più una volta. Se la cancellazione condizionale non regge (un'altra risposta l'ha presa, o la domanda è
+  stata riscritta, o la versione è cambiata senza scritture), la risposta vale come già data: nessun evento e nessuna
+  riga, e una domanda rimasta la consuma la risposta dopo. Una domanda letta assente non si cancella.
 - **Lettura che non riesce** (decisioni dell'utente su ICH-258): se lo store rifiuta la lettura o la cancellazione, se
   lo stato della sessione manca o se la sessione è già chiusa (`/clear`, `session.end`), la mod non fa la POST, la
   domanda resta com'è ed esce `retain_error` con `where: questions`, l'id e l'errore. Una domanda con una forma non
