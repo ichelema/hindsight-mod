@@ -549,9 +549,9 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, ha due chiavi, una per morte, e
     l'avviso dice la somma (ICH-650). Due limiti di ICH-264 (resume entro 10 minuti dopo un conteggio rifiutato a
     `session.end`; store che rifiuta sempre la chiave `ui:lost:` della morte) sono chiusi da ICH-653 (sotto). Un avviso già disegnato va
-    via con le chiavi della sessione che esce (spec §14). Finché la mod non usa le operazioni condizionali dello store (provate
-    dal vivo dallo spike ICH-654; l'ADR 0036 le decide, il codice è in una issue nuova) restano due finestre fra due
-    chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra get e
+    via con le chiavi della sessione che esce (spec §14). Le operazioni condizionali dello store (provate dal vivo
+    dallo spike ICH-654, decise dall'ADR 0036) la mod le usa da ICH-676 solo nel consumo delle domande: fino a ICH-677
+    restano due finestre fra due chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra get e
     `set` di `raiseLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
     consegnata. Due morti orfane dello stesso id hanno la stessa chiave, e la seconda può restare senza un avviso
     suo. Il #4 della terza review (una morte nuova dello stesso id senza avviso suo) è chiuso da ICH-650. Resta

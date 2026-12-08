@@ -513,10 +513,10 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   - **la raccolta consuma solo il conteggio che ha letto.** Prima di ogni `delete` rilegge la chiave: se il conteggio
     è cambiato (un'altra vita dello stesso id ha scritto il suo), la chiave resta e la raccolta dopo la consegna
     intera. È una ripetizione, non un avviso perso. Il ripristino dopo la fine della sessione si somma al conteggio
-    presente, non lo sostituisce (da ICH-650 vale la regola del più grande sulla stessa chiave). Limite: rilettura e `delete`, come lettura e scrittura, sono due chiamate; lo store
-    non ha un'operazione condizionale in uso (ADR 0011), quindi una scrittura arrivata in mezzo si perde ancora.
-    L'ADR 0036 (2026-12-07, spike ICH-654) decide la rilettura con la versione e la `delete` condizionale, e lo stesso
-    per `raiseLost`: chiude le due finestre, con il codice in una issue nuova;
+    presente, non lo sostituisce (da ICH-650 vale la regola del più grande sulla stessa chiave). Limite: rilettura e `delete`, come lettura e scrittura, sono due chiamate; qui la
+    mod non usa ancora le operazioni condizionali dello store (da ICH-676 le usa solo il consumo delle domande), quindi
+    una scrittura arrivata in mezzo si perde ancora. L'ADR 0036 (2026-12-07, spike ICH-654) decide la rilettura con la
+    versione e la `delete` condizionale, e lo stesso per `raiseLost`: chiude le due finestre con ICH-677;
   - finita la sessione che raccoglie, la raccolta non avvia altre `delete` e rimette solo le chiavi cancellate
     davvero. Un rifiuto su una chiave `ui:lost:` va in `ui_error` nel log della sessione aperta in quel momento, se
     c'è: quelle chiavi non sono di una sessione;
