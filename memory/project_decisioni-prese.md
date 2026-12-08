@@ -772,5 +772,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   finti di `StorePort` hanno le versioni, da un helper comune (`tests/unit/versions.ts`), anche quelli che non passano
   da `take`: `claude plugin validate` controlla i tipi anche di `tests/unit`. Perché: una porta piccola e senza
   versioni da conservare; nessun cambio al meccanismo di A1, che resta corretto dentro un caricamento. Dalla review
-  (#6): una lettura versionata senza versione numerica (un Claude Code senza versioni) vale come lettura rifiutata,
-  non come domanda già presa.
+  (#6): una lettura versionata senza versione numerica (per esempio da un Claude Code senza versioni) vale come lettura
+  rifiutata, non come domanda già presa; il controllo sta in `take`, dove i finti di `StorePort` lo provano (seconda
+  review, #1). Richiede Claude Code 2.1.335 o successivo (spec fondamenta §1).
