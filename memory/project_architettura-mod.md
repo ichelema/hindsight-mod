@@ -92,7 +92,8 @@ file.
   regola un Sì arrivato durante il ripristino faceva una seconda POST. Da ICH-676 (ADR 0036) `take` legge con
   `getVersioned` e cancella con `deleteIf`: fra due istanze della mod, senza coda comune, la domanda si consuma al più
   una volta; una cancellazione condizionale che risponde falso vale come chiave assente (la chiave resta alla
-  pressione dopo), e una chiave letta assente non si cancella. `StorePort` ha `getVersioned`, `setIf` e `deleteIf`
+  pressione dopo), e una chiave letta assente non si cancella; una lettura senza versione numerica vale come lettura
+  rifiutata (`op` `get`). `StorePort` ha `getVersioned`, `setIf` e `deleteIf`
   (vero o falso, la versione non esce dalla porta); i finti dei test tengono le versioni con `tests/unit/versions.ts`,
   anche il `fakeStore` del kit. `update(nome, next)` (ICH-252) legge, calcola e scrive nella coda della chiave: una lettura
   rifiutata vale come chiave assente e la chiave non si riscrive (review), e il valore calcolato torna sempre, anche con la scrittura rifiutata, senza scheda

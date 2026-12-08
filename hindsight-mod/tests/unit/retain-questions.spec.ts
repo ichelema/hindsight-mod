@@ -1041,6 +1041,15 @@ describe('risposta a una domanda di salvataggio (answerQuestion)', () => {
     expect([w.memories().length, w.questions()]).toEqual([1, []])
   })
 
+  test('lettura versionata senza versione numerica (un Claude Code senza versioni): nessuna POST, retain_error con op get, la domanda resta', async () => {
+    const w = await asked()
+    const bare: StorePort = { ...w.store, getVersioned: async k => w.data.get(k) as never }
+    const state = (await openSession(bare, ID, { startedAt: 0, seenAt: 0, root: null })).state
+    if (!state) throw new Error('stato assente')
+    await answerQuestion({ ...w.ports, state }, cfg(), ID, 'q1', 'yes')
+    expect([w.memories().length, w.lines, w.questions(), w.after()]).toEqual([0, [], [QKEY], [questionError(`get ${QKEY}: $.store senza versioni`)]])
+  })
+
   test('chiave assente: nessuna azione, nessun evento, nessuna riga', async () => {
     const w = await world()
     await w.answer('mai-scritta', 'yes')

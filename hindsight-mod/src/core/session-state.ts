@@ -276,6 +276,9 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
           } catch (e) {
             return { ok: false, ...failure('get', key, e) }
           }
+          // Una risposta senza versione numerica (per esempio da un Claude Code senza versioni, prima della 2.1.335, se
+          // risponde il valore nudo) vale come lettura rifiutata, non come domanda già presa (review di ICH-676, #6).
+          if (typeof read?.version !== 'number') return { ok: false, ...failure('get', key, new Error('$.store senza versioni')) }
           if (read.value !== undefined && (await store.deleteIf(key, read.version))) value = read.value
         }))
       return r.ok ? { value } : { error: { op: r.op, key: r.key, error: r.error } }

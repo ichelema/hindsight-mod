@@ -348,6 +348,14 @@ describe('lettura e cancellazione (take)', () => {
     expect(await s.state.take('q:1')).toEqual({ value: 'domanda' })
   })
 
+  test('una lettura versionata senza versione numerica (il valore nudo): l errore della lettura, nessuna cancellazione, la chiave resta', async () => {
+    const f = fakeStore(new Map([[KEY, { kind: 'save' }]]))
+    const s = await open({ ...f.store, getVersioned: async k => f.data.get(k) as never })
+    expect(await s.state.take('q:1')).toEqual({ error: { op: 'get', key: KEY, error: '$.store senza versioni' } })
+    expect(f.ops).not.toContain(`vdelete ${KEY}`)
+    expect(f.data.get(KEY)).toEqual({ kind: 'save' })
+  })
+
   // ADR 0036, regola 2: la condizione che non regge non è un errore. Vale come chiave già presa, e la chiave resta.
   test('una set normale di un altro processo fra lettura e cancellazione: valore undefined senza errore, il valore nuovo resta', async () => {
     const f = fakeStore(new Map([[KEY, 'domanda']]))
