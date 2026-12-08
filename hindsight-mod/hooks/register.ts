@@ -73,7 +73,13 @@ function ports($: EngineInterface): { fs: FsPort; clock: ClockPort; http: HttpPo
       set: (key, value) => $.store.set(key, value),
       delete: key => $.store.delete(key),
       keys: () => $.store.keys(),
-      getVersioned: key => $.store.get(key, { isVersioned: true }),
+      // Un Claude Code senza versioni (prima della 2.1.335) risponde il valore nudo: vale come lettura rifiutata, non
+      // come domanda già presa (review di ICH-676, #6).
+      getVersioned: key =>
+        $.store.get(key, { isVersioned: true }).then(r => {
+          if (typeof r?.version !== 'number') throw new Error('$.store senza versioni')
+          return r
+        }),
       setIf: (key, value, version) => $.store.set(key, value, { ifVersion: version }).then(r => r.isSet),
       deleteIf: (key, version) => $.store.delete(key, { ifVersion: version }).then(r => r.isDeleted),
     },
