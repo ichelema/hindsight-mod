@@ -60,6 +60,24 @@ function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refu
   on('store.keys', () => (ops.push('keys'), { value: [...store.keys()] }) as never)
 }
 
+// get e set di uno store finto con le versioni (ADR 0036, regola 6), per i test che scrivono da sé delete e keys: da
+// ICH-677 le chiavi ui:lost: si leggono con la versione e si scrivono e si cancellano con ifVersion. Restituisce la
+// delete, normale o condizionale, che il gestore store.delete del test chiama dopo il suo rifiuto.
+function versionedGetSet(on: On, store: Map<string, unknown>) {
+  const ver = versions(store)
+  on('store.get', (_, e) => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: store.get(e.key) }) as never)
+  on('store.set', async (_, e) => {
+    if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } } as never
+    store.set(e.key, e.value)
+    return { value: undefined } as never
+  })
+  return async (e: { key: string; ifVersion?: number }) => {
+    if (e.ifVersion !== undefined) return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } } as never
+    store.delete(e.key)
+    return { value: undefined } as never
+  }
+}
+
 test('il log della sessione va nel suo file, con session_start e session_end', async ($, on) => {
   const files = new Map<string, string>()
   fakeFs(on, files)
@@ -1262,12 +1280,10 @@ test('session.end senza sessione corrente (reload e subito /exit) cancella le ch
 // d'errore di un hook finto che lancia non arriva alla mod, il nome della chiave sì.
 const REFUSED = `s:${ID}:q:token=sk-ant-abcdefghijklmnopqrstuvwxyz`
 function refusingStore(on: On, store: Map<string, unknown>) {
-  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
-  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  const del = versionedGetSet(on, store)
   on('store.delete', (_, e) => {
     if (e.key === REFUSED) throw new Error('store over 4 MiB')
-    store.delete(e.key)
-    return { value: undefined } as never
+    return del(e)
   })
   on('store.keys', () => ({ value: [...store.keys()] }) as never)
 }
@@ -2297,12 +2313,10 @@ test('resume con una delete che rifiuta: niente stato e scheda vecchia; il promp
   const files = new Map<string, string>()
   fakeFs(on, files)
   let refuse = true
-  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
-  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  const del = versionedGetSet(on, store)
   on('store.delete', (_, e) => {
     if (refuse && e.key === `s:${ID}:q:1`) throw new Error('store bloccato')
-    store.delete(e.key)
-    return { value: undefined }
+    return del(e)
   })
   on('store.keys', () => ({ value: [...store.keys()] }) as never)
   fakeSessionState(on)
@@ -2366,12 +2380,10 @@ test('una delete della pulizia che rifiuta non rompe l hook: store_error nel log
   const store = new Map<string, unknown>([['s:morta:meta', deadMeta], ['s:morta:q:1', 'a']])
   const files = new Map<string, string>()
   fakeFs(on, files)
-  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
-  on('store.set', (_, e) => (store.set(e.key, e.value), { value: undefined }) as never)
+  const del = versionedGetSet(on, store)
   on('store.delete', (_, e) => {
     if (e.key === 's:morta:q:1') throw new Error('store bloccato')
-    store.delete(e.key)
-    return { value: undefined }
+    return del(e)
   })
   on('store.keys', () => ({ value: [...store.keys()] }) as never)
   fakeSessionState(on)
@@ -4584,8 +4596,12 @@ test('session.end cancella l avviso di /exit con le altre chiavi della sessione'
 // session.end non corre contro uno sleep finto che risponde subito. refuse: le chiamate allo store che rifiutano,
 // scritte "<op> <chiave>"; come surfaces, si può cambiare a test avviato. exits: i /exit che la guardia lascia passare.
 // hold: una chiamata allo store che aspetta la promessa data prima di agire sullo store (heldOp).
+// Lo store tiene le versioni (ADR 0036, regola 6): le chiavi ui:lost: si leggono con la versione e si scrivono e si
+// cancellano con ifVersion (ICH-677). other: un altro processo, subito prima che lo store decida una chiamata
+// condizionale, quindi dopo la lettura versionata della mod.
 function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: string[]; id?: () => string; now?: () => number | Promise<number> } = {}) {
-  const w = { store: new Map<string, unknown>(entries), ops: [] as string[], files: new Map<string, string>(), exits: [] as string[], surfaces: o.surfaces ?? ['terminal'], refuse: (_op: string): boolean => false, hold: (_op: string): Promise<void> | undefined => undefined }
+  const w = { store: new Map<string, unknown>(entries), ops: [] as string[], files: new Map<string, string>(), exits: [] as string[], surfaces: o.surfaces ?? ['terminal'], refuse: (_op: string): boolean => false, hold: (_op: string): Promise<void> | undefined => undefined, other: (_op: string): void => undefined }
+  const ver = versions(w.store)
   const call = (op: string, done: () => unknown) => {
     w.ops.push(op)
     if (w.refuse(op)) throw new Error('store fermo')
@@ -4593,9 +4609,21 @@ function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: st
     return (held ? held.then(done) : done()) as never
   }
   fakeFs(on, w.files)
-  on('store.get', (_, e) => call(`get ${e.key}`, () => ({ value: w.store.get(e.key) })))
-  on('store.set', (_, e) => call(`set ${e.key}`, () => (w.store.set(e.key, e.value), { value: undefined })))
-  on('store.delete', (_, e) => call(`delete ${e.key}`, () => (w.store.delete(e.key), { value: undefined })))
+  on('store.get', (_, e) => call(`get ${e.key}`, () => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: w.store.get(e.key) })))
+  on('store.set', (_, e) =>
+    call(`set ${e.key}`, async () => {
+      if (e.ifVersion === undefined) return (w.store.set(e.key, e.value), { value: undefined })
+      w.other(`set ${e.key}`)
+      return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } }
+    }),
+  )
+  on('store.delete', (_, e) =>
+    call(`delete ${e.key}`, async () => {
+      if (e.ifVersion === undefined) return (w.store.delete(e.key), { value: undefined })
+      w.other(`delete ${e.key}`)
+      return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } }
+    }),
+  )
   on('store.keys', () => call('keys', () => ({ value: [...w.store.keys()] })))
   fakeSessionState(on, { surfaces: () => w.surfaces, id: o.id, now: o.now })
   on('ui.status', () => ({ value: undefined }) as never)
@@ -4677,6 +4705,59 @@ test('domande perse: anche una sessione senza fascia (vscode) scrive ui:lost: a 
   w.store.set(qKey('a'), saveQuestion())
   await $.session.end({ sessionId: ID, reason: 'other' } as never)
   expect([...w.store.entries()]).toEqual([[`ui:lost:${ID}:${NOW}`, { n: 1 }]])
+})
+
+// ADR 0036, ICH-677: le chiavi ui:lost: passano dall'adattatore con la lettura versionata e ifVersion. Senza ifVersion
+// nell'adattatore la set metterebbe 1 sopra il 5 dell'altro processo (review di ICH-676, #4).
+test('domande perse: a session.end un conteggio più grande scritto da un altro processo fra la lettura e la scrittura di ui:lost: resta', async ($, on) => {
+  const w = lostWorld(on)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  const key = `ui:lost:${ID}:${NOW}`
+  let other = true
+  w.other = op => void (other && op === `set ${key}` && ((other = false), w.store.set(key, { n: 5 })))
+  const before = w.ops.length
+  await $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  expect([...w.store.entries()]).toEqual([[key, { n: 5 }]])
+  expect(w.ops.slice(before).filter(op => op.includes('ui:lost:'))).toEqual([`get ${key}`, `set ${key}`, `get ${key}`])
+  expect(uiErrors(w.files)).toEqual([])
+})
+
+test('domande perse: un conteggio scritto da un altro processo fra la rilettura e la delete della raccolta resta nello store, senza ui_error', async ($, on) => {
+  const key = 'ui:lost:morta:1'
+  const w = lostWorld(on, [[key, { n: 2 }]])
+  let other = true
+  w.other = op => void (other && op === `delete ${key}` && ((other = false), w.store.set(key, { n: 3 })))
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  expect(w.store.get(key)).toEqual({ n: 3 })
+  expect(w.ops.filter(op => op.endsWith(key))).toEqual([`get ${key}`, `get ${key}`, `delete ${key}`])
+  expect(uiErrors(w.files)).toEqual([])
+})
+
+// La scadenza limita l'avvio delle chiamate anche nei giri di raiseLost: una set partita prima della scadenza e finita
+// dopo con un conflitto non avvia la rilettura, e la scadenza non diventa un rifiuto.
+test('domande perse: se la scadenza di session.end passa mentre la set di ui:lost: è in volo, un conflitto non avvia un altro giro e non lascia ui_error', async ($, on) => {
+  let late = false
+  const w = lostWorld(on, [], { now: () => (late ? NOW + 5000 : NOW) })
+  on('clock.sleep', async () => (await new Promise<never>(() => undefined)) as never)
+  await $.session.start(startTerminal as never)
+  await settled(w)
+  w.store.set(qKey('a'), saveQuestion())
+  w.store.set(qKey('b'), saveQuestion({}, 1))
+  const key = `ui:lost:${ID}:${NOW}`
+  w.other = op => void (op === `set ${key}` && w.store.set(key, { n: 1 }))
+  const set = heldOp(w, `set ${key}`)
+  const ending = $.session.end({ sessionId: ID, reason: 'prompt_input_exit' } as never)
+  await until(() => set.held)
+  late = true
+  set.release()
+  await ending
+  await wait(20)
+  expect(w.ops.filter(op => op.includes('ui:lost:'))).toEqual([`get ${key}`, `set ${key}`])
+  expect(w.store.get(key)).toEqual({ n: 1 })
+  expect(uiErrors(w.files)).toEqual([])
 })
 
 test('domande perse: passata la scadenza di session.end la mod non conta, e domande e scheda restano alla ricerca delle sessioni morte', async ($, on) => {

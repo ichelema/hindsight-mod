@@ -291,7 +291,10 @@ describe('domande perse', () => {
   const ONE = 'Hindsight: 1 domanda senza risposta scartata: la sua sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).'
   const many = (n: number) => `Hindsight: ${n} domande senza risposta scartate: la loro sessione si è chiusa prima della risposta (Ctrl+C, /clear, terminale chiuso o crash).`
 
-  // Store in memoria: ops riceve "<op> <chiave>" nell'ordine; refuse dice le chiamate che rifiutano.
+  // Store in memoria: ops riceve "<op> <chiave>" nell'ordine; refuse dice le chiamate che rifiutano. Le chiamate
+  // versionate (getVersioned, setIf, deleteIf) passano da ops e da refuse con lo stesso nome delle normali. refuse gira
+  // prima della chiamata: un test ci scrive nella Map per fare l'altro processo che arriva in mezzo. bump: una versione
+  // nuova senza scritture.
   function memStore(entries: [string, unknown][] = [], refuse: (op: string) => boolean = () => false) {
     const m = new Map<string, unknown>(entries)
     const ops: string[] = []
@@ -299,14 +302,17 @@ describe('domande perse', () => {
       ops.push(op)
       if (refuse(op)) throw new Error('store fermo')
     }
+    const ver = versions(m)
     const port: StorePort = {
       get: async k => (call(`get ${k}`), m.get(k)),
       set: async (k, v) => (call(`set ${k}`), void m.set(k, v)),
       delete: async k => (call(`delete ${k}`), void m.delete(k)),
       keys: async () => (call('keys'), [...m.keys()]),
-      ...versions(m).port,
+      getVersioned: async k => (call(`get ${k}`), ver.port.getVersioned(k)),
+      setIf: async (k, v, version) => (call(`set ${k}`), ver.port.setIf(k, v, version)),
+      deleteIf: async (k, version) => (call(`delete ${k}`), ver.port.deleteIf(k, version)),
     }
-    return { m, ops, port }
+    return { m, ops, port, bump: ver.bump }
   }
   const delivered = (texts: string[]) => async (text: string): Promise<StoreResult> => (texts.push(text), { ok: true })
   // L'esito del conteggio a session.end senza rifiuti dello store.
@@ -729,6 +735,126 @@ describe('domande perse', () => {
     const texts: string[] = []
     expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 0, n: 0, errors: [] })
     expect([texts, s.m.size]).toEqual([[], 0])
+  })
+
+  // ADR 0036, ICH-677: le due finestre fra processi delle domande perse. racing è memStore con un altro processo che
+  // agisce subito prima della chiamata op, per le prime times volte.
+  type Mem = ReturnType<typeof memStore>
+  function racing(entries: [string, unknown][], op: string, other: (s: Mem) => void, times = 1) {
+    let left = times
+    const s: Mem = memStore(entries, o => (o === op && left-- > 0 && other(s), false))
+    return s
+  }
+  const K = 'ui:lost:morta'
+
+  // Prima di ICH-677 la set normale metteva 2 sopra il 5 dell'altro processo.
+  test('raiseLost: un conteggio più grande scritto da un altro processo fra la lettura e la scrittura resta', async () => {
+    const s = racing([], `set ${K}`, s => s.m.set(K, { n: 5 }))
+    expect(await recordLost(s.port, 'morta', 2)).toBeUndefined()
+    expect(s.m.get(K)).toEqual({ n: 5 })
+    expect(s.ops).toEqual([`get ${K}`, `set ${K}`, `get ${K}`])
+  })
+
+  test('raiseLost: un conflitto con un conteggio più piccolo si recupera al secondo giro', async () => {
+    const s = racing([], `set ${K}`, s => s.m.set(K, { n: 1 }))
+    expect(await recordLost(s.port, 'morta', 2)).toBeUndefined()
+    expect(s.m.get(K)).toEqual({ n: 2 })
+    expect(s.ops).toEqual([`get ${K}`, `set ${K}`, `get ${K}`, `set ${K}`])
+  })
+
+  // Il falso conflitto che i tipi ammettono: vale come una scrittura di un altro, e il giro dopo scrive.
+  test('raiseLost: una versione cambiata senza cambio di valore fa un altro giro, che scrive', async () => {
+    const s = racing([[K, { n: 1 }]], `set ${K}`, s => s.bump(K))
+    expect(await recordLost(s.port, 'morta', 2)).toBeUndefined()
+    expect(s.m.get(K)).toEqual({ n: 2 })
+    expect(s.ops).toEqual([`get ${K}`, `set ${K}`, `get ${K}`, `set ${K}`])
+  })
+
+  test('raiseLost: tre conflitti di seguito valgono come un rifiuto, senza un quarto giro', async () => {
+    const s = racing([], `set ${K}`, s => s.m.set(K, { n: 1 }), 9)
+    expect(await recordLost(s.port, 'morta', 2)).toEqual({ op: 'set', key: K, error: 'chiave cambiata 3 volte' })
+    expect(s.m.get(K)).toEqual({ n: 1 })
+    expect(s.ops).toEqual([`get ${K}`, `set ${K}`, `get ${K}`, `set ${K}`, `get ${K}`, `set ${K}`])
+    // Il ripristino della raccolta lascia il conteggio a chi chiama, come per ogni rifiuto.
+    const back = racing([], 'set ui:lost:a', s => s.m.set('ui:lost:a', { n: 1 }), 9)
+    const refused = { op: 'set', key: 'ui:lost:a', error: 'chiave cambiata 3 volte' }
+    expect(await restoreLost(back.port, [{ key: 'ui:lost:a', n: 2 }])).toEqual({ left: [{ key: 'ui:lost:a', n: 2 }], errors: [refused] })
+  })
+
+  test('raiseLost: un rifiuto dello store sulla scrittura o sulla rilettura ferma subito i giri', async () => {
+    const noSet = memStore([], op => op.startsWith('set'))
+    expect(await recordLost(noSet.port, 'morta', 2)).toEqual({ op: 'set', key: K, error: 'store fermo' })
+    expect(noSet.ops).toEqual([`get ${K}`, `set ${K}`])
+    // Un conflitto, poi la rilettura rifiuta.
+    let reads = 0
+    const s: Mem = memStore([], op => (op === `set ${K}` && s.m.set(K, { n: 1 }), op === `get ${K}` && reads++ === 1))
+    expect(await recordLost(s.port, 'morta', 2)).toEqual({ op: 'get', key: K, error: 'store fermo' })
+    expect(s.ops).toEqual([`get ${K}`, `set ${K}`, `get ${K}`])
+  })
+
+  test('una lettura versionata senza versione numerica vale come lettura rifiutata, in raiseLost e nella raccolta', async () => {
+    const s = memStore([[K, { n: 1 }]])
+    const bare: StorePort = { ...s.port, getVersioned: async k => s.m.get(k) as never }
+    const refused = { op: 'get', key: K, error: '$.store senza versioni' }
+    expect(await recordLost(bare, 'morta', 2)).toEqual(refused)
+    expect(await collectLost(bare, delivered([]))).toEqual({ sessions: 1, n: 1, errors: [refused] })
+    expect([s.m.get(K), s.ops]).toEqual([{ n: 1 }, ['keys', `get ${K}`]])
+  })
+
+  test('session.end con tre conflitti sulla chiave ui:lost:: unsaved, e con l ora della fine la scheda si segna morta', async () => {
+    const s = racing([CARD, ['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b']], `set ${LIFE_KEY}`, s => s.m.set(LIFE_KEY, { n: 1 }), 9)
+    expect(await lostAtEnd(s.port, 'abc', () => false, END)).toEqual({ errors: [{ op: 'set', key: LIFE_KEY, error: 'chiave cambiata 3 volte' }], unsaved: true })
+    expect(s.ops.slice(-2)).toEqual(['get s:abc:meta', 'set s:abc:meta'])
+    expect(s.m.get('s:abc:meta')).toEqual(MARKED)
+  })
+
+  // La scadenza ferma l'avvio delle chiamate anche nei giri ripetuti: una lettura o una set partita prima e finita dopo
+  // non avvia una scrittura, una rilettura o un altro giro, e la scadenza da sola non è un rifiuto. Con 9 chiamate i tre
+  // conflitti ci sono tutti, ed è un rifiuto.
+  const TURNS = ['keys', 'get s:abc:ui:exit', 'get s:abc:meta', `get ${LIFE_KEY}`, `set ${LIFE_KEY}`, `get ${LIFE_KEY}`, `set ${LIFE_KEY}`, `get ${LIFE_KEY}`, `set ${LIFE_KEY}`]
+  for (const done of [5, 6, 7, 8, 9])
+    test(`session.end con conflitti sulla chiave ui:lost: e la scadenza dopo ${done} chiamate allo store: nessuna chiamata nuova`, async () => {
+      const s = racing([CARD, ['s:abc:q:q1', 'a'], ['s:abc:q:q2', 'b']], `set ${LIFE_KEY}`, s => s.m.set(LIFE_KEY, { n: 1 }), 9)
+      const r = await lostAtEnd(s.port, 'abc', async () => s.ops.length >= done, END)
+      expect(r).toEqual(done < 9 ? SAVED : { errors: [{ op: 'set', key: LIFE_KEY, error: 'chiave cambiata 3 volte' }], unsaved: true })
+      expect(s.ops).toEqual(TURNS.slice(0, done))
+    })
+
+  // Prima di ICH-677 la delete normale cancellava il conteggio dell'altro processo, e le sue domande in più sparivano.
+  test('raccolta: un conteggio scritto da un altro processo fra la rilettura e la delete resta, senza errore', async () => {
+    const s = racing([['ui:lost:a', { n: 2 }], ['ui:lost:b', { n: 1 }]], 'delete ui:lost:a', s => s.m.set('ui:lost:a', { n: 3 }))
+    const texts: string[] = []
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 2, n: 3, errors: [] })
+    expect([...s.m.entries()]).toEqual([['ui:lost:a', { n: 3 }]])
+    expect(await collectLost(s.port, delivered(texts))).toEqual({ sessions: 1, n: 3, errors: [] })
+    expect([texts, s.m.size]).toEqual([[lostText(3), lostText(3)], 0])
+  })
+
+  test('raccolta: una versione cambiata senza cambio di valore lascia la chiave alla raccolta dopo', async () => {
+    const s = racing([['ui:lost:a', { n: 2 }], ['ui:lost:rotta', 'x']], 'delete ui:lost:a', s => s.bump('ui:lost:a'))
+    expect(await collectLost(s.port, delivered([]))).toEqual({ sessions: 1, n: 2, errors: [] })
+    expect([...s.m.entries()]).toEqual([['ui:lost:a', { n: 2 }]])
+    // Anche una chiave di un'altra forma si cancella con la condizione.
+    const odd = racing([['ui:lost:rotta', 'x']], 'delete ui:lost:rotta', s => s.m.set('ui:lost:rotta', 'y'))
+    expect(await collectLost(odd.port, delivered([]))).toEqual({ sessions: 0, n: 0, errors: [] })
+    expect(odd.m.get('ui:lost:rotta')).toBe('y')
+  })
+
+  // Regola 3 dell'ADR 0036: con la versione 0 la delete risponde vero anche senza chiave.
+  test('raccolta: una chiave che la rilettura trova assente non si cancella e non entra nel ripristino', async () => {
+    const s = memStore([['ui:lost:a', { n: 2 }], ['ui:lost:rotta', 'x'], ['ui:lost:b', { n: 1 }]])
+    const deliver = async (): Promise<StoreResult> => (s.m.delete('ui:lost:a'), s.m.delete('ui:lost:rotta'), { ok: true })
+    // La sessione finisce quando parte l'ultima delete: il ripristino rimette solo b.
+    expect(await collectLost(s.port, deliver, () => !s.ops.includes('delete ui:lost:b'))).toEqual(GONE)
+    expect(s.ops.filter(op => op.startsWith('delete') || op.startsWith('set'))).toEqual(['delete ui:lost:b', 'set ui:lost:b'])
+    expect([...s.m.entries()]).toEqual([['ui:lost:b', { n: 1 }]])
+  })
+
+  test('raccolta con la sessione finita mentre la delete non passa: nessun ripristino di quella chiave', async () => {
+    const s = racing([['ui:lost:a', { n: 2 }]], 'delete ui:lost:a', s => s.m.set('ui:lost:a', { n: 3 }))
+    expect(await collectLost(s.port, delivered([]), () => !s.ops.includes('delete ui:lost:a'))).toEqual(GONE)
+    expect(s.ops).toEqual(['keys', 'get ui:lost:a', 'get ui:lost:a', 'delete ui:lost:a'])
+    expect(s.m.get('ui:lost:a')).toEqual({ n: 3 })
   })
 
   test('la regola di /exit vale anche con i soli id delle domande', () => {
