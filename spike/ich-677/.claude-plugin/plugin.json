@@ -1,0 +1,6 @@
+{
+  "name": "ich677-spike",
+  "version": "0.0.1",
+  "description": "Spike usa-e-getta di ICH-677: ifVersion 0 su chiavi scritte con una set normale e tempi di raiseLost vicino ai 4 MiB",
+  "author": { "name": "Ichelema", "url": "" }
+}

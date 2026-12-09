@@ -181,8 +181,10 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     numero grande senza ordine, un gettone da restituire. Con una versione vecchia `set` e `delete` condizionali
     rispondono `isSet`/`isDeleted` `false`, non toccano niente e danno la versione attuale.
   - Una `set` normale cambia la versione. Niente ABA: dopo `delete` e una nuova `set` dello stesso valore la versione
-    è nuova. `ifVersion: 0` vale «solo se assente», provato su una chiave nata da una `set` condizionale (non su una
-    chiave scritta con una `set` normale e mai letta con la versione: `project_prove-dal-vivo.md`). **`delete` con `ifVersion: 0` su una chiave assente risponde
+    è nuova. `ifVersion: 0` vale «solo se assente», provato su una chiave nata da una `set` condizionale e, il
+    2026-12-09 (ICH-677, Claude Code 2.1.340, `doc/spike-ich677.md`), su chiavi presenti scritte con una `set` normale
+    e mai lette con la versione, da un altro processo e dallo stesso: `set` risponde `isSet: false`, `delete`
+    `isDeleted: false`, e i valori restano. **`delete` con `ifVersion: 0` su una chiave assente risponde
     `isDeleted: true`.** Letture ripetute, anche con una `get` normale in mezzo, danno la stessa versione; i tipi però
     dicono che la versione «may change with none» (senza scritture): lo spike non l'ha visto e non lo esclude, quindi
     una condizione che non regge può essere un falso conflitto.
@@ -199,7 +201,12 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     il limite conta i caratteri del JSON). La lettura versionata, anche di una chiave mai versionata, e `set`/`delete`
     condizionali su chiavi esistenti di pari dimensione passano. **Anche la `set` normale della scheda con un
     `seenAt` di pari cifre passa** (prova (1) di ICH-653).
-  - Nessun rifiuto per il lock dello store nemmeno con 4 sessioni; resta possibile, dai tipi.
+  - Nessun rifiuto per il lock dello store nemmeno con 4 sessioni, con lo store piccolo. **Con lo store vicino ai
+    4 MiB e 3 processi in parallelo il rifiuto c'è** (2026-12-09, ICH-677): «$.store.set failed: Lock file is already
+    being held», e lo stesso per `$.store.delete`; in un secondo giro uguale nessun rifiuto.
+  - Tempi con lo store a 4 MiB meno 4 000 caratteri (2026-12-09, ICH-677, `doc/spike-ich677.md`): una lettura
+    versionata più una `set` condizionale 12–32 ms di mediana; 43 chiamate su 3 120 oltre 100 ms, la più lenta 1,4 s.
+    I tempi della catena di `raiseLost` stanno in `project_architettura-mod.md` (domande perse).
   - Kit di `claude plugin test`: nessuno store di fondo («no implementation for store.delete»). Un finto che risponde
     `{ value }` fa rifiutare la lettura versionata («a hook answered with no version»); un finto che tiene le versioni
     funziona senza `next`, con `{ value, version }` per la lettura e `{ value: { isSet | isDeleted, version } }` per le

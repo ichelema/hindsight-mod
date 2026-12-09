@@ -534,13 +534,32 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   - *Una chiave per morte* (ICH-650, sostituisce la somma descritta sopra): `lostKey(id, life?)` dà
     `ui:lost:<id>:<life>`, con `life` = `seenAt` della scheda, o `ui:lost:<id>` senza scheda valida (orfana). La sola
     regola di scrittura è `raiseLost(store, key, n, stop?)` in `ui.ts`: get, poi `set` solo se il conteggio presente
-    è più piccolo; una get rifiutata torna come rifiuto. `addLost` e `writeLost` non ci sono più. `recordLost` riceve
+    è più piccolo (da ICH-677 lettura versionata e `set` condizionale, sotto); una get rifiutata torna come rifiuto. `addLost` e `writeLost` non ci sono più. `recordLost` riceve
     `life`, che `lostReporter` ora passa a `record` (la ricerca e `openSession` lo avevano già in `Dead.life`).
     `lostAtEnd`, dopo `exitStop`, legge la scheda con `lifeOf` di `session-state.ts` (lo stesso `readMeta` della
     ricerca): get rifiutata → `unsaved`; poi `raiseLost`, con `stop` fra get e set. Anche una get rifiutata di
     `ui:lost:` dà `unsaved`. `LostCount` è `{ key, n }` e `restoreLost` usa `raiseLost` sulla chiave intera. Così
     pulizia della nascita a metà e `session.end` scrivono la stessa chiave (la scheda morta resta finché le altre
     chiavi non vanno via), e una morte nuova dello stesso id ha una chiave che la raccolta in corso non ha letto.
+  - *Operazioni condizionali* (ICH-677, ADR 0036; cambia le chiamate allo store descritte sopra): `readLost(store,
+    key)` in `ui.ts` è la lettura versionata di una chiave `ui:lost:` (`getVersioned`); un rifiuto dello store o una
+    risposta senza versione numerica tornano come rifiuto `get`. `raiseLost` fa al massimo `LOST_TURNS` = 3 giri, il
+    primo incluso: `stop`, `readLost`, confronto «solo un numero più grande», `stop`, `setIf` con la versione letta (0
+    per la chiave assente). `setIf` falso → giro dopo; al terzo torna il rifiuto `set <chiave>: chiave cambiata 3
+    volte`, che i chiamanti trattano come ogni rifiuto. Un rifiuto dello store ferma subito i giri. `stop` si chiede
+    prima di ogni chiamata, quindi `lostAtEnd` non lo chiede più da sé prima di `raiseLost`; la scadenza non è un
+    rifiuto. `collectLost` rilegge con `readLost`, salta la chiave assente o con il conteggio cambiato, e cancella con
+    `deleteIf` sulla versione riletta: solo un `deleteIf` vero entra in `deleted` (quindi nel ripristino), un falso non
+    è un errore. Test: le gare in `ui.spec.ts` (`racing`: un altro processo subito prima di una chiamata; `bump` per
+    il cambio di versione senza scrittura), nel kit `lostWorld` con le versioni e il gancio `other`; i finti scritti
+    dentro un test usano `versionedGetSet`. Un test del kit fallisce se l'adattatore `setIf` perde `ifVersion`.
+    Tempi dal vivo con lo store a 4 MiB meno 4 000 caratteri (2026-12-09, VPS, Claude Code 2.1.340,
+    `doc/spike-ich677.md`; 240 catene in serie): prefisso del conteggio (`keys` e due `get`) 17–21 ms di mediana; un
+    giro sulla chiave assente 12–17 ms, sulla chiave presente scritta con una `set` normale 24–32 ms; tre giri con tre
+    conflitti 51–68 ms; catena intera 69–88 ms. 10 catene su 240 oltre 0,5 s e **2 su 240 oltre la scadenza di 1 s**
+    (1 031 e 1 595 ms), per una singola chiamata lenta dello store (43 su 3 120 oltre 100 ms, la più lenta 1 428 ms),
+    non per i giri: come per le `delete` di ICH-571. Con 3 processi in parallelo la mediana sale a 96–185 ms e in un
+    giro lo store ha rifiutato con «Lock file is already being held». Oltre la scadenza valgono le regole di sopra.
   - *Fascia:* `lostBand = openBand('ui:open')`, la stessa lista del failcheck con un altro nome (`openBand(name)` in
     `failcheck.ts`). Il Box `fc` ha le righe del failcheck, una riga vuota se ci sono tutti e due, poi `lostRows`
     (solo `Hindsight` in grassetto) e il solo `Chiudi` (`fc-close`), che chiude le due liste: rifiuto su `fc:open` in
@@ -550,11 +569,10 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     con un conteggio non raccolto, ripresa con `claude --resume` e poi morta, ha due chiavi, una per morte, e
     l'avviso dice la somma (ICH-650). Due limiti di ICH-264 (resume entro 10 minuti dopo un conteggio rifiutato a
     `session.end`; store che rifiuta sempre la chiave `ui:lost:` della morte) sono chiusi da ICH-653 (sotto). Un avviso già disegnato va
-    via con le chiavi della sessione che esce (spec §14). Le operazioni condizionali dello store (provate dal vivo
-    dallo spike ICH-654, decise dall'ADR 0036) la mod le usa da ICH-676 solo nel consumo delle domande: fino a ICH-677
-    restano due finestre fra due chiamate consecutive: una scrittura di un altro processo fra rilettura e `delete` della raccolta, o fra get e
-    `set` di `raiseLost`, si perde. Una chiave rimasta perché cambiata fa contare due volte la parte già
-    consegnata. Due morti orfane dello stesso id hanno la stessa chiave, e la seconda può restare senza un avviso
+    via con le chiavi della sessione che esce (spec §14). Le due finestre fra due chiamate consecutive (una scrittura
+    di un altro processo fra rilettura e `delete` della raccolta, o fra lettura e `set` di `raiseLost`) sono chiuse da
+    ICH-677 con le operazioni condizionali dello store (voce sotto). Una chiave rimasta perché cambiata fa contare due
+    volte la parte già consegnata. Due morti orfane dello stesso id hanno la stessa chiave, e la seconda può restare senza un avviso
     suo. Il #4 della terza review (una morte nuova dello stesso id senza avviso suo) è chiuso da ICH-650. Resta
     aperto il #7: un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
     log (`event` di `debug-log.ts` legge l'orologio prima di mettere la riga nel buffer). I conteggi in
