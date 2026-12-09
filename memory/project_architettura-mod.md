@@ -571,7 +571,7 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     `session.end`; store che rifiuta sempre la chiave `ui:lost:` della morte) sono chiusi da ICH-653 (sotto). Un avviso già disegnato va
     via con le chiavi della sessione che esce (spec §14). Le due finestre fra due chiamate consecutive (una scrittura
     di un altro processo fra rilettura e `delete` della raccolta, o fra lettura e `set` di `raiseLost`) sono chiuse da
-    ICH-677 con le operazioni condizionali dello store (voce sotto). Una chiave rimasta perché cambiata fa contare due
+    ICH-677 con le operazioni condizionali dello store (voce «Operazioni condizionali» sopra). Una chiave rimasta perché cambiata fa contare due
     volte la parte già consegnata. Due morti orfane dello stesso id hanno la stessa chiave, e la seconda può restare senza un avviso
     suo. Il #4 della terza review (una morte nuova dello stesso id senza avviso suo) è chiuso da ICH-650. Resta
     aperto il #7: un rifiuto tardivo arrivato mentre `session_end` aspetta la sua ora nel logger non va nel
