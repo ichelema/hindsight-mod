@@ -159,6 +159,17 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **Push e merge:** dopo il merge GitHub cancella il branch della PR; un push sul branch arrivato dopo il
   merge lo ricrea (risposta `pull/new/...`). Non fare push sul branch di una PR mentre l'utente può unirla;
   se succede, `git push origin --delete <branch>` e `git branch -D` (2026-11-17, PR #15).
+- **`master` che si muove durante `5_remove-worktree`** (2026-12-09, VPS, ICH-677): mentre il comando girava un altro
+  processo ha riscritto `memory/metriche.jsonl` nel checkout principale e ha fatto un commit locale non spinto
+  (`chore(metrics): aggiunge by_severity ai record delle review`). Il fast-forward di `master` è fallito («Fast
+  forward non possibile», 1 avanti e 7 indietro). Non toccare quel commit: fermati, dillo all'utente e ricontrolla
+  con `git fetch` e `git status -sb`; pochi minuti dopo l'altro processo aveva già riallineato e spinto. Poi finisci
+  i passi rimasti (branch locale, metriche, chiusura).
+- **Mod di spike con lo store vicino ai 4 MiB** (2026-12-09, ICH-677): se la mod scrive i suoi esiti nello store,
+  dopo pochi giri lo riempie e le chiamate rifiutano («the store would be N characters, over the 4194304 limit»).
+  Gli esiti vanno nel testo di `{ drop }`. Per misurare tempi, conta i rifiuti per messaggio invece di fermarti al
+  primo, e registra i tempi di ogni chiamata delle catene oltre soglia: minimo, mediana e massimo per processo non
+  dicono quale chiamata ha fatto sforare una catena (review di ICH-677, #1).
 - **Macchina Linux locale** (dal 2026-11-17): l'utente lancia `claude` anche sulla sua macchina Linux, con
   repo e Trinity in `/Dati/AI/Claude/` come sulla VPS. Un testo incollato può venire da lì: una sessione
   che dice «sono sulla VPS» non lo prova. I percorsi `D:` esistono solo sul PC Windows.
