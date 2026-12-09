@@ -31,51 +31,57 @@ function fakeFs(on: On, files: Map<string, string>, failWrite = false, refuseRea
   })
 }
 
+// Le risposte di uno store finto sopra una Map, per gli eventi store.get, store.set e store.delete. Il kit non ha uno
+// store di fondo: il finto tiene le versioni e risponde { value, version } alla lettura versionata e
+// { value: { isSet | isDeleted, version } } alle chiamate condizionali, senza next (ADR 0036, regola 6).
+function answers(store: Map<string, unknown>) {
+  const ver = versions(store)
+  return {
+    get: (e: { key: string; isVersioned?: boolean }) => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: store.get(e.key) }) as never,
+    set: async (e: { key: string; value: unknown; ifVersion?: number }) => {
+      if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } } as never
+      store.set(e.key, e.value)
+      return { value: undefined } as never
+    },
+    del: async (e: { key: string; ifVersion?: number }) => {
+      if (e.ifVersion !== undefined) return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } } as never
+      store.delete(e.key)
+      return { value: undefined } as never
+    },
+  }
+}
+
 // Store finto in memoria; ops riceve "<op> <chiave>" per ogni chiamata, nell'ordine. refuse: le chiavi che set rifiuta.
 // reading: prima di ogni lettura di una chiave; se lancia la get rifiuta, se dà una promessa la get la aspetta.
 // deleting: prima di ogni cancellazione condizionale, dopo la lettura (un altro processo che scrive in mezzo).
-// Il kit non ha uno store di fondo: il finto tiene le versioni e risponde { value, version } alla lettura versionata e
-// { value: { isSet | isDeleted, version } } alle chiamate condizionali, senza next (ADR 0036, regola 6).
 function fakeStore(on: On, store: Map<string, unknown>, ops: string[] = [], refuse?: (key: string) => boolean, reading?: (key: string) => void | Promise<void>, deleting?: (key: string) => void) {
-  const ver = versions(store)
+  const a = answers(store)
   on('store.get', (_, e) => {
     ops.push(`get ${e.key}`)
-    const value = () => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: store.get(e.key) }) as never
     const held = reading?.(e.key)
-    return held ? held.then(value) : value()
+    return held ? held.then(() => a.get(e)) : a.get(e)
   })
-  on('store.set', async (_, e) => {
+  on('store.set', (_, e) => {
     ops.push(`set ${e.key}`)
     if (refuse?.(e.key)) throw new Error('store pieno')
-    if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } } as never
-    store.set(e.key, e.value)
-    return { value: undefined } as never
+    return a.set(e)
   })
-  on('store.delete', async (_, e) => {
+  on('store.delete', (_, e) => {
     ops.push(`delete ${e.key}`)
-    if (e.ifVersion === undefined) return (store.delete(e.key), { value: undefined }) as never
-    deleting?.(e.key)
-    return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } } as never
+    if (e.ifVersion !== undefined) deleting?.(e.key)
+    return a.del(e)
   })
   on('store.keys', () => (ops.push('keys'), { value: [...store.keys()] }) as never)
 }
 
-// get e set di uno store finto con le versioni (ADR 0036, regola 6), per i test che scrivono da sé delete e keys: da
-// ICH-677 le chiavi ui:lost: si leggono con la versione e si scrivono e si cancellano con ifVersion. Restituisce la
-// delete, normale o condizionale, che il gestore store.delete del test chiama dopo il suo rifiuto.
+// get e set di uno store finto con le versioni, per i test che scrivono da sé delete e keys: da ICH-677 le chiavi
+// ui:lost: si leggono con la versione e si scrivono e si cancellano con ifVersion. Restituisce la delete, normale o
+// condizionale, che il gestore store.delete del test chiama dopo il suo rifiuto.
 function versionedGetSet(on: On, store: Map<string, unknown>) {
-  const ver = versions(store)
-  on('store.get', (_, e) => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: store.get(e.key) }) as never)
-  on('store.set', async (_, e) => {
-    if (e.ifVersion !== undefined) return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } } as never
-    store.set(e.key, e.value)
-    return { value: undefined } as never
-  })
-  return async (e: { key: string; ifVersion?: number }) => {
-    if (e.ifVersion !== undefined) return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } } as never
-    store.delete(e.key)
-    return { value: undefined } as never
-  }
+  const a = answers(store)
+  on('store.get', (_, e) => a.get(e))
+  on('store.set', (_, e) => a.set(e))
+  return a.del
 }
 
 test('il log della sessione va nel suo file, con session_start e session_end', async ($, on) => {
@@ -4601,7 +4607,7 @@ test('session.end cancella l avviso di /exit con le altre chiavi della sessione'
 // condizionale, quindi dopo la lettura versionata della mod.
 function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: string[]; id?: () => string; now?: () => number | Promise<number> } = {}) {
   const w = { store: new Map<string, unknown>(entries), ops: [] as string[], files: new Map<string, string>(), exits: [] as string[], surfaces: o.surfaces ?? ['terminal'], refuse: (_op: string): boolean => false, hold: (_op: string): Promise<void> | undefined => undefined, other: (_op: string): void => undefined }
-  const ver = versions(w.store)
+  const a = answers(w.store)
   const call = (op: string, done: () => unknown) => {
     w.ops.push(op)
     if (w.refuse(op)) throw new Error('store fermo')
@@ -4609,21 +4615,12 @@ function lostWorld(on: On, entries: [string, unknown][] = [], o: { surfaces?: st
     return (held ? held.then(done) : done()) as never
   }
   fakeFs(on, w.files)
-  on('store.get', (_, e) => call(`get ${e.key}`, () => (e.isVersioned ? ver.port.getVersioned(e.key) : { value: w.store.get(e.key) })))
-  on('store.set', (_, e) =>
-    call(`set ${e.key}`, async () => {
-      if (e.ifVersion === undefined) return (w.store.set(e.key, e.value), { value: undefined })
-      w.other(`set ${e.key}`)
-      return { value: { isSet: await ver.port.setIf(e.key, e.value, e.ifVersion), version: ver.version(e.key) } }
-    }),
-  )
-  on('store.delete', (_, e) =>
-    call(`delete ${e.key}`, async () => {
-      if (e.ifVersion === undefined) return (w.store.delete(e.key), { value: undefined })
-      w.other(`delete ${e.key}`)
-      return { value: { isDeleted: await ver.port.deleteIf(e.key, e.ifVersion), version: ver.version(e.key) } }
-    }),
-  )
+  const conditional = (op: string, e: { ifVersion?: number }) => {
+    if (e.ifVersion !== undefined) w.other(op)
+  }
+  on('store.get', (_, e) => call(`get ${e.key}`, () => a.get(e)))
+  on('store.set', (_, e) => call(`set ${e.key}`, () => (conditional(`set ${e.key}`, e), a.set(e))))
+  on('store.delete', (_, e) => call(`delete ${e.key}`, () => (conditional(`delete ${e.key}`, e), a.del(e))))
   on('store.keys', () => call('keys', () => ({ value: [...w.store.keys()] })))
   fakeSessionState(on, { surfaces: () => w.surfaces, id: o.id, now: o.now })
   on('ui.status', () => ({ value: undefined }) as never)
