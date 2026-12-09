@@ -541,14 +541,14 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     `ui:lost:` dà `unsaved`. `LostCount` è `{ key, n }` e `restoreLost` usa `raiseLost` sulla chiave intera. Così
     pulizia della nascita a metà e `session.end` scrivono la stessa chiave (la scheda morta resta finché le altre
     chiavi non vanno via), e una morte nuova dello stesso id ha una chiave che la raccolta in corso non ha letto.
-  - *Operazioni condizionali* (ICH-677, ADR 0036; cambia le chiamate allo store descritte sopra): `readLost(store,
-    key)` in `ui.ts` è la lettura versionata di una chiave `ui:lost:` (`getVersioned`); un rifiuto dello store o una
+  - *Operazioni condizionali* (ICH-677, ADR 0036; cambia le chiamate allo store descritte sopra): `readVersioned(store,
+    key)` in `session-state.ts` è la lettura versionata (`getVersioned`) comune a `take` e alle chiavi `ui:lost:`; un rifiuto dello store o una
     risposta senza versione numerica tornano come rifiuto `get`. `raiseLost` fa al massimo `LOST_TURNS` = 3 giri, il
-    primo incluso: `stop`, `readLost`, confronto «solo un numero più grande», `stop`, `setIf` con la versione letta (0
+    primo incluso: `stop`, `readVersioned`, confronto «solo un numero più grande», `stop`, `setIf` con la versione letta (0
     per la chiave assente). `setIf` falso → giro dopo; al terzo torna il rifiuto `set <chiave>: chiave cambiata 3
     volte`, che i chiamanti trattano come ogni rifiuto. Un rifiuto dello store ferma subito i giri. `stop` si chiede
     prima di ogni chiamata, quindi `lostAtEnd` non lo chiede più da sé prima di `raiseLost`; la scadenza non è un
-    rifiuto. `collectLost` rilegge con `readLost`, salta la chiave assente o con il conteggio cambiato, e cancella con
+    rifiuto. `collectLost` rilegge con `readVersioned`, salta la chiave assente o con il conteggio cambiato, e cancella con
     `deleteIf` sulla versione riletta: solo un `deleteIf` vero entra in `deleted` (quindi nel ripristino), un falso non
     è un errore. Test: le gare in `ui.spec.ts` (`racing`: un altro processo subito prima di una chiamata; `bump` per
     il cambio di versione senza scrittura), nel kit `lostWorld` con le versioni e il gancio `other`; i finti scritti

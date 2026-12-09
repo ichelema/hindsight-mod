@@ -1,7 +1,7 @@
 import type { StorePort } from '../ports/ports'
 import { strip } from './knowledge-page'
 import { ellipsize, LABELS, type OpenQuestion, type Question } from './retain-questions'
-import { endLife, failure, lifeOf, type StoreFailure, type StoreResult } from './session-state'
+import { endLife, failure, lifeOf, readVersioned, type StoreFailure, type StoreResult } from './session-state'
 
 // Interfaccia della mod (spec/ui/spec.md §3, §5): cosa disegnare dalle domande aperte, senza $. Il modulo di hook
 // traduce le righe in elementi e ci mette i bottoni.
@@ -138,19 +138,6 @@ const lostCount = (v: unknown): number => {
 
 type Stop = () => boolean | Promise<boolean>
 
-// La lettura versionata di una chiave ui:lost: (ADR 0036): un altro processo può scriverla fra la lettura e la
-// scrittura o la cancellazione, e la versione letta è il gettone che la chiamata condizionale restituisce allo store.
-// Un rifiuto dello store, o una risposta senza versione numerica (un Claude Code senza versioni, come in take), torna
-// come rifiuto della lettura.
-async function readLost(store: StorePort, key: string): Promise<{ value: unknown; version: number } | StoreFailure> {
-  try {
-    const read = await store.getVersioned(key)
-    return typeof read?.version === 'number' ? read : failure('get', key, new Error('$.store senza versioni'))
-  } catch (e) {
-    return failure('get', key, e)
-  }
-}
-
 // I giri di raiseLost, il primo incluso (ADR 0036, regola 2).
 const LOST_TURNS = 3
 
@@ -168,7 +155,7 @@ const LOST_TURNS = 3
 async function raiseLost(store: StorePort, key: string, n: number, stop: Stop = () => false): Promise<StoreFailure | undefined> {
   for (let turn = 0; turn < LOST_TURNS; turn++) {
     if (await stop()) return undefined
-    const read = await readLost(store, key)
+    const read = await readVersioned(store, key)
     if ('error' in read) return read
     if (lostCount(read.value) >= n || (await stop())) return undefined
     try {
@@ -311,7 +298,7 @@ export async function collectLost(store: StorePort, deliver: (text: string) => P
   const deleted: LostCount[] = []
   for (const item of read) {
     if (gone()) break
-    const again = await readLost(store, item.key)
+    const again = await readVersioned(store, item.key)
     if ('error' in again) {
       errors.push(again)
       continue
