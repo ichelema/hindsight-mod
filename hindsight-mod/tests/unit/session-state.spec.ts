@@ -980,11 +980,11 @@ describe('sessioni morte', () => {
   test('sessione orfana: session.end e la ricerca delle sessioni morte usano tutte e due ui:lost:<id>, con la regola del più grande', async () => {
     const f = fakeStore(new Map<string, unknown>([['s:orfana:q:1', 'a'], ['s:orfana:q:2', 'b']]))
     expect(await lostAtEnd(f.store, 'orfana')).toEqual({ errors: [], unsaved: false })
-    expect(f.ops).toEqual(['keys *', 'get s:orfana:ui:exit', 'get s:orfana:meta', 'get ui:lost:orfana', 'set ui:lost:orfana'])
+    expect(f.ops).toEqual(['keys *', 'get s:orfana:ui:exit', 'get s:orfana:meta', 'vget ui:lost:orfana', 'vset ui:lost:orfana'])
     // La pulizia di session.end non è arrivata: le chiavi della sessione le trova la ricerca.
     const before = f.ops.length
     expect(await sweeper()(f.store, ID, NOW, lostReporter(recordLost))).toEqual({ sessions: 1, keys: 2, lost: [{ sessionId: 'orfana', n: 2 }], errors: [] })
-    expect(f.ops.slice(before).filter(op => op.includes('ui:lost'))).toEqual(['get ui:lost:orfana'])
+    expect(f.ops.slice(before).filter(op => op.includes('ui:lost'))).toEqual(['vget ui:lost:orfana'])
     expect([...f.data.entries()]).toEqual([['ui:lost:orfana', { n: 2 }]])
   })
 
@@ -1051,10 +1051,10 @@ describe('sessioni morte', () => {
     const old = meta(NOW - DEAD_MS - 1)
     const f = fakeStore(new Map<string, unknown>([[META, old], [`s:${ID}:q:1`, 'domanda']]))
     const key = `ui:lost:${ID}:${old.seenAt}`
-    f.fail.set(`set ${key}`, 1)
+    f.fail.set(`vset ${key}`, 1)
     const s = await openSession(f.store, ID, { startedAt: NOW, seenAt: NOW, root: '/w' }, lostReporter(recordLost))
     expect(s.state).toBeDefined()
-    expect(s.swept).toEqual({ sessions: 1, keys: 2, lost: [{ sessionId: ID, n: 1, retried: { op: 'set', key, error: 'no set' } }], errors: [] })
+    expect(s.swept).toEqual({ sessions: 1, keys: 2, lost: [{ sessionId: ID, n: 1, retried: { op: 'set', key, error: 'no vset' } }], errors: [] })
     expect(f.data.get(key)).toEqual({ n: 1 })
   })
 
@@ -1090,7 +1090,7 @@ describe('sessioni morte', () => {
     const marked = at - DEAD_MS - 1
     const ended = () => {
       const f = fakeStore(new Map<string, unknown>([[META, meta(at)], [`s:${ID}:q:1`, 'domanda']]))
-      f.fail.set(`set ui:lost:${ID}:${at}`, 1)
+      f.fail.set(`vset ui:lost:${ID}:${at}`, 1)
       return f
     }
     const f = ended()

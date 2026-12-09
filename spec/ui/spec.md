@@ -513,10 +513,8 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
   - **la raccolta consuma solo il conteggio che ha letto.** Prima di ogni `delete` rilegge la chiave: se il conteggio
     è cambiato (un'altra vita dello stesso id ha scritto il suo), la chiave resta e la raccolta dopo la consegna
     intera. È una ripetizione, non un avviso perso. Il ripristino dopo la fine della sessione si somma al conteggio
-    presente, non lo sostituisce (da ICH-650 vale la regola del più grande sulla stessa chiave). Limite: rilettura e `delete`, come lettura e scrittura, sono due chiamate; qui la
-    mod non usa ancora le operazioni condizionali dello store (da ICH-676 le usa solo il consumo delle domande), quindi
-    una scrittura arrivata in mezzo si perde ancora. L'ADR 0036 (2026-12-07, spike ICH-654) decide la rilettura con la
-    versione e la `delete` condizionale, e lo stesso per `raiseLost`: chiude le due finestre con ICH-677;
+    presente, non lo sostituisce (da ICH-650 vale la regola del più grande sulla stessa chiave). Il limite «rilettura e `delete`, come lettura e scrittura, sono due chiamate, e
+    una scrittura arrivata in mezzo si perde» è **chiuso da ICH-677** (ADR 0036, sotto);
   - finita la sessione che raccoglie, la raccolta non avvia altre `delete` e rimette solo le chiavi cancellate
     davvero. Un rifiuto su una chiave `ui:lost:` va in `ui_error` nel log della sessione aperta in quel momento, se
     c'è: quelle chiavi non sono di una sessione;
@@ -636,6 +634,46 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     schede morte da oltre 10 minuti; con la scheda segnata vale anche per un resume entro 10 minuti. Chiuderla del tutto
     chiede una `delete` condizionale della scheda nella pulizia delle sessioni morte: l'ADR 0036 lo permette, ma questo
     caso non è fra i suoi tre.
+- **Operazioni condizionali sulle chiavi `ui:lost:` (ICH-677, ADR 0036; piano approvato dall'utente il 2026-12-09):**
+  le due finestre fra processi rimaste dalla seconda review di ICH-264 sono chiuse.
+  - **Scrittura del conteggio.** La regola «solo un numero più grande» legge la chiave con la versione e scrive con
+    `ifVersion` sulla versione letta; con la chiave assente la versione è 0, quindi la scrittura passa solo se la
+    chiave è ancora assente. Se la scrittura non passa, un altro processo ha scritto la chiave in mezzo: la mod rilegge
+    e rifà il confronto, al massimo tre giri in tutto, il primo incluso. Un conteggio presente uguale o più grande
+    chiude il giro senza scrittura e senza errore. Al terzo conflitto vale come un rifiuto (`set <chiave>: chiave
+    cambiata 3 volte` in `ui_error`), con i rami di ogni rifiuto: a `session.end` il conteggio non è salvato, la
+    pulizia salta e la scheda si segna morta (ICH-653); nella ricerca di un'altra sessione le chiavi della sessione
+    morta restano; alla nascita dello stesso id la pulizia va avanti e riprova dopo le `delete`; nel ripristino il
+    conteggio resta a chi chiama. Vale per tutti e tre i chiamanti: `session.end`, `recordLostQuestions`, ripristino.
+  - **Scadenza.** A `session.end` la mod confronta l'ora con la scadenza prima di ogni chiamata allo store, anche nei
+    giri ripetuti: una lettura o una scrittura partita prima della scadenza e finita dopo non avvia una scrittura, una
+    rilettura o un altro giro, e la scadenza da sola non è un rifiuto. Tre conflitti restano un rifiuto anche se la
+    scadenza passa durante il terzo giro.
+  - **Raccolta.** La rilettura prima della `delete` è versionata e il confronto con il conteggio consegnato resta. Una
+    chiave presente con il conteggio consegnato si cancella con `ifVersion` sulla versione riletta. Se la `delete` non
+    passa (`isDeleted: false`) non è un errore: la chiave resta, e la raccolta dopo consegna il conteggio intero, una
+    ripetizione. Solo una `delete` passata entra fra i conteggi che la raccolta rimette se la sessione finisce. Anche
+    una chiave di un'altra forma si cancella con la condizione. Una chiave che la rilettura trova assente non si
+    cancella: con la versione 0 lo store risponde `isDeleted: true` anche senza chiave.
+  - **Rifiuti e versioni.** Una lettura versionata o una chiamata condizionale rifiutate dallo store valgono subito
+    come i rifiuti di prima in quel punto, senza altri giri. Una lettura versionata senza versione numerica (un Claude
+    Code senza versioni) vale come lettura rifiutata. Anche un cambio di versione senza cambio di valore, che i tipi
+    ammettono, vale come un conflitto. La versione è un gettone: la mod non la confronta e non la salva.
+  - **Misure (`doc/spike-ich677.md`, VPS, store a 4 MiB meno 4 000 caratteri):** la catena del conteggio con tre giri
+    ha una mediana di 69–88 ms; 2 catene su 240 hanno superato la scadenza di 1 s. Una ha dentro una chiamata dello
+    store di 1,4 s, che passa la scadenza da sola; l'altra (1 031 ms) ha una chiamata di 959 ms al più e passa la
+    scadenza come somma delle sue chiamate: le misure non dicono se con un giro solo restava sotto. La catena misurata
+    parte dal conteggio e non dall'inizio di `session.end`, quindi 2 su 240 è un limite inferiore. Oltre la scadenza
+    valgono le regole di sopra: le chiavi restano con la scheda e le domande le conta la ricerca delle sessioni morte.
+  - **Limiti che restano:** la `delete` della scheda di una sessione morta e la cancellazione delle chiavi `fc:rr:`
+    restano senza condizione (ADR 0036, regola 1); una chiave rimasta perché cambiata fa contare due volte, nella
+    raccolta dopo, la parte già consegnata. Dalla seconda review di ICH-677 (#2, limite accettato dall'utente il
+    2026-12-09): a `session.end`, dopo tre conflitti, la mod segna la scheda morta senza guardare che cosa ha scritto
+    chi ha causato i conflitti. Se un altro processo ha già contato la stessa morte sotto la chiave del `seenAt` di
+    prima (una scheda vicina ai 10 minuti, che per la sua ricerca è già morta), la ricerca dopo la riconta sotto il
+    `seenAt` segnato: due chiavi per la stessa morte, e l'avviso dice un numero più alto del vero. Nessuna domanda si
+    perde. Chiuderlo chiede di non segnare la scheda quando la chiave ha già un conteggio, cioè un quarto sguardo
+    alla chiave che la issue esclude.
 
 ### 12. Inspector
 

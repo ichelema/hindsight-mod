@@ -33,6 +33,18 @@ export const failure = (op: StoreFailure['op'], key: string, e: unknown): StoreF
   key,
   error: e instanceof Error ? e.message : String(e),
 })
+// La lettura versionata di una chiave che un altro processo può scrivere prima della scrittura o della cancellazione
+// (ADR 0036): la versione letta è il gettone che la chiamata condizionale restituisce allo store. Un rifiuto dello
+// store torna come rifiuto della lettura. Anche una risposta senza versione numerica (per esempio da un Claude Code
+// senza versioni, prima della 2.1.335, se risponde il valore nudo): non vale come chiave assente (review di ICH-676, #6).
+export async function readVersioned(store: StorePort, key: string): Promise<{ value: unknown; version: number } | StoreFailure> {
+  try {
+    const read = await store.getVersioned(key)
+    return typeof read?.version === 'number' ? read : failure('get', key, new Error('$.store senza versioni'))
+  } catch (e) {
+    return failure('get', key, e)
+  }
+}
 // Una data che il log sa scrivere: un valore fuori dall'intervallo di Date farebbe lanciare toISOString a ogni evento.
 export const isDate = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(new Date(v).getTime())
 // La forma intera della scheda. Una scheda diversa vale come assente e si riscrive.
@@ -270,15 +282,9 @@ export async function openSession(store: StorePort, id: string, fresh: SessionMe
       const r =
         no ??
         (await run('delete', key, async () => {
-          let read: { value: unknown; version: number }
-          try {
-            read = await store.getVersioned(key)
-          } catch (e) {
-            return { ok: false, ...failure('get', key, e) }
-          }
-          // Una risposta senza versione numerica (per esempio da un Claude Code senza versioni, prima della 2.1.335, se
-          // risponde il valore nudo) vale come lettura rifiutata, non come domanda già presa (review di ICH-676, #6).
-          if (typeof read?.version !== 'number') return { ok: false, ...failure('get', key, new Error('$.store senza versioni')) }
+          // Una lettura rifiutata, anche per una risposta senza versione, non vale come domanda già presa.
+          const read = await readVersioned(store, key)
+          if ('error' in read) return { ok: false, ...read }
           if (read.value !== undefined && (await store.deleteIf(key, read.version))) value = read.value
         }))
       return r.ok ? { value } : { error: { op: r.op, key: r.key, error: r.error } }

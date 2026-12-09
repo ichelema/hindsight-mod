@@ -775,3 +775,17 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   (#6): una lettura versionata senza versione numerica (per esempio da un Claude Code senza versioni) vale come lettura
   rifiutata, non come domanda già presa; il controllo sta in `take`, dove i finti di `StorePort` lo provano (seconda
   review, #1). Richiede Claude Code 2.1.335 o successivo (spec fondamenta §1).
+- **2026-12-09 (ICH-677, piano approvato dall'utente, commento su ICH-677): raccolta e `raiseLost` condizionali.**
+  Cinque scelte che la issue non scrive: (1) una lettura versionata di `ui:lost:` senza versione numerica vale come
+  lettura rifiutata, in `raiseLost` e nella rilettura della raccolta, come in `take`; (2) il rifiuto dopo tre conflitti
+  è `set <chiave>` con l'errore `chiave cambiata 3 volte`, in `ui_error` come gli altri; (3) tre conflitti restano un
+  rifiuto anche se la scadenza di `session.end` passa durante il terzo giro, mentre un conflitto al primo o al secondo
+  giro seguito dalla scadenza finisce senza rifiuto; (4) anche una chiave di un'altra forma si cancella con
+  `ifVersion`, e una chiave riletta assente non si cancella (regola 3 dell'ADR 0036); (5) le due prove dal vivo della
+  riga ICH-654 si fanno nel passo di implementazione, sulla VPS, con la mod di `spike/ich-677/`. Perché: un solo
+  percorso per tutte le chiavi `ui:lost:`, e un rifiuto che dice la sua causa nel log. Esito delle prove in
+  `doc/spike-ich677.md`: `ifVersion: 0` regge sulle chiavi scritte con una `set` normale; 2 catene su 240 oltre la
+  scadenza di 1 s (un limite inferiore: la misura parte dal conteggio), una per una chiamata dello store di 1,4 s e
+  una come somma di chiamate, con la più lenta a 959 ms. Dalla seconda review (#2, scelta dell'utente del 2026-12-09
+  fra i fix): il doppio conteggio possibile dopo tre conflitti a `session.end` resta un limite scritto nella spec UI
+  §11, senza cambio del codice.

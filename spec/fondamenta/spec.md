@@ -101,7 +101,8 @@ riscriverli.
 - Il core è logica pura: nessun import di `claude-code`, nessun accesso a `$`. Riceve le porte.
 - Porte del primo rilascio: `HttpPort` (fetch con scadenza), `StorePort` (`get`, `set`, `delete`,
   `keys`; da ICH-676 anche `getVersioned`, `setIf` e `deleteIf`, ADR 0036, che chiedono Claude Code 2.1.335 o
-  successivo: su una versione senza `version` nella lettura il consumo di una domanda rifiuta), `ClockPort` (`now`, `sleep`, `after`, `every`), `FsPort` (`read`, `write`, `stat`,
+  successivo: su una versione senza `version` nella lettura rifiutano il consumo di una domanda e, da ICH-677, la
+  scrittura del conteggio e la raccolta delle domande perse, spec UI §11), `ClockPort` (`now`, `sleep`, `after`, `every`), `FsPort` (`read`, `write`, `stat`,
   `exists`), `SessionPort` (`id`, `root`, `cwd`, `repo`, `surfaces`). Niente `ModelPort`: gate e
   filtro usano `$.http.fetch` (ADR 0014). Niente `EnvPort`: la mod non legge l'ambiente (ADR 0005).
 - Moduli del core: config, risoluzione dei bank, client Hindsight, redazione, log di debug, stato
@@ -423,7 +424,8 @@ Regole dell'ADR 0011, rese concrete (con le operazioni condizionali dell'ADR 003
   riscrive, e un altro processo o un'altra istanza della mod può scrivere la stessa chiave in mezzo,
   la lettura è versionata e la scrittura o la cancellazione è condizionale. Una condizione che non
   regge vale come «un altro ha scritto la chiave»; la versione è un gettone. Oggi: il consumo di una
-  domanda (ICH-676).
+  domanda (ICH-676) e, per le chiavi `ui:lost:`, la scrittura del conteggio e la cancellazione della
+  raccolta (ICH-677, spec UI §11).
 - **Fine sessione:** a `session.end` la mod cancella tutte le chiavi `s:<sessionId>:`. Il tempo a
   disposizione è 1,5 s in tutto (spike ICH-191: 60 KB in 2–6 ms). Dopo `/clear` l'evento della
   sessione nuova può arrivare prima di `session.end` della vecchia: da quell'evento lo stato della
