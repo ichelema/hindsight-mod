@@ -48,9 +48,17 @@ In serie, 8 processi da 30 ripetizioni (240 catene, 3 120 chiamate misurate), te
 
 - **La catena peggiore sta di solito sotto 0,1 s.** 10 catene su 240 hanno superato 0,5 s e **2 su 240 hanno
   superato 1 s** (1 031 e 1 595 ms).
-- La causa non sono i giri in più: è una singola chiamata lenta dello store. 43 chiamate su 3 120 (1,4%) hanno
-  superato 100 ms; le più lente per processo sono state 22, 678, 489, 957, 959, 268, 1 428 e 958 ms. È lo stesso
-  fatto misurato da ICH-571 per le `delete` («6–14 ms con punte vicine a 1 s»).
+- Le catene lente hanno dentro chiamate lente dello store: 43 chiamate su 3 120 (1,4%) hanno superato 100 ms; le
+  più lente per processo sono state 22, 678, 489, 957, 959, 268, 1 428 e 958 ms. È lo stesso fatto misurato da
+  ICH-571 per le `delete` («6–14 ms con punte vicine a 1 s»).
+- Le due catene oltre 1 s non hanno la stessa causa. Quella da 1 595 ms sta nel processo con la chiamata da 1 428 ms,
+  che passa la scadenza da sola, con uno o con tre giri. Quella da 1 031 ms sta in un processo dove la chiamata più
+  lenta è di 959 ms: nessuna sua chiamata supera 1 s, e la catena passa la scadenza come somma delle sue 9 chiamate.
+  Un giro solo fa 5 chiamate invece di 9: gli esiti raccolti, aggregati per processo, non dicono se quella catena
+  con un giro solo restava sotto 1 s. Quindi i giri in più non sono la causa prima, ma possono fare la differenza
+  quando una chiamata è già vicina a 1 s.
+- La catena misurata parte dalla prima chiamata del conteggio, non dall'inizio di `session.end`: prima ci sono
+  l'attesa della coda e delle scritture in volo, dentro la stessa scadenza. «2 su 240» è quindi un limite inferiore.
 - In un primo giro di 3 processi (90 catene, non contato sopra) le catene più lente sono state 127, 715 e 396 ms.
 
 In parallelo, 3 processi da 10 ripetizioni sullo stesso store: mediana della catena 96, 116 e 185 ms, massimo
@@ -63,7 +71,8 @@ spike ICH-654, con lo store piccolo, non aveva visto rifiuti per il lock nemmeno
 - La regola 3 dell'ADR 0036 e la `set` con `ifVersion: 0` di `raiseLost` sulla chiave assente poggiano su un
   comportamento provato anche per le chiavi scritte con una `set` normale.
 - I fino a 3 giri di `raiseLost` stanno di solito dentro la scadenza di 1 s, ma non sempre: una chiamata lenta dello
-  store può passare da sola la scadenza, con uno o con tre giri. Valgono allora le regole già scritte: passata la
+  store può passare da sola la scadenza, con uno o con tre giri, e una chiamata vicina a 1 s la passa insieme alle
+  altre della catena. Valgono allora le regole già scritte: passata la
   scadenza il conteggio non avvia altre chiamate e non è un rifiuto, le chiavi restano con la scheda e le domande le
   conta la ricerca delle sessioni morte (spec UI §11).
 - Un rifiuto per il lock dello store è reale con più processi e lo store grande: vale come ogni rifiuto dello store

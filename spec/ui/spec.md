@@ -660,12 +660,20 @@ Regole dell'ADR 0007, punto 2, provate nello spike ICH-191 §7.
     Code senza versioni) vale come lettura rifiutata. Anche un cambio di versione senza cambio di valore, che i tipi
     ammettono, vale come un conflitto. La versione è un gettone: la mod non la confronta e non la salva.
   - **Misure (`doc/spike-ich677.md`, VPS, store a 4 MiB meno 4 000 caratteri):** la catena del conteggio con tre giri
-    ha una mediana di 69–88 ms; 2 catene su 240 hanno superato la scadenza di 1 s, per una singola chiamata lenta dello
-    store (fino a 1,4 s) e non per i giri. Oltre la scadenza valgono le regole di sopra: le chiavi restano con la
-    scheda e le domande le conta la ricerca delle sessioni morte.
+    ha una mediana di 69–88 ms; 2 catene su 240 hanno superato la scadenza di 1 s. Una ha dentro una chiamata dello
+    store di 1,4 s, che passa la scadenza da sola; l'altra (1 031 ms) ha una chiamata di 959 ms al più e passa la
+    scadenza come somma delle sue chiamate: le misure non dicono se con un giro solo restava sotto. La catena misurata
+    parte dal conteggio e non dall'inizio di `session.end`, quindi 2 su 240 è un limite inferiore. Oltre la scadenza
+    valgono le regole di sopra: le chiavi restano con la scheda e le domande le conta la ricerca delle sessioni morte.
   - **Limiti che restano:** la `delete` della scheda di una sessione morta e la cancellazione delle chiavi `fc:rr:`
     restano senza condizione (ADR 0036, regola 1); una chiave rimasta perché cambiata fa contare due volte, nella
-    raccolta dopo, la parte già consegnata.
+    raccolta dopo, la parte già consegnata. Dalla seconda review di ICH-677 (#2, limite accettato dall'utente il
+    2026-12-09): a `session.end`, dopo tre conflitti, la mod segna la scheda morta senza guardare che cosa ha scritto
+    chi ha causato i conflitti. Se un altro processo ha già contato la stessa morte sotto la chiave del `seenAt` di
+    prima (una scheda vicina ai 10 minuti, che per la sua ricerca è già morta), la ricerca dopo la riconta sotto il
+    `seenAt` segnato: due chiavi per la stessa morte, e l'avviso dice un numero più alto del vero. Nessuna domanda si
+    perde. Chiuderlo chiede di non segnare la scheda quando la chiave ha già un conteggio, cioè un quarto sguardo
+    alla chiave che la issue esclude.
 
 ### 12. Inspector
 

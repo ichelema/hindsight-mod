@@ -557,8 +557,13 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
     `doc/spike-ich677.md`; 240 catene in serie): prefisso del conteggio (`keys` e due `get`) 17–21 ms di mediana; un
     giro sulla chiave assente 12–17 ms, sulla chiave presente scritta con una `set` normale 24–32 ms; tre giri con tre
     conflitti 51–68 ms; catena intera 69–88 ms. 10 catene su 240 oltre 0,5 s e **2 su 240 oltre la scadenza di 1 s**
-    (1 031 e 1 595 ms), per una singola chiamata lenta dello store (43 su 3 120 oltre 100 ms, la più lenta 1 428 ms),
-    non per i giri: come per le `delete` di ICH-571. Con 3 processi in parallelo la mediana sale a 96–185 ms e in un
+    (1 031 e 1 595 ms). Le chiamate lente dello store ci sono come per le `delete` di ICH-571 (43 su 3 120 oltre
+    100 ms, la più lenta 1 428 ms): la catena da 1 595 ms ha dentro quella chiamata, che passa la scadenza da sola;
+    quella da 1 031 ms ha una chiamata di 959 ms al più e passa la scadenza come somma, e le misure non dicono se con
+    un giro solo restava sotto. La catena parte dal conteggio, non dall'inizio di `session.end`: 2 su 240 è un limite
+    inferiore. Limite accettato (seconda review, #2, spec UI §11): dopo tre conflitti a `session.end` la scheda si
+    segna morta anche se un altro processo ha già contato la stessa morte, e la ricerca dopo può ricontarla sotto una
+    seconda chiave. Con 3 processi in parallelo la mediana sale a 96–185 ms e in un
     giro lo store ha rifiutato con «Lock file is already being held». Oltre la scadenza valgono le regole di sopra.
   - *Fascia:* `lostBand = openBand('ui:open')`, la stessa lista del failcheck con un altro nome (`openBand(name)` in
     `failcheck.ts`). Il Box `fc` ha le righe del failcheck, una riga vuota se ci sono tutti e due, poi `lostRows`

@@ -785,4 +785,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   riga ICH-654 si fanno nel passo di implementazione, sulla VPS, con la mod di `spike/ich-677/`. Perché: un solo
   percorso per tutte le chiavi `ui:lost:`, e un rifiuto che dice la sua causa nel log. Esito delle prove in
   `doc/spike-ich677.md`: `ifVersion: 0` regge sulle chiavi scritte con una `set` normale; 2 catene su 240 oltre la
-  scadenza di 1 s, per una chiamata lenta dello store e non per i giri.
+  scadenza di 1 s (un limite inferiore: la misura parte dal conteggio), una per una chiamata dello store di 1,4 s e
+  una come somma di chiamate, con la più lenta a 959 ms. Dalla seconda review (#2, scelta dell'utente del 2026-12-09
+  fra i fix): il doppio conteggio possibile dopo tre conflitti a `session.end` resta un limite scritto nella spec UI
+  §11, senza cambio del codice.
