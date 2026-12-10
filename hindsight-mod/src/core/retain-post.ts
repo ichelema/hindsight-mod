@@ -108,12 +108,14 @@ export async function postItem(
   return { error: r.kind === 'http' ? `http ${r.status}` : r.kind }
 }
 
-export type MemoryRead = { text: string; state: 'valid' | 'invalidated' } | { missing: true } | { error: string }
-
 // Lettura di una memoria prima del suo ritiro (§13, ADR 0037), con l'id codificato come nella PATCH. Un 404 dice che la
 // memoria non c'è più. Il corpo 2xx si controlla (ADR 0018): text stringa e state valid o invalidated, altrimenti
 // format: <campo>; un corpo non JSON è json. Gli altri errori come la PATCH.
-export async function readMemory(ports: Pick<GatePorts, 'http' | 'clock'>, url: string, id: string): Promise<MemoryRead> {
+export async function readMemory(
+  ports: Pick<GatePorts, 'http' | 'clock'>,
+  url: string,
+  id: string,
+): Promise<{ text: string; state: 'valid' | 'invalidated' } | { missing: true } | { error: string }> {
   const r = await callHindsight(ports.http, ports.clock, { bankUrl: url, method: 'get', path: '/memories/{memory_id}', params: { memory_id: id }, timeoutMs: TIMEOUT_MS })
   if (!r.ok) return r.kind === 'http' && r.status === 404 ? { missing: true } : { error: r.kind === 'http' ? `http ${r.status}` : r.kind }
   const { data } = r
