@@ -3864,7 +3864,7 @@ test('Sì a un ritiro con la prima memoria cambiata sul server: nessuna PATCH pe
   expect(w.fetched).toEqual([`GET ${BANK_URL}/memories/m1`, `GET ${BANK_URL}/memories/m2`, `PATCH ${BANK_URL}/memories/m2`])
   expect(w.lines).toEqual([
     'Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «Primo fatto, corretto» (bank trinity-project, id m1).',
-    'Hindsight: memoria ritirata — «Secondo fatto» (bank trinity-project, id m2). Per ripristinarla: invalidate_memory con restore=true.',
+    `Hindsight: memoria ritirata — «Secondo fatto» (bank trinity-project, id m2). Per ripristinarla: PATCH ${BANK_URL}/memories/m2 con {"state":"valid"}.`,
   ])
   await until(() => events(w.files).some(e => e.event === 'invalidate_consent'))
   expect(events(w.files).find(e => e.event === 'invalidate_consent')).toMatchObject({ action: 'invalidated', ids: ['m2'], skipped: [{ id: 'm1', why: 'changed' }] })

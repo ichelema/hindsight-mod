@@ -2,7 +2,7 @@
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
 ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032, 0034,
-0036, 0037
+0036, 0037, 0038
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
@@ -679,7 +679,7 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
 | primo errore del gate o di Jev nella sessione | `Hindsight: retain automatico non eseguito — errore tecnico del gate (<errore>). Nessuna memoria salvata per questa finestra; il prossimo turno riprova.` |
 | Sì, memoria salvata | `Hindsight: memoria salvata — <preview>`, con la preview intera; se il context non viene dal gate, in più ` [context «<context>», <etichetta>]` |
 | Sì, POST fallita | `Hindsight: salvataggio della memoria in attesa NON riuscito — <errore>.`; se la domanda è tornata nello store, in più ` La domanda resta aperta: rispondi Sì per riprovare.` |
-| Sì, memoria ritirata | per ogni memoria: `Hindsight: memoria ritirata — «<testo, clip a 300>» (bank <bank>, id <id>). Per ripristinarla: invalidate_memory con restore=true.` |
+| Sì, memoria ritirata | per ogni memoria: `Hindsight: memoria ritirata — «<testo, clip a 300>» (bank <bank>, id <id>). Per ripristinarla: PATCH <bankUrl>/memories/<id codificato> con {"state":"valid"}.` |
 | Sì, memoria cambiata | `Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «<testo attuale, clip a 300>» (bank <bank>, id <id>).` |
 | Sì, memoria assente | `Hindsight: memoria NON ritirata — non esiste più: «<testo della domanda, clip a 300>» (bank <bank>, id <id>).` |
 | Sì, memoria già ritirata | `Hindsight: memoria NON ritirata — era già ritirata: «<testo della domanda, clip a 300>» (bank <bank>, id <id>).` |
@@ -687,6 +687,11 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
 
 - Etichette del context: `explicit` → `indicato da te`; `proposal` → `proposto dal modello` (oggi «proposto da
   Claude»); `fallback` → `ricavato da repo/branch`.
+- Ripristino nella riga «memoria ritirata» (ADR 0038, decisione dell'utente su ICH-663): la PATCH REST vale su ogni
+  bank, il tool MCP `invalidate_memory` del legacy solo su quello dello shim. `<bankUrl>` è quello della domanda, lo
+  stesso del GET e della PATCH del §13, e l'id si codifica allo stesso modo. Bank e URL sono quelli veri anche con lo
+  slug che `bankEvent` nasconde nel log (decisione dell'utente su ICH-259): la riga non va al modello né nel log. Il
+  clip a 300 vale solo per il testo; l'URL resta intero.
 - Gli avvisi di oggi sul prompt nuovo («memoria in attesa scartata», «domanda non posta da Claude») non esistono più: un
   prompt non è più una risposta (ADR 0007).
 - In `shadow` nessuna riga.
@@ -822,7 +827,7 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     (PROPOSE_PROMPT e schema uguali carattere per carattere), nessuna richiesta con il context del gate o con la chiave
     vuota; proposta con spazi e a capo compressi; errore, risposta fuori formato e proposta vuota → riga di ripiego; alla
     risposta, `context` cambiato (`explicit`, redatto), uguale, vuoto o assente (context della domanda);
-  - **avvisi:** le righe esatte del §14;
+  - **avvisi:** le righe esatte del §14, con l'URL del ripristino nella riga «memoria ritirata» (ADR 0038);
   - **shadow:** stesse richieste a OpenAI, TypeSafe e bank, contatore scritto, nessuna POST, PATCH, domanda o riga;
   - **log:** eventi e campi del §16.
 - **Vettori di contratto: `fixtures/retain/vettori-legacy.json`**, dentro il punto principale. Li genera

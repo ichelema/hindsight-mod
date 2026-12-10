@@ -1,5 +1,5 @@
 import type { StorePort } from '../ports/ports'
-import { type Banks, bankEvent, bankUrl } from './banks'
+import { type Banks, bankEvent, bankUrl, encodeBank } from './banks'
 import type { Config } from './config'
 import { cp, squeeze, strip } from './knowledge-page'
 import { isObject, oneOf } from './recall-filter'
@@ -415,7 +415,8 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
         }
       }
       retired.push(m)
-      lines.push({ line: `Hindsight: memoria ritirata — «${ellipsize(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`, skip: false })
+      // Il ripristino REST vale su ogni bank (ADR 0038): l'URL vero della PATCH, anche con lo slug che il log nasconde.
+      lines.push({ line: `Hindsight: memoria ritirata — «${ellipsize(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: PATCH ${m.bankUrl}/memories/${encodeBank(m.id)} con {"state":"valid"}.`, skip: false })
     }
     await settle()
     const ids = retired.map(m => m.id)
