@@ -1808,6 +1808,7 @@ describe('rilettura delle memorie prima del ritiro (answerQuestion)', () => {
   const M1 = { id: 'm1', text: 'Fatto uno', bank: 'hindsight-mod' }
   const M2 = { id: 'm2', text: 'Fatto due', bank: 'hindsight-mod' }
   const M3 = { id: 'm3', text: 'Fatto tre', bank: 'trinity-project' }
+
   test('le righe delle memorie saltate sono quelle della tabella del §14 della spec', () => {
     const m = { id: '<id>', text: '<testo della domanda, clip a 300>', bank: '<bank>' }
     expect(specRow('Sì, memoria cambiata')).toEqual([skippedLine(m, 'changed', '<testo attuale, clip a 300>')])
