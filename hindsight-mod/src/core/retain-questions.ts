@@ -8,7 +8,7 @@ import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import { askOpenAi } from './retain-gate'
 import type { Judged } from './retain-jev'
 import type { Candidate } from './retain-candidates'
-import { clip, draftItem, eventLog, hideInLog, invalidateMemory, metadataOf, postItem, type ReadyItem, readyItem } from './retain-post'
+import { clip, draftItem, eventLog, hideInLog, invalidateMemory, metadataOf, postItem, type ReadyItem, readMemory, readyItem } from './retain-post'
 import type { SessionState } from './session-state'
 
 // Domande di salvataggio e di ritiro (spec/retain/spec.md §12, §13, ADR 0007, 0011, 0020): una chiave
@@ -72,6 +72,16 @@ const notify = (ui: GatePorts['ui']) => {
 export const ellipsize = (text: string) => {
   const c = cp(text)
   return c.length > 300 ? `${c.slice(0, 299).join('')}…` : text
+}
+
+// Una memoria della domanda di ritiro saltata dopo la rilettura (ADR 0037): testo cambiato, memoria assente o già ritirata.
+type Skipped = { id: string; why: 'changed' | 'missing' | 'invalidated' }
+
+// La riga del §14 di una memoria saltata: con il testo cambiato mostra il testo di adesso, altrimenti quello della domanda.
+function skipLine(m: InvalidateQuestion['memories'][number], why: Skipped['why'], text: string): string {
+  const where = `(bank ${m.bank}, id ${m.id}).`
+  if (why === 'changed') return `Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «${ellipsize(text)}» ${where}`
+  return `Hindsight: memoria NON ritirata — ${why === 'missing' ? 'non esiste più' : 'era già ritirata'}: «${ellipsize(m.text)}» ${where}`
 }
 
 // La riga di ripiego da repo e branch dei metadata dell'item (vettore context_di_ripiego).
@@ -330,9 +340,9 @@ type AnswerPorts = Pick<GatePorts, 'http' | 'clock'> & AnswerSession & { after?:
 // Risposta a una domanda (§13, §14, §16; ADR 0011): la domanda si legge e si cancella nella coda della sua chiave,
 // quindi un secondo Sì trova la chiave assente e non fa niente. No scarta in silenzio. Sì a un salvataggio fa la POST
 // del §11 sul bank della domanda con il context scelto; se la POST fallisce la domanda torna nello store con lo stesso
-// id e il context scelto, senza marker del failcheck. Sì a un ritiro fa una PATCH reversibile per memoria; dopo un
-// errore le memorie non ritirate tornano nella domanda. Vale con qualunque retain_mode: la persona ha chiesto
-// un'azione esplicita. Non lancia mai, nemmeno con un log che lancia.
+// id e il context scelto, senza marker del failcheck. Sì a un ritiro rilegge ogni memoria e fa una PATCH reversibile
+// per quelle invariate (ADR 0037); dopo un errore le memorie non ritirate né saltate tornano nella domanda. Vale con
+// qualunque retain_mode: la persona ha chiesto un'azione esplicita. Non lancia mai, nemmeno con un log che lancia.
 export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'retain_mode'>, sessionId: string, id: string, answer: 'yes' | 'no', context?: string): Promise<void> {
   // La sessione che riceve le righe, gli eventi e la domanda rimessa: quella della risposta, poi quella di after.
   let via: AnswerSession = ports
@@ -368,32 +378,55 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
   const wait_ms = at === null ? null : at - Date.parse(q.createdAt)
 
   if (q.kind === 'invalidate') {
-    // ids: le memorie ritirate da questa risposta.
-    const consent = (action: 'invalidated' | 'error' | 'discarded', ids: string[], o: { error?: string; restored?: boolean } = {}) =>
-      log('invalidate_consent', { id, answer, action, ids, error: o.error ?? null, restored: o.restored ?? null, wait_ms })
-    if (answer === 'no') return consent('discarded', [])
-    // Una PATCH per memoria, nell'ordine; il primo errore ferma le altre. Una porta che lancia vale come PATCH fallita.
-    let done = 0
+    // ids: le memorie ritirate da questa risposta; skipped: quelle saltate dopo la rilettura, con il motivo.
+    const consent = (action: 'invalidated' | 'error' | 'discarded', ids: string[], skipped: Skipped[], o: { error?: string; restored?: boolean } = {}) =>
+      log('invalidate_consent', { id, answer, action, ids, skipped, error: o.error ?? null, restored: o.restored ?? null, wait_ms })
+    if (answer === 'no') return consent('discarded', [], [])
+    // Per memoria, nell'ordine, la rilettura e poi la PATCH (ADR 0037): la PATCH parte solo per una memoria valida con il
+    // testo della domanda. Una memoria cambiata, assente o già ritirata si salta con la sua riga; una lettura o una PATCH
+    // fallita ferma le altre. Una porta che lancia vale come richiesta fallita.
+    const retired: InvalidateQuestion['memories'] = []
+    const skipped: Skipped[] = []
+    // Le righe nell'ordine delle memorie: ritirate e saltate.
+    const lines: { line: string; skip: boolean }[] = []
+    let stop = q.memories.length
     let error: string | undefined
-    for (const m of q.memories) {
+    for (const [i, m] of q.memories.entries()) {
+      const read = await readMemory(ports, m.bankUrl, m.id).catch((e: unknown) => ({ error: message(e) }))
+      if ('error' in read) {
+        error = read.error
+        stop = i
+        break
+      }
+      const why = 'missing' in read ? 'missing' : read.state === 'invalidated' ? 'invalidated' : read.text === m.text ? undefined : 'changed'
+      if (why !== undefined) {
+        skipped.push({ id: m.id, why })
+        lines.push({ line: skipLine(m, why, 'text' in read ? read.text : m.text), skip: true })
+        continue
+      }
       error = (await invalidateMemory(ports, m.bankUrl, m.id, q.reason).catch((e: unknown) => ({ error: message(e) }))).error
-      if (error !== undefined) break
-      done++
+      if (error !== undefined) {
+        stop = i
+        break
+      }
+      retired.push(m)
+      lines.push({ line: `Hindsight: memoria ritirata — «${ellipsize(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`, skip: false })
     }
     await settle()
-    const retired = q.memories.slice(0, done)
     const ids = retired.map(m => m.id)
     if (error === undefined) {
-      for (const m of retired) say(`Hindsight: memoria ritirata — «${ellipsize(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`)
-      return consent('invalidated', ids)
+      for (const { line } of lines) say(line)
+      return consent('invalidated', ids, skipped)
     }
-    // Le memorie non ritirate tornano nella domanda, con lo stesso id.
-    const back = await (via.state ?? state).set(name, { ...q, memories: q.memories.slice(done) })
+    // Le memorie dalla prima non riuscita in poi tornano nella domanda, con lo stesso id; le saltate no.
+    const back = await (via.state ?? state).set(name, { ...q, memories: q.memories.slice(stop) })
     if (back.ok) changed()
     else fail(`${back.op} ${back.key}: ${back.error}`)
-    const already = done === 0 ? '' : ` Già ritirate: ${retired.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`
+    // Dopo un errore le ritirate stanno solo nella riga del ritiro fallito (decisione dell'utente su ICH-259).
+    for (const { line } of lines.filter(l => l.skip)) say(line)
+    const already = retired.length === 0 ? '' : ` Già ritirate: ${retired.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`
     say(`Hindsight: ritiro della memoria NON riuscito — ${error}.${already}${back.ok ? ' La domanda resta aperta per le altre: rispondi Sì per riprovare.' : ''}`)
-    return consent('error', ids, { error, restored: back.ok })
+    return consent('error', ids, skipped, { error, restored: back.ok })
   }
 
   type Outcome = { status?: number; context?: string; context_source?: string; error?: string; restored?: boolean }

@@ -3,12 +3,13 @@ import { type Banks, bankEvent, bankUrl, hideSlug, REDACTED } from './banks'
 import type { Config } from './config'
 import { type BodyOf, callHindsight } from './hindsight'
 import { cp, squeeze, strip } from './knowledge-page'
+import { isObject } from './recall-filter'
 import { redact } from './redact'
 import type { GatePorts, Log, RetainEvent, RetainGate } from './retain'
 import type { Judged } from './retain-jev'
 
 // POST del salvataggio (spec/retain/spec.md §11, §16): item di Hindsight, evento retain prima della POST, poi
-// retain_result o retain_error. In shadow solo l'evento retain. Qui sta anche la PATCH del ritiro (§13).
+// retain_result o retain_error. In shadow solo l'evento retain. Qui stanno anche la lettura e la PATCH del ritiro (§13).
 
 type PostPorts = Pick<GatePorts, 'http' | 'clock' | 'session' | 'notArrived'>
 type PostConfig = Pick<Config, 'api_base' | 'core_bank' | 'retain_mode'>
@@ -105,6 +106,20 @@ export async function postItem(
   if (r.ok) return { status: r.status, data: r.data }
   if (r.kind === 'json') return { status: r.status, text: r.text ?? '' }
   return { error: r.kind === 'http' ? `http ${r.status}` : r.kind }
+}
+
+export type MemoryRead = { text: string; state: 'valid' | 'invalidated' } | { missing: true } | { error: string }
+
+// Lettura di una memoria prima del suo ritiro (§13, ADR 0037), con l'id codificato come nella PATCH. Un 404 dice che la
+// memoria non c'è più. Il corpo 2xx si controlla (ADR 0018): text stringa e state valid o invalidated, altrimenti
+// format: <campo>; un corpo non JSON è json. Gli altri errori come la PATCH.
+export async function readMemory(ports: Pick<GatePorts, 'http' | 'clock'>, url: string, id: string): Promise<MemoryRead> {
+  const r = await callHindsight(ports.http, ports.clock, { bankUrl: url, method: 'get', path: '/memories/{memory_id}', params: { memory_id: id }, timeoutMs: TIMEOUT_MS })
+  if (!r.ok) return r.kind === 'http' && r.status === 404 ? { missing: true } : { error: r.kind === 'http' ? `http ${r.status}` : r.kind }
+  const { data } = r
+  if (!isObject(data) || typeof data.text !== 'string') return { error: 'format: text' }
+  if (data.state !== 'valid' && data.state !== 'invalidated') return { error: 'format: state' }
+  return { text: data.text, state: data.state }
 }
 
 // PATCH reversibile che ritira una memoria (§13), con l'id codificato come i nomi dei bank. Ritirata con uno stato 2xx,
