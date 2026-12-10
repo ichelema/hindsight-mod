@@ -646,7 +646,9 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
      bank, nel GET e nella PATCH (vettore `id_da_codificare`: `a/b c` → `a%2Fb%20c`, `città` → `citt%C3%A0`).
   5. **Lettura fallita**, che vale come una PATCH fallita: un altro stato non 2xx (`http <stato>`), `timeout`,
      `network`, `invalid`; un corpo 2xx non JSON (`json`), senza `text` stringa (`format: text`, anche un corpo che non
-     è un oggetto) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018).
+     è un oggetto) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018). Anche `state` assente
+     vale `format: state`, benché il contratto 1.3.1 gli dia il default `valid`: senza lo stato la mod non ritira
+     (review di ICH-661, #3, decisione dell'utente del 2026-12-10).
   - nessun errore → una riga del §14 per memoria, ritirata o saltata, nell'ordine; evento `invalidate_consent` con
     `action: invalidated`, anche se tutte le memorie sono saltate (`ids` vuoto);
   - un errore, della lettura o della PATCH, ferma le richieste dopo; la memoria non riuscita e le successive tornano

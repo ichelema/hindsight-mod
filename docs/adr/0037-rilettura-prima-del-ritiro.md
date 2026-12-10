@@ -38,7 +38,10 @@ campo come `if_text` o `if_edited_at`).
    stato non 2xx, `timeout`, `network`, `invalid`, un corpo 2xx non JSON (`json`), senza `text` stringa
    (`format: text`) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018). Le richieste dopo si
    fermano; la memoria e le successive tornano nella domanda con lo stesso id; la riga è quella del ritiro fallito e un
-   nuovo Sì rilegge. La mod non ritira mai una memoria senza averne letto il testo.
+   nuovo Sì rilegge. La mod non ritira mai una memoria senza averne letto il testo e lo stato. Anche `state` assente
+   vale `format: state`, benché il contratto 1.3.1 gli dia il default `valid`: il server 1.3.1 lo manda sempre, e
+   senza lo stato la mod non sa se la memoria è già ritirata (review di ICH-661, #3, decisione dell'utente del
+   2026-12-10; scartato: `state` assente = `valid`).
 5. **Le memorie saltate escono dalla domanda**, anche dopo un errore: un altro Sì non cambierebbe l'esito. Le loro
    righe escono nell'ordine delle memorie; dopo un errore prima le righe delle saltate, poi quella del ritiro fallito,
    che in «Già ritirate» elenca solo le memorie ritirate da questa risposta.
