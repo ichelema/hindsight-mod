@@ -2,14 +2,15 @@
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
 ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032, 0034,
-0036
+0036, 0037
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
 `doc/inventario-legacy.md` (W, G, LCK, lato retain di REC, chiavi `retain_*` e `consent_*`);
 `doc/api/hindsight-api-1.3.1.d.ts` (`RetainRequest`, `MemoryItem`, `RecallRequest`, `ListMemoryUnitsResponse`,
-`UpdateMemoryRequest`); `docs/adr/0014` e `0015`; vettori di contratto in `fixtures/retain/vettori-legacy.json`, generati
-dal tag con `fixtures/retain/estrai-vettori.py`; le 200 finestre di `fixtures/jev2/windows.jsonl`; legacy al tag
+`UpdateMemoryRequest`, `MemoryUnitResponse`); `docs/adr/0014` e `0015`; vettori di contratto in
+`fixtures/retain/vettori-legacy.json`, generati dal tag con `fixtures/retain/estrai-vettori.py`; le 200 finestre di
+`fixtures/jev2/windows.jsonl`; legacy al tag
 `legacy-baseline` (Trinity `2e58aaf`): `hindsight-retain-worker.py`, `lib/hindsight_retain_gate.py`,
 `lib/hindsight_secrets.py`, `lib/hindsight_recall_lib.py`, `lib/hindsight_multibank.py`, `lib/hindsight_recall_filter.py`,
 `hindsight-recall.sh` (colla del lato retain); tipi di Claude Code 2.1.310; prova del 2026-10-25 con una mod usa-e-getta
