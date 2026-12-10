@@ -3,23 +3,22 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-10 · Sessione: interattiva-20261210-ich-661 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-11 · Sessione: interattiva-20261210-ich-663 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17):
    l'utente lavora in modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di
    `CLAUDE.md`.
-2. Issue libere, con le decisioni già prese (`memory/project_decisioni-prese.md`): **ICH-663** (ADR: la riga «memoria
-   ritirata» suggerisce la PATCH REST; tocca la stessa riga di ICH-661, ADR 0037), **ICH-662** (indagine dal vivo su
-   altezza e focus del pannello), **ICH-652** (solo test, bassa). Chiedi all'utente quale, poi proponi il comando e
-   fermati:
+2. Issue libere: **ICH-662** (indagine dal vivo su altezza e focus del pannello), **ICH-652** (solo test, bassa).
+   Chiedi all'utente quale, poi proponi il comando e fermati:
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-663
+   /trinity:workflow:1_create-worktree master ICH-662
    ```
-3. Prova dal vivo di ICH-661 sulla VPS, su un bank usa-e-getta come ICH-501: per prima l'uguaglianza del `text` fra GET,
-   recall e `/memories/list` con la richiesta REST della mod. Riga in `memory/project_prove-dal-vivo.md`.
+3. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501: per prima
+   l'uguaglianza del `text` fra GET, recall e `/memories/list`, poi la riga «memoria ritirata» con l'URL di
+   ripristino. Righe in `memory/project_prove-dal-vivo.md`.
 4. Prova dal vivo delle domande perse, in una volta sola (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677), e le altre
    prove aperte: righe in `memory/project_prove-dal-vivo.md`, ricetta in `memory/reference_verifica-dal-vivo.md`. Una
    prova contro il server vero chiede ogni volta il consenso dell'utente.
