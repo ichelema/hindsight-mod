@@ -1540,8 +1540,11 @@ const skippedLine = (m: BankMemory, why: 'changed' | 'missing' | 'invalidated', 
   why === 'changed'
     ? `Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «${now}» (bank ${m.bank}, id ${m.id}).`
     : `Hindsight: memoria NON ritirata — ${why === 'missing' ? 'non esiste più' : 'era già ritirata'}: «${m.text}» (bank ${m.bank}, id ${m.id}).`
-// La risposta del GET di una memoria.
-const memoryReply = (id: string, text: string, state = 'valid'): Reply => ({ status: 200, text: JSON.stringify({ id, text, state }) })
+// La risposta del GET di una memoria; reason: il motivo del ritiro.
+const memoryReply = (id: string, text: string, state = 'valid', reason?: string): Reply => ({
+  status: 200,
+  text: JSON.stringify({ id, text, state, ...(reason === undefined ? {} : { invalidation_reason: reason }) }),
+})
 // I testi tra backtick di una riga della tabella del §14.
 function specRow(label: string) {
   const row: string = SPEC.split('\n').find((l: string) => l.startsWith(`| ${label} |`)) ?? ''
@@ -1830,6 +1833,25 @@ describe('rilettura delle memorie prima del ritiro (answerQuestion)', () => {
       expect(w.after()).toEqual([retireOf({ ids: ['m1'], skipped: [{ id: 'm2', why }] })])
       expect(w.questions()).toEqual([])
     })
+
+  // Review di ICH-661, #1 (decisione dell'utente del 2026-12-10): la PATCH scade ma il server la applica.
+  test('PATCH scaduta ma applicata: al Sì dopo, già ritirata con il motivo della domanda vale ritirata da questa risposta, senza un altra PATCH', async () => {
+    const w = await retiring([M1, M2], { patch: ['timeout'], read: { m1: [memoryReply('m1', 'Fatto uno'), memoryReply('m1', 'Fatto uno', 'invalidated', 'Motivo del ritiro')] } })
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([failedLine('timeout', [], true)])
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([`GET ${url(M1)}`, `PATCH ${url(M1)}`, `GET ${url(M1)}`, `GET ${url(M2)}`, `PATCH ${url(M2)}`])
+    expect(w.lines.slice(1)).toEqual([retiredLine(M1), retiredLine(M2)])
+    expect(last(w.events)).toEqual(retireOf({ ids: ['m1', 'm2'] }))
+    expect(w.questions()).toEqual([])
+  })
+
+  test('già ritirata con un altro motivo: resta «era già ritirata», senza PATCH', async () => {
+    const w = await retiring([M1], { read: { m1: [memoryReply('m1', 'Fatto uno', 'invalidated', 'Un altro motivo')] } })
+    await w.answer('q1', 'yes')
+    expect([w.patched(), w.lines]).toEqual([[], [skippedLine(M1, 'invalidated')]])
+    expect(w.after()).toEqual([retireOf({ skipped: [{ id: 'm1', why: 'invalidated' }] })])
+  })
 
   test('tutte saltate: nessuna PATCH, action invalidated con ids vuoto, chiave cancellata', async () => {
     const w = await retiring([M1, M2], { read: { m1: [{ status: 404, text: '' }], m2: [memoryReply('m2', 'Nuovo')] } })

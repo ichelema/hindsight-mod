@@ -633,14 +633,18 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 - **Sì a un ritiro** (ADR 0037, decisioni dell'utente su ICH-661): per ogni memoria, nell'ordine, prima la rilettura e
   poi la PATCH. Il legacy non rilegge: i vettori `ritiri` descrivono le sole PATCH.
   1. **Rilettura:** GET `<bankUrl>/memories/<id codificato>`, senza corpo, timeout 10 s.
-  2. **Memoria saltata**, senza PATCH e con la sua riga del §14: risposta 404 (`missing`); `state` `invalidated`
-     (`invalidated`, anche con il testo cambiato: motivo e data del primo ritiro restano); `text` diverso dal `text`
-     della domanda, con un confronto esatto, senza normalizzare (`changed`). Una memoria saltata esce dalla domanda: un
-     altro Sì non cambierebbe l'esito.
-  3. **PATCH**, se la memoria è `valid` con il testo della domanda: `{"state": "invalidated", "reason": <reason>}`
+  2. **Memoria saltata**, senza PATCH e con la sua riga del §14: risposta 404 (`missing`); `state` `invalidated` con
+     un `invalidation_reason` diverso dal `reason` della domanda (`invalidated`, anche con il testo cambiato: motivo e
+     data del primo ritiro restano); `text` diverso dal `text` della domanda, con un confronto esatto, senza
+     normalizzare (`changed`). Una memoria saltata esce dalla domanda: un altro Sì non cambierebbe l'esito.
+  3. **Già ritirata da questa domanda:** `state` `invalidated` con `invalidation_reason` uguale al `reason` della
+     domanda è la PATCH di un Sì precedente, scaduta ma arrivata al server. Conta come ritirata da questa risposta,
+     con la riga «memoria ritirata» e l'id in `ids`, senza un'altra PATCH (review di ICH-661, #1, decisione
+     dell'utente del 2026-12-10).
+  4. **PATCH**, se la memoria è `valid` con il testo della domanda: `{"state": "invalidated", "reason": <reason>}`
      (`UpdateMemoryRequest`), timeout 10 s, header `Content-Type: application/json`. L'id si codifica come i nomi dei
      bank, nel GET e nella PATCH (vettore `id_da_codificare`: `a/b c` → `a%2Fb%20c`, `città` → `citt%C3%A0`).
-  4. **Lettura fallita**, che vale come una PATCH fallita: un altro stato non 2xx (`http <stato>`), `timeout`,
+  5. **Lettura fallita**, che vale come una PATCH fallita: un altro stato non 2xx (`http <stato>`), `timeout`,
      `network`, `invalid`; un corpo 2xx non JSON (`json`), senza `text` stringa (`format: text`, anche un corpo che non
      è un oggetto) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018).
   - nessun errore → una riga del §14 per memoria, ritirata o saltata, nell'ordine; evento `invalidate_consent` con
@@ -741,7 +745,8 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     `action` (`invalidated`, `error`, `discarded`), `ids`, `skipped`, `error`, `restored`, `wait_ms`; `invalidate_skip`:
     `reason` tra `keep`, `no_ui`, `no_pending`. Decisioni dell'utente su ICH-259: `invalidate_consent` ha sempre tutti
     i campi, con `null` dove il campo non si applica; `ids` sono gli id ritirati da questa risposta (tutti quelli non
-    saltati con `invalidated`, i soli riusciti con `error`, lista vuota con No) e `wait_ms` vale come in
+    saltati con `invalidated`, i soli riusciti con `error`, lista vuota con No; anche quelli trovati già ritirati con il
+    motivo della domanda, §13) e `wait_ms` vale come in
     `retain_consent`. `skipped` (ADR 0037, ICH-661) sono le memorie saltate dopo la rilettura (§13), nell'ordine, come
     `{"id": <id>, "why": "changed" | "missing" | "invalidated"}`: lista vuota con No e quando nessuna è saltata; il log
     non porta i testi delle memorie;
@@ -808,7 +813,8 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     dalla lista, si cancella e dà `retain_error`; scrittura fallita → `no_pending`; Sì e No;
     due Sì sulla stessa domanda danno una sola POST; POST fallita → domanda di nuovo nello store con lo stesso id e con il
     context scelto; ritiro con le PATCH dei 3 casi di `ritiri`, con il ritiro parziale; rilettura prima di ogni PATCH
-    (ADR 0037): memoria cambiata, assente o già ritirata saltata con la sua riga, lettura fallita come una PATCH fallita;
+    (ADR 0037): memoria cambiata, assente o già ritirata con un altro motivo saltata con la sua riga, già ritirata
+    con lo stesso motivo contata come ritirata, lettura fallita come una PATCH fallita;
   - **context:** context iniziale dal gate, dalla proposta e dai 4 casi di `context_di_ripiego`; richiesta della proposta
     (PROPOSE_PROMPT e schema uguali carattere per carattere), nessuna richiesta con il context del gate o con la chiave
     vuota; proposta con spazi e a capo compressi; errore, risposta fuori formato e proposta vuota → riga di ripiego; alla

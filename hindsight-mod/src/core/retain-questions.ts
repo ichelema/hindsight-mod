@@ -74,7 +74,8 @@ export const ellipsize = (text: string) => {
   return c.length > 300 ? `${c.slice(0, 299).join('')}…` : text
 }
 
-// Una memoria della domanda di ritiro saltata dopo la rilettura (ADR 0037): testo cambiato, memoria assente o già ritirata.
+// Una memoria della domanda di ritiro saltata dopo la rilettura (ADR 0037): testo cambiato, memoria assente o già
+// ritirata con un altro motivo.
 type Skipped = { id: string; why: 'changed' | 'missing' | 'invalidated' }
 
 // La riga del §14 di una memoria saltata: con il testo cambiato mostra il testo di adesso, altrimenti quello della domanda.
@@ -383,8 +384,8 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
       log('invalidate_consent', { id, answer, action, ids, skipped, error: o.error ?? null, restored: o.restored ?? null, wait_ms })
     if (answer === 'no') return consent('discarded', [], [])
     // Per memoria, nell'ordine, la rilettura e poi la PATCH (ADR 0037): la PATCH parte solo per una memoria valida con il
-    // testo della domanda. Una memoria cambiata, assente o già ritirata si salta con la sua riga; una lettura o una PATCH
-    // fallita ferma le altre. Una porta che lancia vale come richiesta fallita.
+    // testo della domanda. Una memoria cambiata, assente o già ritirata con un altro motivo si salta con la sua riga; una
+    // lettura o una PATCH fallita ferma le altre. Una porta che lancia vale come richiesta fallita.
     const retired: InvalidateQuestion['memories'] = []
     const skipped: Skipped[] = []
     // Le righe nell'ordine delle memorie: ritirate e saltate.
@@ -398,16 +399,20 @@ export async function answerQuestion(ports: AnswerPorts, cfg: Pick<Config, 'reta
         stop = i
         break
       }
-      const why = 'missing' in read ? 'missing' : read.state === 'invalidated' ? 'invalidated' : read.text === m.text ? undefined : 'changed'
+      // Già ritirata con il motivo della domanda: la PATCH di un Sì precedente, scaduta ma arrivata al server (review
+      // di ICH-661, #1). Conta come ritirata da questa risposta, senza un'altra PATCH.
+      const why = 'missing' in read ? 'missing' : read.state === 'valid' ? (read.text === m.text ? undefined : 'changed') : read.reason === q.reason ? undefined : 'invalidated'
       if (why !== undefined) {
         skipped.push({ id: m.id, why })
         lines.push({ line: skipLine(m, why, 'text' in read ? read.text : m.text), skip: true })
         continue
       }
-      error = (await invalidateMemory(ports, m.bankUrl, m.id, q.reason).catch((e: unknown) => ({ error: message(e) }))).error
-      if (error !== undefined) {
-        stop = i
-        break
+      if ('state' in read && read.state === 'valid') {
+        error = (await invalidateMemory(ports, m.bankUrl, m.id, q.reason).catch((e: unknown) => ({ error: message(e) }))).error
+        if (error !== undefined) {
+          stop = i
+          break
+        }
       }
       retired.push(m)
       lines.push({ line: `Hindsight: memoria ritirata — «${ellipsize(m.text)}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`, skip: false })

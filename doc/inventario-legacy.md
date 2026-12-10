@@ -460,7 +460,7 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 | `invalidate_pending_dir` | 837-839 | W:897, W:925, G:849, G:888, G:907 | nella mod | REDESIGN | VERIFIED |
 | `save_invalidate_pending` | 842-853 | W:829, W:905, W:945 | nella mod | REDESIGN | VERIFIED |
 | `invalidate_consent_decision` | 856-865 | G:887 (`handle_invalidate_consent`) | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
-| `invalidate_memory` | 868-877 | G:901 (`handle_invalidate_consent`) | nella mod | PRESERVE (la PATCH) | VERIFIED; INTENTIONAL CHANGE: la mod rilegge la memoria prima della PATCH e salta quella cambiata, assente o già ritirata (ADR 0037) |
+| `invalidate_memory` | 868-877 | G:901 (`handle_invalidate_consent`) | nella mod | PRESERVE (la PATCH) | VERIFIED; INTENTIONAL CHANGE: la mod rilegge la memoria prima della PATCH e salta quella cambiata, assente o già ritirata con un altro motivo (ADR 0037) |
 | `handle_invalidate_consent` | 880-916 | W:1748 (`retain_at_prompt`, raggiunto da REC:131) | nella mod | REDESIGN: pannello con Sì / No | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR 0007) |
 
 ### F = `hooks/hindsight/lib/hindsight_recall_filter.py` (14 funzioni)

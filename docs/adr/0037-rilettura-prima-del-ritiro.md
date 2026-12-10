@@ -26,7 +26,11 @@ recall da cui nasce il candidato. La PATCH non accetta una condizione (nessun ca
    domanda, ora dice «…»» con il testo di adesso, e passa alla memoria dopo.
 3. **Memoria assente o già ritirata → memoria saltata** (decisione dell'utente del 2026-12-10). Con 404 la riga dice
    «non esiste più»; con `state` `invalidated` dice «era già ritirata», anche se il testo è cambiato, e la PATCH non
-   sovrascrive motivo e data del primo ritiro. Tutte e due le righe mostrano il testo della domanda.
+   sovrascrive motivo e data del primo ritiro. Tutte e due le righe mostrano il testo della domanda. **Eccezione**
+   (review di ICH-661, #1, decisione dell'utente del 2026-12-10): una memoria `invalidated` con `invalidation_reason`
+   uguale al motivo della domanda è il ritiro di un Sì precedente della stessa domanda, con la PATCH scaduta ma arrivata
+   al server (la richiesta resta in volo fino a 30 s). Conta come ritirata da questa risposta: riga «memoria
+   ritirata», id in `ids`, nessuna nuova PATCH. Il server salva il motivo così come arriva nella PATCH.
 4. **Lettura fallita → come una PATCH fallita** (decisione dell'utente del 2026-12-10, «ferma e riprova»): un altro
    stato non 2xx, `timeout`, `network`, `invalid`, un corpo 2xx non JSON (`json`), senza `text` stringa
    (`format: text`) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018). Le richieste dopo si
@@ -62,6 +66,9 @@ reversibile con `{"state":"valid"}`.
   ritiro senza un modo di riprovare; la seconda ritira proprio quando la mod non sa che cosa dice la memoria.
 - **Memoria assente o già ritirata: fermarsi e riprovare, oppure fare la PATCH** (2026-12-10): ogni nuovo Sì
   fallirebbe allo stesso modo; la PATCH su una memoria già ritirata sostituisce motivo e data del primo ritiro.
+- **Dopo una PATCH scaduta, «era già ritirata» com'è, oppure una nuova PATCH** (review di ICH-661, #1, 2026-12-10):
+  la prima dice «NON ritirata» per un ritiro fatto proprio da questa domanda e lo toglie da `ids`; la seconda
+  sostituisce la data del ritiro con una richiesta in più.
 - **Confronto normalizzato** (spazi, a capo): il server restituisce lo stesso testo del recall, quindi un testo diverso
   anche solo negli spazi è un testo cambiato da qualcuno.
 
