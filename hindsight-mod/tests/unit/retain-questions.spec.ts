@@ -1724,19 +1724,24 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     test(`memoria con id «${id}»: errore invalid, nessuna richiesta`, async () => {
       const w = await retiring([{ ...M1, id }, M2])
       await w.answer('q1', 'yes')
-      expect(w.patched()).toEqual([])
+      // Né il GET né la PATCH: callHindsight ferma il segmento prima della richiesta (ADR 0029).
+      expect(w.retireCalls()).toEqual([])
       expect(w.after()).toEqual([retireOf({ action: 'error', error: 'invalid', restored: true })])
       expect(w.lines).toEqual([failedLine('invalid', [], true)])
     })
 
-  test('una http.fetch che lancia vale come PATCH fallita (network): la domanda torna nello store', async () => {
+  test('una http.fetch che lancia sulla PATCH, dopo una rilettura riuscita, vale come PATCH fallita (network): la domanda torna nello store', async () => {
     const w = await retiring([M1])
+    let thrown = 0
     const http = {
-      fetch: () => {
+      fetch: (url: string, init?: HttpInit) => {
+        if (init?.method !== 'PATCH') return w.ports.http.fetch(url, init)
+        thrown++
         throw new Error('porta rotta')
       },
     }
     expect(await answerQuestion({ ...w.ports, state: w.state, http }, cfg(), ID, 'q1', 'yes')).toBeUndefined()
+    expect([w.retireCalls(), thrown]).toEqual([[`GET ${BANK_URL}/memories/m1`], 1])
     expect(w.questions()).toEqual([QKEY])
     expect(w.after()).toEqual([retireOf({ action: 'error', error: 'network', restored: true })])
     expect(w.lines).toEqual([failedLine('network', [], true)])
