@@ -171,6 +171,7 @@ Le ADR di ICH-192 (`docs/adr/`) ammettono tre cambiamenti di logica.
 - **Valori non di default del config del consenso (ADR 0006):** cambiano la logica quando l'utente li sceglie.
 - **Redazione dei segreti (ADR 0013):** riga `lib/hindsight_secrets.py`; la redazione si estende al dialogo del retain, al prompt del recall e al debug.
 - **Chiavi di S3 da destra a sinistra (ADR 0035, 2026-12-07):** riga `lib/hindsight_secrets.py`; i pattern restano quelli di oggi, ma una chiave dentro il valore di un'altra non lascia più il suo valore in chiaro.
+- **Rilettura prima del ritiro (ADR 0037, 2026-12-10):** riga `invalidate_memory`; la PATCH resta quella di oggi, ma la mod prima rilegge la memoria e salta quella cambiata, assente o già ritirata con un altro motivo; una lettura fallita vale come una PATCH fallita.
 - **Esiti dei comandi fuori dal retain (ADR 0031, 2026-11-28):** righe `_first_operand`, `_command_name`, `_command_names`, `command_outcome` e gli usi di `_clip` negli esiti; il contenuto non ha la sezione `## Command outcomes` e l'insieme largo di `lib/hindsight_secrets.py` non serve.
 - **Test che fissano il comportamento di oggi:** `test_hindsight_retain_gate.py`: `ConsentTests.test_negative_and_new_prompt_discard`, `ConsentTests.test_discard_returns_preview`, `WorkerGateTests.test_retain_at_prompt_new_prompt_sets_notice`, `InvalidationTests.test_deferred_invalidation_expires_after_ttl`.
 
@@ -460,7 +461,7 @@ usate da tutti e due i lati (anche solo tramite `load_config` o `resolve_bank`) 
 | `invalidate_pending_dir` | 837-839 | W:897, W:925, G:849, G:888, G:907 | nella mod | REDESIGN | VERIFIED |
 | `save_invalidate_pending` | 842-853 | W:829, W:905, W:945 | nella mod | REDESIGN | VERIFIED |
 | `invalidate_consent_decision` | 856-865 | G:887 (`handle_invalidate_consent`) | nella mod | REPLACE: bottoni Sì / No del pannello | VERIFIED |
-| `invalidate_memory` | 868-877 | G:901 (`handle_invalidate_consent`) | nella mod | PRESERVE | VERIFIED |
+| `invalidate_memory` | 868-877 | G:901 (`handle_invalidate_consent`) | nella mod | PRESERVE (la PATCH) | VERIFIED; INTENTIONAL CHANGE: la mod rilegge la memoria prima della PATCH e salta quella cambiata, assente o già ritirata con un altro motivo (ADR 0037) |
 | `handle_invalidate_consent` | 880-916 | W:1748 (`retain_at_prompt`, raggiunto da REC:131) | nella mod | REDESIGN: pannello con Sì / No | VERIFIED; INTENTIONAL CHANGE: domanda aperta, niente TTL (ADR 0007) |
 
 ### F = `hooks/hindsight/lib/hindsight_recall_filter.py` (14 funzioni)

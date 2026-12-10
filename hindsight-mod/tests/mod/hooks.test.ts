@@ -2833,10 +2833,17 @@ const ROWS = [
 // refuseClose li fanno rifiutare. commands: le richieste di command.register (false: il test mette il suo hook).
 // id: l id della sessione (senza, RETAIN_ID); se lancia, $.session.id() rifiuta. patch: lo stato della PATCH del ritiro
 // per URL (200 senza). placed false: ui.open risponde che il pannello non è collocato. opening: ui.open risponde quando finisce.
-// reading: il gancio delle letture dello store di fakeStore.
-function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; deleting?: (key: string) => void }) {
+// reading: il gancio delle letture dello store di fakeStore. Il GET di una memoria prima del ritiro (ADR 0037) risponde
+// con il testo che la memoria ha nelle domande di ritiro lette dalla mod, e state valid; edited: il testo di adesso sul
+// server, per id.
+function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, unknown>; ops: string[]; order: string[]; fetched: string[]; lines: string[]; surfaces?: string[]; hang?: boolean; hold?: () => Promise<void>; gate?: string; post?: number; posts?: string[]; runs?: string[]; inits?: unknown[]; run?: (argv: readonly string[]) => { exitCode: number; stdout: string }; refuse?: (key: string) => boolean; recall?: string; opened?: unknown[]; closed?: unknown[]; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; deleting?: (key: string) => void; edited?: Record<string, string> }) {
   fakeFs(on, o.files, false, undefined, o.commands)
-  fakeStore(on, o.store, o.ops, o.refuse, o.reading, o.deleting)
+  const texts = new Map<string, string>()
+  const remember = (key: string) => {
+    const q = o.store.get(key) as { kind?: unknown; memories?: { id?: unknown; text?: unknown }[] } | undefined
+    if (q?.kind === 'invalidate') for (const m of q.memories ?? []) if (typeof m.id === 'string' && typeof m.text === 'string') texts.set(m.id, m.text)
+  }
+  fakeStore(on, o.store, o.ops, o.refuse, key => (remember(key), o.reading?.(key)), o.deleting)
   on('ui.log', (_, e) => (o.lines.push(e.text), { value: undefined }) as never)
   on('ui.open', async (_, e) => {
     o.opened?.push(e)
@@ -2864,6 +2871,11 @@ function fakeRetain(on: On, o: { files: Map<string, string>; store: Map<string, 
       return reply(o.post ?? 200, '{"success":true}')
     }
     if (e.init?.method === 'PATCH') return reply(o.patch?.(e.url) ?? 200, '{}')
+    const memory = e.init?.method === 'GET' ? /\/memories\/([^/?]+)$/.exec(e.url)?.[1] : undefined
+    if (memory !== undefined) {
+      const id = decodeURIComponent(memory)
+      return reply(200, JSON.stringify({ id, text: o.edited?.[id] ?? texts.get(id) ?? '', state: 'valid' }))
+    }
     return reply(200, '{}')
   })
   on('process.run', (_, e) => {
@@ -3192,7 +3204,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // Il mondo del retain con ui.open e ui.close raccolti in opened e closed, e sotto la mod il disegno «sotto». questions: le
 // domande già nello store, per id, con la scheda viva della sessione come dopo un reload: senza la scheda la nascita
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
-function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean; deleting?: (key: string) => void } = {}) {
+function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean; deleting?: (key: string) => void; edited?: Record<string, string> } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
   if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
@@ -3360,7 +3372,7 @@ test('fila: tre domande, la più vecchia per prima con «(1 di 3)»; dopo Sì la
   await ui.press(YES)
   await until(() => w.closed.length > 0)
   expect(w.closed).toEqual([QUESTIONS_CLOSE])
-  expect(w.fetched).toEqual([`POST ${BANK_URL}/memories`, `PATCH ${BANK_URL}/memories/m1`])
+  expect(w.fetched).toEqual([`POST ${BANK_URL}/memories`, `GET ${BANK_URL}/memories/m1`, `PATCH ${BANK_URL}/memories/m1`])
   expect(openKeys(w.store)).toEqual([])
   // Senza domande il disegno è quello di next(e).
   expect(await paneRows(ui)).toEqual(['sotto'])
@@ -3834,11 +3846,29 @@ test('Sì a un ritiro con la seconda PATCH che fallisce: la domanda torna con la
   expect(await head(ui)).toEqual(['Ritiro le memorie contraddette?', '«Primo fatto» (bank trinity-project)'])
   await ui.press(YES)
   await until(() => w.lines.length > 0 && w.opened.length > 0)
-  expect(w.fetched).toEqual([`PATCH ${BANK_URL}/memories/m1`, `PATCH ${BANK_URL}/memories/m2`])
+  expect(w.fetched).toEqual(RETIRED_HALF)
   expect(w.lines).toEqual(['Hindsight: ritiro della memoria NON riuscito — http 500. Già ritirate: m1 (bank trinity-project). La domanda resta aperta per le altre: rispondi Sì per riprovare.'])
   expect(w.store.get(qKey('a'))).toEqual(invalidateQuestion([memoryOf('m2', 'Secondo fatto')]))
   expect([w.closed, w.opened]).toEqual([[QUESTIONS_CLOSE], [QUESTIONS_OPEN]])
   expect(await head(ui)).toEqual(['Ritiro la memoria contraddetta?', '«Secondo fatto» (bank trinity-project)'])
+  await ui.unmount()
+})
+
+// ICH-661, ADR 0037: dal pannello, una memoria cambiata sul server dopo la domanda non si ritira e la domanda si chiude.
+test('Sì a un ritiro con la prima memoria cambiata sul server: nessuna PATCH per quella, riga «NON ritirata» con il testo di adesso, la seconda ritirata e il pannello chiuso', async ($, on) => {
+  const memories = [memoryOf('m1', 'Primo fatto'), memoryOf('m2', 'Secondo fatto')]
+  const w = questionsWorld(on, { a: invalidateQuestion(memories) }, { edited: { m1: 'Primo fatto, corretto' } })
+  const ui = await $.ui.mount(questionsPane())
+  await ui.press(YES)
+  await until(() => w.lines.length > 1 && w.closed.length > 0)
+  expect(w.fetched).toEqual([`GET ${BANK_URL}/memories/m1`, `GET ${BANK_URL}/memories/m2`, `PATCH ${BANK_URL}/memories/m2`])
+  expect(w.lines).toEqual([
+    'Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «Primo fatto, corretto» (bank trinity-project, id m1).',
+    'Hindsight: memoria ritirata — «Secondo fatto» (bank trinity-project, id m2). Per ripristinarla: invalidate_memory con restore=true.',
+  ])
+  await until(() => events(w.files).some(e => e.event === 'invalidate_consent'))
+  expect(events(w.files).find(e => e.event === 'invalidate_consent')).toMatchObject({ action: 'invalidated', ids: ['m2'], skipped: [{ id: 'm1', why: 'changed' }] })
+  expect([openKeys(w.store), w.closed]).toEqual([[], [QUESTIONS_CLOSE]])
   await ui.unmount()
 })
 
@@ -3895,12 +3925,13 @@ test('un disegno del ritiro letto prima del ritiro parziale non risponde: nessun
   const again = await $.ui.mount(questionsPane('desktop'))
   expect(await head(again)).toEqual(['Ritiro la memoria contraddetta? (1 di 2)', '«Secondo fatto» (bank trinity-project)'])
   await again.press(YES)
-  await until(() => w.fetched.length > 2)
-  expect(w.fetched).toEqual([...RETIRED_HALF, `PATCH ${BANK_URL}/memories/m2`])
+  await until(() => w.fetched.length > RETIRED_HALF.length + 1)
+  expect(w.fetched).toEqual([...RETIRED_HALF, `GET ${BANK_URL}/memories/m2`, `PATCH ${BANK_URL}/memories/m2`])
   await again.unmount()
   await ui.unmount()
 })
-const RETIRED_HALF = [`PATCH ${BANK_URL}/memories/m1`, `PATCH ${BANK_URL}/memories/m2`]
+// Il ritiro parziale: ogni PATCH dopo il GET della stessa memoria (ADR 0037), la seconda fallisce.
+const RETIRED_HALF = [`GET ${BANK_URL}/memories/m1`, `PATCH ${BANK_URL}/memories/m1`, `GET ${BANK_URL}/memories/m2`, `PATCH ${BANK_URL}/memories/m2`]
 
 // La stessa regola per un disegno fatto dopo la pressione e prima che la risposta tolga la domanda: porta il numero di
 // tentativo nuovo e il contenuto vecchio. La domanda rimessa conta come un altro tentativo, quindi il Sì di quel

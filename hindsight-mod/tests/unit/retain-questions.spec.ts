@@ -15,7 +15,7 @@ import { versions } from './versions'
 // openQuestions, risposte. Niente rete.
 
 type Pending = { api_url: string; preview: string; payload: { items: Record<string, unknown>[] } }
-type Memory = { id: string; text: string }
+type Memory = { id: string; text: string; document_id?: string }
 type VectorMemory = Memory & { bank_url: string }
 type PostCase = {
   nome: string
@@ -89,8 +89,13 @@ type Options = {
   post?: (Reply | Promise<Reply>)[]
   // Risposte delle PATCH del ritiro, una per richiesta nell'ordine; finite quelle, 200.
   patch?: Reply[]
+  // Risposte del GET di una memoria prima del ritiro, per id e nell'ordine; finite quelle, 200 con il testo del recall e
+  // state valid.
+  read?: Record<string, Reply[]>
   // Candidati del recall per bank (un bank che manca non ne ha); senza, ogni bank dà la stessa memoria.
   recall?: Record<string, Memory[]>
+  // I fatti di /memories/list per document_id, per il completamento per documento; senza, la lista risponde 404.
+  list?: Record<string, Memory[]>
   // Gli id delle domande, nell'ordine; finiti quelli, q1, q2, …
   ids?: string[]
   uiLog?: (line: string) => void
@@ -98,7 +103,7 @@ type Options = {
 
 // Store finto in memoria con lo stato vero della sessione sopra. OpenAI dà `o.gate` al gate e `o.propose` alla proposta
 // (di default una proposta valida); lo sleep scade solo dopo la richiesta della proposta con `o.propose` timeout, o dopo
-// una PATCH con la risposta timeout.
+// una PATCH o un GET di una memoria con la risposta timeout.
 async function world(o: Options = {}) {
   const data = new Map<string, unknown>()
   // set: la scrittura di una domanda rifiuta (con una stringa, solo la chiave che finisce così); hold: la scrittura di
@@ -121,10 +126,16 @@ async function world(o: Options = {}) {
   const calls: { url: string; init: HttpInit | undefined }[] = []
   const proposalSleeps: number[] = []
   const patchSleeps: number[] = []
+  const readSleeps: number[] = []
   let proposing = false
-  // patching: l'ultima richiesta è una PATCH; expired: la sua risposta è timeout.
+  // patching, reading: l'ultima richiesta è una PATCH o il GET di una memoria; expired: la sua risposta è timeout.
   let patching = false
+  let reading = false
   let expired = false
+  // Il testo di ogni memoria del recall, per la risposta di default del GET di una memoria.
+  const recalled = o.recall ? Object.values(o.recall).flat() : [{ id: 'mem-c', text: 'Fatto vecchio' }]
+  const texts = new Map([...recalled, ...Object.values(o.list ?? {}).flat()].map(m => [m.id, m.text] as const))
+  const reads = new Map(Object.entries(o.read ?? {}).map(([k, v]) => [k, [...v]]))
   let changed = 0
   let n = 0
   let notArrived = 0
@@ -145,8 +156,17 @@ async function world(o: Options = {}) {
         calls.push({ url, init })
         proposing = url === OPENAI && isProposal(init)
         patching = init?.method === 'PATCH'
+        // GET <bankUrl>/memories/<id codificato>, senza query: la lettura prima del ritiro (la lista ha sempre la query).
+        const memory = init?.method === 'GET' ? /\/memories\/([^/?]+)$/.exec(url)?.[1] : undefined
+        reading = memory !== undefined
         if (patching) {
           const p = patches.shift() ?? { status: 200, text: '{"success":true}' }
+          expired = p === 'timeout'
+          return respond(p)
+        }
+        if (memory !== undefined) {
+          const id = decodeURIComponent(memory)
+          const p = reads.get(id)?.shift() ?? { status: 200, text: JSON.stringify({ id, text: texts.get(id) ?? '', state: 'valid' }) }
           expired = p === 'timeout'
           return respond(p)
         }
@@ -158,14 +178,19 @@ async function world(o: Options = {}) {
           return { status: 200, ok: true, text: JSON.stringify({ results: o.recall ? (o.recall[bank] ?? []) : [{ id: 'mem-c', text: 'Fatto vecchio' }] }) }
         }
         if (url.endsWith('/memories')) return respond((await posts.shift()) ?? { status: 200, text: '{"success":true}' })
+        if (o.list && url.includes('/memories/list?')) {
+          const items = o.list[new URL(url).searchParams.get('document_id') ?? ''] ?? []
+          return { status: 200, ok: true, text: JSON.stringify({ items, total: items.length }) }
+        }
         return { status: 404, ok: false, text: '' }
       },
     },
     clock: {
       now: o.now ?? (async () => NOW),
       sleep: ms => {
-        if (patching) {
-          patchSleeps.push(ms)
+        if (patching || reading) {
+          if (patching) patchSleeps.push(ms)
+          else readSleeps.push(ms)
           return expired ? Promise.resolve() : new Promise(() => {})
         }
         if (!proposing) return new Promise(() => {})
@@ -194,6 +219,8 @@ async function world(o: Options = {}) {
     answerQuestion({ ...ports, state: o.noState ? undefined : opened.state }, c, ID, id, a, context)
   const memories = () => calls.filter(c => c.url.endsWith('/memories'))
   const patched = () => calls.filter(c => c.init?.method === 'PATCH')
+  // Le letture e le PATCH del ritiro, nell'ordine, come «GET <url>» e «PATCH <url>».
+  const retireCalls = () => calls.filter(c => c.init?.method === 'PATCH' || (c.init?.method === 'GET' && /\/memories\/[^/?]+$/.test(c.url))).map(c => `${c.init?.method} ${c.url}`)
   const openai = () => calls.filter(c => c.url === OPENAI)
   const proposals = () => openai().filter(c => isProposal(c.init))
   // La domanda come sta nello store, con l'ordine delle chiavi.
@@ -218,6 +245,8 @@ async function world(o: Options = {}) {
     memories,
     patched,
     patchSleeps,
+    retireCalls,
+    readSleeps,
     lines,
     changed: () => changed,
     notArrived: () => notArrived,
@@ -1505,7 +1534,7 @@ type BankMemory = Memory & { bank: string }
 const OK: Reply = { status: 200, text: '{"success":true}' }
 const retireOf = (fields: Record<string, unknown> = {}): RetainEvent => ({
   name: 'invalidate_consent',
-  fields: { session: SHORT, mode: 'live', id: 'q1', answer: 'yes', action: 'invalidated', ids: [], error: null, restored: null, wait_ms: 0, ...fields },
+  fields: { session: SHORT, mode: 'live', id: 'q1', answer: 'yes', action: 'invalidated', ids: [], skipped: [], error: null, restored: null, wait_ms: 0, ...fields },
 })
 // Le righe del §14. done: le memorie già ritirate; open: la domanda è tornata nello store.
 const retiredLine = (m: BankMemory) => `Hindsight: memoria ritirata — «${m.text}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`
@@ -1513,6 +1542,16 @@ const failedLine = (error: string, done: readonly BankMemory[], open: boolean) =
   `Hindsight: ritiro della memoria NON riuscito — ${error}.` +
   (done.length === 0 ? '' : ` Già ritirate: ${done.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`) +
   (open ? ' La domanda resta aperta per le altre: rispondi Sì per riprovare.' : '')
+// La riga di una memoria saltata dopo la rilettura (ADR 0037): now è il testo di adesso, per una memoria cambiata.
+const skippedLine = (m: BankMemory, why: 'changed' | 'missing' | 'invalidated', now = '') =>
+  why === 'changed'
+    ? `Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «${now}» (bank ${m.bank}, id ${m.id}).`
+    : `Hindsight: memoria NON ritirata — ${why === 'missing' ? 'non esiste più' : 'era già ritirata'}: «${m.text}» (bank ${m.bank}, id ${m.id}).`
+// La risposta del GET di una memoria; reason: il motivo del ritiro.
+const memoryReply = (id: string, text: string, state = 'valid', reason?: string): Reply => ({
+  status: 200,
+  text: JSON.stringify({ id, text, state, ...(reason === undefined ? {} : { invalidation_reason: reason }) }),
+})
 // I testi tra backtick di una riga della tabella del §14.
 function specRow(label: string) {
   const row: string = SPEC.split('\n').find((l: string) => l.startsWith(`| ${label} |`)) ?? ''
@@ -1547,6 +1586,8 @@ describe('ritiro, vettori ritiri', () => {
       // JSON.stringify confronta anche l'ordine delle chiavi del corpo; il vettore scrive l'header Content-type.
       expect(w.patched().map(p => [p.init?.method, p.url, p.init?.body, lower(p.init?.headers)])).toEqual(c.richieste.map(r => [r.method, r.url, JSON.stringify(r.body), lower(r.headers)]))
       expect(w.patchSleeps).toEqual(c.richieste.map(r => r.timeout_s * 1000))
+      // In più del legacy (ADR 0037): prima di ogni PATCH il GET della stessa memoria, con l'id codificato allo stesso modo.
+      expect(w.retireCalls()).toEqual(c.richieste.flatMap(r => [`GET ${r.url}`, `PATCH ${r.url}`]))
       const done = c.esito.invalidated ?? c.esito.memories
       // L'errore ha la forma della mod (http <stato>), non il testo Python del vettore.
       expect(w.after()).toEqual([retireOf({ action: c.esito.action, ids: done.map(m => m.id), error: failed ? 'http 500' : null, restored: c.esito.restored ?? null })])
@@ -1583,7 +1624,7 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
       'Hindsight: memoria ritirata — «Fatto tre» (bank trinity-project, id m3). Per ripristinarla: invalidate_memory con restore=true.',
     ])
     expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2', 'm3'] })])
-    expect(Object.keys(w.after()[0]?.fields ?? {})).toEqual(['session', 'mode', 'id', 'answer', 'action', 'ids', 'error', 'restored', 'wait_ms'])
+    expect(Object.keys(w.after()[0]?.fields ?? {})).toEqual(['session', 'mode', 'id', 'answer', 'action', 'ids', 'skipped', 'error', 'restored', 'wait_ms'])
     expect([w.questions(), w.changed(), w.memories(), w.notArrived()]).toEqual([[], 2, [], 0])
   })
 
@@ -1683,19 +1724,24 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     test(`memoria con id «${id}»: errore invalid, nessuna richiesta`, async () => {
       const w = await retiring([{ ...M1, id }, M2])
       await w.answer('q1', 'yes')
-      expect(w.patched()).toEqual([])
+      // Né il GET né la PATCH: callHindsight ferma il segmento prima della richiesta (ADR 0029).
+      expect(w.retireCalls()).toEqual([])
       expect(w.after()).toEqual([retireOf({ action: 'error', error: 'invalid', restored: true })])
       expect(w.lines).toEqual([failedLine('invalid', [], true)])
     })
 
-  test('una http.fetch che lancia vale come PATCH fallita (network): la domanda torna nello store', async () => {
+  test('una http.fetch che lancia sulla PATCH, dopo una rilettura riuscita, vale come PATCH fallita (network): la domanda torna nello store', async () => {
     const w = await retiring([M1])
+    let thrown = 0
     const http = {
-      fetch: () => {
+      fetch: (url: string, init?: HttpInit) => {
+        if (init?.method !== 'PATCH') return w.ports.http.fetch(url, init)
+        thrown++
         throw new Error('porta rotta')
       },
     }
     expect(await answerQuestion({ ...w.ports, state: w.state, http }, cfg(), ID, 'q1', 'yes')).toBeUndefined()
+    expect([w.retireCalls(), thrown]).toEqual([[`GET ${BANK_URL}/memories/m1`], 1])
     expect(w.questions()).toEqual([QKEY])
     expect(w.after()).toEqual([retireOf({ action: 'error', error: 'network', restored: true })])
     expect(w.lines).toEqual([failedLine('network', [], true)])
@@ -1738,5 +1784,188 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     await w.answer('q1', 'yes')
     expect(w.patched()).toHaveLength(1)
     expect(w.after()).toEqual([retireOf({ ids: ['m1'], wait_ms: null })])
+  })
+})
+
+// Rilettura prima del ritiro (spec/retain/spec.md §13, §14, §16; ADR 0037; decisioni dell'utente su ICH-661).
+describe('rilettura delle memorie prima del ritiro (answerQuestion)', () => {
+  const M1 = { id: 'm1', text: 'Fatto uno', bank: 'hindsight-mod' }
+  const M2 = { id: 'm2', text: 'Fatto due', bank: 'hindsight-mod' }
+  const M3 = { id: 'm3', text: 'Fatto tre', bank: 'trinity-project' }
+  const url = (m: BankMemory) => `${m.bank === 'trinity-project' ? CORE_URL : BANK_URL}/memories/${m.id}`
+
+  test('le righe delle memorie saltate sono quelle della tabella del §14 della spec', () => {
+    const m = { id: '<id>', text: '<testo della domanda, clip a 300>', bank: '<bank>' }
+    expect(specRow('Sì, memoria cambiata')).toEqual([skippedLine(m, 'changed', '<testo attuale, clip a 300>')])
+    expect(specRow('Sì, memoria assente')).toEqual([skippedLine(m, 'missing')])
+    expect(specRow('Sì, memoria già ritirata')).toEqual([skippedLine(m, 'invalidated')])
+  })
+
+  test('Sì: prima di ogni PATCH il GET della stessa memoria, senza corpo, con la scadenza di 10 s', async () => {
+    const w = await retiring([M1, M2, M3])
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([M1, M2, M3].flatMap(m => [`GET ${url(m)}`, `PATCH ${url(m)}`]))
+    for (const c of w.calls.filter(c => c.init?.method === 'GET' && c.url.includes('/memories/m'))) expect(c.init).toEqual({ method: 'GET' })
+    expect(w.readSleeps).toEqual([10_000, 10_000, 10_000])
+    expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2', 'm3'] })])
+  })
+
+  test('testo cambiato: nessuna PATCH per quella memoria, riga con il testo di adesso, le altre ritirate; la domanda non torna', async () => {
+    const w = await retiring([M1, M2, M3], { read: { m2: [memoryReply('m2', 'Fatto due, corretto')] } })
+    await w.answer('q1', 'yes')
+    expect(w.patched().map(p => p.url)).toEqual([url(M1), url(M3)])
+    expect(w.lines).toEqual([retiredLine(M1), skippedLine(M2, 'changed', 'Fatto due, corretto'), retiredLine(M3)])
+    expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm3'], skipped: [{ id: 'm2', why: 'changed' }] })])
+    expect([w.questions(), w.changed()]).toEqual([[], 2])
+  })
+
+  // Review di ICH-661, #2: il server 1.3.1 legge il text della lista e del GET dalla stessa colonna (ADR 0037).
+  test('candidato del completamento per documento: il testo della lista entra intero nella domanda e, uguale a quello del GET, la memoria si ritira', async () => {
+    const F = { id: 'f2', text: 'Fatto del documento', bank: 'hindsight-mod' }
+    const gate = { ...CONTRADICTED, contradicted: [1], contradiction_reason: 'Motivo del ritiro' }
+    const recall = { 'hindsight-mod': [{ id: 'm1', text: 'Fatto uno', document_id: 'doc-1' }] }
+    const w = await asked({ gate, recall, list: { 'doc-1': [{ id: 'f2', text: F.text }] } }, cfg({ recall_banks: ['hindsight-mod'] }))
+    expect(w.stored().memories).toEqual([{ ...F, bankUrl: BANK_URL }])
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([`GET ${url(F)}`, `PATCH ${url(F)}`])
+    expect(w.lines).toEqual([retiredLine(F)])
+  })
+
+  test('confronto esatto: uno spazio in più vale come testo cambiato', async () => {
+    const w = await retiring([M1], { read: { m1: [memoryReply('m1', 'Fatto uno ')] } })
+    await w.answer('q1', 'yes')
+    expect([w.patched(), w.lines]).toEqual([[], [skippedLine(M1, 'changed', 'Fatto uno ')]])
+  })
+
+  for (const [n, shown] of [[300, '😀'.repeat(300)], [301, `${'😀'.repeat(299)}…`]] as const)
+    test(`la riga della memoria cambiata porta il testo di adesso con clip a 300: ${n} code point`, async () => {
+      const w = await retiring([M1], { read: { m1: [memoryReply('m1', '😀'.repeat(n))] } })
+      await w.answer('q1', 'yes')
+      expect(w.lines).toEqual([skippedLine(M1, 'changed', shown)])
+    })
+
+  for (const [label, reply, why] of [
+    ['404: la memoria non esiste più', { status: 404, text: '{"detail":"Memory unit \'m2\' not found"}' }, 'missing'],
+    ['state invalidated: era già ritirata', memoryReply('m2', 'Fatto due', 'invalidated'), 'invalidated'],
+    ['state invalidated con il testo cambiato: vale già ritirata', memoryReply('m2', 'Altro testo', 'invalidated'), 'invalidated'],
+  ] as const)
+    test(`${label}: nessuna PATCH, la riga con il testo della domanda, le altre ritirate`, async () => {
+      const w = await retiring([M1, M2], { read: { m2: [reply] } })
+      await w.answer('q1', 'yes')
+      expect(w.patched().map(p => p.url)).toEqual([url(M1)])
+      expect(w.lines).toEqual([retiredLine(M1), skippedLine(M2, why)])
+      expect(w.after()).toEqual([retireOf({ ids: ['m1'], skipped: [{ id: 'm2', why }] })])
+      expect(w.questions()).toEqual([])
+    })
+
+  // Review di ICH-661, #1 (decisione dell'utente del 2026-12-10): la PATCH scade ma il server la applica.
+  test('PATCH scaduta ma applicata: al Sì dopo, già ritirata con il motivo della domanda vale ritirata da questa risposta, senza un altra PATCH', async () => {
+    const w = await retiring([M1, M2], { patch: ['timeout'], read: { m1: [memoryReply('m1', 'Fatto uno'), memoryReply('m1', 'Fatto uno', 'invalidated', 'Motivo del ritiro')] } })
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([failedLine('timeout', [], true)])
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([`GET ${url(M1)}`, `PATCH ${url(M1)}`, `GET ${url(M1)}`, `GET ${url(M2)}`, `PATCH ${url(M2)}`])
+    expect(w.lines.slice(1)).toEqual([retiredLine(M1), retiredLine(M2)])
+    expect(last(w.events)).toEqual(retireOf({ ids: ['m1', 'm2'] }))
+    expect(w.questions()).toEqual([])
+  })
+
+  test('già ritirata con un altro motivo: resta «era già ritirata», senza PATCH', async () => {
+    const w = await retiring([M1], { read: { m1: [memoryReply('m1', 'Fatto uno', 'invalidated', 'Un altro motivo')] } })
+    await w.answer('q1', 'yes')
+    expect([w.patched(), w.lines]).toEqual([[], [skippedLine(M1, 'invalidated')]])
+    expect(w.after()).toEqual([retireOf({ skipped: [{ id: 'm1', why: 'invalidated' }] })])
+  })
+
+  test('tutte saltate: nessuna PATCH, action invalidated con ids vuoto, chiave cancellata', async () => {
+    const w = await retiring([M1, M2], { read: { m1: [{ status: 404, text: '' }], m2: [memoryReply('m2', 'Nuovo')] } })
+    await w.answer('q1', 'yes')
+    expect(w.patched()).toEqual([])
+    expect(w.lines).toEqual([skippedLine(M1, 'missing'), skippedLine(M2, 'changed', 'Nuovo')])
+    expect(w.after()).toEqual([retireOf({ skipped: [{ id: 'm1', why: 'missing' }, { id: 'm2', why: 'changed' }] })])
+    expect(w.questions()).toEqual([])
+  })
+
+  for (const [label, reply, error] of [
+    ['http 500', { status: 500, text: 'boom' }, 'http 500'],
+    ['http 422', { status: 422, text: '{}' }, 'http 422'],
+    ['rete', 'network', 'network'],
+    ['scadenza dei 10 s', 'timeout', 'timeout'],
+    ['corpo non JSON', { status: 200, text: '<html>' }, 'json'],
+    ['corpo senza text', { status: 200, text: '{"id":"m1","state":"valid"}' }, 'format: text'],
+    ['text non stringa', { status: 200, text: '{"id":"m1","text":7,"state":"valid"}' }, 'format: text'],
+    ['corpo che non è un oggetto', { status: 200, text: '["Fatto uno"]' }, 'format: text'],
+    ['corpo senza state', { status: 200, text: '{"id":"m1","text":"Fatto uno"}' }, 'format: state'],
+    ['state sconosciuto', memoryReply('m1', 'Fatto uno', 'archived'), 'format: state'],
+  ] as const)
+    test(`lettura fallita (${label}): nessuna PATCH, la domanda torna com era, riga del ritiro fallito`, async () => {
+      const w = await retiring([M1, M2], { read: { m1: [reply] } })
+      const q = w.stored()
+      await w.answer('q1', 'yes')
+      expect(w.retireCalls()).toEqual([`GET ${url(M1)}`])
+      expect(JSON.stringify(w.stored())).toBe(JSON.stringify(q))
+      expect(w.lines).toEqual([failedLine(error, [], true)])
+      expect(w.after()).toEqual([retireOf({ action: 'error', error, restored: true })])
+      expect([w.questions(), w.changed(), w.notArrived()]).toEqual([[QKEY], 3, 0])
+    })
+
+  test('lettura scaduta: la scadenza è di 10 s', async () => {
+    const w = await retiring([M1], { read: { m1: ['timeout'] } })
+    await w.answer('q1', 'yes')
+    expect(w.readSleeps).toEqual([10_000])
+  })
+
+  test('una ritirata, una saltata, poi una lettura fallita: riga della saltata, poi quella del ritiro fallito; torna solo la terza; un altro Sì la ritira', async () => {
+    const w = await retiring([M1, M2, M3], { read: { m2: [memoryReply('m2', 'Fatto due, corretto')], m3: ['network'] } })
+    const q = w.stored()
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([`GET ${url(M1)}`, `PATCH ${url(M1)}`, `GET ${url(M2)}`, `GET ${url(M3)}`])
+    expect(w.lines).toEqual([skippedLine(M2, 'changed', 'Fatto due, corretto'), failedLine('network', [M1], true)])
+    expect(w.after()).toEqual([retireOf({ action: 'error', ids: ['m1'], skipped: [{ id: 'm2', why: 'changed' }], error: 'network', restored: true })])
+    // JSON.stringify confronta anche l'ordine delle chiavi.
+    expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, memories: q.memories.slice(2) }))
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls().slice(4)).toEqual([`GET ${url(M3)}`, `PATCH ${url(M3)}`])
+    expect(w.lines.slice(2)).toEqual([retiredLine(M3)])
+    expect(last(w.events)).toEqual(retireOf({ ids: ['m3'] }))
+    expect(w.questions()).toEqual([])
+  })
+
+  test('una saltata, poi una PATCH fallita: la saltata non torna nella domanda, quella fallita sì', async () => {
+    const w = await retiring([M1, M2], { read: { m1: [{ status: 404, text: '' }] }, patch: [{ status: 503, text: 'busy' }] })
+    const q = w.stored()
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([`GET ${url(M1)}`, `GET ${url(M2)}`, `PATCH ${url(M2)}`])
+    expect(w.lines).toEqual([skippedLine(M1, 'missing'), failedLine('http 503', [], true)])
+    expect(w.after()).toEqual([retireOf({ action: 'error', skipped: [{ id: 'm1', why: 'missing' }], error: 'http 503', restored: true })])
+    expect(JSON.stringify(w.stored())).toBe(JSON.stringify({ ...q, memories: q.memories.slice(1) }))
+  })
+
+  test('lettura fallita e store che rifiuta il ripristino: restored false, righe senza l ultima frase, retain_error', async () => {
+    const w = await retiring([M1, M2], { read: { m1: [memoryReply('m1', 'Nuovo')], m2: [{ status: 500, text: '' }] } })
+    w.fails.set = true
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([skippedLine(M1, 'changed', 'Nuovo'), 'Hindsight: ritiro della memoria NON riuscito — http 500.'])
+    expect(w.after()).toEqual([questionError(`set ${QKEY}: store pieno`), retireOf({ action: 'error', skipped: [{ id: 'm1', why: 'changed' }], error: 'http 500', restored: false })])
+    expect(w.questions()).toEqual([])
+  })
+
+  test('una porta che lancia durante la lettura vale come lettura fallita: la domanda torna nello store', async () => {
+    const w = await retiring([M1])
+    const http = {
+      fetch: async (u: string, init?: HttpInit) => {
+        if (init?.method === 'GET') throw new Error('porta rotta')
+        return w.ports.http.fetch(u, init)
+      },
+    }
+    await answerQuestion({ ...w.ports, state: w.state, http }, cfg(), ID, 'q1', 'yes')
+    expect([w.patched(), w.questions()]).toEqual([[], [QKEY]])
+    expect(w.after()).toEqual([retireOf({ action: 'error', error: 'network', restored: true })])
+  })
+
+  test('No: nessuna lettura', async () => {
+    const w = await retiring([M1])
+    await w.answer('q1', 'no')
+    expect(w.retireCalls()).toEqual([])
   })
 })

@@ -2,14 +2,15 @@
 
 Milestone: M3 — Memory Engine · Area: retain · Stato: approvata (2026-10-26) · Issue: ICH-193, spec su Linear ICH-213 ·
 ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0018, 0019, 0020, 0031, 0032, 0034,
-0036
+0036, 0037
 
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
 `doc/inventario-legacy.md` (W, G, LCK, lato retain di REC, chiavi `retain_*` e `consent_*`);
 `doc/api/hindsight-api-1.3.1.d.ts` (`RetainRequest`, `MemoryItem`, `RecallRequest`, `ListMemoryUnitsResponse`,
-`UpdateMemoryRequest`); `docs/adr/0014` e `0015`; vettori di contratto in `fixtures/retain/vettori-legacy.json`, generati
-dal tag con `fixtures/retain/estrai-vettori.py`; le 200 finestre di `fixtures/jev2/windows.jsonl`; legacy al tag
+`UpdateMemoryRequest`, `MemoryUnitResponse`); `docs/adr/0014` e `0015`; vettori di contratto in
+`fixtures/retain/vettori-legacy.json`, generati dal tag con `fixtures/retain/estrai-vettori.py`; le 200 finestre di
+`fixtures/jev2/windows.jsonl`; legacy al tag
 `legacy-baseline` (Trinity `2e58aaf`): `hindsight-retain-worker.py`, `lib/hindsight_retain_gate.py`,
 `lib/hindsight_secrets.py`, `lib/hindsight_recall_lib.py`, `lib/hindsight_multibank.py`, `lib/hindsight_recall_filter.py`,
 `hindsight-recall.sh` (colla del lato retain); tipi di Claude Code 2.1.310; prova del 2026-10-25 con una mod usa-e-getta
@@ -534,7 +535,8 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
 
 - **Memorie da ritirare:** i candidati di `contradicted` con `id` non vuoto, nell'ordine degli indici, cioè quello
   della lista `contradicted` del gate (decisione dell'utente su ICH-259). `bank` è il bank del candidato e `bankUrl` il
-  suo URL, veri come nella domanda di salvataggio.
+  suo URL, veri come nella domanda di salvataggio. `text` è il testo del candidato al momento del gate, come lo dà il
+  server: alla risposta la mod lo confronta con il testo di adesso (§13, ADR 0037).
 - **Context iniziale: decisione dell'utente del 2026-10-26 (D2), ADR 0020.** La UI lo mostra in un campo modificabile:
   1. il context del gate, se non è vuoto → `contextSource` `gate`;
   2. altrimenti la proposta del modello (sotto), se non è vuota → `proposal`;
@@ -629,18 +631,39 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
      store; la memoria si perde, senza marker (decisioni dell'utente su ICH-258).
 - Oggi il testo `context: …` della persona vinceva anche sul context del gate (G:771-781): con il campo vale lo stesso.
 
-- **Sì a un ritiro:** PATCH `<bankUrl>/memories/<id codificato>` per ogni memoria, nell'ordine, con `{"state":
-  "invalidated", "reason": <reason>}` (`UpdateMemoryRequest`), timeout 10 s, header `Content-Type: application/json`.
-  L'id si codifica come i nomi dei bank (vettore `id_da_codificare`: `a/b c` → `a%2Fb%20c`, `città` → `citt%C3%A0`).
-  - tutte riuscite → una riga del §14 per memoria, evento `invalidate_consent` con `action: invalidated`;
-  - un errore ferma le PATCH dopo; le memorie non ritirate tornano nella domanda con lo stesso id, riga del §14 ed evento
-    con `action: error`, `error`, gli id ritirati e `restored` (vettore `seconda_fallita`).
+- **Sì a un ritiro** (ADR 0037, decisioni dell'utente su ICH-661): per ogni memoria, nell'ordine, prima la rilettura e
+  poi la PATCH. Il legacy non rilegge: i vettori `ritiri` descrivono le sole PATCH.
+  1. **Rilettura:** GET `<bankUrl>/memories/<id codificato>`, senza corpo, timeout 10 s.
+  2. **Memoria saltata**, senza PATCH e con la sua riga del §14: risposta 404 (`missing`); `state` `invalidated` con
+     un `invalidation_reason` diverso dal `reason` della domanda (`invalidated`, anche con il testo cambiato: motivo e
+     data del primo ritiro restano); `text` diverso dal `text` della domanda, con un confronto esatto, senza
+     normalizzare (`changed`). Una memoria saltata esce dalla domanda: un altro Sì non cambierebbe l'esito.
+  3. **Già ritirata da questa domanda:** `state` `invalidated` con `invalidation_reason` uguale al `reason` della
+     domanda è la PATCH di un Sì precedente, scaduta ma arrivata al server. Conta come ritirata da questa risposta,
+     con la riga «memoria ritirata» e l'id in `ids`, senza un'altra PATCH (review di ICH-661, #1, decisione
+     dell'utente del 2026-12-10).
+  4. **PATCH**, se la memoria è `valid` con il testo della domanda: `{"state": "invalidated", "reason": <reason>}`
+     (`UpdateMemoryRequest`), timeout 10 s, header `Content-Type: application/json`. L'id si codifica come i nomi dei
+     bank, nel GET e nella PATCH (vettore `id_da_codificare`: `a/b c` → `a%2Fb%20c`, `città` → `citt%C3%A0`).
+  5. **Lettura fallita**, che vale come una PATCH fallita: un altro stato non 2xx (`http <stato>`), `timeout`,
+     `network`, `invalid`; un corpo 2xx non JSON (`json`), senza `text` stringa (`format: text`, anche un corpo che non
+     è un oggetto) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018). Anche `state` assente
+     vale `format: state`, benché il contratto 1.3.1 gli dia il default `valid`: senza lo stato la mod non ritira
+     (review di ICH-661, #3, decisione dell'utente del 2026-12-10).
+  - nessun errore → una riga del §14 per memoria, ritirata o saltata, nell'ordine; evento `invalidate_consent` con
+    `action: invalidated`, anche se tutte le memorie sono saltate (`ids` vuoto);
+  - un errore, della lettura o della PATCH, ferma le richieste dopo; la memoria non riuscita e le successive tornano
+    nella domanda con lo stesso id, le saltate no; prima le righe delle memorie saltate, poi la riga del ritiro fallito;
+    evento con `action: error`, `error`, gli id ritirati, le saltate e `restored` (vettore `seconda_fallita`). Un nuovo
+    Sì rilegge le memorie rimaste.
   - Decisioni dell'utente su ICH-259. Una PATCH è riuscita con uno stato 2xx, anche con un corpo non JSON; gli errori
     hanno la forma della POST (`timeout`, `network`, `http <stato>`, `invalid`), e una porta che lancia vale come PATCH
-    fallita. Dopo un ritiro parziale esce solo la riga del ritiro fallito: le memorie già ritirate stanno in quella
-    riga, senza le righe «memoria ritirata». Se la domanda non può tornare nello store: `restored: false`, la riga senza
-    l'ultima frase e un `retain_error` con `where: questions`; le memorie non ritirate escono dalla fila. Chiave
-    assente, lettura che non riesce e forma non valida valgono come per il salvataggio.
+    fallita (lo stesso per la rilettura). Dopo un ritiro parziale la riga del ritiro fallito elenca le memorie già
+    ritirate, senza le righe «memoria ritirata». Se la domanda non può tornare nello store: `restored: false`, la riga
+    senza l'ultima frase e un `retain_error` con `where: questions`; le memorie non ritirate escono dalla fila. Chiave
+    assente, lettura dello store che non riesce e forma non valida valgono come per il salvataggio.
+  - Limite (ADR 0037): fra la rilettura e la PATCH la memoria può ancora cambiare, perché la PATCH del server non
+    accetta una condizione; la finestra è quella di una richiesta.
 - La risposta funziona anche se nel frattempo `retain_mode` è cambiato: la persona ha chiesto un'azione esplicita. La
   POST e la riga ci sono anche con `shadow` o `off`; l'evento porta il `retain_mode` del momento della risposta
   (decisione dell'utente su ICH-258).
@@ -657,6 +680,9 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
 | Sì, memoria salvata | `Hindsight: memoria salvata — <preview>`, con la preview intera; se il context non viene dal gate, in più ` [context «<context>», <etichetta>]` |
 | Sì, POST fallita | `Hindsight: salvataggio della memoria in attesa NON riuscito — <errore>.`; se la domanda è tornata nello store, in più ` La domanda resta aperta: rispondi Sì per riprovare.` |
 | Sì, memoria ritirata | per ogni memoria: `Hindsight: memoria ritirata — «<testo, clip a 300>» (bank <bank>, id <id>). Per ripristinarla: invalidate_memory con restore=true.` |
+| Sì, memoria cambiata | `Hindsight: memoria NON ritirata — il testo è cambiato dopo la domanda, ora dice «<testo attuale, clip a 300>» (bank <bank>, id <id>).` |
+| Sì, memoria assente | `Hindsight: memoria NON ritirata — non esiste più: «<testo della domanda, clip a 300>» (bank <bank>, id <id>).` |
+| Sì, memoria già ritirata | `Hindsight: memoria NON ritirata — era già ritirata: «<testo della domanda, clip a 300>» (bank <bank>, id <id>).` |
 | Sì, ritiro fallito | `Hindsight: ritiro della memoria NON riuscito — <errore>.`; con memorie già ritirate ` Già ritirate: <id> (bank <bank>), ….`; se le altre sono tornate nello store ` La domanda resta aperta per le altre: rispondi Sì per riprovare.` |
 
 - Etichette del context: `explicit` → `indicato da te`; `proposal` → `proposto dal modello` (oggi «proposto da
@@ -668,8 +694,8 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
 ### 15. Errori e tempi
 
 - Ogni chiamata corre in gara con il suo timeout (fondamenta §8): recall dei candidati 20 s per bank, GET di un documento
-  fino a 5 s entro una scadenza comune di 20 s, gate 20 s, Jev 5 s, POST e PATCH 10 s. La richiesta che perde resta in
-  volo fino a 30 s.
+  fino a 5 s entro una scadenza comune di 20 s, gate 20 s, Jev 5 s, POST, PATCH e rilettura di una memoria prima del
+  ritiro 10 s. La richiesta che perde resta in volo fino a 30 s.
 - Nel caso peggiore, con due bank, il lavoro staccato dura circa 95 s: nessuno lo aspetta. Il gate nell'uso reale ha
   misurato p50 di circa 3,5 s (`doc/baseline-legacy.md` §1).
 - Gli ultimi turni della sessione, dopo l'ultima valutazione, si perdono come oggi (ADR 0012).
@@ -719,10 +745,14 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
     della risposta, senza l'attesa dello store, `null` se l'orologio rifiuta o lancia (decisioni dell'utente su
     ICH-258);
   - `invalidate_question`: `id`, `ids`, `reason` (primi 300 code point); `invalidate_consent`: `id`, `answer`,
-    `action` (`invalidated`, `error`, `discarded`), `ids`, `error`, `restored`, `wait_ms`; `invalidate_skip`: `reason`
-    tra `keep`, `no_ui`, `no_pending`. Decisioni dell'utente su ICH-259: `invalidate_consent` ha sempre tutti e sette
-    i campi, con `null` dove il campo non si applica; `ids` sono gli id ritirati da questa risposta (tutti con
-    `invalidated`, i soli riusciti con `error`, lista vuota con No) e `wait_ms` vale come in `retain_consent`;
+    `action` (`invalidated`, `error`, `discarded`), `ids`, `skipped`, `error`, `restored`, `wait_ms`; `invalidate_skip`:
+    `reason` tra `keep`, `no_ui`, `no_pending`. Decisioni dell'utente su ICH-259: `invalidate_consent` ha sempre tutti
+    i campi, con `null` dove il campo non si applica; `ids` sono gli id ritirati da questa risposta (tutti quelli non
+    saltati con `invalidated`, i soli riusciti con `error`, lista vuota con No; anche quelli trovati già ritirati con il
+    motivo della domanda, §13) e `wait_ms` vale come in
+    `retain_consent`. `skipped` (ADR 0037, ICH-661) sono le memorie saltate dopo la rilettura (§13), nell'ordine, come
+    `{"id": <id>, "why": "changed" | "missing" | "invalidated"}`: lista vuota con No e quando nessuna è saltata; il log
+    non porta i testi delle memorie;
     `invalidate_skip` con `no_pending` porta anche `error`; in `shadow` `keep` e `no_ui` danno `invalidate_skip`, mentre
     con `ask` esce solo `retain_gate` con `invalidate: ask`; `retain_gate` esce prima della POST, quindi porta
     `invalidate` anche quando la POST poi fallisce; se `bankEvent` nasconde lo slug, `reason` di `invalidate_question`
@@ -785,7 +815,9 @@ Righe con `RetainUiPort.log`, fuori dal contesto. Oggi erano `systemMessage`, e 
   - **domande e risposte:** chiave con il prefisso, ordine della fila, forma; una chiave con una forma non valida esce
     dalla lista, si cancella e dà `retain_error`; scrittura fallita → `no_pending`; Sì e No;
     due Sì sulla stessa domanda danno una sola POST; POST fallita → domanda di nuovo nello store con lo stesso id e con il
-    context scelto; ritiro con le PATCH dei 3 casi di `ritiri`, con il ritiro parziale;
+    context scelto; ritiro con le PATCH dei 3 casi di `ritiri`, con il ritiro parziale; rilettura prima di ogni PATCH
+    (ADR 0037): memoria cambiata, assente o già ritirata con un altro motivo saltata con la sua riga, già ritirata
+    con lo stesso motivo contata come ritirata, lettura fallita come una PATCH fallita;
   - **context:** context iniziale dal gate, dalla proposta e dai 4 casi di `context_di_ripiego`; richiesta della proposta
     (PROPOSE_PROMPT e schema uguali carattere per carattere), nessuna richiesta con il context del gate o con la chiave
     vuota; proposta con spazi e a capo compressi; errore, risposta fuori formato e proposta vuota → riga di ripiego; alla
