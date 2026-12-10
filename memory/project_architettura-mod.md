@@ -382,9 +382,9 @@ file.
   scrittura rifiutata → `invalidate_skip` `no_pending` con `error`. `answerQuestion` sulla forma `invalidate`: No →
   `invalidate_consent` `discarded`; Sì → per ogni memoria nell'ordine prima `readMemory` e poi `invalidateMemory`
   (`retain-post.ts`, ADR 0037, ICH-661). `readMemory` è `callHindsight` con `get` su `/memories/{memory_id}`, 10 s: 404
-  → `missing`; 2xx con `text` stringa e `state` `valid` o `invalidated` → testo e stato; altrimenti l'errore (`http
-  <stato>`, `timeout`, `network`, `invalid`, `json`, `format: text`, `format: state`) e `reason`, il motivo del
-  ritiro. Una memoria assente, già ritirata con un altro motivo o con il testo diverso da quello della domanda
+  → `missing`; 2xx con `text` stringa e `state` `valid` o `invalidated` → testo, stato e `reason`, il motivo del
+  ritiro (null se non è una stringa); altrimenti l'errore (`http <stato>`, `timeout`, `network`, `invalid`, `json`,
+  `format: text`, `format: state`). Una memoria assente, già ritirata con un altro motivo o con il testo diverso da quello della domanda
   (confronto esatto) si salta: niente PATCH, una riga «memoria NON ritirata — …» e una voce `{id, why}` in `skipped`.
   Una già ritirata con il motivo della domanda (PATCH di un Sì precedente scaduta ma arrivata, review #1) conta come
   ritirata, senza PATCH. Altrimenti `invalidateMemory`: `callHindsight` con `patch` su
