@@ -796,3 +796,15 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   solo campi nuovi e facoltativi (`MemoryUnitResponse` per `GET`/`PATCH /memories/{memory_id}`, `proof_count`,
   `detail=basic`, `started_at` e `completed_at`); i tool MCP perdono `title`, che la mod non passa. Differenze in
   `doc/api/endpoints.md`.
+- **2026-12-10 (ICH-661, ADR 0037, piano approvato dall'utente, commento su ICH-661): rilettura prima del ritiro.**
+  Due decisioni dell'utente oltre «rileggi e salta» del 2026-12-06. (1) **Lettura fallita → ferma e riprova**: un
+  errore del GET (stato non 2xx diverso da 404, `timeout`, `network`, `invalid`, corpo non JSON, senza `text` o con
+  `state` sconosciuto) vale come una PATCH fallita: la memoria e le successive tornano nella domanda e un nuovo Sì
+  rilegge. Scartati: saltare la memoria e continuare; ritirarla lo stesso come il legacy. (2) **Memoria assente (404)
+  o già ritirata (`state: invalidated`) → salta con una riga**, e la memoria esce dalla domanda; la PATCH non
+  sovrascrive motivo e data del primo ritiro. Scartati: fermarsi e riprovare (ogni Sì fallirebbe uguale); fare la
+  PATCH. Assunzioni approvate con il piano: un GET e poi la PATCH per memoria, 10 s; confronto esatto del `text`
+  (il GET dà lo stesso testo del recall, provato con `get_memory`); `invalidated` vale «già ritirata» anche con il
+  testo cambiato; tre righe nuove del §14, nell'ordine delle memorie, e dopo un errore prima le saltate e poi la riga
+  del ritiro fallito; `invalidate_consent` con il campo `skipped` (`{id, why}`, otto campi), `action` `invalidated`
+  anche con tutte le memorie saltate; la finestra fra GET e PATCH resta un limite; i vettori `ritiri` non cambiano.

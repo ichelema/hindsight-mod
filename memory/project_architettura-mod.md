@@ -380,13 +380,20 @@ file.
   `state.set('q:<id>')` con `memories` (`id`, `text`, `bank` e `bankUrl` del candidato), `changed()`,
   `invalidate_question` (`id`, `ids`, `reason` calcolato in `askToInvalidate`); orologio che rifiuta, stato assente o
   scrittura rifiutata → `invalidate_skip` `no_pending` con `error`. `answerQuestion` sulla forma `invalidate`: No →
-  `invalidate_consent` `discarded`; Sì → `invalidateMemory` (`retain-post.ts`) per ogni memoria nell'ordine, cioè
-  `callHindsight` con `patch` su `/memories/{memory_id}`, corpo `{state: 'invalidated', reason}`, 10 s; `callHindsight`
-  codifica l'id come i nomi dei bank e rifiuta `.` e `..` con `invalid`. 2xx, anche con corpo non JSON, vale come
-  ritirata; il primo errore (anche una porta che lancia) ferma le altre. Tutte riuscite → una riga per memoria ed evento
-  `invalidated`. Errore → `state.set` della domanda con le sole memorie non ritirate, `changed()` se è tornata, una
-  riga sola (con «Già ritirate» e con l'invito a riprovare solo quando si applicano), evento `error` con `ids` (le
-  ritirate) e `restored`. `invalidate_consent` ha sempre i sette campi. Nella mod `available()` è falso fino a ICH-260,
+  `invalidate_consent` `discarded`; Sì → per ogni memoria nell'ordine prima `readMemory` e poi `invalidateMemory`
+  (`retain-post.ts`, ADR 0037, ICH-661). `readMemory` è `callHindsight` con `get` su `/memories/{memory_id}`, 10 s: 404
+  → `missing`; 2xx con `text` stringa e `state` `valid` o `invalidated` → testo e stato; altrimenti l'errore (`http
+  <stato>`, `timeout`, `network`, `invalid`, `json`, `format: text`, `format: state`). Una memoria assente, già
+  ritirata o con il testo diverso da quello della domanda (confronto esatto) si salta: niente PATCH, una riga «memoria
+  NON ritirata — …» e una voce `{id, why}` in `skipped`. Altrimenti `invalidateMemory`: `callHindsight` con `patch` su
+  `/memories/{memory_id}`, corpo `{state: 'invalidated', reason}`, 10 s. `callHindsight` codifica l'id come i nomi dei
+  bank e rifiuta `.` e `..` con `invalid`. Per la PATCH 2xx, anche con corpo non JSON, vale come ritirata. Il primo
+  errore, della lettura o della PATCH (anche una porta che lancia), ferma le altre. Nessun errore → una riga per
+  memoria, ritirata o saltata, ed evento `invalidated`, anche con `ids` vuoto. Errore → `state.set` della domanda con
+  le memorie dalla prima non riuscita in poi (le saltate no), `changed()` se è tornata, le righe delle saltate e poi
+  una riga sola del ritiro fallito (con «Già ritirate» e con l'invito a riprovare solo quando si applicano), evento
+  `error` con `ids` (le ritirate), `skipped` e `restored`. `invalidate_consent` ha sempre gli otto campi, `skipped`
+  compreso. Limite: fra GET e PATCH la memoria può ancora cambiare (la PATCH non accetta una condizione). Nella mod `available()` è falso fino a ICH-260,
   quindi una contraddizione dà `invalidate_skip` `no_ui`. Dalle due review: un `available()` che rifiuta o lancia
   vale `no_ui` per tutte e due le domande, nel controllo condiviso di `retainGate` (prima un `ask` del salvataggio dava
   `retain_error` `where: gate`), e non ferma la POST diretta; `askToSave` restituisce il `createdAt` della domanda
@@ -454,8 +461,9 @@ file.
   sola. Una smentita del gate dà la domanda di ritiro dopo quella di salvataggio dello stesso turno; il ritiro con la
   seconda PATCH a 500 ritira la prima, ferma le altre, rimette la domanda con le sole memorie rimaste e dà solo la riga
   «ritiro … NON riuscito … Già ritirate»; il Sì dopo ritira il resto con la riga «memoria ritirata … Per ripristinarla:
-  invalidate_memory con restore=true». **Limite (F1, da decidere):** la risposta al ritiro non rilegge le memorie, quindi
-  ritira anche una memoria cambiata dopo la domanda e mostra il testo vecchio.
+  invalidate_memory con restore=true». Il limite F1 della prova (la risposta al ritiro non rileggeva le memorie e
+  ritirava anche una memoria cambiata dopo la domanda) è chiuso da ICH-661 con la rilettura prima della PATCH (ADR
+  0037).
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code
