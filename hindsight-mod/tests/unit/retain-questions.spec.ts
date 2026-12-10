@@ -1595,7 +1595,8 @@ describe('ritiro, vettori ritiri', () => {
       // L'errore ha la forma della mod (http <stato>), non il testo Python del vettore.
       expect(w.after()).toEqual([retireOf({ action: c.esito.action, ids: done.map(m => m.id), error: failed ? 'http 500' : null, restored: c.esito.restored ?? null })])
       // Il ripristino nella riga ha l'URL della PATCH del vettore, con l'id già codificato (id_da_codificare, ADR 0038).
-      expect(w.lines).toEqual(failed ? [failedLine('http 500', done.map(of), c.esito.restored === true)] : done.map((m, i) => retiredLine(of(m), c.richieste[i]?.url)))
+      // Senza la PATCH nel vettore il confronto fallisce: l'URL calcolato dal test non entra qui (review di ICH-663, #2).
+      expect(w.lines).toEqual(failed ? [failedLine('http 500', done.map(of), c.esito.restored === true)] : done.map((m, i) => retiredLine(of(m), c.richieste[i]?.url ?? '<nessuna PATCH nel vettore>')))
       const back = c.tornate_in_attesa
       expect(w.questions()).toEqual(back ? [QKEY] : [])
       // Le memorie rimaste, nella stessa domanda: JSON.stringify confronta anche l'ordine delle chiavi.
