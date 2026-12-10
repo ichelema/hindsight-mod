@@ -391,7 +391,10 @@ file.
   `/memories/{memory_id}`, corpo `{state: 'invalidated', reason}`, 10 s. `callHindsight` codifica l'id come i nomi dei
   bank e rifiuta `.` e `..` con `invalid`. Per la PATCH 2xx, anche con corpo non JSON, vale come ritirata. Il primo
   errore, della lettura o della PATCH (anche una porta che lancia), ferma le altre. Nessun errore → una riga per
-  memoria, ritirata o saltata, ed evento `invalidated`, anche con `ids` vuoto. Errore → `state.set` della domanda con
+  memoria, ritirata o saltata, ed evento `invalidated`, anche con `ids` vuoto. La riga «memoria ritirata» suggerisce
+  il ripristino `PATCH <bankUrl>/memories/<id> con {"state":"valid"}` con il `bankUrl` della domanda e l'id codificato
+  con `encodeBank`, veri anche con lo slug nascosto nel log; il clip a 300 vale solo per il testo (ADR 0038,
+  ICH-663). Errore → `state.set` della domanda con
   le memorie dalla prima non riuscita in poi (le saltate no), `changed()` se è tornata, le righe delle saltate e poi
   una riga sola del ritiro fallito (con «Già ritirate» e con l'invito a riprovare solo quando si applicano), evento
   `error` con `ids` (le ritirate), `skipped` e `restored`. `invalidate_consent` ha sempre gli otto campi, `skipped`
@@ -465,7 +468,8 @@ file.
   «ritiro … NON riuscito … Già ritirate»; il Sì dopo ritira il resto con la riga «memoria ritirata … Per ripristinarla:
   invalidate_memory con restore=true». Il limite F1 della prova (la risposta al ritiro non rileggeva le memorie e
   ritirava anche una memoria cambiata dopo la domanda) è chiuso da ICH-661 con la rilettura prima della PATCH (ADR
-  0037).
+  0037). F3 (il tool MCP suggerito agisce solo sul bank dello shim) è chiuso da ICH-663: la riga suggerisce la PATCH
+  REST con `{"state":"valid"}` (ADR 0038).
 - Contatore (§6): con N = 1 niente lettura né scrittura. Un errore dello store, o lo stato assente (`no session state`),
   dà `retain_error` `where: counter` e la decisione resta quella del valore calcolato.
 - `retainWindow` (§4): riusa `cp`, `strip` e `redact`. Prima riga del comando = `split('\n')[0]`, primi 200 code
