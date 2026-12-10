@@ -153,15 +153,15 @@ async function world(o: Options = {}) {
         calls.push({ url, init })
         proposing = url === OPENAI && isProposal(init)
         patching = init?.method === 'PATCH'
-        // GET <bankUrl>/memories/<id codificato>: la lettura prima del ritiro.
+        // GET <bankUrl>/memories/<id codificato>, senza query: la lettura prima del ritiro (la lista ha sempre la query).
         const memory = init?.method === 'GET' ? /\/memories\/([^/?]+)$/.exec(url)?.[1] : undefined
-        reading = memory !== undefined && memory !== 'list'
+        reading = memory !== undefined
         if (patching) {
           const p = patches.shift() ?? { status: 200, text: '{"success":true}' }
           expired = p === 'timeout'
           return respond(p)
         }
-        if (memory !== undefined && reading) {
+        if (memory !== undefined) {
           const id = decodeURIComponent(memory)
           const p = reads.get(id)?.shift() ?? { status: 200, text: JSON.stringify({ id, text: texts.get(id) ?? '', state: 'valid' }) }
           expired = p === 'timeout'
@@ -213,7 +213,7 @@ async function world(o: Options = {}) {
   const memories = () => calls.filter(c => c.url.endsWith('/memories'))
   const patched = () => calls.filter(c => c.init?.method === 'PATCH')
   // Le letture e le PATCH del ritiro, nell'ordine, come «GET <url>» e «PATCH <url>».
-  const retireCalls = () => calls.filter(c => c.init?.method === 'PATCH' || (c.init?.method === 'GET' && /\/memories\/[^/?]+$/.test(c.url) && !c.url.endsWith('/list'))).map(c => `${c.init?.method} ${c.url}`)
+  const retireCalls = () => calls.filter(c => c.init?.method === 'PATCH' || (c.init?.method === 'GET' && /\/memories\/[^/?]+$/.test(c.url))).map(c => `${c.init?.method} ${c.url}`)
   const openai = () => calls.filter(c => c.url === OPENAI)
   const proposals = () => openai().filter(c => isProposal(c.init))
   // La domanda come sta nello store, con l'ordine delle chiavi.
