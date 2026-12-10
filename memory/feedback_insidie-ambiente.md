@@ -146,7 +146,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   `loop/prompt.md`).
 - **Sessione entrata con `EnterWorktree`:** Claude Code rifiuta un comando Bash che nomina git in una forma che non
   sa controllare (variabili nei percorsi, catene con `&&` e sottocomandi): usa comandi git semplici, uno per
-  chiamata, con percorsi letterali (2026-11-28, ICH-598).
+  chiamata, con percorsi letterali (2026-11-28, ICH-598). Rifiuta anche `git commit -F - <<'EOF'`: scrivi il
+  messaggio con Write in un file dello scratchpad e usa `git commit -F <file>` (2026-12-10, ICH-663).
 - **`+` nei nomi dei worktree:** in `ugrep` (e in ogni regex) `improvments+ICH-NNN` vuol dire «una o più `s`» e non
   trova la riga di `git worktree list`: cerca il nome con `ugrep -F` (2026-12-01, ICH-256).
 - **Hindsight senza credito di Gemini** (2026-12-01): il recall fallisce con `402 RESOURCE_EXHAUSTED` («prepayment
