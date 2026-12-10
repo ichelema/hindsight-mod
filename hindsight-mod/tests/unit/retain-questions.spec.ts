@@ -15,7 +15,7 @@ import { versions } from './versions'
 // openQuestions, risposte. Niente rete.
 
 type Pending = { api_url: string; preview: string; payload: { items: Record<string, unknown>[] } }
-type Memory = { id: string; text: string }
+type Memory = { id: string; text: string; document_id?: string }
 type VectorMemory = Memory & { bank_url: string }
 type PostCase = {
   nome: string
@@ -94,6 +94,8 @@ type Options = {
   read?: Record<string, Reply[]>
   // Candidati del recall per bank (un bank che manca non ne ha); senza, ogni bank dà la stessa memoria.
   recall?: Record<string, Memory[]>
+  // I fatti di /memories/list per document_id, per il completamento per documento; senza, la lista risponde 404.
+  list?: Record<string, Memory[]>
   // Gli id delle domande, nell'ordine; finiti quelli, q1, q2, …
   ids?: string[]
   uiLog?: (line: string) => void
@@ -131,7 +133,8 @@ async function world(o: Options = {}) {
   let reading = false
   let expired = false
   // Il testo di ogni memoria del recall, per la risposta di default del GET di una memoria.
-  const texts = new Map((o.recall ? Object.values(o.recall).flat() : [{ id: 'mem-c', text: 'Fatto vecchio' }]).map(m => [m.id, m.text] as const))
+  const recalled = o.recall ? Object.values(o.recall).flat() : [{ id: 'mem-c', text: 'Fatto vecchio' }]
+  const texts = new Map([...recalled, ...Object.values(o.list ?? {}).flat()].map(m => [m.id, m.text] as const))
   const reads = new Map(Object.entries(o.read ?? {}).map(([k, v]) => [k, [...v]]))
   let changed = 0
   let n = 0
@@ -175,6 +178,10 @@ async function world(o: Options = {}) {
           return { status: 200, ok: true, text: JSON.stringify({ results: o.recall ? (o.recall[bank] ?? []) : [{ id: 'mem-c', text: 'Fatto vecchio' }] }) }
         }
         if (url.endsWith('/memories')) return respond((await posts.shift()) ?? { status: 200, text: '{"success":true}' })
+        if (o.list && url.includes('/memories/list?')) {
+          const items = o.list[new URL(url).searchParams.get('document_id') ?? ''] ?? []
+          return { status: 200, ok: true, text: JSON.stringify({ items, total: items.length }) }
+        }
         return { status: 404, ok: false, text: '' }
       },
     },
@@ -1805,6 +1812,18 @@ describe('rilettura delle memorie prima del ritiro (answerQuestion)', () => {
     expect(w.lines).toEqual([retiredLine(M1), skippedLine(M2, 'changed', 'Fatto due, corretto'), retiredLine(M3)])
     expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm3'], skipped: [{ id: 'm2', why: 'changed' }] })])
     expect([w.questions(), w.changed()]).toEqual([[], 2])
+  })
+
+  // Review di ICH-661, #2: il server 1.3.1 legge il text della lista e del GET dalla stessa colonna (ADR 0037).
+  test('candidato del completamento per documento: il testo della lista entra intero nella domanda e, uguale a quello del GET, la memoria si ritira', async () => {
+    const F = { id: 'f2', text: 'Fatto del documento', bank: 'hindsight-mod' }
+    const gate = { ...CONTRADICTED, contradicted: [1], contradiction_reason: 'Motivo del ritiro' }
+    const recall = { 'hindsight-mod': [{ id: 'm1', text: 'Fatto uno', document_id: 'doc-1' }] }
+    const w = await asked({ gate, recall, list: { 'doc-1': [{ id: 'f2', text: F.text }] } }, cfg({ recall_banks: ['hindsight-mod'] }))
+    expect(w.stored().memories).toEqual([{ ...F, bankUrl: BANK_URL }])
+    await w.answer('q1', 'yes')
+    expect(w.retireCalls()).toEqual([`GET ${url(F)}`, `PATCH ${url(F)}`])
+    expect(w.lines).toEqual([retiredLine(F)])
   })
 
   test('confronto esatto: uno spazio in più vale come testo cambiato', async () => {

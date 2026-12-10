@@ -26,6 +26,8 @@ metadata:
   `invalidated` da `invalidated_memory_units`), `invalidation_reason`, `invalidated_at`, `edited_at` e gli altri campi;
   `404` con `Memory unit '<id>' not found` se la memoria non c'è (il 404 non è nel contratto). Il `text` è identico,
   carattere per carattere, a quello del recall sulla stessa memoria (anche la coda `| When: … | Involving: …`).
+  `GET /memories/list` legge la stessa colonna `text` di `memory_units`, senza trasformazioni (sorgente,
+  `engine/memories/pg/curation.py`). La PATCH di ritiro salva `reason` in `invalidation_reason` così com'è.
 - **Differenze per la mod dalla 1.2.1 alla 1.3.0** (confronto dei due `/openapi.json` con i `$ref` risolti, 2026-12-01): 86 → 103 percorsi,
   109 → 132 operazioni, nessuna rimossa. Uguali `POST`/`DELETE /memories`, `POST /memories/recall`,
   `PATCH /memories/{memory_id}` (il ritiro di ICH-259) e `GET`/`PATCH`/`DELETE /mental-models/{id}`; in

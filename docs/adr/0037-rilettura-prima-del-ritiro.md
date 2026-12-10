@@ -14,7 +14,10 @@ non diceva cosa fare in questo caso, e `PLAYBOOK.md` §11 lo elenca fra i casi d
 Fatti del server (sulla VPS, 1.3.1, 2026-12-10): `GET /memories/{memory_id}` risponde con `id`, `text`, `state`
 (`valid` o `invalidated`), `edited_at` e gli altri campi (schema `MemoryUnitResponse` del contratto 1.3.1), e con 404
 se la memoria non c'è (il 404 non è nel contratto). Il `text` del GET è identico, carattere per carattere, a quello del
-recall da cui nasce il candidato. La PATCH non accetta una condizione (nessun campo come `if_text` o `if_edited_at`).
+recall da cui nasce il candidato (provato con `get_memory`). Anche i candidati del completamento per documento hanno
+lo stesso testo: nel sorgente del server 1.3.1 `GET /memories/list` e il GET di una memoria leggono la stessa colonna
+`text` di `memory_units`, senza trasformazioni (review di ICH-661, #2). La PATCH non accetta una condizione (nessun
+campo come `if_text` o `if_edited_at`).
 
 ## Decisione
 
