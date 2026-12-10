@@ -1536,8 +1536,11 @@ const retireOf = (fields: Record<string, unknown> = {}): RetainEvent => ({
   name: 'invalidate_consent',
   fields: { session: SHORT, mode: 'live', id: 'q1', answer: 'yes', action: 'invalidated', ids: [], skipped: [], error: null, restored: null, wait_ms: 0, ...fields },
 })
-// Le righe del §14. done: le memorie già ritirate; open: la domanda è tornata nello store.
-const retiredLine = (m: BankMemory) => `Hindsight: memoria ritirata — «${m.text}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: invalidate_memory con restore=true.`
+// L'URL di una memoria dei test, con un id che non serve codificare.
+const url = (m: BankMemory) => `${m.bank === 'trinity-project' ? CORE_URL : BANK_URL}/memories/${m.id}`
+// Le righe del §14. at: l'URL del ripristino (ADR 0038); done: le memorie già ritirate; open: la domanda è tornata nello
+// store.
+const retiredLine = (m: BankMemory, at = url(m)) => `Hindsight: memoria ritirata — «${m.text}» (bank ${m.bank}, id ${m.id}). Per ripristinarla: PATCH ${at} con {"state":"valid"}.`
 const failedLine = (error: string, done: readonly BankMemory[], open: boolean) =>
   `Hindsight: ritiro della memoria NON riuscito — ${error}.` +
   (done.length === 0 ? '' : ` Già ritirate: ${done.map(m => `${m.id} (bank ${m.bank})`).join(', ')}.`) +
@@ -1591,7 +1594,9 @@ describe('ritiro, vettori ritiri', () => {
       const done = c.esito.invalidated ?? c.esito.memories
       // L'errore ha la forma della mod (http <stato>), non il testo Python del vettore.
       expect(w.after()).toEqual([retireOf({ action: c.esito.action, ids: done.map(m => m.id), error: failed ? 'http 500' : null, restored: c.esito.restored ?? null })])
-      expect(w.lines).toEqual(failed ? [failedLine('http 500', done.map(of), c.esito.restored === true)] : done.map(of).map(retiredLine))
+      // Il ripristino nella riga ha l'URL della PATCH del vettore, con l'id già codificato (id_da_codificare, ADR 0038).
+      // Senza la PATCH nel vettore il confronto fallisce: l'URL calcolato dal test non entra qui (review di ICH-663, #2).
+      expect(w.lines).toEqual(failed ? [failedLine('http 500', done.map(of), c.esito.restored === true)] : done.map((m, i) => retiredLine(of(m), c.richieste[i]?.url ?? '<nessuna PATCH nel vettore>')))
       const back = c.tornate_in_attesa
       expect(w.questions()).toEqual(back ? [QKEY] : [])
       // Le memorie rimaste, nella stessa domanda: JSON.stringify confronta anche l'ordine delle chiavi.
@@ -1606,7 +1611,7 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
 
   test('le righe del ritiro sono quelle della tabella del §14 della spec', () => {
     const [failed = '', already = '', open = ''] = specRow('Sì, ritiro fallito')
-    expect(specRow('Sì, memoria ritirata')).toEqual([retiredLine({ id: '<id>', text: '<testo, clip a 300>', bank: '<bank>' })])
+    expect(specRow('Sì, memoria ritirata')).toEqual([retiredLine({ id: '<id>', text: '<testo, clip a 300>', bank: '<bank>' }, '<bankUrl>/memories/<id codificato>')])
     expect(failed).toBe(failedLine('<errore>', [], false))
     // Nella spec la lista delle memorie già ritirate continua con «, …».
     expect(failed + already.replace(', …', '') + open).toBe(failedLine('<errore>', [{ id: '<id>', text: '', bank: '<bank>' }], true))
@@ -1619,9 +1624,9 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
     for (const p of w.patched()) expect(p.init).toEqual({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"state":"invalidated","reason":"Motivo del ritiro"}' })
     expect(w.patchSleeps).toEqual([10_000, 10_000, 10_000])
     expect(w.lines).toEqual([
-      'Hindsight: memoria ritirata — «Fatto uno» (bank hindsight-mod, id m1). Per ripristinarla: invalidate_memory con restore=true.',
-      'Hindsight: memoria ritirata — «Fatto due» (bank hindsight-mod, id m2). Per ripristinarla: invalidate_memory con restore=true.',
-      'Hindsight: memoria ritirata — «Fatto tre» (bank trinity-project, id m3). Per ripristinarla: invalidate_memory con restore=true.',
+      'Hindsight: memoria ritirata — «Fatto uno» (bank hindsight-mod, id m1). Per ripristinarla: PATCH http://127.0.0.1:9/v1/default/banks/hindsight-mod/memories/m1 con {"state":"valid"}.',
+      'Hindsight: memoria ritirata — «Fatto due» (bank hindsight-mod, id m2). Per ripristinarla: PATCH http://127.0.0.1:9/v1/default/banks/hindsight-mod/memories/m2 con {"state":"valid"}.',
+      'Hindsight: memoria ritirata — «Fatto tre» (bank trinity-project, id m3). Per ripristinarla: PATCH http://127.0.0.1:9/v1/default/banks/trinity-project/memories/m3 con {"state":"valid"}.',
     ])
     expect(w.after()).toEqual([retireOf({ ids: ['m1', 'm2', 'm3'] })])
     expect(Object.keys(w.after()[0]?.fields ?? {})).toEqual(['session', 'mode', 'id', 'answer', 'action', 'ids', 'skipped', 'error', 'restored', 'wait_ms'])
@@ -1652,6 +1657,18 @@ describe('risposta a una domanda di ritiro (answerQuestion)', () => {
       await w.answer('q1', 'yes')
       expect(w.lines).toEqual([retiredLine({ ...M1, text: shown })])
     })
+
+  // ADR 0038 e decisione 12 di ICH-259: la riga va solo sullo schermo, quindi porta il bank e l'URL veri anche con lo
+  // slug che il log nasconde; senza, il ripristino non si può fare.
+  test('remote con credenziali e memoria nel bank dello slug: la riga porta l URL vero del ripristino, il log no', async () => {
+    const remote = 'https://git.example.com/org/repo?token=abc123secretvalue'
+    const S = { id: 'm1', text: 'Fatto uno', bank: 'repo?token=abc123secretvalue' }
+    const w = await retiring([S], { repo: { root: '/w/repo', remote } })
+    await w.answer('q1', 'yes')
+    expect(w.lines).toEqual([retiredLine(S, 'http://127.0.0.1:9/v1/default/banks/repo%3Ftoken%3Dabc123secretvalue/memories/m1')])
+    expect(w.after()).toEqual([retireOf({ ids: ['m1'] })])
+    expect(JSON.stringify(w.events)).not.toContain('abc123secretvalue')
+  })
 
   test('una PATCH con uno stato 2xx vale come riuscita anche con un corpo non JSON', async () => {
     const w = await retiring([M1, M2], { patch: [{ status: 204, text: '' }, { status: 200, text: '<html>' }] })
@@ -1792,7 +1809,6 @@ describe('rilettura delle memorie prima del ritiro (answerQuestion)', () => {
   const M1 = { id: 'm1', text: 'Fatto uno', bank: 'hindsight-mod' }
   const M2 = { id: 'm2', text: 'Fatto due', bank: 'hindsight-mod' }
   const M3 = { id: 'm3', text: 'Fatto tre', bank: 'trinity-project' }
-  const url = (m: BankMemory) => `${m.bank === 'trinity-project' ? CORE_URL : BANK_URL}/memories/${m.id}`
 
   test('le righe delle memorie saltate sono quelle della tabella del §14 della spec', () => {
     const m = { id: '<id>', text: '<testo della domanda, clip a 300>', bank: '<bank>' }

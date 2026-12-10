@@ -815,3 +815,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   nell'ADR; rifare la PATCH (data del ritiro sovrascritta). (#3) **`state` assente resta una lettura fallita**
   (`format: state`), anche se il contratto 1.3.1 gli dà il default `valid`: la mod non ritira senza conoscere lo
   stato, e il server 1.3.1 lo manda sempre. Scartato: `state` assente = `valid`.
+- **2026-12-10 (ICH-663, ADR 0038, piano approvato dall'utente, commento su ICH-663): ripristino REST nella riga del
+  ritiro.** Completa «suggerisci la PATCH REST» del 2026-12-06. La riga «memoria ritirata» finisce con `Per
+  ripristinarla: PATCH <bankUrl>/memories/<id codificato> con {"state":"valid"}.`; la prima frase resta com'era.
+  Assunzioni approvate con il piano: `bankUrl` della domanda, lo stesso del GET e della PATCH, e id codificato allo
+  stesso modo; **bank e URL veri anche con credenziali** nello slug o in `api_base` (applica la decisione 12 di ICH-259:
+  la riga va solo sullo schermo, non al modello né nel log); il clip a 300 solo sul testo, l'URL intero; la riga
+  descrive la richiesta, senza un comando `curl`; dopo un ritiro parziale la riga «NON riuscito» resta senza il
+  comando di ripristino. Scartati: segnaposto al posto delle credenziali (la richiesta non funziona); comando `curl`
+  (quoting legato a una shell); clip della riga intera (URL tagliato).
