@@ -133,6 +133,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a document's original file */
+        get: operations["get_knowledge_document_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}/passages/{index}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream a passage's media (page image, image, audio or video window) */
+        get: operations["get_knowledge_passage_media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -229,40 +263,6 @@ export interface paths {
         };
         /** List a knowledge bank's document tags, with how many documents carry each */
         get: operations["list_knowledge_bank_tags"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download a document's original file */
-        get: operations["get_knowledge_document_file"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/default/knowledge-banks/{bank_id}/documents/{document_id}/passages/{index}/media": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Stream a passage's media (page image, image, audio or video window) */
-        get: operations["get_knowledge_passage_media"];
         put?: never;
         post?: never;
         delete?: never;
@@ -638,6 +638,26 @@ export interface paths {
          * @description Memories ingested over a period, bucketed by time and broken down by fact type.
          */
         get: operations["get_memories_timeseries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/default/banks/{bank_id}/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memories over a window, summed up
+         * @description Aggregates of a bank's memories and documents between two dates, computed in the database: counts per UTC hour by fact type, documents and their coding agents, the most mentioned entities, the strongest observation and the first memory. No memory list crosses the wire. Every answer but the hours is optional: null when the memory store can't give it within bounded work.
+         */
+        get: operations["get_stats_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4378,7 +4398,7 @@ export interface components {
             /**
              * Agent Name
              * @deprecated
-             * @description Deprecated: describe the speaker in `context` instead. Narrator override (memory owner) primed in the prompt; still honored for backwards compatibility.
+             * @description Deprecated and ignored: real retain never primes a narrator, so neither does the dry run. Describe the speaker in `context` instead. Still accepted so old callers don't fail.
              */
             agent_name?: string | null;
             /**
@@ -5770,13 +5790,17 @@ export interface components {
         };
         /**
          * LLMRequestSeriesSums
-         * @description Calls and tokens (total + reasoning) of one model or operation within a time bucket.
+         * @description Calls, tokens (total + reasoning), failed calls and time in calls of one model or operation within a time bucket.
          */
         LLMRequestSeriesSums: {
             /** Calls */
             calls: number;
             /** Tokens */
             tokens: number;
+            /** Errors */
+            errors?: number | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
         };
         /**
          * LLMRequestStatsBucket
@@ -5792,6 +5816,8 @@ export interface components {
             /** Total */
             total: number;
             tokens: components["schemas"]["LLMRequestTokenSums"];
+            /** Duration Ms */
+            duration_ms?: number | null;
             /** Series */
             series?: {
                 [key: string]: components["schemas"]["LLMRequestSeriesSums"];
@@ -6630,6 +6656,190 @@ export interface components {
              */
             source_memory_ids?: string[];
         };
+        /**
+         * MemoryUnitResponse
+         * @description One memory unit, as GET and PATCH /memories/{memory_id} return it.
+         *
+         *     The routes answer with the store's dict as-is: they are served with
+         *     ``response_model_exclude_unset``, so a key the store did not emit (``history``,
+         *     ``source_memory_ids``, ``source_memories``, ``attachments``) stays absent rather than
+         *     turning into a null, and ``extra="allow"`` keeps any key not declared here.
+         */
+        MemoryUnitResponse: {
+            /**
+             * Id
+             * @description Memory unit ID
+             */
+            id: string;
+            /**
+             * Text
+             * @description The fact text
+             * @default
+             */
+            text?: string;
+            /**
+             * Context
+             * @description Context the memory was captured in
+             * @default
+             */
+            context?: string;
+            /**
+             * Date
+             * @description Event date (ISO 8601), empty when unknown
+             * @default
+             */
+            date?: string;
+            /**
+             * Type
+             * @description Fact type: world, experience or observation
+             */
+            type?: string | null;
+            /**
+             * Mentioned At
+             * @description When the memory was mentioned (ISO 8601)
+             */
+            mentioned_at?: string | null;
+            /**
+             * Occurred Start
+             * @description Start of the event interval (ISO 8601)
+             */
+            occurred_start?: string | null;
+            /**
+             * Occurred End
+             * @description End of the event interval (ISO 8601)
+             */
+            occurred_end?: string | null;
+            /**
+             * Entities
+             * @description Canonical names of the entities the memory mentions
+             * @default []
+             */
+            entities?: string[];
+            /**
+             * Document Id
+             * @description Source document ID
+             */
+            document_id?: string | null;
+            /**
+             * Chunk Id
+             * @description Source chunk ID
+             */
+            chunk_id?: string | null;
+            /**
+             * Tags
+             * @description Tags on this memory unit
+             * @default []
+             */
+            tags?: string[];
+            /**
+             * Metadata
+             * @description Arbitrary metadata stored with the memory
+             * @default {}
+             */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Observation Scopes
+             * @description Observation scopes the memory was retained with
+             */
+            observation_scopes?: string | string[][] | null;
+            /**
+             * @description Curation state: 'valid' or 'invalidated'
+             * @default valid
+             */
+            state?: components["schemas"]["MemoryUnitState"];
+            /**
+             * Invalidation Reason
+             * @description Why the fact was invalidated, if it was
+             */
+            invalidation_reason?: string | null;
+            /**
+             * Invalidated At
+             * @description When the fact was invalidated (ISO 8601)
+             */
+            invalidated_at?: string | null;
+            /**
+             * Edited At
+             * @description When the fact was last edited by hand (ISO 8601)
+             */
+            edited_at?: string | null;
+            /**
+             * Consolidated At
+             * @description When consolidation last succeeded (ISO 8601)
+             */
+            consolidated_at?: string | null;
+            /**
+             * Consolidation Failed At
+             * @description When consolidation last failed permanently (ISO 8601)
+             */
+            consolidation_failed_at?: string | null;
+            /**
+             * History
+             * @deprecated
+             * @description Deprecated, always empty, observations only. Use GET /memories/{memory_id}/history.
+             */
+            history?: unknown[] | null;
+            /**
+             * Source Memory Ids
+             * @description An observation's source facts. Absent for a source fact.
+             */
+            source_memory_ids?: string[] | null;
+            /**
+             * Source Memories
+             * @description An observation's source facts, resolved. Absent for a source fact.
+             */
+            source_memories?: components["schemas"]["MemoryUnitSourceMemory"][] | null;
+            /**
+             * Attachments
+             * @description Attachments the memory came from. Omitted when there are none.
+             */
+            attachments?: components["schemas"]["ChunkAttachment"][] | null;
+        };
+        /**
+         * MemoryUnitSourceMemory
+         * @description A source fact an observation was consolidated from, as the detail view shows it.
+         */
+        MemoryUnitSourceMemory: {
+            /**
+             * Id
+             * @description Source memory unit ID
+             */
+            id: string;
+            /**
+             * Text
+             * @description The source fact text
+             * @default
+             */
+            text?: string;
+            /**
+             * Type
+             * @description Fact type of the source fact
+             */
+            type?: string | null;
+            /**
+             * Context
+             * @description Context the source fact was captured in
+             */
+            context?: string | null;
+            /**
+             * Occurred Start
+             * @description Start of the event interval (ISO 8601)
+             */
+            occurred_start?: string | null;
+            /**
+             * Mentioned At
+             * @description When the source fact was mentioned (ISO 8601)
+             */
+            mentioned_at?: string | null;
+        };
+        /**
+         * MemoryUnitState
+         * @description Curation state of a memory unit. A named enum, not a Literal, so generated clients
+         *     don't name it after the field (see ``ObservationTreeFileKind``).
+         * @enum {string}
+         */
+        MemoryUnitState: "valid" | "invalidated";
         /**
          * MentalModelDeltaOperations
          * @description Structured operations a delta refresh emitted against the existing document.
@@ -7642,6 +7852,16 @@ export interface components {
              * @description When this operation's row last changed (claim, progress heartbeat, or completion).
              */
             updated_at?: string | null;
+            /**
+             * Started At
+             * @description When a worker picked the operation up for its current or last attempt. A retry or a deferral clears it, so it describes the last attempt, not the first. Null while the operation waits in the queue. Null for a parent batch operation in this list: a worker runs its sub-batches, never the parent itself; the single-operation read derives it from them.
+             */
+            started_at?: string | null;
+            /**
+             * Completed At
+             * @description When the operation ended: set when it completes, fails or is cancelled. Null while it runs.
+             */
+            completed_at?: string | null;
             /** Status */
             status: string;
             /** Error Message */
@@ -7667,6 +7887,7 @@ export interface components {
          *       "created_at": "2024-01-15T10:30:00Z",
          *       "operation_id": "550e8400-e29b-41d4-a716-446655440000",
          *       "operation_type": "refresh_mental_model",
+         *       "started_at": "2024-01-15T10:30:05Z",
          *       "status": "completed",
          *       "updated_at": "2024-01-15T10:31:30Z"
          *     }
@@ -7700,6 +7921,11 @@ export interface components {
             created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
+            /**
+             * Started At
+             * @description When a worker picked the operation up for its current or last attempt. A retry or a deferral clears it, so it describes the last attempt, not the first. Null while the operation waits in the queue. For a parent batch operation, which a worker never runs itself, it is the earliest start among its sub-batches.
+             */
+            started_at?: string | null;
             /** Completed At */
             completed_at?: string | null;
             /** Error Message */
@@ -8320,6 +8546,8 @@ export interface components {
             tags?: string[] | null;
             /** Source Fact Ids */
             source_fact_ids?: string[] | null;
+            /** Proof Count */
+            proof_count?: number | null;
             scores?: components["schemas"]["RecallScores"] | null;
             /**
              * Attachments
@@ -9003,6 +9231,42 @@ export interface components {
             max_tokens_per_observation?: number;
         };
         /**
+         * StatsSummaryResponse
+         * @description A bank's window summed up in the database: what a year-in-numbers view needs.
+         */
+        StatsSummaryResponse: {
+            /** Bank Id */
+            bank_id: string;
+            /** Start Date */
+            start_date: string;
+            /** End Date */
+            end_date: string;
+            /**
+             * Hours
+             * @description Memories per UTC hour by fact type, on mentioned_at (else created_at). Only hours that have memories, so a client can regroup them into its own time zone's days and hours.
+             */
+            hours?: components["schemas"]["MemoryTimeseriesBucket"][];
+            /**
+             * Documents
+             * @description Documents created in the window; null when the store can't say.
+             */
+            documents?: number | null;
+            /**
+             * Harnesses
+             * @description Those documents per coding agent (`harness:<id>` tag), most first; null when the store can't say.
+             */
+            harnesses?: components["schemas"]["SummaryCount"][] | null;
+            /**
+             * Entities
+             * @description The entities most memories in the window mention, most first; null when the store can't say.
+             */
+            entities?: components["schemas"]["SummaryCount"][] | null;
+            /** @description The window's observation backed by the most facts; null when there is none or the store can't say. */
+            strongest_observation?: components["schemas"]["SummaryMemory"] | null;
+            /** @description The window's earliest memory; null when there is none or the store can't say. */
+            first_memory?: components["schemas"]["SummaryMemory"] | null;
+        };
+        /**
          * StrategyPreview
          * @description Preview of one strategy, aligned by position with the request.
          */
@@ -9069,6 +9333,35 @@ export interface components {
              * @description Index of the strategy that actually applies to this scope (the first that claims it), or null when no strategy does and Default applies
              */
             handled_by: number | null;
+        };
+        /**
+         * SummaryCount
+         * @description A name and how often it appears in the window.
+         */
+        SummaryCount: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
+        /**
+         * SummaryMemory
+         * @description One memory quoted by a stats summary.
+         */
+        SummaryMemory: {
+            /** Text */
+            text: string;
+            /**
+             * Time
+             * Format: date-time
+             * @description When it happened: mentioned_at, else created_at.
+             */
+            time: string;
+            /**
+             * Proof Count
+             * @description Facts backing it (observations only).
+             */
+            proof_count?: number | null;
         };
         /**
          * TagGroupAnd
@@ -10072,6 +10365,71 @@ export interface operations {
             };
         };
     };
+    get_knowledge_document_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_passage_media: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+                document_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_knowledge_document: {
         parameters: {
             query?: never;
@@ -10349,71 +10707,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KnowledgeTagsResponse"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_knowledge_document_file: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                bank_id: string;
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_knowledge_passage_media: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                bank_id: string;
-                document_id: string;
-                index: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -10766,7 +11059,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MemoryUnitResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10804,7 +11097,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MemoryUnitResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11084,6 +11377,51 @@ export interface operations {
             };
         };
     };
+    get_stats_summary: {
+        parameters: {
+            query: {
+                /** @description ISO-8601, inclusive. */
+                start_date: string;
+                /** @description ISO-8601, exclusive. */
+                end_date: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bank_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSummaryResponse"];
+                };
+            };
+            /** @description The bank does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_entities: {
         parameters: {
             query?: {
@@ -11315,8 +11653,8 @@ export interface operations {
                 tags?: string[] | null;
                 /** @description How to match tags */
                 tags_match?: "any" | "all" | "exact";
-                /** @description Detail level: 'metadata' (names/tags/staleness — the default), 'content' (adds content/config), 'full' (includes reflect_response). Content is opt-in: it is returned only when explicitly requested. */
-                detail?: "metadata" | "content" | "full";
+                /** @description Detail level: 'basic' (names/tags, no staleness — skips a scan of each model's memories), 'metadata' (names/tags/staleness — the default), 'content' (adds content/config), 'full' (includes reflect_response). Content is opt-in: it is returned only when explicitly requested. */
+                detail?: "basic" | "metadata" | "content" | "full";
                 /** @description Maximum number of mental models to return. Values above 1000 are trimmed to 1000. */
                 limit?: number;
                 offset?: number;
@@ -11405,8 +11743,8 @@ export interface operations {
     get_mental_model: {
         parameters: {
             query?: {
-                /** @description Detail level: 'metadata' (names/tags only), 'content' (adds content/config), 'full' (includes reflect_response) */
-                detail?: "metadata" | "content" | "full";
+                /** @description Detail level: 'basic'/'metadata' (names/tags only), 'content' (adds content/config), 'full' (includes reflect_response and is_stale) */
+                detail?: "basic" | "metadata" | "content" | "full";
             };
             header?: {
                 authorization?: string | null;
@@ -11654,6 +11992,8 @@ export interface operations {
     get_knowledge_base_tree: {
         parameters: {
             query?: {
+                /** @description Detail level: 'basic' (no staleness — skips a scan of each page's memories), 'metadata' (adds is_stale — the default). */
+                detail?: "basic" | "metadata";
                 /** @description Only return pages carrying these tags (matched per `tags_match`, like recall). */
                 tags?: string[] | null;
                 /** @description How `tags` match a page's tags: any, all, any_strict, all_strict, exact. 'any'/'all' also return untagged pages; the _strict modes and 'exact' do not. */
@@ -11701,6 +12041,8 @@ export interface operations {
     get_page_tree: {
         parameters: {
             query?: {
+                /** @description Detail level: 'basic' (no staleness — skips a scan of each page's memories), 'metadata' (adds is_stale — the default). */
+                detail?: "basic" | "metadata";
                 /** @description Only return pages carrying these tags (matched per `tags_match`, like recall). */
                 tags?: string[] | null;
                 /** @description How `tags` match a page's tags: any, all, any_strict, all_strict, exact. 'any'/'all' also return untagged pages; the _strict modes and 'exact' do not. */
@@ -14607,6 +14949,10 @@ export interface operations {
                 document_id?: string | null;
                 /** @description Filter to the operation run(s) that produced or consumed a given memory_unit */
                 memory_id?: string | null;
+                /** @description Filter to calls made by a background operation (and, for a batch, its sub-batches). Calls traced before operation stamping existed carry no operation id. */
+                operation_id?: string | null;
+                /** @description Filter to calls made inside a distributed (OpenTelemetry) trace, by its 32-character hex trace id, e.g. the trace id of a W3C traceparent the request carried. Recorded on calls made while a valid trace context was active, sampled or not. */
+                otel_trace_id?: string | null;
                 /** @description Paginate by operation run (trace) instead of by call; returns whole runs */
                 group?: boolean;
                 /** @description Filter from this ISO datetime (inclusive) */

@@ -14,7 +14,7 @@ segue due regole.
   un numero positivo, un numero con decimali dove serve un intero. La mod lo ignora e usa il valore sotto, come la
   fondamenta (§5) fa con ogni valore non valido. Ogni spec scrive la validità aggiunta di ogni chiave.
 - **Risposta fuori formato.** Una risposta che non rispetta il formato del servizio vale come un errore di quel servizio.
-  Il formato è lo schema OpenAPI di Hindsight 1.3.0, oppure il formato documentato di Voyage e di Anthropic. La mod usa
+  Il formato è lo schema OpenAPI di Hindsight 1.3.1, oppure il formato documentato di Voyage e di Anthropic. La mod usa
   il ripiego che la spec ha già per gli errori in quel punto. Ogni spec scrive quale ripiego vale per ogni caso:
   - per tutta la risposta, lo stesso ripiego di un errore di rete: per esempio il rerank fallito o il bank senza
     risultati;

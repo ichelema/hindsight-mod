@@ -5,7 +5,7 @@ ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022, 0023, 0033
 
 Fonti: `docs/adr/0004` (perimetro), `0022` (redazione nei tool), `0033` (risposta di `recall` ridotta);
 `spec/fondamenta/spec.md` (§5 catalogo, §6 flag, §7
-bank, §8 porta HTTP, §10 log, §11 redazione); `doc/api/hindsight-mcp-tools-1.3.0.json` (i 18 tool del server) e
+bank, §8 porta HTTP, §10 log, §11 redazione); `doc/api/hindsight-mcp-tools-1.3.1.json` (i 18 tool del server) e
 `doc/api/endpoints.md`; `doc/inventario-legacy.md` (riga dello shim, `resolve_bank`); `PLAYBOOK.md` B.I (`$.tool.register`);
 tipi di Claude Code 2.1.325 (`ToolSpec`, `ToolCallResult`, `session.start`); legacy al tag `legacy-baseline` (Trinity
 `2e58aaf`): `hooks/hindsight/mcp/hindsight-mcp-shim.sh`, `lib/hindsight_config.py` (`load_config`, `resolve_bank`),
@@ -110,7 +110,7 @@ registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nom
   `redact` (§11), log di debug (§10).
 - **Modulo di hook:** registra i tool a `session.start` (§2), risponde a `tool.call` su ogni
   `mcp__hindsight-mod__<nome>`, chiude le sessioni a `session.end`. È l'unico punto che conosce `$`.
-- **Schemi dei tool:** la mod porta con sé una copia di `doc/api/hindsight-mcp-tools-1.3.0.json`, uguale byte per byte,
+- **Schemi dei tool:** la mod porta con sé una copia di `doc/api/hindsight-mcp-tools-1.3.1.json`, uguale byte per byte,
   come per i tipi della fondamenta (§8). Si rigenera con il comando di `doc/api/endpoints.md`; un cambio degli schemi è
   una issue a sé.
 
@@ -374,7 +374,7 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
   - un `tool.call` su `mcp__hindsight-mod__delete_document` con `tool.check` finto (`ask`) e `ui.ask` finto che risponde
     «Rifiuta» non produce nessun `http.fetch`;
   - `session.end` manda la `DELETE`.
-- **Contratto degli schemi:** la copia nella mod è uguale byte per byte a `doc/api/hindsight-mcp-tools-1.3.0.json`; i nomi
+- **Contratto degli schemi:** la copia nella mod è uguale byte per byte a `doc/api/hindsight-mcp-tools-1.3.1.json`; i nomi
   sono i 18 della tabella del §2.
 - **Mai** rete, server Hindsight o bank veri nei test.
 - **Esempi già nel repo:** `spike/ich-191/tests/spike.test.ts` (`claude plugin test` con `$` finto); le decisioni sui test
@@ -401,9 +401,10 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
      redazione; 3, config; 4, bank; 5, porta HTTP; e da 43 per l'ordine degli strumenti);
   2. **passaggio a `live` dei tool**, interattivo, con la PR su Trinity e il template chezmoi (bloccato dal ticket 1 dei
      tool). Come i ticket 34–45, cambia Trinity e le macchine: la label la decide l'utente insieme a quella di 34–45.
-- **Server 1.3.0:** gli schemi dei tool vengono dal server 1.3.0, la stessa versione del contratto e dei tipi in
-  `doc/api/` (riallineati il 2026-12-01; 1.2.1 con ICH-468). Rispetto alla 1.2.1 il server ha due tool nuovi in sola
-  lettura, `search_pages` e `get_page`, e `list_operations` non ha più `maximum: 100` su `limit`.
+- **Server 1.3.1:** gli schemi dei tool vengono dal server 1.3.1, la stessa versione del contratto e dei tipi in
+  `doc/api/` (riallineati il 2026-12-10; 1.3.0 il 2026-12-01, 1.2.1 con ICH-468). Rispetto alla 1.2.1 il server ha due
+  tool nuovi in sola lettura, `search_pages` e `get_page`, e `list_operations` non ha più `maximum: 100` su `limit`.
+  Rispetto alla 1.3.0 nessun tool porta più `title`, che la registrazione comunque non passa.
 - **Fatti provati sul server il 2026-11-14:** `initialize` con `protocolVersion` `2025-06-18` accettato e restituito;
   risposta in `text/event-stream` con `event: message` e una riga `data:`; `notifications/initialized` → 202;
   `tools/call` di `get_bank` → 200 in 5 ms; argomento sconosciuto ignorato dal server; sessione sconosciuta → 404

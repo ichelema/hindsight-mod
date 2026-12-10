@@ -789,3 +789,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   una come somma di chiamate, con la più lenta a 959 ms. Dalla seconda review (#2, scelta dell'utente del 2026-12-09
   fra i fix): il doppio conteggio possibile dopo tre conflitti a `session.end` resta un limite scritto nella spec UI
   §11, senza cambio del codice.
+- **2026-12-10 (piano di ICH-661): contratto e tipi alla 1.3.1 subito, senza issue.** Durante il piano di ICH-661
+  Claude Code ha trovato sulla VPS il server 1.3.1 (pacchetto installato e servizio ripartito il 2026-12-02 alle
+  19:39), con `doc/api/` e la memoria ancora a 1.3.0. L'utente ha chiesto di riallineare `doc/api/` prima di
+  approvare il piano, con un commit su `master` senza issue, come il 2026-12-01. Negli endpoint della mod cambiano
+  solo campi nuovi e facoltativi (`MemoryUnitResponse` per `GET`/`PATCH /memories/{memory_id}`, `proof_count`,
+  `detail=basic`, `started_at` e `completed_at`); i tool MCP perdono `title`, che la mod non passa. Differenze in
+  `doc/api/endpoints.md`.

@@ -10,7 +10,7 @@ const bankUrl = 'http://127.0.0.1:8888/v1/default/banks/b'
 
 export const checks = [
   () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000, body: { query: 'q' } }),
-  // @ts-expect-error: `limit` non esiste nel body del recall del contratto 1.3.0.
+  // @ts-expect-error: `limit` non esiste nel body del recall del contratto 1.3.1.
   () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recall', timeoutMs: 10_000, body: { query: 'q', limit: 5 } }),
   // @ts-expect-error: il percorso non esiste nel contratto.
   () => callHindsight(http, clock, { bankUrl, method: 'post', path: '/memories/recal', timeoutMs: 10_000 }),

@@ -1,7 +1,7 @@
 # Prova ICH-501 — salvataggi e ritiri del retain su un bank usa-e-getta
 
 Data: 2026-12-05 · VPS `ov-beb073` · Claude Code 2.1.337 (REPL in tmux, 200 colonne, `--model haiku`) · server
-Hindsight `hindsight-api-slim` 1.3.0 su `127.0.0.1:8888` · mod dal branch `improvments/ICH-501` (codice uguale a
+Hindsight `hindsight-api-slim` 1.3.1 su `127.0.0.1:8888` · mod dal branch `improvments/ICH-501` (codice uguale a
 `master` `b4526a1`) · sessione della mod `28538e07-bd43-4296-8e55-902d3b6cc535`.
 
 È la prima prova non shadow del retain con le domande: la mod gira in `retain_mode: live` e scrive solo nel bank
@@ -182,7 +182,7 @@ dal vivo (righe ICH-260 e ICH-261 di `memory/project_prove-dal-vivo.md`).
 Decisione dell'utente del 2026-12-06: ICH-663: suggerisci la PATCH REST (`memory/project_decisioni-prese.md`).
 
 La riga «memoria ritirata» dice `Per ripristinarla: invalidate_memory con restore=true.` e nomina il bank. Il tool MCP
-`invalidate_memory` del server 1.3.0 ha solo `memory_id`, `reason` e `restore`: agisce sul bank dello shim. Se il bank
+`invalidate_memory` del server 1.3.1 ha solo `memory_id`, `reason` e `restore`: agisce sul bank dello shim. Se il bank
 della memoria è diverso da quello dello shim della sessione, il tool non la trova. Il ripristino REST
 (`PATCH <bankUrl>/memories/<id>` con `{"state":"valid"}`) funziona su ogni bank.
 

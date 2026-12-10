@@ -1,10 +1,10 @@
 import type { ClockPort, HttpPort } from '../ports/ports'
 import { encodeBank } from './banks'
 import { dotSegment } from './config'
-import type { paths } from './hindsight-api-1.3.0'
+import type { paths } from './hindsight-api-1.3.1'
 import { fetchWithin } from './http'
 
-// Client Hindsight (spec/fondamenta/spec.md §8): tipi solo dal contratto 1.3.0 generato, nessuna autenticazione.
+// Client Hindsight (spec/fondamenta/spec.md §8): tipi solo dal contratto 1.3.1 generato, nessuna autenticazione.
 
 type Bank = '/v1/default/banks/{bank_id}'
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'

@@ -117,7 +117,7 @@ describe('callHindsight', () => {
 })
 
 test('i tipi Hindsight della mod sono la copia byte per byte di quelli del contratto nel repo', () => {
-  const copy = readFileSync(new URL('../../src/core/hindsight-api-1.3.0.d.ts', import.meta.url))
-  const contract = readFileSync(new URL('../../../doc/api/hindsight-api-1.3.0.d.ts', import.meta.url))
+  const copy = readFileSync(new URL('../../src/core/hindsight-api-1.3.1.d.ts', import.meta.url))
+  const contract = readFileSync(new URL('../../../doc/api/hindsight-api-1.3.1.d.ts', import.meta.url))
   expect(copy.equals(contract)).toBe(true)
 })

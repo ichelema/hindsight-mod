@@ -190,7 +190,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 ## Solo VPS (Arch Linux, verificato il 2026-10-16)
 
 - Il nome host della VPS è `ov-beb073` (`/Dati` → `/mnt/data`); il server Hindsight su `127.0.0.1:8888` è il
-  processo `hindsight-local-mcp` (`hindsight-api-slim` 1.3.0 dal 2026-11-28, `reference_server-hindsight.md`).
+  processo `hindsight-local-mcp` (`hindsight-api-slim` 1.3.1 dal 2026-12-02,
+  `reference_server-hindsight.md`). Il pacchetto si aggiorna senza avvisi: prima di fidarsi della versione scritta
+  nella memoria, leggere `/version` (il 2026-12-10 la memoria diceva ancora 1.3.0).
 - Dal PC: `SSH_AUTH_SOCK=~/.ssh/agent-claude.sock ssh -o BatchMode=yes infomaniak '<cmd>'`.
   `zsh -lic` sporca l'output: meglio impostare il `PATH` a mano.
 - Negli script e nei servizi systemd il `PATH` non ha mise né `~/.local/bin`:

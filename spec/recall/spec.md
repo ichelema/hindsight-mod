@@ -5,7 +5,7 @@ ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0011, 0013, 0014, 0018
 
 Fonti: `PLAYBOOK.md` A.6, A.7, A.8; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, marker del reranker); `doc/inventario-legacy.md` (REC, F, MB, RL, chiavi
-`recall_*`); `doc/api/hindsight-api-1.3.0.d.ts` (`RecallRequest`, `RecallResult`); `doc/spike-ich191.md` §4 e §7;
+`recall_*`); `doc/api/hindsight-api-1.3.1.d.ts` (`RecallRequest`, `RecallResult`); `doc/spike-ich191.md` §4 e §7;
 `docs/adr/0014` e `spike/ich-194/` (`testi.ts`, `core.ts`: richiesta del filtro Haiku via API); registrazioni golden in
 `fixtures/hs-golden/hindsight-recall/` (96, ICH-186); legacy al tag `legacy-baseline` (Trinity `2e58aaf`):
 `hindsight-recall.sh`, `lib/hindsight_recall_filter.py`, `lib/hindsight_multibank.py`, `lib/hindsight_recall_lib.py`,

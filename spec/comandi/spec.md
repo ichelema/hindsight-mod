@@ -6,7 +6,7 @@ ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0011, 0013, 0014, 0022, 0023, 002
 Fonti: `docs/adr/0004` (perimetro), `0023` (permessi dei tool), `0024` (bank dei comandi), `0025` (daily note),
 `0026` (difetti del legacy); `spec/fondamenta/spec.md` (§3–§5 config, §7 bank, §8 porta HTTP, §9 store, §10 log, §11 redazione);
 `spec/tool-mcp/spec.md` (§2 permessi, modulo di hook dei tool); `spec/retain/spec.md` (client OpenAI del gate);
-`spec/ui/spec.md` §3 (comandi senza prefisso); `doc/api/openapi-1.3.0.local.json` e i tipi 1.3.0; tipi di Claude Code
+`spec/ui/spec.md` §3 (comandi senza prefisso); `doc/api/openapi-1.3.1.local.json` e i tipi 1.3.1; tipi di Claude Code
 2.1.325 (`CommandSpec`, `CommandRunResult`, `$.prompt.submit`, `$.process.run`); legacy al tag `legacy-baseline` (Trinity
 `2e58aaf`): `commands/promote.md`, `commands/reflect.md`, `commands/dream.md`, `hooks/hindsight/ops/hindsight-promote.py`,
 `ops/hindsight-reflect.sh`, `ops/hindsight-mental-models.sh`, `ops/hindsight-set-mission.sh`,

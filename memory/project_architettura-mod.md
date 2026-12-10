@@ -446,7 +446,7 @@ file.
   il marker sparisce dopo che l'avviso lo mostra. In `shadow`: `retain` senza POST né `retain_result`. Con il server
   spento la sovrapposizione di un turno (`retain_overlap_turns: 1`) fa salvare di nuovo il fatto del turno prima
   (nuovo `doc_id`, `duplicates` 0 perché i candidati mancano).
-- **Provato dal vivo il 2026-12-05 (ICH-501**, Claude Code 2.1.337, REPL in tmux sulla VPS, server 1.3.0, bank
+- **Provato dal vivo il 2026-12-05 (ICH-501**, Claude Code 2.1.337, REPL in tmux sulla VPS, server 1.3.1, bank
   usa-e-getta `hsmod-prova-ich501` poi cancellato, `consent_retain_sure: ask`; rapporto `doc/prova-ich501.md`): un Sì
   dà la POST del §11 con le chiavi in ordine, la riga «memoria salvata» fuori dal contesto e `retain_consent` `saved`;
   un No dà `discarded` senza richieste né righe; con il server spento il Sì dà `error` `network`, la riga «NON

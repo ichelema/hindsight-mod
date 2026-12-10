@@ -4,18 +4,10 @@
   "result": {
     "tools": [
       {
-        "_meta": {
-          "fastmcp": {
-            "tags": []
-          }
-        },
-        "annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
+        "name": "retain",
         "description": "Store important information to long-term memory.\n\nUse this tool PROACTIVELY whenever the user shares:\n- Personal facts, preferences, or interests\n- Important events or milestones\n- User history, experiences, or background\n- Decisions, opinions, or stated preferences\n- Goals, plans, or future intentions\n- Relationships or people mentioned\n- Work context, projects, or responsibilities",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "content": {
               "type": "string"
@@ -100,29 +92,28 @@
           "required": [
             "content"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "retain",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Retain"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
+        }
+      },
+      {
+        "name": "sync_retain",
         "description": "Store information to long-term memory and wait for completion.\n\nUnlike retain (which is asynchronous), this tool blocks until the memory\nis fully stored and immediately available for recall.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "content": {
               "type": "string",
@@ -203,28 +194,28 @@
           "required": [
             "content"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "sync_retain",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Sync Retain"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "recall",
         "description": "Search memories to provide personalized, context-aware responses.\n\nUse this tool PROACTIVELY to:\n- Check user's preferences before making suggestions\n- Recall user's history to provide continuity\n- Remember user's goals and context\n- Personalize responses based on past interactions",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "query": {
               "type": "string"
@@ -377,28 +368,27 @@
           "required": [
             "query"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "recall",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Recall"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "reflect",
         "description": "Generate thoughtful analysis by synthesizing stored memories with the bank's personality.\n\nWHEN TO USE THIS TOOL:\nUse reflect when you need reasoned analysis, not just fact retrieval. This tool\nthinks through the question using everything the bank knows and its personality traits.\n\nEXAMPLES OF GOOD QUERIES:\n- \"What patterns have emerged in how I approach debugging?\"\n- \"Based on my past decisions, what architectural style do I prefer?\"\n- \"What might be the best approach for this problem given what you know about me?\"\n- \"How should I prioritize these tasks based on my goals?\"\n\nHOW IT DIFFERS FROM RECALL:\n- recall: Returns raw facts matching your search (fast lookup)\n- reflect: Reasons across memories to form a synthesized answer (deeper analysis)\n\nUse recall for \"what did I say about X?\" and reflect for \"what should I do about X?\"",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "query": {
               "type": "string",
@@ -485,28 +475,27 @@
           "required": [
             "query"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "reflect",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Reflect"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "list_memories",
         "description": "Browse stored memories with optional filtering.\n\nLists memory units (facts) stored in the bank. Unlike recall, this is a direct\nbrowse/search without relevance ranking.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "type": {
               "anyOf": [
@@ -572,28 +561,27 @@
               "description": "How to combine tags: 'any' (OR, default) or 'all' (AND)\nboth also include untagged memories; 'any_strict'/'all_strict'\nexclude untagged; 'exact' matches the tag set exactly."
             }
           },
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "list_memories",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "List Memories"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "get_memory",
         "description": "Get a specific memory by ID.\n\nReturns the full memory unit including content, metadata, and timestamps.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "memory_id": {
               "type": "string",
@@ -603,29 +591,27 @@
           "required": [
             "memory_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "get_memory",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Get Memory"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
+        }
+      },
+      {
+        "name": "update_memory",
         "description": "\n            Edit a memory unit to correct what was extracted.\n\n            Pass any of text / context / occurred_start / occurred_end / mentioned_at /\n            fact_type / entities. For context and the dates, \"\" clears the field and omitting it\n            leaves it unchanged; entities replaces the fact's entity set ([] detaches\n            all). The memory is re-embedded and its derived observations, links, and\n            graph are recomputed automatically.\n\n            resolve_entities controls how the names in entities are matched. The\n            default True behaves like retain and may resolve a name onto a similar\n            entity that already exists, which silently discards a correction when the\n            bank holds a near-duplicate name. Pass False whenever you are correcting a\n            fact deliberately: an existing entity is then reused only on a\n            case-insensitive name match, and any other name becomes its own entity.\n\n            Only raw world/experience facts can be edited; observations are derived.\n            To retire or restore a fact, use invalidate_memory instead.\n    ",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "memory_id": {
               "type": "string"
@@ -718,29 +704,28 @@
           "required": [
             "memory_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "update_memory",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Update Memory"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "destructiveHint": true,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
+        }
+      },
+      {
+        "name": "invalidate_memory",
         "description": "\n            Soft-retire a memory unit (or restore a previously retired one).\n\n            Invalidating moves the fact out of the active set: it's excluded from\n            recall, consolidation, and the knowledge graph, its links are pruned, and\n            its derived observations are recomputed without it — but it's kept for\n            audit and is fully reversible. Pass restore=True to bring it back.\n\n            Only raw world/experience facts can be invalidated; observations are derived.\n    ",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "memory_id": {
               "type": "string"
@@ -764,28 +749,28 @@
           "required": [
             "memory_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "invalidate_memory",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Invalidate Memory"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "list_documents",
         "description": "List documents in this memory bank.\n\nDocuments are containers for related memories (e.g., a conversation transcript,\na meeting notes file). Memories created with a document_id are grouped under that document.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "q": {
               "anyOf": [
@@ -812,28 +797,27 @@
               "description": "Pagination offset (default: 0). Page until the returned items add up to 'total'.\nA 'q' search is capped: when 'total_is_estimate' is true there are more\nmatches than 'total' — narrow 'q' to reach them."
             }
           },
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "list_documents",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "List Documents"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "get_document",
         "description": "Get a specific document by ID.\n\nReturns document metadata and associated memory information.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "document_id": {
               "type": "string",
@@ -843,29 +827,27 @@
           "required": [
             "document_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "get_document",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Get Document"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "destructiveHint": true,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
+        }
+      },
+      {
+        "name": "delete_document",
         "description": "Delete a document and its associated memories.\n\nPermanently removes a document and all memories linked to it.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "document_id": {
               "type": "string",
@@ -875,28 +857,28 @@
           "required": [
             "document_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "delete_document",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Delete Document"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "list_operations",
         "description": "List async operations for this memory bank.\n\nOperations track background tasks like retain processing, mental model refresh, etc.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "status": {
               "anyOf": [
@@ -940,28 +922,27 @@
               "description": "Exclude parent batch operations (default: False)"
             }
           },
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "list_operations",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "List Operations"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "get_operation",
         "description": "Get the status of an async operation.\n\nCheck progress of background tasks like retain processing or mental model refresh.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "operation_id": {
               "type": "string",
@@ -971,29 +952,27 @@
           "required": [
             "operation_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "get_operation",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Get Operation"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
+        }
+      },
+      {
+        "name": "cancel_operation",
         "description": "Cancel a pending or running async operation.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "operation_id": {
               "type": "string",
@@ -1003,28 +982,28 @@
           "required": [
             "operation_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "cancel_operation",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Cancel Operation"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "list_tags",
         "description": "List tags used in this memory bank.\n\nTags are used to organize and filter memories, directives, and mental models.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "q": {
               "anyOf": [
@@ -1051,51 +1030,49 @@
               "description": "Pagination offset (default: 0). Page until the returned items add up to 'total'."
             }
           },
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "list_tags",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "List Tags"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "get_bank",
         "description": "Get the profile of this memory bank.\n\nReturns bank metadata including name, disposition, and mission.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {},
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "get_bank",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Get Bank"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "search_pages",
         "description": "Find pages by relevance (hybrid keyword + semantic search).\n\nSearches page names and content, returning ranked pages with a short\nsnippet each. Read a hit in full with get_page. This searches\nthe curated pages only — use recall to search raw memories.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "query": {
               "type": "string",
@@ -1110,28 +1087,27 @@
           "required": [
             "query"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "search_pages",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Search Pages"
-      },
-      {
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
         "_meta": {
           "fastmcp": {
             "tags": []
           }
-        },
-        "annotations": {
-          "openWorldHint": false,
-          "readOnlyHint": true
-        },
+        }
+      },
+      {
+        "name": "get_page",
         "description": "Read a page as a markdown document.\n\nReturns the page's YAML frontmatter (id, type, title, description,\ntags, timestamp) followed by its synthesized markdown body. Discover\npage ids with get_page_tree or search_pages.",
         "inputSchema": {
+          "additionalProperties": false,
           "properties": {
             "page_id": {
               "type": "string",
@@ -1141,15 +1117,21 @@
           "required": [
             "page_id"
           ],
-          "type": "object",
-          "additionalProperties": false
+          "type": "object"
         },
-        "name": "get_page",
         "outputSchema": {
-          "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "type": "object"
         },
-        "title": "Get Page"
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "fastmcp": {
+            "tags": []
+          }
+        }
       }
     ]
   }
