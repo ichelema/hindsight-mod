@@ -292,10 +292,13 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
 - **Altezza e focus di un pannello (2026-12-12, ICH-662, Claude Code 2.1.346, VPS, REPL in tmux, `doc/prova-ich662.md`):**
   - **Altezza sopra il prompt:** Claude Code conserva in `~/.claude.json` `pluginPanes.inlineRows` (qui 5), l'altezza
     che la persona ha dato al blocco dei pannelli sopra il prompt, comune a tutti i pannelli. Vale più di `rows` di
-    `$.ui.open`: una mod di prova con `rows=14` resta a 5 righe (2 di bordo, `scroll.bodyRows` 3, o 2 con la riga delle
-    schede), anche dopo una chiusura e da sola, e a 30 o 50 righe di terminale. Senza altezza conservata i tipi danno
+    `$.ui.open`: a 200×50 una mod di prova con `rows=14` resta a 5 righe (2 di bordo, `scroll.bodyRows` 3, o 2 con la
+    riga delle schede), anche dopo una chiusura e da sola. Il pannello della mod, senza `rows`, resta a 5 righe anche a
+    100×50 e a 100×30: l'altezza non segue il terminale. Senza altezza conservata i tipi danno
     un terzo dello spazio, o `rows` (non provato). Come la persona la cambia dall'interfaccia non è provato.
-  - **Fullscreen:** solo con `"tui": "fullscreen"`; `command.run` lo dice in `presentation.isFullscreen`. Da 110
+  - **Fullscreen:** in tmux il default è il layout normale (tipi di `CommandPresentation`: «false on the main screen
+    (`CLAUDE_CODE_NO_FLICKER=0`, tmux by default)»), e il fullscreen arriva con `"tui": "fullscreen"`; fuori da tmux
+    non è provato. `command.run` lo dice in `presentation.isFullscreen`. Da 110
     colonne il pannello sta a destra a tutta altezza, largo `pluginPanes.dockColumns` (72); sotto le 110 sta sopra il
     prompt con l'altezza conservata. Nel layout normale sta sempre sopra il prompt.
   - **Ctrl+X Tab:** porta il focus prima alla fascia, se ha righe, poi al pannello. Con il focus sulla fascia una

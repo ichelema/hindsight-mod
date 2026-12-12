@@ -97,8 +97,8 @@ tmux -L hsverify send-keys -t v Enter
 - Width matters: the panel opens by itself only from 144 columns (110 after a request). Use
   `-x 200` for the normal case and `-x 120` to test a narrow terminal.
 - `capture-pane -p -e` keeps the colors when the band or the panel is what you check.
-- Layout (ICH-662): `--setting-sources project,local` drops the user's `"tui": "fullscreen"`, so
-  every panel sits above the prompt, at the height Claude Code keeps in `~/.claude.json`
+- Layout (ICH-662): tmux defaults to the main screen and `--setting-sources project,local` drops
+  the user's `"tui": "fullscreen"`, so every panel sits above the prompt, at the height Claude Code keeps in `~/.claude.json`
   (`pluginPanes.inlineRows`). For the fullscreen layout, where a panel docks on the right from 110
   columns, write `{"tui":"fullscreen"}` to `$R/.claude/settings.json` before the start.
 - Other mods: `avvia.sh` loads every mod in `CLAUDE_CODE_PLUGIN_DIRS` (from the environment). Put

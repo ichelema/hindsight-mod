@@ -25,7 +25,8 @@ documenti; per il focus si corregge la spec (§4 e ADR 0008), senza cambiare il 
 ## Ambiente e protezioni
 
 - `avvia.sh` usa `--setting-sources project,local`: niente Trinity, e niente impostazioni utente, quindi niente
-  `"tui": "fullscreen"`. Il comando `/spike-pane` della mod di prova risponde con `presentation.isFullscreen: false`.
+  `"tui": "fullscreen"`; in tmux il default è il layout normale (tipi di `CommandPresentation`). Il comando
+  `/spike-pane` della mod di prova risponde con `presentation.isFullscreen: false`.
   Per il fullscreen: `{"tui":"fullscreen"}` in `<cartella temporanea>/.claude/settings.json`, che è la cartella di
   progetto della sessione.
 - Altre mod: `CLAUDE_CODE_PLUGIN_DIRS` vuota nel comando tmux le esclude tutte; per la sessione con le altre mod una
