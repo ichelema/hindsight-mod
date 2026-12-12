@@ -18,8 +18,10 @@ export type Part = { text: string; bold?: boolean; dim?: boolean; field?: true }
 // per una domanda di salvataggio, il suo context su una riga, il valore del campo finché la persona non scrive (§6).
 export type QuestionView = { id: string; rows: Part[][]; context?: string }
 
-// L'etichetta del campo del context, e l'inizio della riga dove il context è testo (§5, §6).
-export const CONTEXT_LABEL = 'Context: '
+// La label del campo del context (§6), e l'inizio della riga dove il context è testo (§5, §8). Sul terminale Claude Code
+// aggiunge «: » dopo la label (dal vivo, ICH-662): così il campo si legge come la riga di testo.
+export const FIELD_LABEL = 'Context'
+export const CONTEXT_LABEL = `${FIELD_LABEL}: `
 
 // Il context su una riga (decisione A4 su ICH-260): gli a capo interni diventano uno spazio solo sullo schermo.
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ')

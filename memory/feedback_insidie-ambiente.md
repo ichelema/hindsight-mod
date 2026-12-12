@@ -97,7 +97,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - JavaScript: in `String.replace` con una stringa come secondo argomento, `` $` `` e `$'` sono segnaposti:
   usa una funzione come secondo argomento.
 - zsh: `====` all'inizio di una parola è un'espansione (usa `'----'`); un glob senza corrispondenze ferma il
-  comando (usa `bash -c` con `nullglob`); una variabile con spazi non si divide in parole.
+  comando (usa `bash -c` con `nullglob`); una variabile con spazi non si divide in parole; `$VAR:q` (o `:h`, `:t`,
+  `:r`, `:e`) applica un modificatore alla variabile, quindi `"s:$SID:q:$QID"` perde `:q` (ICH-662): scrivi `${SID}`.
 - TypeScript: `bunx -p typescript@5 tsc --noEmit --strict <file>` (non `npx`).
 - Tipi OpenAPI: `bunx openapi-typescript@7 … --default-non-nullable false` (vedi `doc/api/endpoints.md`).
 - Linear: usa la skill `trinity:linear` (`/trinity:linear`), caricata in ogni progetto dal plugin

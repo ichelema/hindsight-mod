@@ -730,7 +730,8 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   silenzio. La logica sta nel core perché il kit non ricarica la mod (test in `retain-questions.spec.ts`); `heir` e il
   collegamento in `answerOn` restano senza test. Il lavoro staccato del gate non usa `after`.
 - **Campo del context** (ICH-261, spec §6): su `terminal`, `desktop` e `vscode` la riga del context è un `Input`
-  (`key` `context`, `label` `CONTEXT_LABEL`, senza `rows`), con `value` la bozza o il context su una riga
+  (`key` `context`, `label` `FIELD_LABEL` = `Context`, a cui il terminale aggiunge `: `, ICH-662; senza `rows`), con
+  `value` la bozza o il context su una riga
   (`questionView` dà `context` già su una riga). Su `mobile` resta testo: nei tipi 2.1.335 un'app che non ha nominato
   `Input` riceve un Box vuoto e l'hook non lo sa. Le bozze stanno nella mappa di modulo `drafts`, per id (UUID),
   riassegnata da `register`. Ogni disegno tiene anche `shown`, il testo del proprio campo (la bozza al disegno, poi

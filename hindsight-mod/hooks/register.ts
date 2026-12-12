@@ -7,7 +7,7 @@ import { injectsOn, knowledgePage } from '../src/core/knowledge-page'
 import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
-import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, type LostCount, lostAtEnd, lostKey, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../src/core/ui'
+import { bandView, collectLost, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, type LostCount, lostAtEnd, lostKey, lostRows, NO_SURFACE, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../src/core/ui'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -1244,7 +1244,7 @@ export const register: Register = (on, opts) => {
             field !== undefined && row[0]?.field
               ? Input({
                   key: 'context',
-                  label: CONTEXT_LABEL,
+                  label: FIELD_LABEL,
                   value: shown ?? field,
                   onInput: keep,
                   onSubmit: value => {

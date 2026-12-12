@@ -824,3 +824,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   descrive la richiesta, senza un comando `curl`; dopo un ritiro parziale la riga «NON riuscito» resta senza il
   comando di ripristino. Scartati: segnaposto al posto delle credenziali (la richiesta non funziona); comando `curl`
   (quoting legato a una shell); clip della riga intera (URL tagliato).
+- **2026-12-12 (ICH-662, indagine dal vivo, commento su ICH-662, `doc/prova-ich662.md`): tre scelte.** (1) **Altezza
+  del pannello: solo documenti.** Il pannello sopra il prompt è alto 5 righe per l'altezza che Claude Code conserva in
+  `~/.claude.json` (`pluginPanes.inlineRows`), che vale più di `rows` di `$.ui.open`: la mod non chiede `rows` (spec
+  UI §5). Scartati: `rows` nella mod (aiuta solo senza un'altezza conservata) e un disegno più compatto con Sì e No
+  sotto la domanda (ADR). (2) **Focus: si corregge la spec, non il codice.** Ctrl+X Tab passa prima dalla fascia, se
+  ha righe, poi dal pannello: con una riga qualunque nella fascia (di un'altra mod o gli avvisi della mod) servono due
+  Ctrl+X Tab (spec UI §4, ADR 0008).
+  Scartato: Sì e No anche nella fascia con il pannello in vista (scostamento dalla spec UI §7, ADR). (3) **`label` del
+  campo `Context`** (spec UI §6), corretta in ICH-662: il terminale aggiunge `: ` dopo la `label`, e con `Context: `
+  il campo si leggeva `Context: : …`. Sul desktop e su VS Code resta da provare (riga ICH-261 di `project_prove-dal-vivo.md`).
+  Scartati: una issue a parte, lasciare com'è.

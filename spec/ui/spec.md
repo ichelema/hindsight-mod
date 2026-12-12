@@ -205,7 +205,11 @@ che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo:
   volta, così una chiusura decisa su una lista vecchia non arriva dopo l'apertura per una domanda rimessa. Il nuovo
   disegno invece parte subito a ogni `changed()`, fuori da quella coda (ICH-260 e la sua review).
 - **Senza focus:** la mod non dà mai il focus al pannello quando lo apre da sola, così una lettera del prompt non risponde
-  per errore. I tasti `s` e `n` valgono dopo un clic o Ctrl+X Tab.
+  per errore. I tasti `s` e `n` valgono dopo un clic sul pannello o con Ctrl+X Tab. Ctrl+X Tab porta il focus prima
+  alla fascia, se ha righe, e poi al pannello: con una riga qualunque nella fascia (di un'altra mod, per esempio
+  `prompt-rail` dopo un turno, o gli avvisi della mod con `Chiudi`, §7) servono due Ctrl+X Tab. Dopo il primo, `s` esce dalla fascia e finisce nel prompt, perché con il pannello in
+  vista la fascia non ha i bottoni della domanda (§7). **Decisione dell'utente del 2026-12-12, ICH-662:** si corregge
+  la spec, il codice non cambia (`doc/prova-ich662.md`).
 - **Apertura della persona:** `/hindsight-domande`, «Apri il pannello» nella fascia e la guardia di `/exit` (§11)
   chiamano `$.ui.open` con `focus: true` dentro il comando o la pressione. Il pannello compare a ogni larghezza e Claude
   Code porta la soglia di questo id a 110 colonne anche nelle sessioni dopo (`pluginPanes.asked`).
@@ -256,6 +260,12 @@ Le domande senza risposta si scartano a fine sessione.          dim
 - Dove il context è testo (su mobile) la riga `Context: <context>` sta in dim e mostra il context su una riga: ogni
   sequenza di `\r` e `\n` diventa uno spazio solo sullo schermo, la POST usa il context intero della domanda
   (**decisione dell'utente del 2026-12-03, ICH-260**). Il campo mostra il context su una riga allo stesso modo (§6).
+- **Altezza** (ICH-662, `doc/prova-ich662.md`): sopra il prompt Claude Code dà al pannello l'altezza che la persona ha
+  scelto e che conserva in `~/.claude.json` (`pluginPanes.inlineRows`, comune a tutti i pannelli); senza quella, un
+  terzo dello spazio. `rows` di `$.ui.open` non vale contro l'altezza conservata. Con 5 righe si vedono solo il
+  titolo, la domanda e la preview: con il focus le frecce scorrono fino al campo e ai bottoni, e `s` e `n` rispondono
+  anche con i bottoni sotto il bordo. In fullscreen da 110 colonne il pannello sta a destra a tutta altezza.
+  **Decisione dell'utente del 2026-12-12:** solo documenti, la mod non chiede `rows`.
 
 **Ritiro:**
 
@@ -275,8 +285,10 @@ Le domande senza risposta si scartano a fine sessione.          dim
 
 ### 6. Campo del context
 
-- `Input` con `key` `context`, `label` `Context: `, una riga (`rows` assente), `value` = la bozza della domanda, se c'è,
-  altrimenti `context` della domanda su una riga (§5).
+- `Input` con `key` `context`, `label` `Context`, una riga (`rows` assente), `value` = la bozza della domanda, se c'è,
+  altrimenti `context` della domanda su una riga (§5). Sul terminale Claude Code aggiunge `: ` dopo la `label`, quindi
+  il campo si legge `Context: …` come la riga di testo; con la `label` `Context: ` si leggeva `Context: : …`
+  (**decisione dell'utente del 2026-12-12, ICH-662**; sul desktop e su VS Code da provare).
 - **Bozza:** ogni `onInput` salva il testo come bozza della domanda, in memoria del modulo, per id. Un reload perde la
   bozza; una risposta la perde quando prende la domanda dallo store, mentre una pressione che non fa niente (disegno
   vecchio, Sì durante la scrittura che crea la domanda, §9) la lascia. Dopo una POST fallita la domanda torna con il
