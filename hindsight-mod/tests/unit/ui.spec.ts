@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
 import { DEAD_MS, type StoreResult } from '../../src/core/session-state'
-import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../../src/core/ui'
+import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../../src/core/ui'
 import type { StorePort } from '../../src/ports/ports'
 import { versions } from './versions'
 
@@ -175,7 +175,10 @@ describe('vista del pannello delle domande', () => {
 
 // Il context che Sì manda dal campo (§6, decisione dell'utente del 2026-12-04 su ICH-261).
 describe('context di Sì dal campo', () => {
+  // Sul terminale Claude Code aggiunge «: » dopo la label del campo (ICH-662): il campo si legge «Context: …» come la
+  // riga di testo.
   test('etichetta del campo', () => {
+    expect(FIELD_LABEL).toBe('Context')
     expect(CONTEXT_LABEL).toBe('Context: ')
   })
 

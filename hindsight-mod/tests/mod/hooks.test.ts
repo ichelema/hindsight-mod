@@ -3217,10 +3217,11 @@ function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { su
 const openKeys = (store: Map<string, unknown>) => [...store.keys()].filter(k => k.includes(':q:'))
 
 // Le righe del pannello dall'alto, senza quelle vuote: il testo di ogni figlio del Box esterno, con un bottone scritto
-// «[etichetta/tasto]» e un campo «etichetta[valore]». Il disegno di sotto dà la sola riga «sotto».
+// «[etichetta/tasto]» e un campo «etichetta: [valore]», come il terminale, che dopo la label aggiunge «: » (dal vivo,
+// ICH-662). Il disegno di sotto dà la sola riga «sotto».
 type Drawn = string | { type: string; props?: Record<string, unknown>; children?: Drawn[] }
 const shown = (el: Drawn): string =>
-  typeof el === 'string' ? el : el.type === 'Button' ? `[${el.props?.label}/${el.props?.hotkey}]` : el.type === 'Input' ? `${el.props?.label}[${el.props?.value}]` : (el.children ?? []).map(shown).join('')
+  typeof el === 'string' ? el : el.type === 'Button' ? `[${el.props?.label}/${el.props?.hotkey}]` : el.type === 'Input' ? `${el.props?.label}: [${el.props?.value}]` : (el.children ?? []).map(shown).join('')
 const paneRows = async (ui: { drawn: () => Promise<unknown> }) => (((await ui.drawn()) as Exclude<Drawn, string>).children ?? []).map(shown).filter(r => r.trim() !== '')
 // La domanda e la riga dopo, sotto il titolo.
 const head = async (ui: Parameters<typeof paneRows>[0]) => (await paneRows(ui)).slice(1, 3)
@@ -3244,7 +3245,7 @@ for (const surface of SURFACES)
       // Il campo (§6): una riga, rows assente, con il context della domanda su una riga. Su mobile nessun campo.
       const inputs = await ui.findAll({ type: 'Input' })
       if (field) {
-        expect(inputs.map(i => [i.key, i.props.label, i.props.value, i.props.rows])).toEqual([['context', 'Context: ', 'dominio del progetto Hindsight', undefined]])
+        expect(inputs.map(i => [i.key, i.props.label, i.props.value, i.props.rows])).toEqual([['context', 'Context', 'dominio del progetto Hindsight', undefined]])
       } else expect(inputs).toEqual([])
       // Il testo secondario (§3) è attenuato: il Text della riga, o quello annidato del pezzo.
       const texts = (await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
