@@ -97,6 +97,16 @@ tmux -L hsverify send-keys -t v Enter
 - Width matters: the panel opens by itself only from 144 columns (110 after a request). Use
   `-x 200` for the normal case and `-x 120` to test a narrow terminal.
 - `capture-pane -p -e` keeps the colors when the band or the panel is what you check.
+- Layout (ICH-662): `--setting-sources project,local` drops the user's `"tui": "fullscreen"`, so
+  every panel sits above the prompt, at the height Claude Code keeps in `~/.claude.json`
+  (`pluginPanes.inlineRows`). For the fullscreen layout, where a panel docks on the right from 110
+  columns, write `{"tui":"fullscreen"}` to `$R/.claude/settings.json` before the start.
+- Other mods: `avvia.sh` loads every mod in `CLAUDE_CODE_PLUGIN_DIRS` (from the environment). Put
+  `env CLAUDE_CODE_PLUGIN_DIRS= ` before `bash` in the tmux command for none, or point it at a
+  folder of links to the mods you want.
+- Focus: the bottom line loses `(shift+tab to cycle)` when the band or a panel takes the keys; an
+  arrow key that scrolls the panel tells it is the panel. Ctrl+X Tab (`send-keys -t v C-x Tab`)
+  visits the band first, if it has rows, then the panel.
 - After `/exit` the tmux server ends by itself. If it does not, `tmux -L hsverify kill-server`.
 
 ## State shared between runs

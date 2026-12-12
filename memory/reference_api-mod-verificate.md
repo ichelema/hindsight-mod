@@ -283,9 +283,28 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   rifiuto. All'avvio della REPL non è arrivato `session.start`; è arrivato dopo `/reload-plugins` e in `claude -p`.
 - **Pannello di una mod e comando (2026-12-05, ICH-501, Claude Code 2.1.337, REPL in tmux a 200×50):** `$.ui.open`
   senza `focus` da `changed()` mostra il pannello senza focus: un tasto va al prompt. Dopo Ctrl+X Tab il tasto `s` è
-  finito ancora nel prompt (con `prompt-rail` caricata: il focus può essere andato a un altro pannello). Un comando
+  finito ancora nel prompt (con `prompt-rail` caricata: il focus era sulla fascia, vedi la voce di ICH-662). Un comando
   che chiama `$.ui.open` con `focus: true` porta il focus al pannello, e i tasti del pannello rispondono subito; con il
   focus sul pannello la riga in basso perde `(shift+tab to cycle)`. La risposta `isTextDisplayOnly` del comando compare
   come `hindsight-mod: <testo>` sotto il comando. A quella dimensione il pannello `hindsight-domande` mostrava solo il
-  titolo e due righe di contenuto (domanda e preview), senza campo né bottoni: da capire (F2 di `doc/prova-ich501.md`).
+  titolo e due righe di contenuto (domanda e preview), senza campo né bottoni: causa nella voce di ICH-662.
   Le righe di `$.ui.log` dal lavoro staccato compaiono come `∷ hindsight-mod: …` nel transcript.
+- **Altezza e focus di un pannello (2026-12-12, ICH-662, Claude Code 2.1.346, VPS, REPL in tmux, `doc/prova-ich662.md`):**
+  - **Altezza sopra il prompt:** Claude Code conserva in `~/.claude.json` `pluginPanes.inlineRows` (qui 5), l'altezza
+    che la persona ha dato al blocco dei pannelli sopra il prompt, comune a tutti i pannelli. Vale più di `rows` di
+    `$.ui.open`: una mod di prova con `rows=14` resta a 5 righe (2 di bordo, `scroll.bodyRows` 3, o 2 con la riga delle
+    schede), anche dopo una chiusura e da sola, e a 30 o 50 righe di terminale. Senza altezza conservata i tipi danno
+    un terzo dello spazio, o `rows` (non provato). Come la persona la cambia dall'interfaccia non è provato.
+  - **Fullscreen:** solo con `"tui": "fullscreen"`; `command.run` lo dice in `presentation.isFullscreen`. Da 110
+    colonne il pannello sta a destra a tutta altezza, largo `pluginPanes.dockColumns` (72); sotto le 110 sta sopra il
+    prompt con l'altezza conservata. Nel layout normale sta sempre sopra il prompt.
+  - **Ctrl+X Tab:** porta il focus prima alla fascia, se ha righe, poi al pannello. Con il focus sulla fascia una
+    lettera senza bottone della fascia esce e finisce nel prompt. Senza righe nella fascia il primo Ctrl+X Tab va al
+    pannello. `prompt-rail` disegna una riga nella fascia dopo il primo turno (`#1 <prompt>`).
+  - **Pannello con il focus:** le frecce scorrono il corpo; i tasti dei bottoni sotto il bordo rispondono lo stesso.
+    Esc rende i tasti al prompt e il pannello resta (senza `closeOnEscape`). Dopo una pressione che fa rimettere la
+    domanda (Sì con la POST fallita) il focus torna al prompt e il pannello resta.
+  - **`Input` sul terminale:** Claude Code disegna la `label`, poi `: `, poi il campo (`label` `Context: ` →
+    `Context: : …`). Il kit di test non aggiunge niente. Sul desktop non è provato.
+  - `/hindsight-domande`, che la mod registra al primo evento, risponde anche come primo input della REPL, prima di
+    ogni prompt (quale evento lo registra non è stato guardato).

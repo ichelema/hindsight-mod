@@ -168,7 +168,9 @@ nuovo: chiede una decisione dell'utente, e un'ADR se si scosta dal legacy.
 
 ### F2 — pannello alto tre righe e focus (da confermare)
 
-Decisione dell'utente del 2026-12-06: ICH-662: issue di indagine (`memory/project_decisioni-prese.md`).
+Decisione dell'utente del 2026-12-06: ICH-662: issue di indagine (`memory/project_decisioni-prese.md`). Esito del
+2026-12-12 in `doc/prova-ich662.md`: l'altezza è quella che Claude Code conserva (`pluginPanes.inlineRows: 5`), e il
+primo Ctrl+X Tab è andato alla fascia, dove c'era la riga di `prompt-rail`.
 
 A 200×50 il pannello `hindsight-domande` mostra solo titolo, domanda e preview: campo del context, bottoni e nota sotto
 il bordo non si vedono. Ctrl+X Tab non ha portato il focus sul pannello (il tasto `s` dopo è finito nel prompt);

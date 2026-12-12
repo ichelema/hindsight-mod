@@ -63,10 +63,21 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   la schermata catturata.
 - **Prova con le domande (2026-12-05, ICH-501, Claude Code 2.1.337):** `consent_retain_sure: ask` trasforma ogni
   salvataggio in una domanda. Per rispondere: `/hindsight-domande` (apre il pannello con il focus), poi `s` o `n` in
-  una chiamata tmux a sé; dopo Ctrl+X Tab il tasto è finito nel prompt. Il focus sul pannello si riconosce dalla riga
+  una chiamata tmux a sé; dopo Ctrl+X Tab il tasto è finito nel prompt, perché il primo Ctrl+X Tab va alla fascia
+  quando ha righe (qui quella di `prompt-rail`, ICH-662). Il focus sul pannello si riconosce dalla riga
   in basso, che perde `(shift+tab to cycle)`. Una smentita nasce seminando prima nel bank di prova un fatto con una
   POST `async: false`, poi un turno che lo contraddice. Il proxy deve **aggiungere** al suo JSONL
   (`appendFileSync`): un `Bun.file().writer()` riparte da capo a ogni riavvio e perde le righe di prima. Un file
   flag nel proxy che fa rispondere 500 a una PATCH prova il ritiro parziale. Per attendere un evento del log usa un
   ciclo `until ugrep …` in background: un Monitor con `cut` in coda non emette niente (buffer), e uno con `awk`
   `fflush()` ripete le righe vecchie in ogni notifica.
+- **Pannello senza server (2026-12-12, ICH-662, Claude Code 2.1.346, `doc/prova-ich662.md`):** una domanda di
+  salvataggio si scrive nello store prima dell'avvio, come chiave `s:<id>:q:<uuid>` con i campi che `openQuestions`
+  controlla (`kind`, `createdAt`, `why`, `preview`, `context`, `contextSource`, `bank`, `bankUrl`, `item` completo), e
+  la sessione parte con `--session-id <id>`. Senza una scheda `s:<id>:meta` la nascita non tocca la chiave. La domanda
+  compare subito nella fascia; `/hindsight-domande` apre il pannello con il focus, Esc rende i tasti al prompt e il
+  pannello resta. Sì tenta la POST verso il server di `avvia.sh` e, senza server, la rimette con «NON riuscito»; No la
+  toglie e la mod chiude il pannello, senza la chiusura della persona che toglierebbe l'id da `pluginPanes.asked`.
+  Una mod di prova in `$R` con un comando che chiama `$.ui.open` e un pannello che scrive nella prima riga
+  `e.props.placement` e `e.props.scroll.bodyRows` misura l'altezza data da Claude Code; si carica con un secondo
+  `--plugin-dir` in coda ad `avvia.sh`. Layout, altre mod e focus: `.claude/skills/verify/SKILL.md`.
