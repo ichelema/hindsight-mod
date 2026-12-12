@@ -206,8 +206,8 @@ che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo:
   disegno invece parte subito a ogni `changed()`, fuori da quella coda (ICH-260 e la sua review).
 - **Senza focus:** la mod non dà mai il focus al pannello quando lo apre da sola, così una lettera del prompt non risponde
   per errore. I tasti `s` e `n` valgono dopo un clic sul pannello o con Ctrl+X Tab. Ctrl+X Tab porta il focus prima
-  alla fascia, se ha righe, e poi al pannello: con le righe di altre mod nella fascia (per esempio `prompt-rail` dopo un
-  turno) servono due Ctrl+X Tab. Dopo il primo, `s` esce dalla fascia e finisce nel prompt, perché con il pannello in
+  alla fascia, se ha righe, e poi al pannello: con una riga qualunque nella fascia (di un'altra mod, per esempio
+  `prompt-rail` dopo un turno, o gli avvisi della mod con `Chiudi`, §7) servono due Ctrl+X Tab. Dopo il primo, `s` esce dalla fascia e finisce nel prompt, perché con il pannello in
   vista la fascia non ha i bottoni della domanda (§7). **Decisione dell'utente del 2026-12-12, ICH-662:** si corregge
   la spec, il codice non cambia (`doc/prova-ich662.md`).
 - **Apertura della persona:** `/hindsight-domande`, «Apri il pannello» nella fascia e la guardia di `/exit` (§11)

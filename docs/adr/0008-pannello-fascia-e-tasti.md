@@ -44,19 +44,20 @@ l'ordine delle altre: un avviso alto scorre sotto blast-radius, che resta in vis
 **Tasti:** `s` per Sì e `n` per No. Valgono nella fascia dopo un clic o Ctrl+X Tab, e nel pannello
 con il focus.
 
-**Aggiornamento del 2026-12-12 (ICH-662, decisione dell'utente).** Dal vivo con Claude Code 2.1.346
-(`doc/prova-ich662.md`): Ctrl+X Tab porta il focus prima alla fascia, se ha righe, e poi al
-pannello. Con il pannello in vista la domanda sta solo nel pannello e la fascia non ha bottoni della
-mod: se un'altra mod ha una riga nella fascia (per esempio `prompt-rail` dopo un turno), per il
-pannello servono due Ctrl+X Tab, e dopo il primo `s` finisce nel prompt. Si corregge la spec (UI §4),
-non il codice. Scartato: Sì e No anche nella fascia con il pannello in vista, che chiedeva una riga
-in più e uno scostamento dalla spec UI §7.
-
 - Mai `1` e `2`: li usa blast-radius, e con due bottoni sullo stesso tasto vince quello disegnato
   dopo. Un `1` pensato per un comando darebbe il consenso a una memoria, o il contrario.
 - Mai cifre: una cifra premuta con il prompt vuoto preme il bottone della fascia, quindi un prompt
   che comincia con quella cifra risponderebbe per errore.
 - Replay usa `r` e `h` nella fascia: nessun conflitto.
+
+**Aggiornamento del 2026-12-12 (ICH-662, decisione dell'utente).** Dal vivo con Claude Code 2.1.346
+(`doc/prova-ich662.md`): Ctrl+X Tab porta il focus prima alla fascia, se ha righe, e poi al
+pannello. Con il pannello in vista la domanda sta solo nel pannello e la fascia non ha i bottoni
+della domanda. Con una riga qualunque nella fascia (di un'altra mod, per esempio `prompt-rail` dopo
+un turno, o gli avvisi della mod stessa con `Chiudi`) per il pannello servono due Ctrl+X Tab, e dopo
+il primo `s` finisce nel prompt; provato con la riga di `prompt-rail`. Si corregge la spec (UI §4),
+non il codice. Scartato: Sì e No anche nella fascia con il pannello in vista, che chiedeva una riga
+in più e uno scostamento dalla spec UI §7.
 
 **Opzioni scartate:** cifre libere (`8` e `9`), più rapide ma con il rischio di un Sì per errore;
 nessun tasto, solo clic.

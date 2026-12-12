@@ -829,7 +829,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `~/.claude.json` (`pluginPanes.inlineRows`), che vale più di `rows` di `$.ui.open`: la mod non chiede `rows` (spec
   UI §5). Scartati: `rows` nella mod (aiuta solo senza un'altezza conservata) e un disegno più compatto con Sì e No
   sotto la domanda (ADR). (2) **Focus: si corregge la spec, non il codice.** Ctrl+X Tab passa prima dalla fascia, se
-  ha righe, poi dal pannello: con le righe di altre mod nella fascia servono due Ctrl+X Tab (spec UI §4, ADR 0008).
+  ha righe, poi dal pannello: con una riga qualunque nella fascia (di un'altra mod o gli avvisi della mod) servono due
+  Ctrl+X Tab (spec UI §4, ADR 0008).
   Scartato: Sì e No anche nella fascia con il pannello in vista (scostamento dalla spec UI §7, ADR). (3) **`label` del
   campo `Context`** (spec UI §6), corretta in ICH-662: il terminale aggiunge `: ` dopo la `label`, e con `Context: `
   il campo si leggeva `Context: : …`. Sul desktop resta da provare (riga ICH-261 di `project_prove-dal-vivo.md`).
