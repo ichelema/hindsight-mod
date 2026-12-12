@@ -833,5 +833,5 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Ctrl+X Tab (spec UI §4, ADR 0008).
   Scartato: Sì e No anche nella fascia con il pannello in vista (scostamento dalla spec UI §7, ADR). (3) **`label` del
   campo `Context`** (spec UI §6), corretta in ICH-662: il terminale aggiunge `: ` dopo la `label`, e con `Context: `
-  il campo si leggeva `Context: : …`. Sul desktop resta da provare (riga ICH-261 di `project_prove-dal-vivo.md`).
+  il campo si leggeva `Context: : …`. Sul desktop e su VS Code resta da provare (riga ICH-261 di `project_prove-dal-vivo.md`).
   Scartati: una issue a parte, lasciare com'è.

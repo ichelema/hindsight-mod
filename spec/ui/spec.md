@@ -288,7 +288,7 @@ Le domande senza risposta si scartano a fine sessione.          dim
 - `Input` con `key` `context`, `label` `Context`, una riga (`rows` assente), `value` = la bozza della domanda, se c'è,
   altrimenti `context` della domanda su una riga (§5). Sul terminale Claude Code aggiunge `: ` dopo la `label`, quindi
   il campo si legge `Context: …` come la riga di testo; con la `label` `Context: ` si leggeva `Context: : …`
-  (**decisione dell'utente del 2026-12-12, ICH-662**; sul desktop da provare).
+  (**decisione dell'utente del 2026-12-12, ICH-662**; sul desktop e su VS Code da provare).
 - **Bozza:** ogni `onInput` salva il testo come bozza della domanda, in memoria del modulo, per id. Un reload perde la
   bozza; una risposta la perde quando prende la domanda dallo store, mentre una pressione che non fa niente (disegno
   vecchio, Sì durante la scrittura che crea la domanda, §9) la lascia. Dopo una POST fallita la domanda torna con il

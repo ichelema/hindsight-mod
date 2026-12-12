@@ -305,6 +305,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     Esc rende i tasti al prompt e il pannello resta (senza `closeOnEscape`). Dopo una pressione che fa rimettere la
     domanda (Sì con la POST fallita) il focus torna al prompt e il pannello resta.
   - **`Input` sul terminale:** Claude Code disegna la `label`, poi `: `, poi il campo (`label` `Context: ` →
-    `Context: : …`). Il kit di test non aggiunge niente. Sul desktop non è provato.
+    `Context: : …`). Il kit di test non aggiunge niente. Sul desktop e su VS Code non è provato.
   - `/hindsight-domande`, che la mod registra al primo evento, risponde anche come primo input della REPL, prima di
-    ogni prompt (quale evento lo registra non è stato guardato).
+    ogni prompt. Quale evento lo registra non è stato guardato: per la voce ICH-573 all'avvio della REPL
+    `session.start` non arriva (domanda aperta nella riga ICH-260 di `project_prove-dal-vivo.md`).

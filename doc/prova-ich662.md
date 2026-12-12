@@ -73,7 +73,7 @@ documenti; per il focus si corregge la spec (§4 e ADR 0008), senza cambiare il 
    rispondono lo stesso.
 5. **`label` di un `Input`.** Sul terminale Claude Code disegna la `label`, poi `: `, poi il campo: con la `label`
    `Context: ` il campo si leggeva `Context: : prova…`. Dopo la correzione (`label` `Context`, commit `a6a8227`), in
-   fullscreen a 200×50 il campo si legge `Context: prova ICH-662: label del campo`. Sul desktop non è provato.
+   fullscreen a 200×50 il campo si legge `Context: prova ICH-662: label del campo`. Sul desktop e su VS Code non è provato.
 6. **Focus dopo una risposta.** Dopo un Sì con la POST fallita e la domanda rimessa, il focus torna al prompt e il
    pannello resta.
 7. **`/hindsight-domande`** risponde anche come primo input della REPL, prima di ogni prompt.
