@@ -67,8 +67,8 @@ La regola vale anche quando il command dice di non proporlo, per esempio dopo i 
 | 2 | `/trinity:workflow:2_work-issue ICH-NNN` | Piano, implementazione e PR, senza merge |
 | 3 | `/trinity:workflow:2_work-simplify ICH-NNN` | Semplifica il codice della PR |
 | 4 | `/trinity:workflow:2_work-verify ICH-NNN` | Facoltativo: prova dal vivo (`.claude/skills/verify/`) |
-| 5 | `/trinity:workflow:3_independent-review ICH-NNN [hard|soft]` | Review in sola lettura (di solito `soft`; `hard` per modifiche più delicate): reviewer e modelli sono quelli che indica il comando, senza controllarli altrove. Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW e nessun fix ha introdotto un meccanismo nuovo (una regola, un controllo, un ordine diverso delle trasformazioni) |
-| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN` | Al posto della review mirata, se l'utente lo sceglie |
+| 5 | `/trinity:workflow:3_independent-review ICH-NNN model=<reviewer> verify=<verify>` | Review in sola lettura, con reviewer e verify passati sempre per esteso: di solito `model=fable-high verify=deepseek` (l'ex `soft`), per modifiche più delicate `model=fable-xhigh verify=gpt-sol-high` (l'ex `hard`). Dopo i fix proponi una review mirata con lo stesso comando, oppure il merge se restano solo finding LOW e nessun fix ha introdotto un meccanismo nuovo (una regola, un controllo, un ordine diverso delle trasformazioni) |
+| 6 | `/trinity:workflow:4_review-fix-loop ICH-NNN [round=N] [model=…] [model2=…] [lastcheck=…]` | Al posto della review mirata, se l'utente lo sceglie; senza argomenti usa i modelli del comando e al massimo 3 round |
 | 7 | `gh pr merge <branch> --merge` | Lo fa l'utente, con `mise run test-mod` verde sull'ultimo commit, `master` unito nel branch e nessun finding BLOCKER o HIGH aperto |
 | 8 | `/trinity:workflow:5_remove-worktree <prefisso>+ICH-NNN` | Rimuove worktree e branch ed esegue «Chiusura dopo il merge» |
 
