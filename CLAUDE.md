@@ -10,6 +10,7 @@ Qui stanno spec, decisioni, memorie e il **codice** della mod in `hindsight-mod/
 | `PLAYBOOK.md` | piano unico: decisioni, fasi M0–M6, ciclo per issue |
 | `memory/` | conoscenza durevole del progetto, con l'indice `memory/MEMORY.md` |
 | `hindsight-mod/` | codice della mod |
+| `CHANGELOG.md` | cambi visibili per chi usa la mod: le voci stanno in `[Unreleased]` fino al rilascio (sezione «Rilascio») |
 | `mise.toml` | task mise (`mise run test-mod` e altri comandi di verifica) |
 | `spec/`, `docs/adr/`, `docs/agents/` | spec per area, ADR e guida al tracker (`docs/agents/issue-tracker.md`) |
 | `doc/` | contratto API di Hindsight (`doc/api/`), inventario, baseline e benchmark del legacy |
@@ -97,6 +98,16 @@ Prima di scrivere controlla che il checkout principale sia su `master`, in pari 
 5. Niente storia, elenchi del lavoro fatto, regole o conoscenza: stanno in git, su Linear, in `memory/` e in questo file. Al massimo circa 30 righe.
 6. Solo nelle sessioni interattive: fai il retain in Hindsight di ciò che manca (sezione «Memoria Hindsight»). Il loop salta questo passo.
 7. Fai il commit su `master` con il messaggio `docs: ripresa dopo la sessione <nome>`, poi il push: il file non passa da PR.
+
+## Rilascio
+
+Un rilascio non fa parte del ciclo di una issue: parte solo quando l'utente lo chiede, da `master`, senza worktree di issue aperti e mai dal loop della VPS. Lo guida la skill `trinity:github-pr-release`, con lo script `git bumpversion` (`scripts/bin/git-bumpversion.mjs` di Trinity, collegato nel PATH come `git-bumpversion`).
+
+- **Voci:** una modifica con un effetto visibile per chi usa la mod aggiunge la sua voce in `[Unreleased]` di `CHANGELOG.md`, dentro la PR: in italiano, sotto `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` o `Security`, con l'ID della issue nudo (`ICH-662`). Refactor, test e documenti interni non hanno una voce.
+- **Prima release:** il changelog è nato vuoto il 2026-12-13. I cambi precedenti non hanno una voce: prima del primo bump la skill li ricava dalla storia di git, e l'utente li approva.
+- **Numero:** `git bumpversion --dry-run` lo propone dai tipi dei commit dopo l'ultimo tag: un `feat` porta al MINOR, il resto al PATCH, e in `0.x` anche un cambio incompatibile porta al MINOR. Lo conferma l'utente. La versione sta solo in `hindsight-mod/.claude-plugin/plugin.json`.
+- **Bump:** prima `mise run test-mod` verde dal checkout principale, poi `git bumpversion <X.Y.Z>`: aggiorna versione e changelog, crea il commit `chore(release): X.Y.Z` e il tag `vX.Y.Z`, tutto in locale.
+- **Pubblicazione:** `git bumpversion --publish` fa il push di `master` e del tag e crea la GitHub Release. Serve una conferma esplicita dell'utente, a parte da quella sul numero.
 
 ## Memoria del progetto (`memory/`)
 
