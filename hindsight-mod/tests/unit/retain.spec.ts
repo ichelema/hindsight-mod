@@ -533,6 +533,19 @@ describe('decisione e consenso', () => {
         expect([w.asked(), w.posts(), [...w.sets], w.changed(), w.patches()]).toEqual([0, [], [], 0, []])
       })
 
+  // Jev sotto la soglia toglie il salvataggio di un retain del gate, ma non le sue contraddizioni (§9; §10 punti 2 e 5):
+  // al contrario di un errore di Jev, sopra, la mod chiede il ritiro come dopo uno skip del gate (ICH-652).
+  test('Jev sotto la soglia con una contraddizione, invalidate ask: skip jev_rejected, retain_skip gate_jev_rejected, poi la domanda di ritiro', async () => {
+    const w = gateWorld(verdict(CONTRADICTED), { jev: jev(), available: true })
+    await retainGate(w.ports, cfg({ ...KEYS, retain_mode: 'live', consent_retain_sure: 'save', consent_retain_uncertain: 'ask', consent_invalidate_contradicted: 'ask' }), ID, WINDOW)
+    expect(w.urls()).toContain(TYPESAFE)
+    expect(w.events[0]).toMatchObject({ name: 'retain_gate', fields: { action: 'skip', reason: 'jev_rejected', jev_score: 0.08, error: null, decision: 'skip', invalidate: 'ask', preview: 'p' } })
+    expect(w.events.slice(1).map(label)).toEqual(['retain_skip gate_jev_rejected', 'invalidate_question'])
+    expect(w.events[2]).toEqual({ name: 'invalidate_question', fields: { session: 'abcdef12', mode: 'live', id: 'q1', ids: ['m2'], reason: 'ora vale il contrario' } })
+    expect([...w.sets]).toEqual([['q:q1', expect.objectContaining({ kind: 'invalidate', reason: 'ora vale il contrario', memories: [expect.objectContaining({ id: 'm2', text: 'Fatto due' })] })]])
+    expect([w.asked(), w.changed(), w.posts(), w.patches(), w.lines]).toEqual([1, 1, [], [], []])
+  })
+
   // Dopo una POST diretta fallita la memoria nuova non c'è (§10 punto 5): retain_gate esce prima della POST e porta
   // invalidate, poi nessun evento sul ritiro, nemmeno invalidate_skip.
   for (const [name, o, posts] of [

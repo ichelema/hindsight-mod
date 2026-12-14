@@ -791,7 +791,9 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   riga a `session.start` con 1 e 3 domande, a 0, dopo le risposte, dopo un turno con una domanda, con un id nuovo, con una
   superficie collegata dopo l'avvio, a `session.end`, con una lettura rifiutata, senza superfici; `/exit` fermato con 1 e 3 domande e secondo `/exit`,
   domanda nuova dopo l'avviso, senza domande, lettura rifiutata, `set` dell'avviso rifiutata, `$.session.id()` che
-  rifiuta, `ui.open` che rifiuta, avviso cancellato a `session.end`.
+  rifiuta, `ui.open` che rifiuta, avviso cancellato a `session.end`. Casi aggiunti da ICH-652: riga ferma dopo un
+  `changed()` con la lettura incompleta, riga al primo `prompt.submit` dopo un reload, `session.end` della sessione
+  vecchia dopo una domanda della nuova, turno di un subagente come primo evento; `get` dell'avviso rifiutata.
 
 ## Evento `config`
 

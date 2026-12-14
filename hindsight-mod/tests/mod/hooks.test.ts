@@ -4508,6 +4508,83 @@ test('riga di stato: con una lettura dello store rifiutata la riga resta com è,
   expect(w.statuses).toEqual([])
 })
 
+// Test mancanti della review di ICH-263 (ICH-652). until esce in silenzio dopo 2 s: dopo ogni attesa un expect.
+// Una lettura incompleta dopo changed() lascia la riga com'è; la rilettura completa dopo la aggiorna. Con 3 domande il
+// conteggio giusto dopo due risposte (1) non coincide né con quello di prima né con la riga tolta.
+test('riga di stato: un changed() con la lettura incompleta la lascia com è, ui_error con where changed; la rilettura completa dopo la aggiorna', async ($, on) => {
+  const r = refusing(qKey('q1'))
+  const w = statusWorld(on, queue(3), { reading: r.reading })
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length > 0)
+  expect(w.statuses).toEqual([STATUS[3]])
+  const ui = await $.ui.mount(questionsPane())
+  r.broken = true
+  await ui.press(NO)
+  await until(() => uiErrors(w.files).length > 0)
+  await wait(20)
+  r.broken = false
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'changed', error: 'lettura delle domande incompleta' }])
+  expect(uiErrors(w.files)).toHaveLength(1)
+  expect(w.statuses).toEqual([STATUS[3]])
+  expect(w.closed).toEqual([])
+  // Il disegno fatto con la lettura rotta mostra le domande lette (§15): q2, perché q1 non si legge. No risponde a q2.
+  await ui.press(NO)
+  await until(() => w.statuses.length > 1)
+  expect(w.statuses).toEqual([STATUS[3], STATUS[1]])
+  await ui.unmount()
+})
+
+// Il reload nel kit: la scheda viva e le domande già nello store (questionsWorld), e nessun session.start.
+test('riga di stato: dopo un reload il primo evento è prompt.submit, la riga conta le domande dello store una volta e il pannello non si apre da solo', async ($, on) => {
+  const w = statusWorld(on, queue(2))
+  await $.prompt.submit(composer as never)
+  await until(() => w.statuses.length > 0)
+  await $.prompt.submit(composer as never)
+  await wait(20)
+  expect(w.statuses).toEqual([STATUS[2]])
+  expect(w.opened).toEqual([])
+  expect(openKeys(w.store).length).toBe(2)
+  // La sessione è quella nota dalla scheda: il log continua, senza un secondo session_start.
+  const logged = events(w.files).map(e => e.event)
+  expect(logged).toContain('config')
+  expect(logged).not.toContain('session_start')
+})
+
+// Dopo /clear un evento della sessione nuova può arrivare prima del session.end della vecchia (review di ICH-260, #3):
+// la riga resta quella della nuova. A ha 2 domande e B una: togliere la riga lascerebbe undefined in coda, non
+// rileggere lascerebbe tre voci.
+test('riga di stato: session.end della sessione vecchia dopo una domanda della nuova lascia la riga della nuova', { options: ASK_SURE }, async ($, on) => {
+  let id = RETAIN_ID
+  const w = statusWorld(on, queue(2), { gate: retainVerdict(), id: () => id })
+  await $.session.start(startTerminal as never)
+  await until(() => w.statuses.length === 1)
+  expect(w.statuses).toEqual([STATUS[2]])
+  id = NEW_ID
+  await $.prompt.submit(composer as never)
+  await $.turn.complete(TURN as never)
+  await until(() => w.statuses.length === 3)
+  expect(w.statuses).toEqual([STATUS[2], undefined, STATUS[1]])
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+  await until(() => w.statuses.length === 4)
+  await wait(20)
+  expect(w.statuses).toEqual([STATUS[2], undefined, STATUS[1], STATUS[1]])
+  expect(w.opened).toEqual([QUESTIONS_OPEN])
+  expect(w.closed).toEqual([])
+})
+
+// Il turno di un subagente non fa nascere lo stato (ADR 0006): legge solo la scheda e non scrive la riga. Il prompt dopo,
+// dal loop principale, la scrive una volta.
+test('riga di stato: il turno di un subagente come primo evento legge solo la scheda e non scrive la riga; il prompt dopo la scrive', async ($, on) => {
+  const w = statusWorld(on, queue(2))
+  await $.turn.complete({ ...TURN, agentId: 'agente-1' } as never)
+  expect(w.ops).toEqual([`get s:${RETAIN_ID}:meta`])
+  await $.prompt.submit(composer as never)
+  await until(() => w.statuses.length > 0)
+  await wait(20)
+  expect(w.statuses).toEqual([STATUS[2]])
+  expect(w.opened).toEqual([])
+})
+
 // Un rifiuto di $.ui.status non si prova nel kit 2.1.336: la chiamata non dà una promessa, e il kit scarta l'errore di un
 // hook finto («$.ui.status dropped») senza farlo arrivare alla mod.
 
@@ -4599,6 +4676,32 @@ test('/exit con la scrittura dell avviso rifiutata: la guardia fa uscire, senza 
   // Il kit sostituisce il messaggio di un hook finto che lancia: conta la chiave rifiutata.
   expect(uiErrors(w.files).map(e => [e.where, String(e.error).startsWith(`set ${EXIT_KEY}: `)])).toEqual([['exit', true]])
   expect([w.opened, exitEvents(w.files)]).toEqual([[], []])
+})
+
+// ICH-652: il rifiuto è quello della lettura dell'avviso, non delle domande. Con la lettura di nuovo buona il /exit dopo
+// si ferma: il primo non ha salvato l'avviso né scritto ui_exit, e non ha fermato la coda delle riletture.
+test('/exit con la lettura dell avviso rifiutata: la guardia fa uscire senza avviso né pannello; con la lettura buona il /exit dopo si ferma', async ($, on) => {
+  const r = refusing(EXIT_KEY)
+  r.broken = true
+  const w = statusWorld(on, queue(1), { reading: r.reading })
+  await runExit($)
+  expect(w.exits).toEqual(['exit'])
+  await until(() => uiErrors(w.files).length > 0)
+  const errors = uiErrors(w.files)
+  expect(errors.map(e => e.where)).toEqual(['exit'])
+  expect(errors[0]?.error).not.toBe('lettura delle domande incompleta')
+  expect(w.ops).toContain(`get ${EXIT_KEY}`)
+  expect(w.ops).not.toContain(`set ${EXIT_KEY}`)
+  expect([w.opened, w.store.has(EXIT_KEY), exitEvents(w.files)]).toEqual([[], false, []])
+
+  r.broken = false
+  expect(await runExit($)).toEqual({ text: exitText(1), isTextDisplayOnly: true })
+  expect(w.exits).toEqual(['exit'])
+  expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
+  expect(w.store.get(EXIT_KEY)).toEqual(['q0'])
+  await until(() => exitEvents(w.files).length > 0)
+  await wait(20)
+  expect(exitEvents(w.files)).toEqual([{ outcome: 'stopped', n: 1 }])
 })
 
 test('/exit con $.session.id() che rifiuta: la guardia fa uscire', async ($, on) => {
