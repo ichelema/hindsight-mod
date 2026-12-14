@@ -4527,13 +4527,11 @@ test('riga di stato: un changed() con la lettura incompleta la lascia com è, ui
   expect(uiErrors(w.files)).toHaveLength(1)
   expect(w.statuses).toEqual([STATUS[3]])
   expect(w.closed).toEqual([])
-  await ui.unmount()
-  // Il disegno fatto con la lettura rotta non ha i bottoni: un disegno nuovo mostra q1.
-  const again = await $.ui.mount(questionsPane())
-  await again.press(NO)
+  // Il disegno fatto con la lettura rotta mostra le domande lette (§15): q2, perché q1 non si legge. No risponde a q2.
+  await ui.press(NO)
   await until(() => w.statuses.length > 1)
   expect(w.statuses).toEqual([STATUS[3], STATUS[1]])
-  await again.unmount()
+  await ui.unmount()
 })
 
 // Il reload nel kit: la scheda viva e le domande già nello store (questionsWorld), e nessun session.start.
