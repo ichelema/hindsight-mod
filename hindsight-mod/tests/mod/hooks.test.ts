@@ -4683,11 +4683,9 @@ test('/exit con la scrittura dell avviso rifiutata: la guardia fa uscire, senza 
 // ICH-652: il rifiuto è quello della lettura dell'avviso, non delle domande. Con la lettura di nuovo buona il /exit dopo
 // si ferma: il primo non ha salvato l'avviso né scritto ui_exit, e non ha fermato la coda delle riletture.
 test('/exit con la lettura dell avviso rifiutata: la guardia fa uscire senza avviso né pannello; con la lettura buona il /exit dopo si ferma', async ($, on) => {
-  let broken = true
-  const reading = (key: string) => {
-    if (broken && key === EXIT_KEY) throw new Error('lettura rifiutata')
-  }
-  const w = statusWorld(on, queue(1), { reading })
+  const r = refusing(EXIT_KEY)
+  r.broken = true
+  const w = statusWorld(on, queue(1), { reading: r.reading })
   await runExit($)
   expect(w.exits).toEqual(['exit'])
   await until(() => uiErrors(w.files).length > 0)
@@ -4698,7 +4696,7 @@ test('/exit con la lettura dell avviso rifiutata: la guardia fa uscire senza avv
   expect(w.ops).not.toContain(`set ${EXIT_KEY}`)
   expect([w.opened, w.store.has(EXIT_KEY), exitEvents(w.files)]).toEqual([[], false, []])
 
-  broken = false
+  r.broken = false
   expect(await runExit($)).toEqual({ text: exitText(1), isTextDisplayOnly: true })
   expect(w.exits).toEqual(['exit'])
   expect(w.opened).toEqual([{ ...QUESTIONS_OPEN, focus: true }])
