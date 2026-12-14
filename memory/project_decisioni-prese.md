@@ -835,3 +835,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   campo `Context`** (spec UI §6), corretta in ICH-662: il terminale aggiunge `: ` dopo la `label`, e con `Context: `
   il campo si leggeva `Context: : …`. Sul desktop e su VS Code resta da provare (riga ICH-261 di `project_prove-dal-vivo.md`).
   Scartati: una issue a parte, lasciare com'è.
+- **2026-12-14 (ICH-652, `1_create-worktree`): una issue di soli test usa il prefisso `improvments`.** Linear non dava
+  un tipo e la sola label era `ready-for-agent`: l'utente ha scelto `improvments` perché la issue migliora la copertura
+  dei test e non corregge un difetto. Scartato: `bug`.
