@@ -86,7 +86,7 @@ const exactKeys = (o: Record<string, unknown>, keys: readonly string[]) =>
 export const oneOf = <T extends string>(values: readonly T[], v: unknown): v is T => values.some(x => x === v)
 
 // Un booleano non è un numero: typeof lo esclude.
-function bypass(m: Candidate, threshold: number) {
+export function bypass(m: Candidate, threshold: number) {
   const r = isObject(m.scores) ? m.scores.reranker : undefined
   return typeof r === 'number' && Number.isFinite(r) && r >= threshold
 }

@@ -11,7 +11,7 @@ export function percentile(xs: readonly number[], p: number): number | null {
 }
 
 // Mediana dei giri: percentile 50 dei valori presenti; senza valori è assente.
-const mediana = (xs: readonly (number | null)[]) => percentile(xs.filter((x): x is number => x !== null), 50)
+export const mediana = (xs: readonly (number | null)[]) => percentile(xs.filter((x): x is number => x !== null), 50)
 
 export const COLONNE = ['finestre', 'precisione', 'copertura', 'tp', 'retain', 'falsi_retain', 'uncertain', 'jev_rejected', 'non_valide', 'timeout', 'errori'] as const
 export type Colonne = Record<(typeof COLONNE)[number], number | null>
@@ -28,18 +28,20 @@ const EPS = 1e-12
 // Un insieme di righe da misurare: l'elenco di corsa.json (decisione A3), i giri chiesti e Jev acceso o spento.
 export type Insieme = { finestre: readonly Voce[]; giri: number; jev: boolean; righe: readonly Riga[] }
 
-// Per ogni giro con tutte le finestre dell'elenco, l'ultimo tentativo completo di ogni finestra, nell'ordine dell'elenco.
+// Per ogni giro con tutti gli id dell'elenco, l'ultimo tentativo completo di ogni id, nell'ordine dell'elenco.
 // Un giro con una riga mancante è incompleto e resta fuori dalle metriche di qualità.
-export function giriCompleti(ins: Insieme): { giro: number; righe: Riga[] }[] {
-  const ultimo = new Map<string, Riga>()
-  for (const r of ins.righe) if (r.completa) ultimo.set(`${r.giro}\t${r.id}`, r)
-  const out: { giro: number; righe: Riga[] }[] = []
-  for (let giro = 1; giro <= ins.giri; giro++) {
-    const righe = ins.finestre.map(f => ultimo.get(`${giro}\t${f.id}`))
-    if (righe.every((r): r is Riga => r !== undefined)) out.push({ giro, righe })
+export function completi<R extends { giro: number; id: string; completa: boolean }>(ids: readonly string[], giri: number, tentativi: readonly R[]): { giro: number; righe: R[] }[] {
+  const ultimo = new Map<string, R>()
+  for (const r of tentativi) if (r.completa) ultimo.set(`${r.giro}\t${r.id}`, r)
+  const out: { giro: number; righe: R[] }[] = []
+  for (let giro = 1; giro <= giri; giro++) {
+    const righe = ids.map(id => ultimo.get(`${giro}\t${id}`))
+    if (righe.every((r): r is R => r !== undefined)) out.push({ giro, righe })
   }
   return out
 }
+
+export const giriCompleti = (ins: Insieme) => completi(ins.finestre.map(f => f.id), ins.giri, ins.righe)
 
 // Azione finale con la soglia (null: senza Jev). F1 strettamente minore della soglia → jev_rejected; un esito di
 // produzione di Jev diverso da valida → gate_error (spec del retain §9). jev dice se l'esito di Jev conta nella riga.
@@ -51,7 +53,7 @@ function finale(r: Riga, soglia: number | null): { azione: string; motivo: strin
   return j.f1 < soglia ? { azione: 'skip', motivo: 'jev_rejected', jev: j.esito } : { azione: 'retain', motivo: g.motivo, jev: j.esito }
 }
 
-const pct1 = (n: number, d: number) => (d === 0 ? null : Math.round((1000 * n) / d) / 10)
+export const pct1 = (n: number, d: number) => (d === 0 ? null : Math.round((1000 * n) / d) / 10)
 
 type Conti = { finestre: number; tp: number; retain: number; daSalvare: number; uncertain: number; jev_rejected: number; non_valide: number; timeout: number; errori: number }
 
@@ -134,15 +136,16 @@ export function scegliSoglia(ins: Insieme, minima: number | null): number | null
   return best?.soglia ?? null
 }
 
+export function latenza(xs: readonly (number | null)[]): Latenza {
+  const v = xs.filter((x): x is number => x !== null)
+  return { p50: percentile(v, 50), p95: percentile(v, 95), n: v.length }
+}
+
 // Latenze su ogni chiamata con un esito di produzione, in tutti i tentativi; mai network, 408, 429 o 5xx (§8).
 export function latenze(righe: readonly Riga[]): { gate: Latenza; jev: Latenza } {
-  const lat = (xs: (number | null)[]): Latenza => {
-    const v = xs.filter((x): x is number => x !== null)
-    return { p50: percentile(v, 50), p95: percentile(v, 95), n: v.length }
-  }
   return {
-    gate: lat(righe.filter(r => diProduzione(r.gate.esito)).map(r => r.gate.latenza_ms)),
-    jev: lat(righe.flatMap(r => (r.jev && diProduzione(r.jev.esito) ? [r.jev.latenza_ms] : []))),
+    gate: latenza(righe.filter(r => diProduzione(r.gate.esito)).map(r => r.gate.latenza_ms)),
+    jev: latenza(righe.flatMap(r => (r.jev && diProduzione(r.jev.esito) ? [r.jev.latenza_ms] : []))),
   }
 }
 

@@ -1,4 +1,4 @@
-import { type Config, resolveConfig } from '../config'
+import { type Config, type ConfigKey, resolveConfig } from '../config'
 import { isObject, oneOf } from '../recall-filter'
 import { parseJson } from '../retain-gate'
 
@@ -27,12 +27,12 @@ const ETICHETTE = ['retain', 'skip'] as const
 const METE = ['selezione', 'controllo'] as const
 const DATASET_SIZE = 200
 
-const fail = (msg: string): never => {
+export const fail = (msg: string): never => {
   throw new BenchError(msg)
 }
 
 // Righe JSON non vuote; windows.jsonl ha gli a capo CRLF, che JSON.parse tratta come spazi.
-function jsonl(name: string, text: string): unknown[] {
+export function jsonl(name: string, text: string): unknown[] {
   return text
     .split('\n')
     .filter(l => l.trim() !== '')
@@ -110,9 +110,9 @@ export type JevRiga = {
 }
 export type Riga = { giro: number; id: string; meta: Meta | null; etichetta: Etichetta | null; completa: boolean; gate: GateRiga; jev: JevRiga | null }
 
-const num = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
-const str = (v: unknown) => v === null || typeof v === 'string'
-const usage = (v: unknown) => v === null || (isObject(v) && typeof v.ingresso === 'number' && typeof v.uscita === 'number')
+export const num = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
+export const str = (v: unknown) => v === null || typeof v === 'string'
+export const usage = (v: unknown) => v === null || (isObject(v) && typeof v.ingresso === 'number' && typeof v.uscita === 'number')
 
 function isRiga(o: unknown): o is Riga {
   if (!isObject(o) || typeof o.giro !== 'number' || !Number.isInteger(o.giro) || o.giro < 1 || typeof o.id !== 'string' || typeof o.completa !== 'boolean') return false
@@ -130,7 +130,7 @@ function isRiga(o: unknown): o is Riga {
 
 // righe.jsonl in byte: una coda senza a capo è una riga scritta a metà e non conta (§4). valid è la lunghezza in byte
 // fino all'ultimo a capo compreso: la ripresa tronca lì prima di aggiungere.
-export function parseRighe(bytes: Uint8Array, name = 'righe.jsonl'): { righe: Riga[]; valid: number } {
+export function righeJsonl<R>(bytes: Uint8Array, name: string, valida: (o: unknown) => o is R): { righe: R[]; valid: number } {
   const valid = bytes.lastIndexOf(10) + 1
   const righe = new TextDecoder()
     .decode(bytes.subarray(0, valid))
@@ -138,33 +138,39 @@ export function parseRighe(bytes: Uint8Array, name = 'righe.jsonl'): { righe: Ri
     .filter(l => l.trim() !== '')
     .map((l, i) => {
       const o = parseJson(l)
-      return isRiga(o) ? o : fail(`${name}: riga ${i + 1} non valida`)
+      return valida(o) ? o : fail(`${name}: riga ${i + 1} non valida`)
     })
   return { righe, valid }
 }
 
+export const parseRighe = (bytes: Uint8Array, name = 'righe.jsonl') => righeJsonl(bytes, name, isRiga)
+
 // corsa.json (§9, decisione A3): config della corsa, dataset con sha256, giri, gli id con etichetta e metà e i lanci.
 export type Lancio = { data: string; versione_mod: string }
-export type Corsa = {
-  sottocomando: 'gate'
-  data: string
-  versione_mod: string
-  lanci: Lancio[]
-  config: CorsaConfig
-  dataset: Record<string, string>
-  giri: number
-  finestre: Voce[]
-}
+// I campi di corsa.json comuni ai sottocomandi.
+export type CorsaBase = { data: string; versione_mod: string; lanci: Lancio[]; dataset: Record<string, string>; giri: number }
+export type Corsa = CorsaBase & { sottocomando: 'gate'; config: CorsaConfig; finestre: Voce[] }
 
 const isVoce = (v: unknown): v is Voce => isObject(v) && typeof v.id === 'string' && oneOf(ETICHETTE, v.etichetta) && oneOf(METE, v.meta)
 const isLancio = (v: unknown): v is Lancio => isObject(v) && typeof v.data === 'string' && typeof v.versione_mod === 'string'
 
 // La config di corsa.json con la stessa validità del catalogo: una chiave mancante o non valida la rende illeggibile.
-function corsaConfig(v: unknown): CorsaConfig | undefined {
+export function corsaConfig<C>(v: unknown, keys: readonly ConfigKey[], pick: (c: Config) => C): C | undefined {
   if (!isObject(v)) return undefined
-  const r = resolveConfig(Object.fromEntries(GATE_KEYS.map(k => [k, v[k]])), undefined)
-  if (!GATE_KEYS.every(k => Object.hasOwn(r.applied.config, k))) return undefined
-  return pickGate(r.config)
+  const r = resolveConfig(Object.fromEntries(keys.map(k => [k, v[k]])), undefined)
+  if (!keys.every(k => Object.hasOwn(r.applied.config, k))) return undefined
+  return pick(r.config)
+}
+
+// I campi comuni di corsa.json, letti dopo il controllo del sottocomando; undefined se uno manca o non è valido.
+export function corsaBase(o: Record<string, unknown>): CorsaBase | undefined {
+  const { data, versione_mod, lanci, dataset, giri } = o
+  if (
+    typeof data !== 'string' || typeof versione_mod !== 'string' || !Array.isArray(lanci) || !lanci.every(isLancio) ||
+    !isObject(dataset) || !Object.values(dataset).every(s => typeof s === 'string') || typeof giri !== 'number' || !Number.isSafeInteger(giri) || giri < 1
+  )
+    return undefined
+  return { data, versione_mod, lanci, dataset: Object.fromEntries(Object.entries(dataset).map(([k, v]) => [k, String(v)])), giri }
 }
 
 export const pickGate = (c: CorsaConfig): CorsaConfig => ({
@@ -180,17 +186,15 @@ export function parseCorsa(text: string, name = 'corsa.json'): Corsa {
   const o = parseJson(text)
   if (!isObject(o)) return fail(`${name}: non è un oggetto JSON`)
   if (o.sottocomando !== 'gate') return fail(`${name}: è una corsa di ${String(o.sottocomando)}, non di gate`)
-  const config = corsaConfig(o.config)
-  const { data, versione_mod, lanci, dataset, giri, finestre } = o
-  if (
-    !config || typeof data !== 'string' || typeof versione_mod !== 'string' || !Array.isArray(lanci) || !lanci.every(isLancio) ||
-    !isObject(dataset) || !Object.values(dataset).every(s => typeof s === 'string') || typeof giri !== 'number' || !Number.isSafeInteger(giri) || giri < 1 ||
-    !Array.isArray(finestre) || !finestre.every(isVoce)
-  )
-    return fail(`${name}: campi mancanti o non validi`)
+  const config = corsaConfig(o.config, GATE_KEYS, pickGate)
+  const base = corsaBase(o)
+  const { finestre } = o
+  if (!config || !base || !Array.isArray(finestre) || !finestre.every(isVoce)) return fail(`${name}: campi mancanti o non validi`)
   // L'elenco decide righe attese e metriche (decisione A3): un elenco vuoto o con doppioni darebbe una corsa «completa».
   if (finestre.length !== DATASET_SIZE || new Set(finestre.map(f => f.id)).size !== DATASET_SIZE) return fail(`${name}: l'elenco delle finestre vuole ${DATASET_SIZE} id diversi`)
-  return { sottocomando: 'gate', data, versione_mod, lanci, config, dataset: Object.fromEntries(Object.entries(dataset).map(([k, v]) => [k, String(v)])), giri, finestre }
+  // L'ordine dei campi di sempre: la ripresa riscrive corsa.json da qui.
+  const { data, versione_mod, lanci, dataset, giri } = base
+  return { sottocomando: 'gate', data, versione_mod, lanci, config, dataset, giri, finestre }
 }
 
 // Riferimento (§8) ------------------------------------------------------------------------------------------------

@@ -49,6 +49,6 @@ echo "install-memory-mod: link creato: $dst -> $src"
 '''
 
 [tasks.bench]
-description = "Benchmark della mod (spec/benchmark/spec.md): mise run bench -- gate [<dir>] [...] | rapporto <dir> [...]"
+description = "Benchmark della mod (spec/benchmark/spec.md): mise run bench -- gate [<dir>] [...] | filtro [<dir>] [...] | rapporto <dir> [...]"
 run = "bun bench/main.ts"
 dir = "{{config_root}}"

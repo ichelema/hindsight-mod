@@ -7,12 +7,15 @@ import { diProduzione, type Esito, type Finestra, type GateRiga, type JevRiga, t
 // Una riga del benchmark gate (spec/benchmark/spec.md §5): il gate con MEMORIE (none), poi Jev sui retain con
 // retain_jev_enabled, come in produzione. La soglia di Jev non si applica qui ma nelle metriche.
 
-export type Provider = 'openai' | 'typesafe'
+export type Provider = 'openai' | 'typesafe' | 'anthropic'
+// I fornitori del gate: il filtro (anthropic) non entra nelle sue righe né nei suoi token.
+export type GateProvider = Exclude<Provider, 'anthropic'>
 
-// Errore di askGate o di askJev → esito (§4, decisione A8). Jev arriva senza il prefisso «jev: ».
-function classify(error: string | null): Esito {
+// Errore di askGate, di askJev o del filtro → esito (§4, decisione A8). Jev arriva senza il prefisso «jev: »; refusal
+// viene solo dal filtro.
+export function classify(error: string | null): Esito {
   if (error === null) return 'valida'
-  if (error === 'json' || error.startsWith('format: ')) return 'non_valida'
+  if (error === 'json' || error === 'refusal' || error.startsWith('format: ')) return 'non_valida'
   if (error === 'timeout') return 'timeout'
   const http = /^http (\d+)$/.exec(error)
   const status = Number(http?.[1])
@@ -37,8 +40,8 @@ export function semaphore(n: number) {
 export type Semaphore = ReturnType<typeof semaphore>
 
 // Porta che ricorda richiesta (senza header) e risposta di una sola chiamata, per le risposte grezze e per usage e
-// model, che askGate e askJev non restituiscono.
-function recording(port: HttpPort) {
+// model, che askGate, askJev e filterResults non restituiscono.
+export function recording(port: HttpPort) {
   const seen: { richiesta: { url: string; metodo: string; corpo: string | null } | null; risposta: { stato: number; corpo: string } | null } = { richiesta: null, risposta: null }
   const http: HttpPort = {
     fetch: async (url, init) => {
@@ -51,14 +54,14 @@ function recording(port: HttpPort) {
   return { http, seen }
 }
 
-const tokens = (u: unknown, inKey: string, outKey: string): Usage | null =>
+export const tokens = (u: unknown, inKey: string, outKey: string): Usage | null =>
   isObject(u) && typeof u[inKey] === 'number' && typeof u[outKey] === 'number' ? { ingresso: u[inKey], uscita: u[outKey] } : null
 
 export type RowContext = {
   cfg: GateConfig & JevConfig
-  http: Record<Provider, HttpPort>
+  http: Record<GateProvider, HttpPort>
   clock: ClockPort
-  slots: Record<Provider, Semaphore>
+  slots: Record<GateProvider, Semaphore>
   stopped: () => boolean
   // Chiave rifiutata (401 o 403): nessuna chiamata nuova dopo questa.
   stop: (provider: Provider, error: string) => void
@@ -73,7 +76,7 @@ const NON_PARTITO: JevRiga = { esito: 'non_partito', errore: null, f1: null, pro
 // con l'esito di quel ritorno: in timeout nessun corpo, anche se la risposta arriva dopo.
 async function call<T extends { error: string | null }>(
   ctx: RowContext,
-  provider: Provider,
+  provider: GateProvider,
   f: Finestra,
   giro: number,
   ask: (http: HttpPort) => Promise<T & { ms: number | null }>,
