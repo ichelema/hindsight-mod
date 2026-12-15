@@ -101,12 +101,15 @@ async function righeDi(files: RunFiles, dir: string) {
   return (await files.exists(path)) ? parseRighe(await leggi(files, path)) : { righe: [], valid: 0 }
 }
 
-// Il file letto in byte e la sua parte valida: la ripresa tronca la coda scritta a metà, mai il resto.
-async function tronca(files: RunFiles, path: string): Promise<void> {
-  if (!(await files.exists(path))) return
-  const bytes = await files.read(path)
-  const valid = bytes.lastIndexOf(10) + 1
-  if (valid < bytes.length) await files.truncate(path, valid)
+// La ripresa tronca la coda scritta a metà, mai il resto. Legge tutti i file prima di troncare il primo: un file
+// illeggibile ferma il comando (exit 2) senza aver toccato gli altri.
+async function tronca(files: RunFiles, paths: readonly string[]): Promise<void> {
+  const letti: { path: string; bytes: Uint8Array }[] = []
+  for (const path of paths) if (await files.exists(path)) letti.push({ path, bytes: await leggi(files, path) })
+  for (const { path, bytes } of letti) {
+    const valid = bytes.lastIndexOf(10) + 1
+    if (valid < bytes.length) await files.truncate(path, valid)
+  }
 }
 
 async function scrivi(deps: BenchDeps, dir: string, corsa: Corsa, rif: Riferimento): Promise<{ mancanti: number; rifiutate: number }> {
@@ -156,8 +159,7 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
 
   // Tutti i controlli sono passati: ora si scrive.
   if (names === null) await files.mkdir(dir)
-  await tronca(files, `${dir}/righe.jsonl`)
-  await tronca(files, `${dir}/grezze.jsonl`)
+  await tronca(files, [`${dir}/righe.jsonl`, `${dir}/grezze.jsonl`])
   const lancio = { data: iso(now), versione_mod: deps.version }
   const corsa: Corsa = prima
     ? { ...prima, giri, config: { ...prima.config, retain_jev_threshold: config.retain_jev_threshold }, lanci: [...prima.lanci, lancio] }

@@ -301,6 +301,20 @@ describe('4: cartella della corsa', () => {
         expect([w.calls, w.ops]).toEqual([[], []])
       })
 
+  test('gate: grezze.jsonl illeggibile alla ripresa → exit 2, righe.jsonl non troncato', async () => {
+    const w = world()
+    expect(await w.run(['gate', DIR, '--giri', '1'])).toBe(0)
+    await w.files.append(RIGHE, '{"giro":1,"id":"w0')
+    const prima = w.data.get(RIGHE)?.length
+    const read = w.files.read
+    w.files.read = p => (p === GREZZE ? Promise.reject(new Error('EACCES')) : read(p))
+    w.calls.length = 0
+    w.ops.length = 0
+    expect(await w.run(['gate', DIR, '--giri', '1'])).toBe(2)
+    expect(w.err()).toContain(`file della corsa illeggibile: ${GREZZE}`)
+    expect([w.calls, w.ops, w.data.get(RIGHE)?.length]).toEqual([[], [], prima])
+  })
+
   // La cartella elenca il file, ma la lettura rifiuta (permessi persi in una copia): exit 2, mai un'eccezione.
   for (const nome of ['corsa.json', 'righe.jsonl'])
     for (const cmd of ['gate', 'rapporto'])

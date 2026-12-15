@@ -208,8 +208,9 @@ Il benchmark gira fuori da Claude Code, dove `/config` non esiste: legge le chia
   in coda non diventa mai timeout né latenza; dopo aver preso il posto ricontrolla lo stop. Le righe partono giro per
   giro: prima tutto il giro 1.
 - **Cartella:** una cartella assente o vuota è una corsa nuova; una cartella con `corsa.json` è una ripresa; una cartella
-  con altri file e senza `corsa.json`, o con un `corsa.json` o un `righe.jsonl` non valido o illeggibile, ferma il
-  comando con exit 2, anche in `rapporto`. Il benchmark non
+  con altri file e senza `corsa.json`, o con un `corsa.json` o un `righe.jsonl` non valido o illeggibile, o un
+  `grezze.jsonl` illeggibile alla ripresa, ferma il comando con exit 2, anche in `rapporto`; la ripresa legge tutti e due
+  i file prima di troncarne uno. Il benchmark non
   cambia mai i permessi di una cartella esistente. Tutti i controlli (uso, `--set`, chiavi, dataset, riferimento
   leggibile, compatibilità con `corsa.json`) passano prima di creare la cartella, scrivere `corsa.json` o troncare.
 - **Ripresa:** con una cartella esistente il benchmark legge `righe.jsonl` e rifà solo le righe senza un tentativo
