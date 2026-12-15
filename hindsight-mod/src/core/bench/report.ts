@@ -26,6 +26,8 @@ export type Riepilogo = {
   token: Record<Provider, Usage | null>
   versioni_jev: Record<string, number>
   rifiutate: number
+  // network, 408, 429, 5xx ed errori sconosciuti di tutti i tentativi, anche di righe poi rifatte (§8).
+  tecnici: number
   chiave_rifiutata: number
   riferimento: { nome: string; modello: string; versioni_jev: Record<string, number>; dataset: Record<string, string> | null }
   avvisi: string[]
@@ -134,6 +136,7 @@ export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento
     token: token(righe),
     versioni_jev: v,
     rifiutate,
+    tecnici: quante(righe, 'tecnico'),
     chiave_rifiutata: chiave,
     riferimento: { nome: rif.nome, modello: rif.modello, versioni_jev: vRif, dataset: rif.dataset },
     avvisi,
@@ -185,6 +188,7 @@ export function markdown(r: Riepilogo): string {
     `- Config della corsa: ${Object.entries(c.config).map(([k, v]) => `\`${k}\` = \`${JSON.stringify(v)}\``).join(', ')}`,
     `- Dataset: ${Object.entries(c.dataset).map(([k, v]) => `\`${k}\` sha256 \`${v}\``).join(', ')}`,
     `- Giri: ${c.giri} (completi: ${r.metriche.giri_completi.join(', ') || 'nessuno'}); righe complete ${r.righe.complete}, mancanti ${r.righe.mancanti}`,
+    `- Errori tecnici in tutti i tentativi (righe rifatte o da rifare): ${r.tecnici}`,
     `- Token: OpenAI ${tok(r.token.openai)}; TypeSafe ${tok(r.token.typesafe)}`,
     `- Versioni di Jev: ${lista(r.versioni_jev)}`,
     `- Riferimento: ${r.riferimento.nome} (modello del gate \`${r.riferimento.modello}\`; giri completi: ${r.metriche_riferimento.giri_completi.join(', ') || 'nessuno'}; versioni di Jev: ${lista(r.riferimento.versioni_jev)})`,

@@ -413,7 +413,8 @@ finale (`recall_max_results` con un bank, `max_n` con più bank) e `n` = 18:
   riferimento ha una versione diversa, lo dice in testa. Una versione assente da una delle due parti non è diversa.
 - **Testa del rapporto:** sottocomando, data UTC, versione della mod e data di inizio da `corsa.json` (il manifest al
   primo lancio, non quello corrente), config della corsa (le chiavi lette, senza segreti), dataset con sha256, giri,
-  righe complete e mancanti, token per fornitore (ingresso e uscita da `usage`), versioni di Jev, riferimento usato. Se
+  righe complete e mancanti, errori tecnici di tutti i tentativi (anche delle righe poi rifatte), token per fornitore
+  (ingresso e uscita da `usage`), versioni di Jev, riferimento usato. Se
   i lanci della stessa corsa hanno versioni della mod diverse, lo dice in testa. Il rapporto non calcola costi: il
   listino cambia.
 - **Percentili:** un metodo solo, a rango più vicino: valore in posizione `ceil(p/100 · n)` (da 1) della lista ordinata;

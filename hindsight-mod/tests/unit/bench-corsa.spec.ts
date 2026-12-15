@@ -13,7 +13,7 @@ const GREZZE = `${DIR}/grezze.jsonl`
 const bad = (ids: string[]) => (id: string) => (ids.includes(id) ? ('network' as const) : gateReply(Number(id.slice(1)) % 3 === 2 ? 'skip' : 'retain'))
 
 describe('ripresa', () => {
-  test('rifà solo le righe mancanti', async () => {
+  test('rifà solo le righe mancanti; il rapporto conta ancora gli errori tecnici dei tentativi rifatti', async () => {
     const w = world({ openai: bad(['w000', 'w001', 'w002']) })
     expect(await w.run(['gate', DIR, '--giri', '1'])).toBe(1)
     const w2 = world({}, {})
@@ -23,7 +23,12 @@ describe('ripresa', () => {
     expect(w2.calls.filter(c => c.provider === 'openai').map(c => c.id)).toEqual(['w000', 'w001', 'w002'])
     expect(w2.out()).toContain('righe da fare: 3\nrighe già fatte: 197\n')
     expect(w2.jsonl(RIGHE)).toHaveLength(203)
-    expect(w2.json<Riepilogo>(`${DIR}/riepilogo.json`).righe).toEqual({ attese: 200, complete: 200, mancanti: 0 })
+    const r = w2.json<Riepilogo>(`${DIR}/riepilogo.json`)
+    expect(r.righe).toEqual({ attese: 200, complete: 200, mancanti: 0 })
+    // I 3 network del primo lancio restano contati, ma non sono latenze: 200 chiamate del gate con un esito di produzione.
+    expect(r.tecnici).toBe(3)
+    expect(r.metriche.latenze.gate.n).toBe(200)
+    expect(w2.text(`${DIR}/rapporto.md`)).toContain('Errori tecnici in tutti i tentativi (righe rifatte o da rifare): 3')
   })
 
   test('3: una riga scritta a metà in fondo, con testo non ASCII, si tronca in byte e la riga nuova resta intatta', async () => {
