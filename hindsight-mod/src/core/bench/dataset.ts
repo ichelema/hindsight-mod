@@ -86,7 +86,9 @@ export function readJev2(files: Jev2Files): Jev2 {
 // sconosciuti) lascia la riga incompleta; chiave è 401 o 403 e ferma la corsa. non_partito: Jev non è partito per lo stop.
 export const ESITI = ['valida', 'non_valida', 'timeout', 'rifiutata', 'errore', 'tecnico', 'chiave'] as const
 export type Esito = (typeof ESITI)[number]
-export const PRODUZIONE: readonly Esito[] = ['valida', 'non_valida', 'timeout', 'rifiutata', 'errore']
+const PRODUZIONE: readonly Esito[] = ['valida', 'non_valida', 'timeout', 'rifiutata', 'errore']
+// Un esito di produzione completa la chiamata e ne conta la latenza; tecnico, chiave e non_partito no.
+export const diProduzione = (e: Esito | 'non_partito') => PRODUZIONE.some(x => x === e)
 export type Usage = { ingresso: number; uscita: number }
 export type GateRiga = {
   esito: Esito

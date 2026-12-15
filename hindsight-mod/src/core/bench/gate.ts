@@ -2,7 +2,7 @@ import type { ClockPort, HttpPort } from '../../ports/ports'
 import { isObject } from '../recall-filter'
 import { askGate, type GateConfig, parseJson } from '../retain-gate'
 import { askJev, type JevConfig, jevF1 } from '../retain-jev'
-import { type Esito, type Finestra, type GateRiga, type JevRiga, PRODUZIONE, type Riga, type Usage } from './dataset'
+import { diProduzione, type Esito, type Finestra, type GateRiga, type JevRiga, type Riga, type Usage } from './dataset'
 
 // Una riga del benchmark gate (spec/benchmark/spec.md §5): il gate con MEMORIE (none), poi Jev sui retain con
 // retain_jev_enabled, come in produzione. La soglia di Jev non si applica qui ma nelle metriche.
@@ -131,6 +131,5 @@ export async function gateRow(ctx: RowContext, f: Finestra, giro: number): Promi
       }
     }
   }
-  const done = (e: JevRiga['esito']) => PRODUZIONE.some(x => x === e)
-  await ctx.riga({ giro, id: f.id, meta: f.meta, etichetta: f.etichetta, completa: done(gate.esito) && (jev === null || done(jev.esito)), gate, jev })
+  await ctx.riga({ giro, id: f.id, meta: f.meta, etichetta: f.etichetta, completa: diProduzione(gate.esito) && (jev === null || diProduzione(jev.esito)), gate, jev })
 }

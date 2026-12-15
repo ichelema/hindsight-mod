@@ -1,4 +1,4 @@
-import { type Etichetta, type Esito, PRODUZIONE, type Riga, type Voce } from './dataset'
+import { diProduzione, type Etichetta, type Esito, type Riga, type Voce } from './dataset'
 
 // Metriche del benchmark gate (spec/benchmark/spec.md §5, §8): per giro, poi mediana dei giri colonna per colonna.
 // Le uncertain restano fuori dalla precisione e contano come mancate nella copertura (ICH-170, ICH-186, ADR 0015).
@@ -136,14 +136,13 @@ export function scegliSoglia(ins: Insieme, minima: number | null): number | null
 
 // Latenze su ogni chiamata con un esito di produzione, in tutti i tentativi; mai network, 408, 429 o 5xx (§8).
 export function latenze(righe: readonly Riga[]): { gate: Latenza; jev: Latenza } {
-  const prod = (e: Esito | 'non_partito') => PRODUZIONE.some(x => x === e)
   const lat = (xs: (number | null)[]): Latenza => {
     const v = xs.filter((x): x is number => x !== null)
     return { p50: percentile(v, 50), p95: percentile(v, 95), n: v.length }
   }
   return {
-    gate: lat(righe.filter(r => prod(r.gate.esito)).map(r => r.gate.latenza_ms)),
-    jev: lat(righe.flatMap(r => (r.jev && prod(r.jev.esito) ? [r.jev.latenza_ms] : []))),
+    gate: lat(righe.filter(r => diProduzione(r.gate.esito)).map(r => r.gate.latenza_ms)),
+    jev: lat(righe.flatMap(r => (r.jev && diProduzione(r.jev.esito) ? [r.jev.latenza_ms] : []))),
   }
 }
 
