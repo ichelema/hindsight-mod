@@ -1,4 +1,4 @@
-import { type Config, type ConfigKey, resolveConfig } from '../config'
+import { CATALOG, type Config, type ConfigKey, resolveConfig } from '../config'
 import { isObject, oneOf } from '../recall-filter'
 import { parseJson } from '../retain-gate'
 
@@ -155,9 +155,11 @@ const isVoce = (v: unknown): v is Voce => isObject(v) && typeof v.id === 'string
 const isLancio = (v: unknown): v is Lancio => isObject(v) && typeof v.data === 'string' && typeof v.versione_mod === 'string'
 
 // La config di corsa.json con la stessa validità del catalogo: una chiave mancante o non valida la rende illeggibile.
+// null di una chiave «numero o vuoto» è il vuoto scritto dalla corsa: resolveConfig salta null e darebbe il default,
+// quindi passa come testo vuoto, che vale vuoto.
 export function corsaConfig<C>(v: unknown, keys: readonly ConfigKey[], pick: (c: Config) => C): C | undefined {
   if (!isObject(v)) return undefined
-  const r = resolveConfig(Object.fromEntries(keys.map(k => [k, v[k]])), undefined)
+  const r = resolveConfig(Object.fromEntries(keys.map(k => [k, v[k] === null && CATALOG[k].text ? '' : v[k]])), undefined)
   if (!keys.every(k => Object.hasOwn(r.applied.config, k))) return undefined
   return pick(r.config)
 }

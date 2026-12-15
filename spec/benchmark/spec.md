@@ -156,7 +156,8 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
 - `rapporto <dir>` accetta solo `--set retain_jev_threshold=<valore>`: la soglia di Jev si applica nelle metriche (§5),
   quindi un'altra soglia non chiede nuove chiamate. La soglia data si scrive anche in `corsa.json`; senza
   `--riferimento` `rapporto` usa il riferimento di default e lo nomina in testa (decisione A5 su ICH-496). Su una corsa
-  `filtro`, che non legge la soglia, `--set retain_jev_threshold` dà exit 2 prima di ogni scrittura (ICH-497). `rapporto`
+  `filtro` o `recall`, che non leggono la soglia, `--set retain_jev_threshold` dà exit 2 prima di ogni scrittura (ICH-497,
+  ICH-498). `rapporto`
   esce con i codici del §4: 1 se la corsa ha righe mancanti o 4xx contati.
 - Gli altri valori sono i default del catalogo: modello del gate e del filtro, timeout, soglia di Jev, soglie e tetti del
   recall. Il benchmark non legge `/config` né `hindsight-mod.json`.
@@ -392,6 +393,35 @@ finale (`recall_max_results` con un bank, `max_n` con più bank) e `n` = 18:
   (dalla prima richiesta al taglio finale, rerank compreso).
 - MRR e R@k con 3 decimali; pertinenza come il §6.
 
+**Decisioni approvate con il piano di ICH-498 (2026-12-15):**
+
+- `--set` accetta le chiavi di query, payload, timeout, più bank e taglio: `recall_max_prompt_chars`, `recall_budget`,
+  `recall_max_tokens`, `recall_tags`, `recall_tags_match`, `recall_types`, `recall_include_entities`, le quattro
+  `recall_min_*` del payload, `recall_timeout`, `recall_rerank_timeout`, `recall_per_bank_candidates`,
+  `recall_max_results`, `recall_max_results_multibank`, `recall_min_rerank_score`. Non `recall_banks` (la sostituisce
+  `--banks`), non `recall_min_prompt_chars` (decide se fare il recall, come in `filtro`), non `api_base`, né le chiavi di
+  filtro e consenso, che non girano.
+- `api_base` resta il default del catalogo e sta in `corsa.json` e in testa al rapporto: un URL con credenziali non
+  finisce mai nei file della corsa.
+- `--banks` alla lettera: niente `auto` o `core` risolti, niente spazi tolti. Un nome vuoto, `.`, `..`, un doppione o un
+  `--banks` ripetuto sono errori d'uso. I bank, nello stesso ordine, sono config della corsa: alla ripresa un elenco
+  diverso dà exit 2.
+- `--concorrenza` conta le righe in volo: un posto per riga copre le ricerche dei bank, in parallelo come in
+  produzione, e il rerank. Con B bank il server riceve fino a N×B ricerche insieme, Voyage al massimo N chiamate.
+- Elenco dei bank con `limit=1000`, il massimo del contratto; la lettura si ferma a `offset ≥ total` o a una pagina
+  vuota. Una corsa senza righe da fare non chiama il server, nemmeno per l'elenco.
+- Esiti (§4) per ogni ricerca e per il rerank: risposta valida, `timeout`, `json` e 4xx contato sono esiti di
+  produzione (con un bank lista vuota, con più bank quel bank vale vuoto o il rerank fallisce come nel §7 della spec del
+  recall); `network`, 408, 429, 5xx ed errori sconosciuti lasciano la riga incompleta e, con più bank, il rerank non
+  parte; 401 e 403 fermano la corsa. Una chiamata che lo stop non fa partire è `non_partito`: riga incompleta, nessuna
+  grezza, nessuna latenza.
+- Il numero di risultati di un bank è la lista intera del server, prima del taglio a `recall_per_bank_candidates`. Una
+  risposta fuori formato vale come in produzione: lista vuota, `nel_server` falso.
+- La riga tiene anche, per il rerank, esito, errore, latenza e `usage.total_tokens` di Voyage, che il rapporto somma come
+  «Token: Voyage». La latenza della riga parte dal posto preso.
+- `k` di `corsa.json` deve coincidere con quello che config e bank danno; altrimenti il file non è valido. Il
+  riferimento usa il suo K: R@3 è assente se il suo K è minore di 3; un K diverso dà l'avviso e il confronto resta.
+
 ### 8. Riferimento e rapporto
 
 - **Il riferimento sono righe, non numeri:** il benchmark ricalcola le metriche del riferimento con lo stesso codice,
@@ -455,7 +485,7 @@ Nella cartella della corsa:
 
 | File | Contenuto | Testo delle finestre o delle memorie |
 |---|---|---|
-| `corsa.json` | sottocomando, config, dataset con sha256, giri, bank e `K` (per `recall`), versione della mod, data di inizio, i lanci (data e versione della mod di ognuno), per `gate` gli id con etichetta e metà | no |
+| `corsa.json` | sottocomando, config, dataset con sha256, giri, bank, `K` e `api_base` (per `recall`), versione della mod, data di inizio, i lanci (data e versione della mod di ognuno), per `gate` gli id con etichetta e metà | no |
 | `righe.jsonl` | una riga JSON per tentativo (§5, §6, §7): id, giro, completa sì o no, esiti, errori tecnici, numeri, etichette (per `gate` anche la metà, `selezione` o `controllo`), `usage` e `model` presi al momento della chiamata; per ogni (giro, id) vale l'ultimo tentativo completo | no |
 | `grezze.jsonl` | ogni chiamata, scritta al suo ritorno: riga (giro e id), fornitore, richiesta senza header, stato, corpo della risposta, latenza, esito, errore; in timeout esito `timeout` e nessun corpo, anche se la risposta arriva dopo | sì |
 | `riepilogo.json` | tutte le metriche, la curva delle soglie, il confronto con il riferimento | no |

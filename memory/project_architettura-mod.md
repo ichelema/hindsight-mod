@@ -841,9 +841,9 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
 - L'insieme largo (`hasOutcomeSecret`, W6–W11) non c'è più dal 2026-11-28 (ADR 0031, ICH-598): serviva solo agli
   esiti dei comandi del retain. `redact.ts` esporta solo `redact`.
 
-## Benchmark (ICH-496, ICH-497)
+## Benchmark (ICH-496, ICH-497, ICH-498)
 
-Spec: `spec/benchmark/spec.md` (`gate` e `filtro`; `recall` arriva con ICH-498). Decisioni A1–A9 e quelle di ICH-497
+Spec: `spec/benchmark/spec.md` (`gate`, `filtro` e `recall`). Decisioni A1–A9, quelle di ICH-497 e quelle di ICH-498
 in `project_decisioni-prese.md` (2026-12-15).
 
 - **Core in `src/core/bench/`**, senza `$` né API di Node o Bun: `run.ts` (`main(argv, env, deps)`, exit code) riceve
@@ -872,10 +872,13 @@ in `project_decisioni-prese.md` (2026-12-15).
   la riga incompleta; `chiave` (401, 403) ferma la corsa; Jev `non_partito` dopo lo stop.
 - **Base comune** (`run.ts`, ICH-497): `apri` (cartella nuova, vuota o ripresa), `ripresa` (config, sha256, id e
   giri), `inizia` (cartella, troncamento, `corsa.json`), `esecuzione` (pulizia delle chiavi, righe, grezze, stop con il
-  nome del fornitore), `scrivi` e `chiudi`; `rapporto` sceglie gate o filtro dal `sottocomando` di `corsa.json`, e
-  `parseCorsa`/`parseCorsaFiltro` controllano il sottocomando prima dei campi. `classify` di `gate.ts` è comune e conta
-  `refusal` come risposta non valida. `Provider` ha `anthropic`; il gate usa `GateProvider`, così il suo riepilogo non
-  ha token Anthropic.
+  nome del fornitore), `scrivi` e `chiudi`; `rapporto` sceglie gate, filtro o recall dal `sottocomando` di `corsa.json`,
+  e `parseCorsa`/`parseCorsaFiltro`/`parseCorsaRecall` controllano il sottocomando prima dei campi. `ripresa` confronta
+  la config per contenuto (JSON), perché le liste rilette non sono lo stesso oggetto; `corsaConfig` rilegge il `null` di
+  una chiave «numero o vuoto» come vuoto e non come default (`resolveConfig` salta `null`). Le due insidie si vedono
+  solo con le chiavi del recall (ICH-498). `classify` di `gate.ts` è comune e conta
+  `refusal` come risposta non valida. `Provider` ha `anthropic`, `hindsight` e `voyage`; il gate usa `GateProvider`
+  (`openai`, `typesafe`), così il suo riepilogo non ha token degli altri.
 - **Filtro** (`filtro.ts`, `filtro-report.ts`, ICH-497): `readGold(deps.fixture)` carica le 18 domande gold (righe
   `gold-trinity` con `rec` di `fixtures/hs-golden/esiti.jsonl`, `results` della voce `/memories/recall` delle
   registrazioni, regex di `gold_questions.json` compilate e pertinenza decisa al caricamento; ogni errore è exit 2
@@ -886,12 +889,26 @@ in `project_decisioni-prese.md` (2026-12-15).
   nessuna grezza. Il riferimento (righe `haikuapi` di ICH-194 o un'altra corsa) passa da `ridestina`, che ricalcola il
   destino con `choose` e la config della corsa (riga senza chiamata o non valida → tutti automatici); K di ICH-194 = 3.
   Colonna «proposte» = tutte le memorie mandate alla domanda.
-- **Recall chiamabile dal benchmark** (`recall.ts`, ICH-497): `prepareQuery` (redazione e taglio del §4, la soglia
+- **Recall** (`bench/recall.ts`, `recall-report.ts`, ICH-498): `readGoldRecall` legge solo `gold_questions.json`
+  (`pertinenza` di `filtro.ts` è comune). Prima della prima domanda e di ogni scrittura `bankIds` legge
+  `GET <api_base>/banks` con `fetchWithin` (callHindsight è tipizzato solo sotto un bank), `limit=1000`, fino a
+  `offset ≥ total` o a una pagina vuota; saltato senza righe da fare. Una riga: un posto per riga (`--concorrenza` =
+  righe in volo) → ricerche dei bank in parallelo con `searchBank` → con un bank taglio a `recall_max_results`, con più
+  bank `multiRecall` sulle liste già cercate (search che risolve subito) e la porta di Voyage che registra. La porta
+  `porta()` guarda lo stop al momento della chiamata: una chiamata non partita è `non_partito`, e vince su ciò che
+  `fetchWithin` o `multiRecall` restituiscono. Un errore tecnico in una ricerca lascia la riga incompleta senza Voyage.
+  Latenze con l'orologio attorno a ogni chiamata; la latenza della riga parte dal posto preso. `corsa.json` ha
+  `api_base`, `banks` e `k` (controllato contro config e bank). Metriche per giro a 3 decimali, poi mediana; il
+  riferimento (solo una cartella `recall`) usa il suo K. `tabella` di `report.ts` con `conRiferimento` falso dà il
+  rapporto senza riferimento; l'unità `decimali` arrotonda le differenze a 3 decimali.
+- **Recall chiamabile dal benchmark** (`recall.ts`, ICH-497, ICH-498): `payload` e `searchBank` (la ricerca su un bank,
+  §6) sono esportate per ICH-498 senza cambiare `recall()`; `prepareQuery` (redazione e taglio del §4, la soglia
   minima resta in `recall()` prima della redazione) e `choose` (scelta del §11, testo vuoto escluso) sono estratte da
   `recall()` senza cambiarne il comportamento; `bypass` di `recall-filter.ts` è esportata.
-- **Test:** `tests/unit/bench-{gate,corsa,rapporto,filtro}.spec.ts` con l'aiuto `tests/unit/bench-world.ts` (orologio virtuale
+- **Test:** `tests/unit/bench-{gate,corsa,rapporto,filtro,recall}.spec.ts` con l'aiuto `tests/unit/bench-world.ts` (orologio virtuale
   che avanza solo quando tutto aspetta un timer, `RunFiles` in memoria in byte, porte finte che leggono l'id della
-  finestra dalla richiesta, dataset finto di 200 finestre). I vettori di contratto di ICH-194 usano
+  finestra dalla richiesta, dataset finto di 200 finestre; per il recall un server finto con l'elenco dei bank, il recall
+  per bank, Voyage e l'URL passato al gestore). I vettori di contratto di ICH-194 usano
   `riferimentoIch194` e `misura` sui dati veri; `tests/typecheck/bench.ts` fa controllare i moduli a `tsc`.
 
 ## Test della mod

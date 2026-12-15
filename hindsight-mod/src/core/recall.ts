@@ -27,12 +27,12 @@ export type RecallEvent = { name: 'recall' | 'recall_skip' | 'recall_truncate' |
 export type RecallResult = { block: string | null }
 
 // Memoria valida del §6; scores lo legge il filtro (§10), che non lo pretende.
-type Memory = RecallMemory & { scores?: unknown }
+export type Memory = RecallMemory & { scores?: unknown }
 
-type RecallBody = BodyOf<'/memories/recall', 'post'>
+export type RecallBody = BodyOf<'/memories/recall', 'post'>
 
 // Payload del §5, come build_recall_payload.
-function payload(cfg: Config, query: string, now: number): RecallBody {
+export function payload(cfg: Config, query: string, now: number): RecallBody {
   const body: RecallBody = {
     query,
     budget: cfg.recall_budget,
@@ -68,6 +68,10 @@ function memories(r: HindsightEsito): Memory[] | string {
   const results = (d as { results?: unknown }).results
   return Array.isArray(results) && results.every(isMemory) ? results : 'json'
 }
+
+// La ricerca su un bank (§6), con il payload già pronto: le memorie della risposta o il tipo di errore.
+export const searchBank = async (http: HttpPort, clock: ClockPort, cfg: Pick<Config, 'api_base' | 'recall_timeout'>, bank: string, body: RecallBody) =>
+  memories(await callHindsight(http, clock, { bankUrl: bankUrl(cfg.api_base, bank), method: 'post', path: '/memories/recall', body, timeoutMs: cfg.recall_timeout * 1000 }))
 
 // Riga del blocco (§13), anche nel pannello della domanda (§12): type com'è, con None per null come il Python di oggi;
 // il suffisso solo con entità non vuote.
@@ -137,8 +141,7 @@ export async function recall({ http, clock, session, consent, degraded, log }: R
 
     // Un bank (§6) o più bank (§7), con lo stesso payload.
     const body = payload(cfg, query, await clock.now())
-    const search = async (b: string) =>
-      memories(await callHindsight(http, clock, { bankUrl: bankUrl(cfg.api_base, b), method: 'post', path: '/memories/recall', body, timeoutMs: cfg.recall_timeout * 1000 }))
+    const search = (b: string) => searchBank(http, clock, cfg, b, body)
     const shownBanks = bankEvent(banks).recall_banks
     const merged = banks.recall_banks.length > 1
       ? await multiRecall(http, clock, cfg, query, banks.recall_banks.map((b, i) => ({ name: shownBanks[i] ?? b, search: () => search(b) })))

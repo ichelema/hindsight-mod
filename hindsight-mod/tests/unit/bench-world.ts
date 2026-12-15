@@ -12,6 +12,8 @@ import type { ClockPort, HttpInit } from '../../src/ports/ports'
 
 export const ROOT = new URL('../../../', import.meta.url)
 export const KEYS = { OPENAI_API_KEY: 'sk-openai-segreta-123', TYPESAFE_API_KEY: 'ts-typesafe-segreta-456', HINDSIGHT_ANTHROPIC_API_KEY: 'sk-ant-segreta-789' }
+// Solo per recall con più bank: le altre chiavi non la contengono.
+export const VOYAGE = { VOYAGE_API_KEY: 'pa-voyage-segreta-000' }
 export const HOME = '/home/u'
 export const DIR = '/runs/c1'
 
@@ -112,6 +114,29 @@ export const filtroReply = (init: HttpInit | undefined, conf: (i: number) => Con
   ...extra,
 })
 
+// Recall (§7): il bank dall'URL del recall; risposte finte dell'elenco dei bank, del recall e di Voyage.
+export const bankOf = (url: string) => decodeURIComponent(/\/banks\/([^/?]+)\/memories\/recall$/.exec(url)?.[1] ?? '')
+export const isElenco = (url: string) => /\/banks\?/.test(url)
+export const banksReply = (ids: readonly string[], total = ids.length): Reply => ({
+  status: 200,
+  text: JSON.stringify({ banks: ids.map(bank_id => ({ bank_id, name: null, disposition: {} })), total, limit: 1000, offset: 0 }),
+})
+export const recallReply = (results: readonly FakeMem[], extra: { delay?: number } = {}): Reply => ({ status: 200, text: JSON.stringify({ results }), ...extra })
+// Le memorie del secondo bank: la prima pertinente (beta), la seconda no.
+export const altreMems = (id: string): FakeMem[] => [
+  { text: `hindsight-mod ${id} beta`, type: 'world' },
+  { text: `hindsight-mod ${id} niente`, type: 'observation' },
+]
+// Voyage: un punteggio per documento della richiesta, nell'ordine dei candidati.
+export const voyageReply = (init: HttpInit | undefined, score: (doc: string, i: number) => number, extra: { delay?: number } = {}): Reply => {
+  const docs: string[] = JSON.parse(init?.body ?? '{}').documents ?? []
+  return {
+    status: 200,
+    text: JSON.stringify({ object: 'list', data: docs.map((d, index) => ({ index, relevance_score: score(d, index) })), model: 'rerank-2.5', usage: { total_tokens: 100 } }),
+    ...extra,
+  }
+}
+
 // Risposte finte: delay in ms virtuali; hang non risponde mai (il timeout lo dà lo sleep di fetchWithin).
 export type Reply = { status: number; text: string; delay?: number } | 'network' | 'hang'
 const REASON = { retain: 'environment_constraint', skip: 'trivial_or_ephemeral', uncertain: 'borderline' } as const
@@ -152,20 +177,25 @@ export const jevReply = (f1: number, extra: { delay?: number; model?: string } =
 // L'id della riga dalla richiesta: il messaggio user del gate, la finestra di Jev, il prompt del filtro (dataset finto).
 export function idOf(provider: Provider, init: HttpInit | undefined): string {
   const body = JSON.parse(init?.body ?? '{}')
+  // recall e Voyage: la query è «query qNN»; l'elenco dei bank non ha corpo.
+  if (provider === 'hindsight' || provider === 'voyage') return /query (q\d{2})/.exec(body.query ?? '')?.[1] ?? ''
   if (provider === 'anthropic') return /domanda (q\d{2})/.exec(body.messages[0].content)?.[1] ?? ''
   const text: string = provider === 'openai' ? body.messages[1].content : body.state.window
   return /finestra (w\d{3})/.exec(text)?.[1] ?? ''
 }
 
 export type Call = { provider: Provider; id: string; url: string; init: HttpInit | undefined; t: number; timeoutMs: number }
-export type Handler = (id: string, n: number, init: HttpInit | undefined) => Reply
+export type Handler = (id: string, n: number, init: HttpInit | undefined, url: string) => Reply
 export type Handlers = Record<Provider, Handler>
 // Di default: il gate dice retain su un id su tre e uncertain su uno su dieci, Jev dà F1 = (indice mod 10) / 10, il
-// filtro dice high su ogni candidato.
+// filtro dice high su ogni candidato; il server ha trinity-project (fakeMems) e hindsight-mod (altreMems), Voyage dà
+// punteggi da 0,9 in giù di 0,05 nell'ordine dei candidati.
 export const DEFAULT: Handlers = {
   openai: id => gateReply(idx(id) % 10 === 9 ? 'uncertain' : idx(id) % 3 === 2 ? 'skip' : 'retain'),
   typesafe: id => jevReply((idx(id) % 10) / 10),
   anthropic: (_id, _n, init) => filtroReply(init, () => 'high'),
+  hindsight: (id, _n, _init, url) => (isElenco(url) ? banksReply(['trinity-project', 'hindsight-mod']) : recallReply(bankOf(url) === 'hindsight-mod' ? altreMems(id) : fakeMems(id))),
+  voyage: (_id, _n, init) => voyageReply(init, (_d, i) => 0.9 - i * 0.05),
 }
 
 export function world(h: Partial<Handlers> = {}, deps: Partial<Omit<BenchDeps, 'files' | 'clock' | 'http'>> = {}) {
@@ -232,7 +262,7 @@ export function world(h: Partial<Handlers> = {}, deps: Partial<Omit<BenchDeps, '
     fetch: (url: string, init?: HttpInit) => {
       const id = idOf(provider, init)
       calls.push({ provider, id, url, init, t, timeoutMs })
-      const r = handlers[provider](id, calls.filter(c => c.provider === provider).length, init)
+      const r = handlers[provider](id, calls.filter(c => c.provider === provider).length, init, url)
       if (r === 'network') return Promise.reject(new Error('rete giù'))
       if (r === 'hang') return new Promise<never>(() => {})
       const res = { status: r.status, ok: r.status >= 200 && r.status < 300, text: r.text }

@@ -7,9 +7,9 @@ import { diProduzione, type Esito, type Finestra, type GateRiga, type JevRiga, t
 // Una riga del benchmark gate (spec/benchmark/spec.md §5): il gate con MEMORIE (none), poi Jev sui retain con
 // retain_jev_enabled, come in produzione. La soglia di Jev non si applica qui ma nelle metriche.
 
-export type Provider = 'openai' | 'typesafe' | 'anthropic'
-// I fornitori del gate: il filtro (anthropic) non entra nelle sue righe né nei suoi token.
-export type GateProvider = Exclude<Provider, 'anthropic'>
+export type Provider = 'openai' | 'typesafe' | 'anthropic' | 'hindsight' | 'voyage'
+// I fornitori del gate: filtro e recall non entrano nelle sue righe né nei suoi token.
+export type GateProvider = 'openai' | 'typesafe'
 
 // Errore di askGate, di askJev o del filtro → esito (§4, decisione A8). Jev arriva senza il prefisso «jev: »; refusal
 // viene solo dal filtro.

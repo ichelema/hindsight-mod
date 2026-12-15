@@ -1,5 +1,5 @@
 // CLI dei benchmark della mod (spec/benchmark/spec.md §1): fuori dalla mod, non entra nel manifest e non registra hook.
-// Costruisce porte, file e dati veri e chiama il core. Lancio: mise run bench -- gate [...] | filtro [...] | rapporto <dir> [...]
+// Costruisce porte, file e dati veri e chiama il core. Lancio: mise run bench -- gate [...] | filtro [...] | recall [...] | rapporto <dir> [...]
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, truncateSync, writeFileSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'

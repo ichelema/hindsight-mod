@@ -80,6 +80,25 @@ function memorie(nome: string, reg: unknown): Memoria[] {
   )
 }
 
+// Pertinenza di una voce di gold_questions.json (§6): un testo è pertinente se almeno max(1, min_hits) pattern di
+// expected, in minuscolo, lo trovano in minuscolo. I pattern si compilano qui: uno che non compila è un BenchError.
+export function pertinenza(q: unknown, id: string): (text: string) => boolean {
+  if (!isObject(q) || !Array.isArray(q.expected) || !q.expected.every(isString) || typeof q.min_hits !== 'number' || !Number.isInteger(q.min_hits))
+    return fail(`dataset: gold_questions.json non ha la domanda ${id} con expected e min_hits`)
+  const patterns = q.expected.map(p => {
+    try {
+      return new RegExp(p.toLowerCase())
+    } catch {
+      return fail(`dataset: gold_questions.json, un pattern di ${id} non è un'espressione regolare`)
+    }
+  })
+  const minimo = Math.max(1, q.min_hits)
+  return text => {
+    const testo = text.toLowerCase()
+    return patterns.filter(p => p.test(testo)).length >= minimo
+  }
+}
+
 // Le 18 domande: id e file da esiti.jsonl (gruppo gold-trinity, rec vero), prompt e memorie dalla registrazione,
 // pattern da gold_questions.json compilati qui. Ogni errore è un BenchError, prima di ogni scrittura.
 export async function readGold(fixture: (rel: string) => Promise<DatasetFile>): Promise<Gold> {
@@ -99,25 +118,12 @@ export async function readGold(fixture: (rel: string) => Promise<DatasetFile>): 
   const sha256: Record<string, string> = { 'esiti.jsonl': esiti.sha256, 'gold_questions.json': gold.sha256 }
   const domande: Domanda[] = []
   for (const { id, file } of voci) {
-    const q = queries.find(x => isObject(x) && x.id === id)
-    if (!isObject(q) || !Array.isArray(q.expected) || !q.expected.every(isString) || typeof q.min_hits !== 'number' || !Number.isInteger(q.min_hits))
-      return fail(`dataset: gold_questions.json non ha la domanda ${id} con expected e min_hits`)
-    const patterns = q.expected.map(p => {
-      try {
-        return new RegExp(p.toLowerCase())
-      } catch {
-        return fail(`dataset: gold_questions.json, un pattern di ${id} non è un'espressione regolare`)
-      }
-    })
-    const minimo = Math.max(1, q.min_hits)
+    const pertinente = pertinenza(queries.find(x => isObject(x) && x.id === id), id)
     const reg = await leggi(`${REGISTRAZIONI}/${file}`)
     const r = parseJson(reg.text)
     const prompt = isObject(r) && isObject(r.stdin) ? r.stdin.prompt : undefined
     if (typeof prompt !== 'string') return fail(`dataset: ${file} non ha stdin.prompt`)
-    const risultati = memorie(file, r).map(memoria => {
-      const testo = memoria.text.toLowerCase()
-      return { memoria, pertinente: patterns.filter(p => p.test(testo)).length >= minimo }
-    })
+    const risultati = memorie(file, r).map(memoria => ({ memoria, pertinente: pertinente(memoria.text) }))
     domande.push({ id, prompt, risultati })
     sha256[`hindsight-recall/${file}`] = reg.sha256
   }
