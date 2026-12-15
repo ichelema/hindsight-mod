@@ -8,7 +8,6 @@ import {
   type Corsa,
   type CorsaBase,
   type DatasetFile,
-  type Finestra,
   GATE_KEYS,
   type Jev2Files,
   parseCorsa,
@@ -24,7 +23,6 @@ import {
 import {
   chiama,
   type CorsaFiltro,
-  type Domanda,
   type FiltroConfig,
   FILTRO_KEYS,
   filtroRow,
@@ -43,7 +41,6 @@ import {
   bankIds,
   type CorsaRecall,
   DEFAULT_BANKS,
-  type DomandaRecall,
   kDi,
   parseCorsaRecall,
   parseRigheRecall,
@@ -213,6 +210,19 @@ function ripresa(dir: string, prima: CorsaBase & { config: Readonly<Record<strin
   if (l.giri < prima.giri) throw new BenchError(`--giri può solo crescere: la corsa ha ${prima.giri} giri, il lancio ne chiede ${l.giri}`)
 }
 
+// Le righe da fare (§4): giro per giro, nell'ordine dell'elenco, gli id senza un tentativo completo. Un id che il
+// dataset non ha resta fuori.
+function daFare<T>(giri: number, ids: readonly string[], fatte: readonly { giro: number; id: string; completa: boolean }[], voci: ReadonlyMap<string, T>) {
+  const done = new Set(fatte.filter(r => r.completa).map(r => `${r.giro}\t${r.id}`))
+  const todo: { voce: T; giro: number }[] = []
+  for (let giro = 1; giro <= giri; giro++)
+    for (const id of ids) {
+      const voce = voci.get(id)
+      if (voce !== undefined && !done.has(`${giro}\t${id}`)) todo.push({ voce, giro })
+    }
+  return todo
+}
+
 // Tutti i controlli sono passati: ora si scrive.
 async function inizia(files: RunFiles, dir: string, nuova: boolean, corsa: Corsa | CorsaFiltro | CorsaRecall): Promise<void> {
   if (nuova) await files.mkdir(dir)
@@ -316,14 +326,7 @@ async function gate(a: GateArgs, env: Env, deps: BenchDeps): Promise<number> {
     : { sottocomando: 'gate', data: lancio.data, versione_mod: deps.version, lanci: [lancio], config, dataset: jev2.sha256, giri, finestre }
   await inizia(files, dir, nuova, corsa)
 
-  const done = new Set(fatte.filter(r => r.completa).map(r => `${r.giro}\t${r.id}`))
-  const content = new Map(jev2.finestre.map(f => [f.id, f]))
-  const todo: { f: Finestra; giro: number }[] = []
-  for (let g = 1; g <= giri; g++)
-    for (const v of finestre) {
-      const f = content.get(v.id)
-      if (f && !done.has(`${g}\t${v.id}`)) todo.push({ f, giro: g })
-    }
+  const todo = daFare(giri, finestre.map(f => f.id), fatte, new Map(jev2.finestre.map(f => [f.id, f])))
   const totali = giri * finestre.length
   deps.out(
     [
@@ -349,7 +352,7 @@ async function gate(a: GateArgs, env: Env, deps: BenchDeps): Promise<number> {
     grezza: ex.grezza,
   }
   // Tutte le righe in fila: i posti dei fornitori le fanno partire nell'ordine della lista, giro per giro.
-  await Promise.all(todo.map(t => gateRow(ctx, t.f, t.giro)))
+  await Promise.all(todo.map(t => gateRow(ctx, t.voce, t.giro)))
 
   return chiudi(deps, dir, ex.stato.fermata, await scrivi(deps, dir, parseRighe, rapportoGate(corsa, rif)))
 }
@@ -382,16 +385,9 @@ async function filtro(a: FiltroArgs, env: Env, deps: BenchDeps): Promise<number>
     : { sottocomando: 'filtro', data: lancio.data, versione_mod: deps.version, lanci: [lancio], config, dataset: gold.sha256, giri, domande }
   await inizia(files, dir, nuova, corsa)
 
-  const done = new Set(fatte.filter(r => r.completa).map(r => `${r.giro}\t${r.id}`))
-  const perId = new Map(gold.domande.map(d => [d.id, d]))
-  const todo: { d: Domanda; giro: number }[] = []
-  for (let g = 1; g <= giri; g++)
-    for (const id of domande) {
-      const d = perId.get(id)
-      if (d && !done.has(`${g}\t${id}`)) todo.push({ d, giro: g })
-    }
+  const todo = daFare(giri, domande, fatte, new Map(gold.domande.map(d => [d.id, d])))
   // Una chiamata per riga con un candidato dopo i bypass (§4).
-  const chiamate = todo.filter(t => chiama(config, tagliati(t.d, config))).length
+  const chiamate = todo.filter(t => chiama(config, tagliati(t.voce, config))).length
   deps.out(
     [
       `cartella: ${dir}`,
@@ -413,7 +409,7 @@ async function filtro(a: FiltroArgs, env: Env, deps: BenchDeps): Promise<number>
     riga: ex.riga,
     grezza: ex.grezza,
   }
-  await Promise.all(todo.map(t => filtroRow(ctx, t.d, t.giro)))
+  await Promise.all(todo.map(t => filtroRow(ctx, t.voce, t.giro)))
 
   return chiudi(deps, dir, ex.stato.fermata, await scrivi(deps, dir, parseRigheFiltro, rapportoFiltro(corsa, rif)))
 }
@@ -446,14 +442,7 @@ async function recall(a: RecallArgs, env: Env, deps: BenchDeps): Promise<number>
   const fatte = prima ? await righeDi(files, dir, parseRigheRecall) : []
   const rif = a.riferimento === null ? null : await riferimentoR(a.riferimento, deps)
 
-  const done = new Set(fatte.filter(r => r.completa).map(r => `${r.giro}\t${r.id}`))
-  const perId = new Map(gold.domande.map(d => [d.id, d]))
-  const todo: { d: DomandaRecall; giro: number }[] = []
-  for (let g = 1; g <= giri; g++)
-    for (const id of domande) {
-      const d = perId.get(id)
-      if (d && !done.has(`${g}\t${id}`)) todo.push({ d, giro: g })
-    }
+  const todo = daFare(giri, domande, fatte, new Map(gold.domande.map(d => [d.id, d])))
 
   const hindsight = deps.http('hindsight', cfg.recall_timeout * 1000)
   // Controllo dei bank prima della prima domanda e prima di ogni scrittura (§7); senza righe da fare nessuna chiamata
@@ -492,7 +481,7 @@ async function recall(a: RecallArgs, env: Env, deps: BenchDeps): Promise<number>
     riga: ex.riga,
     grezza: ex.grezza,
   }
-  await Promise.all(todo.map(t => recallRow(ctx, t.d, t.giro)))
+  await Promise.all(todo.map(t => recallRow(ctx, t.voce, t.giro)))
 
   return chiudi(deps, dir, ex.stato.fermata, await scrivi(deps, dir, parseRigheRecall, rapportoRecall(corsa, rif)))
 }
