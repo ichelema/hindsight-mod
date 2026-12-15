@@ -51,13 +51,13 @@ function probs(text: string): Record<string, number> | string {
 }
 
 // F1 del §9 sulle probabilità già controllate: ci sono tutte e 10.
-function f1(probs: Record<string, number>): number {
+export function jevF1(probs: Record<string, number>): number {
   const p = (k: Key) => probs[k] ?? 0
   return Math.max(p('root_cause_or_workaround'), p('discarded_approach'), p('environment_constraint')) * (1 - p('ephemeral')) * (1 - p('repo_recoverable'))
 }
 
 // La finestra va a Jev intera (§9), senza il taglio del gate. Non lancia mai: ogni errore è un esito con error.
-async function askJev(ports: { http: HttpPort; clock: ClockPort }, cfg: JevConfig, content: string): Promise<JevReply> {
+export async function askJev(ports: { http: HttpPort; clock: ClockPort }, cfg: JevConfig, content: string): Promise<JevReply> {
   const key = cfg.typesafe_api_key.trim()
   if (key === '') return { error: 'missing_key', latency_ms: null }
   const body = {
@@ -79,7 +79,7 @@ export async function confirmWithJev(ports: { http: HttpPort; clock: ClockPort }
   if (gate.action !== 'retain' || !cfg.retain_jev_enabled) return { ...gate, ...none }
   const j = await askJev(ports, cfg, content)
   if (j.error !== null) return { ...gate, action: 'skip', reason: 'gate_error', error: `jev: ${j.error}`, ...none, jev_latency_ms: j.latency_ms }
-  const score = f1(j.probs)
+  const score = jevF1(j.probs)
   const out: Judged = { ...gate, jev_score: score, jev_probs: j.probs, jev_latency_ms: j.latency_ms }
   return score < cfg.retain_jev_threshold ? { ...out, action: 'skip', reason: 'jev_rejected' } : out
 }

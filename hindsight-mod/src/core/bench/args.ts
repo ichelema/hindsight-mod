@@ -1,0 +1,78 @@
+import { CATALOG, type ConfigKey, resolveConfig } from '../config'
+import { parseJson } from '../retain-gate'
+import { BenchError, GATE_KEYS, type GateKey } from './dataset'
+
+// Argomenti del benchmark (spec/benchmark/spec.md §2). Ogni errore è un BenchError: messaggio d'uso su stderr, exit 2.
+
+const USAGE = `uso: mise run bench -- gate [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]
+     mise run bench -- rapporto <dir> [--set retain_jev_threshold=<valore>] [--riferimento <cartella o file>]`
+
+// giri e concorrenza null: il flag manca e vale il default (decisione A4).
+export type GateArgs = {
+  cmd: 'gate'
+  dir: string | null
+  giri: number | null
+  concorrenza: number | null
+  set: Partial<Record<GateKey, unknown>>
+  riferimento: string | null
+}
+export type RapportoArgs = { cmd: 'rapporto'; dir: string; soglia: number | null; riferimento: string | null }
+
+const usage = (msg: string): never => {
+  throw new BenchError(`${msg}\n${USAGE}`)
+}
+
+const isKey = (k: string): k is ConfigKey => Object.hasOwn(CATALOG, k)
+
+// --set: chiave segreta (senza ripetere il valore), chiave sconosciuta, chiave non letta dal sottocomando; poi il valore
+// come JSON se è JSON valido, altrimenti come stringa, con la validità del catalogo. resolveConfig salta null senza
+// metterlo tra le ignorate: vale solo una chiave che finisce tra le applicate.
+function setValue(arg: string, keys: readonly GateKey[]): [GateKey, unknown] {
+  const eq = arg.indexOf('=')
+  // Senza = l'argomento può essere un valore segreto scritto senza la chiave: il messaggio non lo ripete.
+  if (eq < 1) return usage('--set vuole chiave=valore')
+  const key = arg.slice(0, eq)
+  const raw = arg.slice(eq + 1)
+  if (isKey(key) && CATALOG[key].sensitive) return usage(`--set: ${key} è una chiave segreta, il benchmark la legge dall'ambiente`)
+  if (!isKey(key)) return usage(`--set: chiave sconosciuta ${key}`)
+  const k = keys.find(x => x === key)
+  if (k === undefined) return usage(`--set: il sottocomando non legge ${key}`)
+  const value = parseJson(raw) ?? raw
+  if (!Object.hasOwn(resolveConfig({ [k]: value }, undefined).applied.config, k)) return usage(`--set: valore non valido per ${k}: ${raw}`)
+  return [k, value]
+}
+
+const count = (flag: string, v: string | undefined): number => {
+  if (v === undefined || !/^\d+$/.test(v) || Number(v) < 1) return usage(`${flag} vuole un intero maggiore di 0`)
+  return Number(v)
+}
+
+export function parseArgs(argv: readonly string[]): GateArgs | RapportoArgs {
+  const [cmd, ...rest] = argv
+  if (cmd !== 'gate' && cmd !== 'rapporto') return usage(cmd === undefined ? 'manca il sottocomando' : `sottocomando sconosciuto: ${cmd}`)
+  const keys: readonly GateKey[] = cmd === 'gate' ? GATE_KEYS : ['retain_jev_threshold']
+  const pos: string[] = []
+  const set: Partial<Record<GateKey, unknown>> = {}
+  let giri: number | null = null
+  let concorrenza: number | null = null
+  let riferimento: string | null = null
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i] ?? ''
+    const next = () => rest[++i] ?? usage(`${a} vuole un valore`)
+    if (a === '--set') {
+      const [k, v] = setValue(next(), keys)
+      set[k] = v
+    } else if (a === '--riferimento') riferimento = next()
+    else if (cmd === 'gate' && a === '--giri') giri = count(a, rest[++i])
+    else if (cmd === 'gate' && a === '--concorrenza') concorrenza = count(a, rest[++i])
+    else if (a.startsWith('-')) usage(`argomento sconosciuto: ${a}`)
+    else pos.push(a)
+  }
+  if (cmd === 'gate') {
+    if (pos.length > 1) usage(`argomento in più: ${pos[1]}`)
+    return { cmd, dir: pos[0] ?? null, giri, concorrenza, set, riferimento }
+  }
+  if (pos.length !== 1) usage(pos.length === 0 ? 'rapporto vuole la cartella della corsa' : `argomento in più: ${pos[1]}`)
+  const soglia = set.retain_jev_threshold
+  return { cmd, dir: pos[0] ?? '', soglia: typeof soglia === 'number' ? soglia : null, riferimento }
+}
