@@ -85,6 +85,9 @@ acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; `VOYAGE_API_KEY` per `recall
   riceve fino a N×B ricerche insieme (se vanno in timeout per il carico, rilancia con `--concorrenza 2`). Nessun
   riferimento di default: `--riferimento` vuole la cartella di un'altra corsa `recall`. Una corsa senza righe da fare
   non chiama il server.
+  Insidia (2026-12-15, macchina Linux locale): la shell ha già `VOYAGE_API_KEY` e su `127.0.0.1:8888` risponde un
+  server Hindsight, quindi anche una prova della CLI con bank inventati fa la `GET /banks` vera (poi exit 2, nessun
+  recall). Per una prova senza rete usa un errore d'uso (`--banks a,a`); una corsa vera chiede il consenso dell'utente.
 - `mise run bench -- rapporto <dir> [--set retain_jev_threshold=<valore>] [--riferimento <cartella o file>]`: ricalcola
   riepilogo e rapporto senza chiamate, di `gate`, `filtro` o `recall` secondo `corsa.json`; la soglia data si scrive
   anche in `corsa.json` (su una corsa `filtro` o `recall` dà exit 2).
