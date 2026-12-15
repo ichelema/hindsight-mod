@@ -148,6 +148,25 @@ describe('rapporto e confronto', () => {
     expect(w.text(`${DIR}/rapporto.md`)).toContain('Copertura minima: 47,1%, dal riferimento (modello del gate `gpt-5.6-luna`) alla soglia 0,49')
   })
 
+  test('alla soglia scelta ogni colonna ha il riferimento alla stessa soglia e la differenza', async () => {
+    // Gate sempre retain, Jev 0.9: soglia scelta 0 (stessa precisione fino a 0.9, poi la soglia più bassa).
+    const w = world({ openai: () => gateReply('retain'), typesafe: () => jevReply(0.9) }, { dataset: async () => realDataset() })
+    await w.run(['gate', DIR, '--giri', '1'])
+    const r = w.json<Riepilogo>(RIEPILOGO)
+    const s = r.scelta?.soglia
+    expect(s).toBe(0)
+    for (const p of ['tutto', 'selezione', 'controllo'] as const) {
+      const rif = conJev(luna(), 0, p)
+      const corsa = r.scelta?.parti?.[p]
+      for (const k of ['precisione', 'falsi_retain'] as const) {
+        const c = r.confronto.find(x => x.metrica === `scelta.${p}.${k}`)
+        expect(c).toMatchObject({ corsa: corsa?.[k], riferimento: rif[k] })
+        expect(c?.differenza).not.toBeNull()
+      }
+    }
+    expect(w.text(`${DIR}/rapporto.md`)).toContain('### Soglia scelta: controllo')
+  })
+
   test('riferimento con un modello diverso dal default: avviso in testa', async () => {
     const w = world()
     await w.run(['gate', '/a', '--giri', '1', '--set', 'retain_gate_model=gpt-altro'])

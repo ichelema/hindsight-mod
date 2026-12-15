@@ -285,7 +285,8 @@ in produzione trasforma quel caso in una domanda (spec del retain §10).
 3. vince la precisione più alta tra le soglie con precisione e copertura presenti e copertura maggiore o uguale alla
    minima (tolleranza 1e-12); a parità di precisione la copertura più alta; a parità di tutte e due la soglia più bassa;
    nessuna soglia candidata → soglia scelta assente;
-4. il rapporto mostra la soglia scelta con i numeri su `selezione`, su `controllo` e su tutto `jev2`, accanto alla
+4. il rapporto mostra la soglia scelta con i numeri su `selezione`, su `controllo` e su tutto `jev2`, ognuno con il
+   riferimento alla stessa soglia e la differenza (review di ICH-496), accanto alla
    soglia della config e alla copertura minima con il riferimento, il suo `retain_gate_model` e la soglia da cui viene.
    Se il modello del riferimento è diverso dal default del catalogo, il rapporto lo dice in testa: la minima non è più
    «la copertura di oggi». Il benchmark non cambia la config: cambiare la soglia

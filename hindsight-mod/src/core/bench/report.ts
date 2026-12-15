@@ -114,6 +114,8 @@ export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento
   // Copertura minima dal riferimento alla soglia di default del catalogo, mai a quella della corsa (ADR 0015, ADR 0021).
   const sogliaDef = CATALOG.retain_jev_threshold.def
   let scelta: Scelta | null = null
+  // Le colonne alla soglia scelta, con il riferimento alla stessa soglia (§8: ogni metrica presente da tutte e due le parti).
+  const allaScelta: Confronto[] = []
   if (jev) {
     const minima = rif.jev ? esatte({ ...insRif, jev: true }, sogliaDef, 'selezione').copertura : null
     const s = scegliSoglia(ins, minima)
@@ -125,6 +127,12 @@ export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento
       soglia_riferimento: sogliaDef,
       parti: s === null ? null : { tutto: conJev(ins, s, 'tutto'), selezione: conJev(ins, s, 'selezione'), controllo: conJev(ins, s, 'controllo') },
     }
+    const parti = scelta.parti
+    if (s !== null && parti !== null)
+      for (const p of PARTI) {
+        const q = insRif.jev ? conJev(insRif, s, p) : null
+        for (const k of COLONNE) allaScelta.push(confronto(`scelta.${p}.${k}`, parti[p][k], q?.[k] ?? null))
+      }
   }
   const m = misura(ins, soglia)
   const mRif = misura(insRif, soglia)
@@ -143,7 +151,7 @@ export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento
     metriche: m,
     metriche_riferimento: mRif,
     scelta,
-    confronto: confronti(m, mRif, jev),
+    confronto: [...confronti(m, mRif, jev), ...allaScelta],
   }
 }
 
@@ -209,12 +217,7 @@ export function markdown(r: Riepilogo): string {
       `- Soglia scelta: ${s.soglia === null ? '—' : soglia2(s.soglia)}`,
       '',
     )
-    if (s.parti !== null) {
-      const parti = s.parti
-      out.push(`| Parte | ${COLONNE.join(' | ')} |`, `|---|${COLONNE.map(() => '---').join('|')}|`)
-      for (const p of PARTI) out.push(`| ${p} | ${COLONNE.map(k => valore(parti[p][k], k === 'precisione' || k === 'copertura' ? 'punti' : 'unità')).join(' | ')} |`)
-      out.push('')
-    }
+    if (s.parti !== null) for (const p of PARTI) out.push(`### Soglia scelta: ${p}`, '', ...tabella(r.confronto, `scelta.${p}.`), '')
   }
   out.push('## Latenze (tutte le chiamate con un esito di produzione)', '', ...tabella(r.confronto, 'latenze.'), '')
   if (r.metriche.curva !== null) {
