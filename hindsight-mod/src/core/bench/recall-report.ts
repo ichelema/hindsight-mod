@@ -43,9 +43,10 @@ function colonne(righe: readonly RigaRecall[], k: number): ColonneRecall {
 // Metriche di qualità sui giri completi dell'elenco (decisione A3 su ICH-496); latenza della riga, dalla prima richiesta
 // al taglio finale, sulle righe complete di tutti i tentativi (§8, decisione A7).
 export function misuraRecall(domande: readonly string[], giri: number, k: number, righe: readonly RigaRecall[]): MisuraRecall {
-  const g = completi(domande, giri, righe).map(x => colonne(x.righe, k))
-  const qualita = Object.fromEntries(COLONNE_RECALL.map(c => [c, mediana(g.map(x => x[c]))])) as ColonneRecall
-  return { giri_completi: completi(domande, giri, righe).map(x => x.giro), qualita, latenze: { recall: latenza(righe.flatMap(r => (r.completa ? [r.latenza_ms] : []))) } }
+  const g = completi(domande, giri, righe)
+  const per = g.map(x => colonne(x.righe, k))
+  const qualita = Object.fromEntries(COLONNE_RECALL.map(c => [c, mediana(per.map(x => x[c]))])) as ColonneRecall
+  return { giri_completi: g.map(x => x.giro), qualita, latenze: { recall: latenza(righe.flatMap(r => (r.completa ? [r.latenza_ms] : []))) } }
 }
 
 export type Errori = { non_valide: number; timeout: number; rifiutate: number; tecnici: number; chiave: number }
