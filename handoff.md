@@ -3,28 +3,31 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-14 · Sessione: interattiva-20261214-ich-652 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-15 · Sessione: interattiva-20261215-ich-496 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17):
    l'utente lavora in modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di
    `CLAUDE.md`.
-2. Scegli con l'utente la prossima issue: sulla VPS **ICH-496** (blocca ICH-502), ICH-499, ICH-500, ICH-508; altrove
-   ICH-572, ICH-265, ICH-266, ICH-504; bug ICH-545, ICH-546, ICH-547. Poi proponi il comando e fermati:
+2. Scegli con l'utente la prossima issue. ICH-496 ha sbloccato ICH-497 (benchmark `filtro`), ICH-498 (benchmark
+   `recall`) e ICH-502 (prima corsa vera di `mise run bench -- gate`, sulla VPS, con le prove della riga ICH-496 di
+   `memory/project_prove-dal-vivo.md`). Le altre sulla VPS: ICH-499, ICH-500, ICH-508; altrove ICH-572, ICH-265,
+   ICH-266, ICH-504; bug ICH-545, ICH-546, ICH-547. Poi proponi il comando e fermati:
 
    ```text
    /trinity:workflow:1_create-worktree master ICH-NNN
    ```
-3. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501: per prima
+3. ICH-497 e ICH-498 aggiungono il loro sottocomando sulla base comune di ICH-496 (`src/core/bench/`, `bench/main.ts`):
+   leggi la sezione «Benchmark (ICH-496)» di `memory/project_architettura-mod.md` e le decisioni A1–A9 del 2026-12-15
+   in `memory/project_decisioni-prese.md`.
+4. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501: per prima
    l'uguaglianza del `text` fra GET, recall e `/memories/list`, poi la riga «memoria ritirata» con l'URL di
    ripristino. Righe in `memory/project_prove-dal-vivo.md`.
-4. Prova dal vivo delle domande perse, in una volta sola (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677), e le altre
+5. Prova dal vivo delle domande perse, in una volta sola (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677), e le altre
    prove aperte: righe in `memory/project_prove-dal-vivo.md`, ricetta in `memory/reference_verifica-dal-vivo.md`. Una
-   prova contro il server vero chiede ogni volta il consenso dell'utente. Le prove di pannello, fascia e riga di stato
-   (ICH-260, ICH-261, ICH-262, ICH-263, ICH-652) si fanno anche senza server, con la domanda scritta nello store (voce
-   ICH-662 della ricetta).
-5. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+   prova contro il server vero chiede ogni volta il consenso dell'utente.
+6. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
