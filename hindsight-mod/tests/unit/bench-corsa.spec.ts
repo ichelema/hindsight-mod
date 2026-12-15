@@ -151,6 +151,15 @@ describe('--set', () => {
     expect(w.err()).not.toContain('sk-senza-uguale')
   })
 
+  test('cartella vuota (una variabile non impostata) → uso ed exit 2, senza chiamate né scritture', async () => {
+    for (const argv of [['gate', ''], ['rapporto', '']]) {
+      const w = world()
+      expect(await w.run(argv)).toBe(2)
+      expect(w.err()).toContain('la cartella della corsa non può essere vuota')
+      expect([w.calls, w.ops]).toEqual([[], []])
+    }
+  })
+
   test('nessun messaggio d\'uso ripete il testo di un argomento rifiutato, che può essere una chiave', async () => {
     const s = 'sk-da-non-ripetere'
     for (const argv of [

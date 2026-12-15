@@ -71,6 +71,8 @@ export function parseArgs(argv: readonly string[]): GateArgs | RapportoArgs {
     else if (cmd === 'gate' && a === '--giri') giri = count(a, rest[++i])
     else if (cmd === 'gate' && a === '--concorrenza') concorrenza = count(a, rest[++i])
     else if (a.startsWith('-')) usage(`argomento sconosciuto: ${a.split('=')[0]}`)
+    // Una cartella vuota arriva da una variabile non impostata ("$DIR"): non è la cartella di default.
+    else if (a === '') usage('la cartella della corsa non può essere vuota')
     else pos.push(a)
   }
   if (cmd === 'gate') {

@@ -162,7 +162,8 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
 - Argomenti sconosciuti, sottocomando mancante, numero non valido: messaggio d'uso su stderr ed exit 2. Il messaggio
   non ripete il testo dell'argomento rifiutato, che può essere una chiave scritta nel posto sbagliato: di un flag
   sconosciuto solo il nome prima di un eventuale `=`, di un valore di `--set` non valido solo la chiave (review di
-  ICH-496).
+  ICH-496). Una cartella vuota (`gate ""`, per esempio da una variabile non impostata) è un errore d'uso, non la
+  cartella di default.
 
 ### 3. Chiavi
 
