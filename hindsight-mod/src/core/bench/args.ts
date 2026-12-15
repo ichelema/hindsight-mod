@@ -2,11 +2,13 @@ import { CATALOG, type ConfigKey, resolveConfig } from '../config'
 import { parseJson } from '../retain-gate'
 import { BenchError, GATE_KEYS, type GateKey } from './dataset'
 import { FILTRO_KEYS, type FiltroKey } from './filtro'
+import { bankValidi, RECALL_KEYS, type RecallKey } from './recall'
 
 // Argomenti del benchmark (spec/benchmark/spec.md §2). Ogni errore è un BenchError: messaggio d'uso su stderr, exit 2.
 
 const USAGE = `uso: mise run bench -- gate [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]
      mise run bench -- filtro [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]
+     mise run bench -- recall [<dir>] [--banks <nome>,<nome>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella>]
      mise run bench -- rapporto <dir> [--set retain_jev_threshold=<valore>] [--riferimento <cartella o file>]`
 
 // giri e concorrenza null: il flag manca e vale il default (decisione A4).
@@ -19,6 +21,8 @@ export type GateArgs = {
   riferimento: string | null
 }
 export type FiltroArgs = Omit<GateArgs, 'cmd' | 'set'> & { cmd: 'filtro'; set: Partial<Record<FiltroKey, unknown>> }
+// banks null: il flag manca e vale il default (decisione A4 su ICH-496).
+export type RecallArgs = Omit<GateArgs, 'cmd' | 'set'> & { cmd: 'recall'; set: Partial<Record<RecallKey, unknown>>; banks: string[] | null }
 export type RapportoArgs = { cmd: 'rapporto'; dir: string; soglia: number | null; riferimento: string | null }
 
 const usage = (msg: string): never => {
@@ -53,17 +57,18 @@ const count = (flag: string, v: string | undefined): number => {
   return Number(v)
 }
 
-export function parseArgs(argv: readonly string[]): GateArgs | FiltroArgs | RapportoArgs {
+export function parseArgs(argv: readonly string[]): GateArgs | FiltroArgs | RecallArgs | RapportoArgs {
   const [cmd, ...rest] = argv
   // I messaggi non ripetono il testo di un argomento rifiutato, che può essere una chiave scritta nel posto sbagliato:
   // di un flag sconosciuto solo il nome, prima di un eventuale =.
-  if (cmd !== 'gate' && cmd !== 'filtro' && cmd !== 'rapporto') return usage(cmd === undefined ? 'manca il sottocomando' : 'sottocomando sconosciuto')
-  const keys: readonly (GateKey | FiltroKey)[] = cmd === 'gate' ? GATE_KEYS : cmd === 'filtro' ? FILTRO_KEYS : ['retain_jev_threshold']
+  if (cmd !== 'gate' && cmd !== 'filtro' && cmd !== 'recall' && cmd !== 'rapporto') return usage(cmd === undefined ? 'manca il sottocomando' : 'sottocomando sconosciuto')
+  const keys: readonly (GateKey | FiltroKey | RecallKey)[] = cmd === 'gate' ? GATE_KEYS : cmd === 'filtro' ? FILTRO_KEYS : cmd === 'recall' ? RECALL_KEYS : ['retain_jev_threshold']
   const pos: string[] = []
-  const set: Partial<Record<GateKey | FiltroKey, unknown>> = {}
+  const set: Partial<Record<GateKey | FiltroKey | RecallKey, unknown>> = {}
   let giri: number | null = null
   let concorrenza: number | null = null
   let riferimento: string | null = null
+  let banks: string[] | null = null
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i] ?? ''
     const next = () => rest[++i] ?? usage(`${a} vuole un valore`)
@@ -71,6 +76,12 @@ export function parseArgs(argv: readonly string[]): GateArgs | FiltroArgs | Rapp
       const [k, v] = setValue(next(), keys)
       set[k] = v
     } else if (a === '--riferimento') riferimento = next()
+    else if (cmd === 'recall' && a === '--banks') {
+      // Alla lettera, senza trim né auto/core (decisione A8 su ICH-498); il messaggio non ripete i nomi.
+      if (banks !== null) usage('--banks si dà una volta sola')
+      banks = next().split(',')
+      if (!bankValidi(banks)) usage('--banks vuole nomi non vuoti, diversi da . e .., senza doppioni, separati da virgole')
+    }
     else if (cmd !== 'rapporto' && a === '--giri') giri = count(a, rest[++i])
     else if (cmd !== 'rapporto' && a === '--concorrenza') concorrenza = count(a, rest[++i])
     else if (a.startsWith('-')) usage(`argomento sconosciuto: ${a.split('=')[0]}`)
@@ -80,7 +91,8 @@ export function parseArgs(argv: readonly string[]): GateArgs | FiltroArgs | Rapp
   }
   if (cmd !== 'rapporto') {
     if (pos.length > 1) usage('un argomento in più dopo la cartella')
-    return { cmd, dir: pos[0] ?? null, giri, concorrenza, set, riferimento }
+    const comuni = { dir: pos[0] ?? null, giri, concorrenza, riferimento }
+    return cmd === 'recall' ? { cmd, ...comuni, set, banks } : { cmd, ...comuni, set }
   }
   if (pos.length !== 1) usage(pos.length === 0 ? 'rapporto vuole la cartella della corsa' : 'un argomento in più dopo la cartella')
   const soglia = set.retain_jev_threshold

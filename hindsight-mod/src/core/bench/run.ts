@@ -2,7 +2,7 @@ import type { ClockPort, HttpPort } from '../../ports/ports'
 import { type Config, resolveConfig } from '../config'
 import { isObject } from '../recall-filter'
 import { parseJson } from '../retain-gate'
-import { type FiltroArgs, type GateArgs, parseArgs, type RapportoArgs } from './args'
+import { type FiltroArgs, type GateArgs, parseArgs, type RapportoArgs, type RecallArgs } from './args'
 import {
   BenchError,
   type Corsa,
@@ -39,6 +39,22 @@ import {
 } from './filtro'
 import { markdownFiltro, riepilogoFiltro } from './filtro-report'
 import { gateRow, type Provider, semaphore } from './gate'
+import {
+  bankIds,
+  type CorsaRecall,
+  DEFAULT_BANKS,
+  type DomandaRecall,
+  kDi,
+  parseCorsaRecall,
+  parseRigheRecall,
+  pickRecall,
+  RECALL_KEYS,
+  readGoldRecall,
+  recallRow,
+  type RiferimentoRecall,
+  riferimentoCorsaRecall,
+} from './recall'
+import { markdownRecall, riepilogoRecall } from './recall-report'
 import { markdown, riepilogo } from './report'
 
 // Esecuzione del benchmark (spec/benchmark/spec.md §2–§4, §9): argomenti, controlli, cartella della corsa, ripresa,
@@ -80,10 +96,12 @@ export type BenchDeps = {
 type Env = Readonly<Record<string, string | undefined>>
 
 const GIRI = 3
+// recall: un giro per default (§2).
+const GIRI_RECALL = 1
 const CONCORRENZA = 4
 const DEFAULT_RIF = 'ICH-194 (doc/benchmark-modelli/gate.jsonl, righe di luna)'
 const DEFAULT_RIF_FILTRO = 'ICH-194 (doc/benchmark-modelli/filtro.jsonl, righe di haikuapi)'
-const FORNITORI: Record<Provider, string> = { openai: 'OpenAI', typesafe: 'TypeSafe', anthropic: 'Anthropic' }
+const FORNITORI: Record<Provider, string> = { openai: 'OpenAI', typesafe: 'TypeSafe', anthropic: 'Anthropic', hindsight: 'Hindsight', voyage: 'Voyage' }
 const text = (b: Uint8Array) => new TextDecoder().decode(b)
 const trim = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p)
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -92,7 +110,10 @@ const stamp = (ms: number) => iso(ms).slice(0, 19).replace(/-|:/g, '').replace('
 export async function main(argv: readonly string[], env: Env, deps: BenchDeps): Promise<number> {
   try {
     const a = parseArgs(argv)
-    return a.cmd === 'gate' ? await gate(a, env, deps) : a.cmd === 'filtro' ? await filtro(a, env, deps) : await rapporto(a, deps)
+    return a.cmd === 'gate' ? await gate(a, env, deps)
+      : a.cmd === 'filtro' ? await filtro(a, env, deps)
+      : a.cmd === 'recall' ? await recall(a, env, deps)
+      : await rapporto(a, deps)
   } catch (e) {
     if (!(e instanceof BenchError)) throw e
     deps.err(`${e.message}\n`)
@@ -136,6 +157,14 @@ const riferimentoF = (path: string | null, deps: BenchDeps, domande: string[], c
     return riferimentoFiltroIch194(p, text(await deps.files.read(p)), domande, 'haikuapi', cfg)
   })
 
+// recall: solo la cartella di un'altra corsa recall; nessun riferimento di default (§8).
+const riferimentoR = (path: string, deps: BenchDeps): Promise<RiferimentoRecall> =>
+  leggiRif(path, path, async () => {
+    const p = trim(path)
+    if ((await deps.files.list(p)) === null) throw new BenchError('per recall il riferimento è la cartella di una corsa recall')
+    return riferimentoCorsaRecall(p, text(await deps.files.read(`${p}/corsa.json`)), await deps.files.read(`${p}/righe.jsonl`))
+  })
+
 // Un file della corsa che c'è ma non si legge (permessi persi in una copia) ferma il comando con exit 2.
 const leggi = (files: RunFiles, path: string) =>
   files.read(path).catch((): never => {
@@ -161,7 +190,7 @@ async function tronca(files: RunFiles, paths: readonly string[]): Promise<void> 
 
 // La cartella (§4): assente o vuota → corsa nuova; con corsa.json → ripresa; con altri file e senza corsa.json → exit 2.
 // nuova: la cartella non c'è e va creata. Nessuna scrittura.
-async function apri<C>(deps: BenchDeps, arg: string | null, cmd: 'gate' | 'filtro', now: number, parse: (text: string, name: string) => C) {
+async function apri<C>(deps: BenchDeps, arg: string | null, cmd: 'gate' | 'filtro' | 'recall', now: number, parse: (text: string, name: string) => C) {
   const dir = trim(arg ?? `${deps.home}/.local/state/hindsight-mod/bench/${cmd}-${stamp(now)}`)
   const names = await deps.files.list(dir)
   if (names === null && (await deps.files.exists(dir))) throw new BenchError(`${dir} non è una cartella`)
@@ -172,10 +201,11 @@ async function apri<C>(deps: BenchDeps, arg: string | null, cmd: 'gate' | 'filtr
 
 type Lancio = { config: Readonly<Record<string, unknown>>; keys: readonly string[]; dataset: Record<string, string>; ids: readonly string[]; giri: number }
 
-// Ripresa (§4): stessa config nelle chiavi confrontate, stesso dataset, stessi id e giri che non calano.
+// Ripresa (§4): stessa config nelle chiavi confrontate, stesso dataset, stessi id e giri che non calano. Il confronto
+// è per contenuto: una lista riletta da corsa.json non è lo stesso oggetto di quella del lancio.
 function ripresa(dir: string, prima: CorsaBase & { config: Readonly<Record<string, unknown>> }, idsPrima: readonly string[], cosa: string, l: Lancio): void {
   for (const k of l.keys)
-    if (prima.config[k] !== l.config[k]) throw new BenchError(`config diversa dalla corsa: ${k} è ${JSON.stringify(prima.config[k])} nella corsa e ${JSON.stringify(l.config[k])} nel lancio`)
+    if (JSON.stringify(prima.config[k]) !== JSON.stringify(l.config[k])) throw new BenchError(`config diversa dalla corsa: ${k} è ${JSON.stringify(prima.config[k])} nella corsa e ${JSON.stringify(l.config[k])} nel lancio`)
   for (const [k, sha] of Object.entries(l.dataset))
     if (prima.dataset[k] !== sha) throw new BenchError(`dataset diverso dalla corsa: sha256 di ${k} è ${prima.dataset[k] ?? 'assente'} nella corsa e ${sha} ora`)
   // Stessi sha256 ma un elenco cambiato a mano: senza questo controllo gli id fuori dal dataset non partono mai.
@@ -184,7 +214,7 @@ function ripresa(dir: string, prima: CorsaBase & { config: Readonly<Record<strin
 }
 
 // Tutti i controlli sono passati: ora si scrive.
-async function inizia(files: RunFiles, dir: string, nuova: boolean, corsa: Corsa | CorsaFiltro): Promise<void> {
+async function inizia(files: RunFiles, dir: string, nuova: boolean, corsa: Corsa | CorsaFiltro | CorsaRecall): Promise<void> {
   if (nuova) await files.mkdir(dir)
   await tronca(files, [`${dir}/righe.jsonl`, `${dir}/grezze.jsonl`])
   await files.write(`${dir}/corsa.json`, `${JSON.stringify(corsa, null, 2)}\n`)
@@ -233,6 +263,11 @@ const rapportoGate = (corsa: Corsa, rif: Riferimento) => (righe: Parameters<type
 const rapportoFiltro = (corsa: CorsaFiltro, rif: RiferimentoFiltro) => (righe: Parameters<typeof riepilogoFiltro>[1], data: string): Scritto => {
   const r = riepilogoFiltro(corsa, righe, rif, data)
   return { riepilogo: r, md: markdownFiltro(r), mancanti: r.righe.mancanti, rifiutate: r.errori.rifiutate }
+}
+
+const rapportoRecall = (corsa: CorsaRecall, rif: RiferimentoRecall | null) => (righe: Parameters<typeof riepilogoRecall>[1], data: string): Scritto => {
+  const r = riepilogoRecall(corsa, righe, rif, data)
+  return { riepilogo: r, md: markdownRecall(r), mancanti: r.righe.mancanti, rifiutate: r.errori.hindsight.rifiutate + r.errori.voyage.rifiutate }
 }
 
 const codice = (s: Scritto) => (s.mancanti > 0 || s.rifiutate > 0 ? 1 : 0)
@@ -383,7 +418,86 @@ async function filtro(a: FiltroArgs, env: Env, deps: BenchDeps): Promise<number>
   return chiudi(deps, dir, ex.stato.fermata, await scrivi(deps, dir, parseRigheFiltro, rapportoFiltro(corsa, rif)))
 }
 
-// rapporto: ricalcola riepilogo e rapporto senza chiamate, gate o filtro secondo corsa.json. --set
+async function recall(a: RecallArgs, env: Env, deps: BenchDeps): Promise<number> {
+  const { files } = deps
+  const banks = a.banks ?? DEFAULT_BANKS
+  // VOYAGE_API_KEY solo con più bank (§3); di soli spazi vale assente, come in multiRecall.
+  const cfg: Config = { ...resolveConfig(a.set, undefined).config, voyage_api_key: banks.length > 1 ? (env.VOYAGE_API_KEY ?? '').trim() : '' }
+  if (banks.length > 1 && cfg.voyage_api_key === '') throw new BenchError('manca la chiave: VOYAGE_API_KEY è vuota o assente (più di un bank)')
+  const gold = await readGoldRecall(deps.fixture).catch((e: unknown) => {
+    throw e instanceof BenchError ? e : new BenchError('dataset non valido: fixtures/benchmark/gold_questions.json')
+  })
+  const giri = a.giri ?? GIRI_RECALL
+  const now = await deps.clock.now()
+  const config = pickRecall(cfg)
+  const ids = gold.domande.map(d => d.id)
+
+  const { dir, nuova, prima } = await apri(deps, a.dir, 'recall', now, parseCorsaRecall)
+  // I bank sono config della corsa: stesso elenco nello stesso ordine.
+  if (prima)
+    ripresa(dir, { ...prima, config: { ...prima.config, banks: prima.banks } }, prima.domande, 'domande', {
+      config: { ...config, banks },
+      keys: [...RECALL_KEYS, 'banks'],
+      dataset: gold.sha256,
+      ids,
+      giri,
+    })
+  const domande = prima?.domande ?? ids
+  const fatte = prima ? await righeDi(files, dir, parseRigheRecall) : []
+  const rif = a.riferimento === null ? null : await riferimentoR(a.riferimento, deps)
+
+  const done = new Set(fatte.filter(r => r.completa).map(r => `${r.giro}\t${r.id}`))
+  const perId = new Map(gold.domande.map(d => [d.id, d]))
+  const todo: { d: DomandaRecall; giro: number }[] = []
+  for (let g = 1; g <= giri; g++)
+    for (const id of domande) {
+      const d = perId.get(id)
+      if (d && !done.has(`${g}\t${id}`)) todo.push({ d, giro: g })
+    }
+
+  const hindsight = deps.http('hindsight', cfg.recall_timeout * 1000)
+  // Controllo dei bank prima della prima domanda e prima di ogni scrittura (§7); senza righe da fare nessuna chiamata
+  // (decisione A6 su ICH-498).
+  if (todo.length > 0) {
+    const server = await bankIds(hindsight, deps.clock, cfg)
+    const assenti = banks.filter(b => !server.has(b))
+    if (assenti.length > 0) throw new BenchError(`bank assente sul server: ${assenti.join(', ')}`)
+  }
+
+  const lancio = { data: iso(now), versione_mod: deps.version }
+  const corsa: CorsaRecall = prima
+    ? { ...prima, giri, lanci: [...prima.lanci, lancio] }
+    : { sottocomando: 'recall', data: lancio.data, versione_mod: deps.version, lanci: [lancio], api_base: cfg.api_base, config, banks, k: kDi(config, banks), dataset: gold.sha256, giri, domande }
+  await inizia(files, dir, nuova, corsa)
+
+  deps.out(
+    [
+      `cartella: ${dir}`,
+      `righe da fare: ${todo.length}`,
+      `righe già fatte: ${giri * domande.length - todo.length}`,
+      `chiamate previste: recall ${todo.length * banks.length}, Voyage ${banks.length > 1 ? `al massimo ${todo.length}` : '0 (un bank)'}`,
+      '',
+    ].join('\n'),
+  )
+
+  const ex = esecuzione(files, dir, [cfg.voyage_api_key])
+  const ctx = {
+    cfg,
+    banks,
+    http: { hindsight, voyage: deps.http('voyage', cfg.recall_rerank_timeout * 1000) },
+    clock: deps.clock,
+    slot: semaphore(a.concorrenza ?? CONCORRENZA),
+    stopped: ex.stopped,
+    stop: ex.stop,
+    riga: ex.riga,
+    grezza: ex.grezza,
+  }
+  await Promise.all(todo.map(t => recallRow(ctx, t.d, t.giro)))
+
+  return chiudi(deps, dir, ex.stato.fermata, await scrivi(deps, dir, parseRigheRecall, rapportoRecall(corsa, rif)))
+}
+
+// rapporto: ricalcola riepilogo e rapporto senza chiamate, gate, filtro o recall secondo corsa.json. --set
 // retain_jev_threshold si scrive anche in corsa.json (decisione A5), dopo i controlli; filtro non la legge.
 async function rapporto(a: RapportoArgs, deps: BenchDeps): Promise<number> {
   const dir = trim(a.dir)
@@ -396,6 +510,13 @@ async function rapporto(a: RapportoArgs, deps: BenchDeps): Promise<number> {
     await righeDi(deps.files, dir, parseRigheFiltro)
     const rif = await riferimentoF(a.riferimento, deps, corsa.domande, corsa.config)
     return codice(await scrivi(deps, dir, parseRigheFiltro, rapportoFiltro(corsa, rif)))
+  }
+  if (isObject(o) && o.sottocomando === 'recall') {
+    const corsa = parseCorsaRecall(testo, path)
+    if (a.soglia !== null) throw new BenchError('--set: il sottocomando recall non legge retain_jev_threshold')
+    await righeDi(deps.files, dir, parseRigheRecall)
+    const rif = a.riferimento === null ? null : await riferimentoR(a.riferimento, deps)
+    return codice(await scrivi(deps, dir, parseRigheRecall, rapportoRecall(corsa, rif)))
   }
   const prima = parseCorsa(testo, path)
   await righeDi(deps.files, dir, parseRighe)

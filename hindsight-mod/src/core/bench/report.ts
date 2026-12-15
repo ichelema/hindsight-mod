@@ -7,7 +7,7 @@ import { COLONNE, type Colonne, conJev, esatte, type Insieme, type Misura, misur
 // ricalcolate con lo stesso codice e la stessa soglia, confronto con le differenze, avvisi in testa. Niente PASS/FAIL,
 // niente costi.
 
-export type Unita = 'punti' | 'unità' | 'ms'
+export type Unita = 'punti' | 'unità' | 'ms' | 'decimali'
 export type Confronto = { metrica: string; corsa: number | null; riferimento: number | null; differenza: number | null; unita: Unita }
 export type Scelta = {
   soglia: number | null
@@ -53,12 +53,19 @@ function versioni(righe: readonly Riga[]): Record<string, number> {
 
 const quante = (righe: readonly Riga[], esito: string) => righe.filter(r => r.gate.esito === esito).length + righe.filter(r => r.jev?.esito === esito).length
 
-const unita = (metrica: string): Unita => (/(precisione|copertura|percentuale_pertinenti)$/.test(metrica) ? 'punti' : /p(50|95)$/.test(metrica) ? 'ms' : 'unità')
+const unita = (metrica: string): Unita =>
+  /(precisione|copertura|percentuale_pertinenti)$/.test(metrica) ? 'punti'
+  : /p(50|95)$/.test(metrica) ? 'ms'
+  : /\.(mrr|r1|r3|risultati_medi)$/.test(metrica) ? 'decimali'
+  : 'unità'
 
-// Differenza sui valori mostrati: le percentuali hanno un decimale.
+// Differenza sui valori mostrati: le percentuali hanno un decimale, MRR, R@k e risultati medi del recall tre.
 export function confronto(metrica: string, corsa: number | null, riferimento: number | null): Confronto {
   const u = unita(metrica)
-  const d = corsa === null || riferimento === null ? null : u === 'punti' ? Math.round((corsa - riferimento) * 10) / 10 : corsa - riferimento
+  const d = corsa === null || riferimento === null ? null
+    : u === 'punti' ? Math.round((corsa - riferimento) * 10) / 10
+    : u === 'decimali' ? Math.round((corsa - riferimento) * 1000) / 1000
+    : corsa - riferimento
   return { metrica, corsa, riferimento, differenza: d, unita: u }
 }
 
@@ -173,12 +180,12 @@ export const pct = (v: number | null) => (v === null ? '—' : `${comma(v.toFixe
 const soglia2 = (v: number) => comma(v.toFixed(2))
 function valore(v: number | null, u: Unita): string {
   if (v === null) return '—'
-  return u === 'punti' ? pct(v) : u === 'ms' ? `${v} ms` : String(v)
+  return u === 'punti' ? pct(v) : u === 'ms' ? `${v} ms` : u === 'decimali' ? comma(v.toFixed(3)) : String(v)
 }
 function differenza(d: number | null, u: Unita): string {
   if (d === null) return '—'
   const s = d > 0 ? '+' : ''
-  return u === 'punti' ? `${s}${comma(d.toFixed(1))} punti` : u === 'ms' ? `${s}${d} ms` : `${s}${d}`
+  return u === 'punti' ? `${s}${comma(d.toFixed(1))} punti` : u === 'ms' ? `${s}${d} ms` : u === 'decimali' ? `${s}${comma(d.toFixed(3))}` : `${s}${d}`
 }
 const lista = (o: Record<string, number>) => {
   const e = Object.entries(o)
@@ -193,6 +200,15 @@ export function tabella(righe: readonly Confronto[], prefisso: string): string[]
     ...righe
       .filter(c => c.metrica.startsWith(prefisso))
       .map(c => `| ${c.metrica.slice(prefisso.length)} | ${valore(c.corsa, c.unita)} | ${valore(c.riferimento, c.unita)} | ${differenza(c.differenza, c.unita)} |`),
+  ]
+}
+
+// La tabella senza riferimento: solo i numeri della corsa (recall senza --riferimento, §8).
+export function tabellaCorsa(righe: readonly Confronto[], prefisso: string): string[] {
+  return [
+    '| Metrica | Corsa |',
+    '|---|---|',
+    ...righe.filter(c => c.metrica.startsWith(prefisso)).map(c => `| ${c.metrica.slice(prefisso.length)} | ${valore(c.corsa, c.unita)} |`),
   ]
 }
 
