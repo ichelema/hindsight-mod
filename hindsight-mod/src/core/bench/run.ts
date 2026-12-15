@@ -14,6 +14,7 @@ import {
   type Riferimento,
   riferimentoCorsa,
   riferimentoIch194,
+  stessi,
   type Voce,
 } from './dataset'
 import { gateRow, type Provider, semaphore } from './gate'
@@ -145,6 +146,8 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
         throw new BenchError(`config diversa dalla corsa: ${k} è ${JSON.stringify(prima.config[k])} nella corsa e ${JSON.stringify(config[k])} nel lancio`)
     for (const [k, sha] of Object.entries(jev2.sha256))
       if (prima.dataset[k] !== sha) throw new BenchError(`dataset diverso dalla corsa: sha256 di ${k} è ${prima.dataset[k] ?? 'assente'} nella corsa e ${sha} ora`)
+    // Stessi sha256 ma un elenco cambiato a mano: senza questo controllo le finestre fuori dal dataset non partono mai.
+    if (!stessi(new Set(prima.finestre.map(f => f.id)), new Set(jev2.finestre.map(f => f.id)))) throw new BenchError(`${dir}/corsa.json: l'elenco delle finestre non ha gli id del dataset`)
     if (giri < prima.giri) throw new BenchError(`--giri può solo crescere: la corsa ha ${prima.giri} giri, il lancio ne chiede ${giri}`)
   }
   const finestre: Voce[] = prima?.finestre ?? jev2.finestre.map(f => ({ id: f.id, etichetta: f.etichetta, meta: f.meta }))

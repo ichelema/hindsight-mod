@@ -436,6 +436,8 @@ Nella cartella della corsa:
 - La cartella sta fuori dal repo per default. `corsa.json`, `righe.jsonl`, `riepilogo.json` e `rapporto.md` si possono
   copiare nel repo (per esempio in `doc/`), come `doc/benchmark-modelli/` di ICH-194, e bastano a `rapporto` e a
   `--riferimento`; `grezze.jsonl` no.
+- L'elenco degli id di `corsa.json` ha 200 id diversi; alla ripresa sono gli id del dataset. Altrimenti `corsa.json`
+  non è valido ed è exit 2 (review di ICH-496).
 - Il benchmark crea la cartella con permessi `0700`, solo se non c'è, e `grezze.jsonl` con `0600`. Le chiavi non
   finiscono in nessuno dei cinque file.
 

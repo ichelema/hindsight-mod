@@ -276,6 +276,26 @@ describe('4: cartella della corsa', () => {
     expect(w.err()).toContain('non è una cartella')
   })
 
+  // L'elenco delle finestre di corsa.json decide righe attese e metriche: vuoto, con un doppione o con un id che il
+  // dataset non ha → exit 2, mai una corsa da zero righe che esce con 0.
+  const elenchi: [string, (f: Corsa['finestre']) => Corsa['finestre'], string[]][] = [
+    ['vuoto', () => [], ['gate', 'rapporto']],
+    ['con un doppione', f => [...f.slice(0, 199), f[0]!], ['gate', 'rapporto']],
+    ['con un id fuori dal dataset', f => [...f.slice(0, 199), { ...f[199]!, id: 'zzz' }], ['gate']],
+  ]
+  for (const [nome, cambia, cmds] of elenchi)
+    for (const cmd of cmds)
+      test(`${cmd}: elenco delle finestre ${nome} → exit 2 senza chiamate né scritture`, async () => {
+        const w = world()
+        expect(await w.run(['gate', DIR, '--giri', '1'])).toBe(0)
+        const c = w.json<Corsa>(CORSA)
+        w.put(CORSA, JSON.stringify({ ...c, finestre: cambia(c.finestre) }))
+        w.calls.length = 0
+        w.ops.length = 0
+        expect(await w.run([cmd, DIR])).toBe(2)
+        expect([w.calls, w.ops]).toEqual([[], []])
+      })
+
   // La cartella elenca il file, ma la lettura rifiuta (permessi persi in una copia): exit 2, mai un'eccezione.
   for (const nome of ['corsa.json', 'righe.jsonl'])
     for (const cmd of ['gate', 'rapporto'])

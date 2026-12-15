@@ -188,6 +188,8 @@ export function parseCorsa(text: string, name = 'corsa.json'): Corsa {
     !Array.isArray(finestre) || !finestre.every(isVoce)
   )
     return fail(`${name}: campi mancanti o non validi`)
+  // L'elenco decide righe attese e metriche (decisione A3): un elenco vuoto o con doppioni darebbe una corsa «completa».
+  if (finestre.length !== DATASET_SIZE || new Set(finestre.map(f => f.id)).size !== DATASET_SIZE) return fail(`${name}: l'elenco delle finestre vuole ${DATASET_SIZE} id diversi`)
   return { sottocomando: 'gate', data, versione_mod, lanci, config, dataset: Object.fromEntries(Object.entries(dataset).map(([k, v]) => [k, String(v)])), giri, finestre }
 }
 
