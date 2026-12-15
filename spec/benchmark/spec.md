@@ -180,7 +180,9 @@ Il benchmark gira fuori da Claude Code, dove `/config` non esiste: legge le chia
   chiave vuota, di soli spazi o assente: messaggio con il nome della variabile su stderr ed exit 2, senza chiamate.
 - Le chiavi non finiscono in nessun file della corsa né nel rapporto. Le risposte grezze si salvano senza gli header
   della richiesta. Una chiave che un fornitore ripete nella risposta (per esempio in un diagnostico di un 4xx) diventa
-  `[chiave]` in `righe.jsonl` e `grezze.jsonl`, nella forma nuda e in quella con l'escape di JSON (review di ICH-496).
+  `[chiave]` in `righe.jsonl` e `grezze.jsonl`: il benchmark la sostituisce in ogni stringa della riga prima di
+  serializzarla, nella forma nuda e in quella con l'escape di JSON, che una risposta JSON salvata come testo contiene
+  (review di ICH-496).
 
 ### 4. Corsa, ripresa ed errori
 

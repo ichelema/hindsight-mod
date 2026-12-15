@@ -1,5 +1,6 @@
 import type { ClockPort, HttpPort } from '../../ports/ports'
 import { resolveConfig } from '../config'
+import { isObject } from '../recall-filter'
 import { type GateArgs, parseArgs, type RapportoArgs } from './args'
 import {
   BenchError,
@@ -186,10 +187,16 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
     ].join('\n'),
   )
 
-  // Un fornitore può ripetere la chiave nella risposta (un diagnostico di un 4xx): ogni riga scritta perde le chiavi
-  // della corsa, nella forma nuda e in quella con l'escape di JSON. riepilogo.json e rapporto.md nascono dalle righe.
+  // Un fornitore può ripetere la chiave nella risposta (un diagnostico di un 4xx): ogni stringa di una riga perde le
+  // chiavi della corsa prima della serializzazione, nella forma nuda e in quella con l'escape di JSON (un corpo JSON
+  // salvato come testo). riepilogo.json e rapporto.md nascono dalle righe.
   const chiavi = [cfg.openai_api_key, cfg.typesafe_api_key].filter(k => k !== '').flatMap(k => [k, JSON.stringify(k).slice(1, -1)])
-  const riga = (o: object) => `${chiavi.reduce((s, k) => s.replaceAll(k, '[chiave]'), JSON.stringify(o))}\n`
+  const pulisci = (v: unknown): unknown =>
+    typeof v === 'string' ? chiavi.reduce((s, k) => s.replaceAll(k, '[chiave]'), v)
+    : Array.isArray(v) ? v.map(pulisci)
+    : isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, pulisci(x)]))
+    : v
+  const riga = (o: object) => `${JSON.stringify(pulisci(o))}\n`
   const conc = a.concorrenza ?? CONCORRENZA
   // Un oggetto e non un let: lo stop arriva dalle righe, dentro le chiamate.
   const stato: { fermata: string | null } = { fermata: null }

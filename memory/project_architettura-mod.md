@@ -865,7 +865,7 @@ in `project_decisioni-prese.md` (2026-12-15).
   stato e corpo per `grezze.jsonl` e `usage` e `model` per `righe.jsonl`; in timeout il corpo non si scrive. La soglia
   di Jev non si applica qui ma nelle metriche, sulla F1 salvata. Ogni riga scritta in `righe.jsonl` e `grezze.jsonl`
   passa da una sola funzione di `run.ts` che sostituisce le chiavi della corsa (nude e con l'escape di JSON) con
-  `[chiave]`: un fornitore può ripeterle in un diagnostico. Le letture di `corsa.json` e `righe.jsonl` della cartella
+  `[chiave]` in ogni stringa, prima della serializzazione: un fornitore può ripeterle in un diagnostico. Le letture di `corsa.json` e `righe.jsonl` della cartella
   passano da `leggi()`, che dà exit 2 su un rifiuto; `corsa.json` vuole 200 id diversi, alla ripresa quelli del dataset.
 - **Esiti** (`classify`): `valida`, `non_valida` (`json`, `format: …`), `timeout`, `rifiutata` (4xx contato) ed
   `errore` (righe di ICH-194) sono esiti di produzione; `tecnico` (network, 408, 429, 5xx, errori sconosciuti) lascia

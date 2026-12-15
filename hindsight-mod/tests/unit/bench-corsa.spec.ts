@@ -248,6 +248,16 @@ describe('stdout e file', () => {
     for (const k of Object.values(KEYS)) expect(w.out() + w.err()).not.toContain(k)
   })
 
+  test('una chiave con caratteri che JSON deve escapare non resta in nessuna forma, nemmeno dentro un corpo JSON', async () => {
+    const key = 'sk-a"b\\c'
+    const esc = (s: string) => JSON.stringify(s).slice(1, -1)
+    const w = world({ openai: id => (id === 'w000' ? { status: 400, text: JSON.stringify({ error: `chiave non valida: ${key}` }) } : gateReply('skip')) })
+    await w.run(['gate', DIR, '--giri', '1'], { ...KEYS, OPENAI_API_KEY: key })
+    for (const n of ['righe.jsonl', 'grezze.jsonl', 'riepilogo.json', 'rapporto.md'])
+      for (const forma of [key, esc(key), esc(esc(key))]) expect(w.text(`${DIR}/${n}`)).not.toContain(forma)
+    expect(w.text(GREZZE)).toContain('chiave non valida: [chiave]')
+  })
+
   test('grezze.jsonl con 0600, cartella nuova con 0700', async () => {
     const w = world()
     await w.run(['gate', DIR, '--giri', '1'])
