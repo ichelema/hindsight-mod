@@ -155,7 +155,8 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
   il sottocomando non legge, poi il valore. `chiave=null` non vale: la config salta `null`, quindi non cambierebbe niente.
 - `rapporto <dir>` accetta solo `--set retain_jev_threshold=<valore>`: la soglia di Jev si applica nelle metriche (§5),
   quindi un'altra soglia non chiede nuove chiamate. La soglia data si scrive anche in `corsa.json`; senza
-  `--riferimento` `rapporto` usa il riferimento di default e lo nomina in testa (decisione A5 su ICH-496). `rapporto`
+  `--riferimento` `rapporto` usa il riferimento di default e lo nomina in testa (decisione A5 su ICH-496). Su una corsa
+  `filtro`, che non legge la soglia, `--set retain_jev_threshold` dà exit 2 prima di ogni scrittura (ICH-497). `rapporto`
   esce con i codici del §4: 1 se la corsa ha righe mancanti o 4xx contati.
 - Gli altri valori sono i default del catalogo: modello del gate e del filtro, timeout, soglia di Jev, soglie e tetti del
   recall. Il benchmark non legge `/config` né `hindsight-mod.json`.
@@ -313,7 +314,12 @@ in produzione trasforma quel caso in una domanda (spec del retain §10).
   pertinenza) e `min_hits`.
 - Lo sha256 del dataset copre `esiti.jsonl`, i 18 file delle registrazioni e `gold_questions.json`.
 - Il benchmark controlla che le domande siano 18 e che ogni registrazione abbia la sua domanda gold e una voce di recall
-  con `results`; altrimenti exit 2.
+  con `results`; altrimenti exit 2. Danno exit 2 anche, prima di ogni scrittura, una memoria con `text` vuoto o non
+  stringa, un pattern che non compila come espressione regolare e una registrazione che manca o non si legge (ICH-497).
+- `--set` accetta le chiavi che query, taglio, filtro e scelta leggono: `recall_max_prompt_chars`, `recall_max_results`,
+  `recall_result_filter_enabled`, `recall_result_filter_model`, `recall_result_filter_timeout`,
+  `recall_result_filter_threshold`, `consent_recall_high`, `consent_recall_medium`. Non `recall_min_prompt_chars`: la
+  soglia del §4 della spec del recall decide se fare il recall, non com'è la query (ICH-497).
 
 **Per ogni riga:**
 
@@ -333,10 +339,22 @@ trovano una corrispondenza nel testo in minuscolo, con ogni pattern di `expected
 regolare.
 
 **Metriche**, per giro e poi mediana dei giri: iniettate e iniettate pertinenti (con la percentuale), pertinenti perse
-(pertinenti cadute), domande di consenso, medium proposte, proposte pertinenti, domande senza nessuna pertinente
-iniettata, fail-open. Latenza del filtro p50 e p95 ed errori per tipo seguono il §8. Il rapporto riporta anche la riga
-fissa «senza
-filtro»: tutti i risultati iniettati (32 pertinenti su 54 con il dataset di oggi).
+(pertinenti cadute), domande di consenso (righe con almeno una proposta), proposte, proposte pertinenti, domande senza
+nessuna pertinente iniettata, fail-open. Latenza del filtro p50 e p95 ed errori per tipo seguono il §8. Il rapporto
+riporta anche la riga fissa «senza filtro», dai giri completi: tutti i risultati iniettati (32 pertinenti su 54 con il
+dataset di oggi).
+
+- **Proposte** (decisione dell'utente su ICH-497): tutte le memorie che la scelta del §11 manda alla domanda di
+  consenso. Con i default sono solo medium, come «medium proposte» di ICH-194; con `consent_recall_high` `ask` sono anche
+  bypass, high, fail-open e filtro spento. Iniettate, proposte e cadute danno sempre il numero dei risultati.
+- La percentuale delle iniettate pertinenti si calcola nel giro, con un decimale, poi entra nella mediana come le altre
+  colonne (come la precisione del §5); con 0 iniettate è assente.
+- Una risposta del filtro con `stop_reason` `refusal` è una risposta non valida (§4): riga completa, fail-open.
+- Una riga senza chiamata (filtro spento, nessun candidato dopo i bypass) è completa e non scrive risposte grezze.
+- Il riferimento ricalcola il destino con la config della corsa e la scelta del §11 di produzione, anche quando è la
+  cartella di un'altra corsa (§8, «stessa config»): una riga senza chiamata o con un esito diverso da una risposta
+  valida ha tutti i risultati automatici. Il rapporto avvisa in testa se `recall_max_results` del riferimento è diverso
+  da quello della corsa; per le righe di ICH-194 vale 3.
 
 ### 7. Benchmark `recall`
 
@@ -401,7 +419,7 @@ finale (`recall_max_results` con un bank, `max_n` con più bank) e `n` = 18:
   | modello del gate | il letterale `gpt-5.6-luna`, non il default del catalogo |
   | `filtro.jsonl`: `giro`, `domanda`, `latenza_ms` | giro, id, latenza del filtro |
   | `candidati[]`: `indice`, `pertinente`, `bypass`, `classe` | risultati della riga; il destino si ricalcola con la scelta del §6 e la config della corsa |
-  | `fallito` vero | fail-open: tutti i risultati iniettati |
+  | `fallito` vero | fail-open con esito di produzione con errore: tutti i risultati automatici, la latenza conta |
 
   Le righe di ICH-194 non hanno `usage` né tentativi falliti: token ed errori tecnici del riferimento sono assenti.
   Non hanno nemmeno lo sha256 del dataset: il rapporto lo dice in testa con una nota fissa e controlla che ogni giro

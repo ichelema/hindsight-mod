@@ -62,21 +62,29 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
   (`Expected: [60000, 60000]`, `Received: [60000]`) con un diff che non tocca il battito, e i due giri dopo sono
   passati. Se fallisce solo lui, rilancia `claude plugin test .` prima di indagare.
 
-## Benchmark della mod (ICH-496)
+## Benchmark della mod (ICH-496, ICH-497)
 
 Sulla VPS, dalla radice del repo, con le chiavi nell'ambiente della shell (`OPENAI_API_KEY`; `TYPESAFE_API_KEY` se Jev è
-acceso; mai `ANTHROPIC_API_KEY`):
+acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; mai `ANTHROPIC_API_KEY`):
 
 - `mise run bench -- gate [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]`:
   gate e Jev su `jev2`; default 3 giri, 4 chiamate in volo per fornitore, cartella
   `~/.local/state/hindsight-mod/bench/gate-<AAAAMMGG-hhmmss UTC>`. Rilanciato sulla stessa cartella riprende e rifà
   solo le righe mancanti; un flag omesso vale il suo default e deve coincidere con la corsa, tranne la soglia di Jev e
   `--giri` che può crescere.
+- `mise run bench -- filtro [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]`
+  (ICH-497): filtro Haiku via API sulle 18 domande gold registrate, chiave `HINDSIGHT_ANTHROPIC_API_KEY` solo con il
+  filtro acceso; al massimo 18 chiamate per giro (54 in 3 giri), una per domanda con un candidato dopo i bypass. Stessa
+  ripresa di `gate`, senza eccezioni nella config. Prova senza rete né chiavi:
+  `mise run bench -- filtro <dir> --set recall_result_filter_enabled=false` dà 0 chiamate, 54 iniettate di cui 32
+  pertinenti, e il riferimento 33/27/5 (provato il 2026-12-15, macchina Linux locale).
 - `mise run bench -- rapporto <dir> [--set retain_jev_threshold=<valore>] [--riferimento <cartella o file>]`: ricalcola
-  riepilogo e rapporto senza chiamate; la soglia data si scrive anche in `corsa.json`.
+  riepilogo e rapporto senza chiamate, di `gate` o di `filtro` secondo `corsa.json`; la soglia data si scrive anche in
+  `corsa.json` (su una corsa `filtro` dà exit 2).
 - Exit: 0 tutto completo; 1 righe mancanti o 4xx contati; 2 uso, chiave mancante o rifiutata, dataset o riferimento non
   validi, config diversa dalla corsa; 130 Ctrl+C. `mise` passa gli argomenti dopo `--` e l'exit code.
-- Riferimento di default: le righe di luna di `doc/benchmark-modelli/gate.jsonl` (ICH-194).
+- Riferimento di default: le righe di luna di `doc/benchmark-modelli/gate.jsonl` per `gate`, le righe `haikuapi` di
+  `doc/benchmark-modelli/filtro.jsonl` per `filtro` (ICH-194).
 
 ## Benchmark del legacy
 
