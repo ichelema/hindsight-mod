@@ -109,7 +109,8 @@ costruzione dei dataset non passano (ADR 0021).
 - **Porte:** `HttpPort` e `ClockPort` della fondamenta, una porta HTTP per fornitore. Lo script dà un adapter di
   `HttpPort` su `fetch` di Bun e un orologio vero; il timeout della chiamata resta quello di `fetchWithin` (fondamenta
   §8), e l'adapter annulla la richiesta con un segnale che scade un secondo dopo, così `fetchWithin` vince sempre la gara
-  e l'annullamento libera solo la richiesta rimasta in volo.
+  e l'annullamento libera solo la richiesta rimasta in volo. L'adapter non segue i redirect: un 3xx arriva al core con il
+  suo stato ed è un errore tecnico (review di ICH-496).
 - **File della corsa:** un'interfaccia `RunFiles` che il core riceve: elenco di una cartella, creazione con `0700` solo
   se la cartella non c'è, lettura in byte, scrittura con file temporaneo e rinomina (`corsa.json`, `riepilogo.json`,
   `rapporto.md`), aggiunta in fondo (`righe.jsonl`, `grezze.jsonl` creato con `0600`), troncamento a una lunghezza in

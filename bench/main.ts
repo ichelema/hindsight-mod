@@ -10,10 +10,11 @@ import type { ClockPort, HttpPort } from '../hindsight-mod/src/ports/ports'
 const ROOT = join(import.meta.dir, '..')
 
 // HttpPort su fetch di Bun. Il segnale scade un secondo dopo il timeout della chiamata: fetchWithin vince sempre la
-// gara e dà timeout; l'abort libera solo la richiesta rimasta in volo.
+// gara e dà timeout; l'abort libera solo la richiesta rimasta in volo. Nessun redirect seguito: un 3xx arriva com'è e
+// il core lo conta come errore tecnico (decisione A8).
 export const bunHttp = (timeoutMs: number): HttpPort => ({
   fetch: async (url, init) => {
-    const r = await fetch(url, { method: init?.method, headers: init?.headers, body: init?.body, signal: AbortSignal.timeout(timeoutMs + 1000) })
+    const r = await fetch(url, { method: init?.method, headers: init?.headers, body: init?.body, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs + 1000) })
     return { status: r.status, ok: r.ok, text: await r.text() }
   },
 })
