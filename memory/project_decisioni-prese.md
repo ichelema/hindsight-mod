@@ -871,3 +871,17 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   avviso se `recall_max_results` del riferimento è diverso, con 3 per le righe di ICH-194 (come il modello in A6);
   `refusal` del filtro è una risposta non valida, non un errore tecnico; `rapporto --set retain_jev_threshold` su una
   corsa `filtro` dà exit 2; nessuna voce in `CHANGELOG.md` (A9). Commento con le decisioni su ICH-497.
+- **2026-12-15 (ICH-498, benchmark `recall`, piano approvato dall'utente; `spec/benchmark/spec.md` §2, §7, §9).**
+  **Assunzioni approvate con il piano:** A1 `--set` solo con le chiavi di query, payload, timeout, più bank e taglio
+  (non `recall_banks`, `recall_min_prompt_chars`, `api_base`, filtro e consenso); A2 `api_base` fisso al default, in
+  `corsa.json` e in testa al rapporto, così un URL con credenziali non finisce nei file; A3 `--concorrenza` conta le
+  righe in volo, con le ricerche di una riga in parallelo come in produzione (caso peggiore: timeout da carico con più
+  bank, righe complete ma vuote ed exit 0; rimedio `--concorrenza 2`). Scartati un posto per ricerca (l'attesa in coda
+  entra nella latenza della riga) e B posti per riga (con `--concorrenza` minore di B la riga non parte mai); A4 il
+  riferimento usa il suo K, con l'avviso se diverso; A5 i risultati di un bank sono la lista intera del server; A6 una
+  corsa senza righe da fare non chiama il server; A7 risposta fuori formato come in produzione (lista vuota); A8
+  `--banks` alla lettera, senza `auto`/`core` né trim, con errori d'uso per vuoto, `.`, `..`, doppioni e flag ripetuto;
+  A9 token di Voyage = `usage.total_tokens`; nessuna voce in `CHANGELOG.md`. Scelte del piano dopo il parere del
+  deep-reasoner: `non_partito` vince su ciò che `multiRecall` restituisce; `k` di `corsa.json` deve coincidere con
+  config e bank; correzioni della base comune (`corsaConfig` con il `null` delle chiavi «numero o vuoto», confronto
+  della ripresa per contenuto). Commento con le decisioni su ICH-498.

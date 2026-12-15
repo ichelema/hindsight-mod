@@ -62,10 +62,10 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
   (`Expected: [60000, 60000]`, `Received: [60000]`) con un diff che non tocca il battito, e i due giri dopo sono
   passati. Se fallisce solo lui, rilancia `claude plugin test .` prima di indagare.
 
-## Benchmark della mod (ICH-496, ICH-497)
+## Benchmark della mod (ICH-496, ICH-497, ICH-498)
 
 Sulla VPS, dalla radice del repo, con le chiavi nell'ambiente della shell (`OPENAI_API_KEY`; `TYPESAFE_API_KEY` se Jev è
-acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; mai `ANTHROPIC_API_KEY`):
+acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; `VOYAGE_API_KEY` per `recall` con più bank; mai `ANTHROPIC_API_KEY`):
 
 - `mise run bench -- gate [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]`:
   gate e Jev su `jev2`; default 3 giri, 4 chiamate in volo per fornitore, cartella
@@ -78,13 +78,20 @@ acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; mai `ANTHROPIC_API_KEY`):
   ripresa di `gate`, senza eccezioni nella config. Prova senza rete né chiavi:
   `mise run bench -- filtro <dir> --set recall_result_filter_enabled=false` dà 0 chiamate, 54 iniettate di cui 32
   pertinenti, e il riferimento 33/27/5 (provato il 2026-12-15, macchina Linux locale).
+- `mise run bench -- recall [<dir>] [--banks <nome>,<nome>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella>]`
+  (ICH-498): qualità del recall della mod sulle 18 domande di `gold_questions.json`, contro il server su
+  `127.0.0.1:8888` in sola lettura (solo `GET /banks` e i recall). Default 1 giro e il bank `trinity-project`;
+  `--banks` alla lettera, con più bank il rerank di Voyage. `--concorrenza` conta le righe in volo: con B bank Hindsight
+  riceve fino a N×B ricerche insieme (se vanno in timeout per il carico, rilancia con `--concorrenza 2`). Nessun
+  riferimento di default: `--riferimento` vuole la cartella di un'altra corsa `recall`. Una corsa senza righe da fare
+  non chiama il server.
 - `mise run bench -- rapporto <dir> [--set retain_jev_threshold=<valore>] [--riferimento <cartella o file>]`: ricalcola
-  riepilogo e rapporto senza chiamate, di `gate` o di `filtro` secondo `corsa.json`; la soglia data si scrive anche in
-  `corsa.json` (su una corsa `filtro` dà exit 2).
+  riepilogo e rapporto senza chiamate, di `gate`, `filtro` o `recall` secondo `corsa.json`; la soglia data si scrive
+  anche in `corsa.json` (su una corsa `filtro` o `recall` dà exit 2).
 - Exit: 0 tutto completo; 1 righe mancanti o 4xx contati; 2 uso, chiave mancante o rifiutata, dataset o riferimento non
-  validi, config diversa dalla corsa; 130 Ctrl+C. `mise` passa gli argomenti dopo `--` e l'exit code.
+  validi, config diversa dalla corsa, bank assente o server che non risponde (`recall`); 130 Ctrl+C. `mise` passa gli argomenti dopo `--` e l'exit code.
 - Riferimento di default: le righe di luna di `doc/benchmark-modelli/gate.jsonl` per `gate`, le righe `haikuapi` di
-  `doc/benchmark-modelli/filtro.jsonl` per `filtro` (ICH-194).
+  `doc/benchmark-modelli/filtro.jsonl` per `filtro` (ICH-194); nessuno per `recall`.
 
 ## Benchmark del legacy
 
