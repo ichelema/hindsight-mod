@@ -151,6 +151,23 @@ describe('--set', () => {
     expect(w.err()).not.toContain('sk-senza-uguale')
   })
 
+  test('nessun messaggio d\'uso ripete il testo di un argomento rifiutato, che può essere una chiave', async () => {
+    const s = 'sk-da-non-ripetere'
+    for (const argv of [
+      ['gate', `--set=openai_api_key=${s}`],
+      ['gate', `--openai_api_key=${s}`],
+      ['gate', DIR, s],
+      ['rapporto', DIR, s],
+      [s],
+      ['gate', '--set', `retain_gate_timeout=${s}`],
+    ]) {
+      const w = world()
+      expect(await w.run(argv)).toBe(2)
+      expect(w.err()).toContain('uso: ')
+      expect(w.err()).not.toContain(s)
+    }
+  })
+
   test('valore JSON, stringa e numero arrivano nella config della corsa', async () => {
     const w = world()
     expect(await w.run(['gate', DIR, '--giri', '1', '--set', 'retain_jev_enabled=false', '--set', 'retain_gate_model=gpt-x', '--set', 'retain_gate_timeout=30'])).toBe(0)

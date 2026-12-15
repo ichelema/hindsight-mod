@@ -40,7 +40,7 @@ function setValue(arg: string, keys: readonly GateKey[]): [GateKey, unknown] {
   // Solo un testo che non è JSON resta stringa: il JSON null resta null e la config lo rifiuta.
   const parsed = parseJson(raw)
   const value = parsed === undefined ? raw : parsed
-  if (!Object.hasOwn(resolveConfig({ [k]: value }, undefined).applied.config, k)) return usage(`--set: valore non valido per ${k}: ${raw}`)
+  if (!Object.hasOwn(resolveConfig({ [k]: value }, undefined).applied.config, k)) return usage(`--set: valore non valido per ${k}`)
   return [k, value]
 }
 
@@ -52,7 +52,9 @@ const count = (flag: string, v: string | undefined): number => {
 
 export function parseArgs(argv: readonly string[]): GateArgs | RapportoArgs {
   const [cmd, ...rest] = argv
-  if (cmd !== 'gate' && cmd !== 'rapporto') return usage(cmd === undefined ? 'manca il sottocomando' : `sottocomando sconosciuto: ${cmd}`)
+  // I messaggi non ripetono il testo di un argomento rifiutato, che può essere una chiave scritta nel posto sbagliato:
+  // di un flag sconosciuto solo il nome, prima di un eventuale =.
+  if (cmd !== 'gate' && cmd !== 'rapporto') return usage(cmd === undefined ? 'manca il sottocomando' : 'sottocomando sconosciuto')
   const keys: readonly GateKey[] = cmd === 'gate' ? GATE_KEYS : ['retain_jev_threshold']
   const pos: string[] = []
   const set: Partial<Record<GateKey, unknown>> = {}
@@ -68,14 +70,14 @@ export function parseArgs(argv: readonly string[]): GateArgs | RapportoArgs {
     } else if (a === '--riferimento') riferimento = next()
     else if (cmd === 'gate' && a === '--giri') giri = count(a, rest[++i])
     else if (cmd === 'gate' && a === '--concorrenza') concorrenza = count(a, rest[++i])
-    else if (a.startsWith('-')) usage(`argomento sconosciuto: ${a}`)
+    else if (a.startsWith('-')) usage(`argomento sconosciuto: ${a.split('=')[0]}`)
     else pos.push(a)
   }
   if (cmd === 'gate') {
-    if (pos.length > 1) usage(`argomento in più: ${pos[1]}`)
+    if (pos.length > 1) usage('un argomento in più dopo la cartella')
     return { cmd, dir: pos[0] ?? null, giri, concorrenza, set, riferimento }
   }
-  if (pos.length !== 1) usage(pos.length === 0 ? 'rapporto vuole la cartella della corsa' : `argomento in più: ${pos[1]}`)
+  if (pos.length !== 1) usage(pos.length === 0 ? 'rapporto vuole la cartella della corsa' : 'un argomento in più dopo la cartella')
   const soglia = set.retain_jev_threshold
   return { cmd, dir: pos[0] ?? '', soglia: typeof soglia === 'number' ? soglia : null, riferimento }
 }

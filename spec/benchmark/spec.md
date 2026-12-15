@@ -159,7 +159,10 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
   esce con i codici del §4: 1 se la corsa ha righe mancanti o 4xx contati.
 - Gli altri valori sono i default del catalogo: modello del gate e del filtro, timeout, soglia di Jev, soglie e tetti del
   recall. Il benchmark non legge `/config` né `hindsight-mod.json`.
-- Argomenti sconosciuti, sottocomando mancante, numero non valido: messaggio d'uso su stderr ed exit 2.
+- Argomenti sconosciuti, sottocomando mancante, numero non valido: messaggio d'uso su stderr ed exit 2. Il messaggio
+  non ripete il testo dell'argomento rifiutato, che può essere una chiave scritta nel posto sbagliato: di un flag
+  sconosciuto solo il nome prima di un eventuale `=`, di un valore di `--set` non valido solo la chiave (review di
+  ICH-496).
 
 ### 3. Chiavi
 
