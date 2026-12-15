@@ -88,10 +88,16 @@ async function riferimento(path: string | null, deps: BenchDeps, finestre: Voce[
   }
 }
 
+// Un file della corsa che c'è ma non si legge (permessi persi in una copia) ferma il comando con exit 2.
+const leggi = (files: RunFiles, path: string) =>
+  files.read(path).catch((): never => {
+    throw new BenchError(`file della corsa illeggibile: ${path}`)
+  })
+
 // righe.jsonl di una cartella: vuoto se il file non c'è.
 async function righeDi(files: RunFiles, dir: string) {
   const path = `${dir}/righe.jsonl`
-  return (await files.exists(path)) ? parseRighe(await files.read(path)) : { righe: [], valid: 0 }
+  return (await files.exists(path)) ? parseRighe(await leggi(files, path)) : { righe: [], valid: 0 }
 }
 
 // Il file letto in byte e la sua parte valida: la ripresa tronca la coda scritta a metà, mai il resto.
@@ -133,7 +139,7 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
   let prima: Corsa | null = null
   if (names !== null && names.length > 0) {
     if (!names.includes('corsa.json')) throw new BenchError(`${dir} non è vuota e non ha corsa.json: non la uso per una corsa nuova`)
-    prima = parseCorsa(text(await files.read(`${dir}/corsa.json`)), `${dir}/corsa.json`)
+    prima = parseCorsa(text(await leggi(files, `${dir}/corsa.json`)), `${dir}/corsa.json`)
     for (const k of GATE_KEYS)
       if (k !== 'retain_jev_threshold' && prima.config[k] !== config[k])
         throw new BenchError(`config diversa dalla corsa: ${k} è ${JSON.stringify(prima.config[k])} nella corsa e ${JSON.stringify(config[k])} nel lancio`)
@@ -211,14 +217,7 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
 async function rapporto(a: RapportoArgs, deps: BenchDeps): Promise<number> {
   const dir = trim(a.dir)
   const path = `${dir}/corsa.json`
-  const prima = parseCorsa(
-    text(
-      await deps.files.read(path).catch(() => {
-        throw new BenchError(`corsa illeggibile: ${path}`)
-      }),
-    ),
-    path,
-  )
+  const prima = parseCorsa(text(await leggi(deps.files, path)), path)
   await righeDi(deps.files, dir)
   const rif = await riferimento(a.riferimento, deps, prima.finestre)
   const corsa = a.soglia === null ? prima : { ...prima, config: { ...prima.config, retain_jev_threshold: a.soglia } }

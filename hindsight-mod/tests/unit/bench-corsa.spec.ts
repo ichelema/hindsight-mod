@@ -275,6 +275,21 @@ describe('4: cartella della corsa', () => {
     expect(await w.run(['gate', DIR])).toBe(2)
     expect(w.err()).toContain('non è una cartella')
   })
+
+  // La cartella elenca il file, ma la lettura rifiuta (permessi persi in una copia): exit 2, mai un'eccezione.
+  for (const nome of ['corsa.json', 'righe.jsonl'])
+    for (const cmd of ['gate', 'rapporto'])
+      test(`${cmd}: ${nome} elencato ma illeggibile → exit 2 senza chiamate né scritture`, async () => {
+        const w = world()
+        expect(await w.run(['gate', DIR, '--giri', '1'])).toBe(0)
+        const read = w.files.read
+        w.files.read = p => (p === `${DIR}/${nome}` ? Promise.reject(new Error('EACCES')) : read(p))
+        w.calls.length = 0
+        w.ops.length = 0
+        expect(await w.run([cmd, DIR])).toBe(2)
+        expect(w.err()).toContain(`${DIR}/${nome}`)
+        expect([w.calls, w.ops]).toEqual([[], []])
+      })
 })
 
 describe('6: controlli prima di scrivere', () => {
