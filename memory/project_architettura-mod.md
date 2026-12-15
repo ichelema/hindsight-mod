@@ -854,7 +854,8 @@ in `project_decisioni-prese.md` (2026-12-15).
   (cartella di una corsa o righe di luna di ICH-194 convertite con la tabella del §8); `gate.ts` fa una riga;
   `metrics.ts` le metriche, la curva e la scelta della soglia (ADR 0015); `report.ts` `riepilogo.json` e `rapporto.md`.
 - **CLI `bench/main.ts`** alla radice del repo (task `mise run bench`): adapter `bunHttp(timeoutMs)` su `fetch` con
-  `AbortSignal.timeout(timeoutMs + 1000)`, così `fetchWithin` vince sempre la gara; `RunFiles` su `node:fs` con
+  `AbortSignal.timeout(timeoutMs + 1000)`, così `fetchWithin` vince sempre la gara, e `redirect: 'manual'`, così un
+  3xx arriva com'è ed è un errore tecnico; `RunFiles` su `node:fs` con
   scritture sincrone; SIGINT → exit 130; `process.exit` alla fine, perché gli sleep dei timeout già vinti restano in
   coda fino a 20 s. Lancia `main` solo con `import.meta.main`.
 - **Una riga** (`gate.ts`): posto nel semaforo di OpenAI → `askGate(…, content, [])` → riga grezza; se `retain` e Jev
@@ -862,7 +863,10 @@ in `project_decisioni-prese.md` (2026-12-15).
   così l'attesa in coda non entra nel timeout né nella latenza; dopo il posto la riga ricontrolla lo stop; lo stop
   (401/403) si segna prima di rendere il posto. Una porta che registra la sola chiamata dà richiesta (senza header),
   stato e corpo per `grezze.jsonl` e `usage` e `model` per `righe.jsonl`; in timeout il corpo non si scrive. La soglia
-  di Jev non si applica qui ma nelle metriche, sulla F1 salvata.
+  di Jev non si applica qui ma nelle metriche, sulla F1 salvata. Ogni riga scritta in `righe.jsonl` e `grezze.jsonl`
+  passa da una sola funzione di `run.ts` che sostituisce le chiavi della corsa (nude e con l'escape di JSON) con
+  `[chiave]`: un fornitore può ripeterle in un diagnostico. Le letture di `corsa.json` e `righe.jsonl` della cartella
+  passano da `leggi()`, che dà exit 2 su un rifiuto; `corsa.json` vuole 200 id diversi, alla ripresa quelli del dataset.
 - **Esiti** (`classify`): `valida`, `non_valida` (`json`, `format: …`), `timeout`, `rifiutata` (4xx contato) ed
   `errore` (righe di ICH-194) sono esiti di produzione; `tecnico` (network, 408, 429, 5xx, errori sconosciuti) lascia
   la riga incompleta; `chiave` (401, 403) ferma la corsa; Jev `non_partito` dopo lo stop.
