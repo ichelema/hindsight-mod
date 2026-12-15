@@ -175,6 +175,10 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
     ].join('\n'),
   )
 
+  // Un fornitore può ripetere la chiave nella risposta (un diagnostico di un 4xx): ogni riga scritta perde le chiavi
+  // della corsa, nella forma nuda e in quella con l'escape di JSON. riepilogo.json e rapporto.md nascono dalle righe.
+  const chiavi = [cfg.openai_api_key, cfg.typesafe_api_key].filter(k => k !== '').flatMap(k => [k, JSON.stringify(k).slice(1, -1)])
+  const riga = (o: object) => `${chiavi.reduce((s, k) => s.replaceAll(k, '[chiave]'), JSON.stringify(o))}\n`
   const conc = a.concorrenza ?? CONCORRENZA
   // Un oggetto e non un let: lo stop arriva dalle righe, dentro le chiamate.
   const stato: { fermata: string | null } = { fermata: null }
@@ -187,8 +191,8 @@ async function gate(a: GateArgs, env: Readonly<Record<string, string | undefined
     stop: (p: Provider, error: string) => {
       stato.fermata ??= `chiave rifiutata da ${p === 'openai' ? 'OpenAI' : 'TypeSafe'} (${error}): nessuna chiamata nuova`
     },
-    riga: (r: object) => files.append(`${dir}/righe.jsonl`, `${JSON.stringify(r)}\n`),
-    grezza: (g: object) => files.append(`${dir}/grezze.jsonl`, `${JSON.stringify(g)}\n`, 0o600),
+    riga: (r: object) => files.append(`${dir}/righe.jsonl`, riga(r)),
+    grezza: (g: object) => files.append(`${dir}/grezze.jsonl`, riga(g), 0o600),
   }
   // Tutte le righe in fila: i posti dei fornitori le fanno partire nell'ordine della lista, giro per giro.
   await Promise.all(todo.map(t => gateRow(ctx, t.f, t.giro)))

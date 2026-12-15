@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { type Corsa, readJev2 } from '../../src/core/bench/dataset'
 import type { Riepilogo } from '../../src/core/bench/report'
-import { DIR, fakeDataset, gateReply, HOME, IDS, KEYS, realDataset, sha, world } from './bench-world'
+import { DIR, fakeDataset, gateReply, HOME, IDS, jevReply, KEYS, realDataset, sha, world } from './bench-world'
 
 // Spec benchmark «Decisioni sui test», corsa: ripresa, riga a metà, config diversa, soglia e giri alla ripresa, chiavi,
 // --set, rapporto --set, stima su stdout, nessuna chiave nei file; invarianti 3, 4, 6 e 8 del piano di ICH-496; dataset
@@ -197,14 +197,23 @@ describe('stdout e file', () => {
     expect(w.ops[0]).toBe(`mkdir ${HOME}/.local/state/hindsight-mod/bench/gate-19700101-000000`)
   })
 
-  test('8: nessuna chiave nei file della corsa', async () => {
-    const w = world({ openai: id => (id === 'w000' ? { status: 400, text: 'no' } : gateReply('retain')) })
+  test('8: nessuna chiave nei file della corsa, anche se il fornitore la ripete nella risposta', async () => {
+    // I due fornitori ripetono la chiave intera nel corpo: un 400 diagnostico del gate e un campo in più di Jev.
+    const w = world({
+      openai: id => (id === 'w000' ? { status: 400, text: `{"error":"chiave non valida: ${KEYS.OPENAI_API_KEY}"}` } : gateReply('retain')),
+      typesafe: () => {
+        const r = jevReply(0.9)
+        return r === 'network' || r === 'hang' ? r : { ...r, text: r.text.replace('{', `{"eco":"${KEYS.TYPESAFE_API_KEY}",`) }
+      },
+    })
     await w.run(['gate', DIR, '--giri', '1'])
     await w.run(['rapporto', DIR])
     const names = ['corsa.json', 'righe.jsonl', 'grezze.jsonl', 'riepilogo.json', 'rapporto.md']
     expect(names.every(n => w.data.has(`${DIR}/${n}`))).toBe(true)
     for (const n of names) for (const k of Object.values(KEYS)) expect(w.text(`${DIR}/${n}`)).not.toContain(k)
-    expect(w.out()).not.toContain(KEYS.OPENAI_API_KEY)
+    expect(w.text(GREZZE)).toContain('chiave non valida: [chiave]')
+    expect(w.text(GREZZE)).toContain('\\"eco\\":\\"[chiave]\\"')
+    for (const k of Object.values(KEYS)) expect(w.out() + w.err()).not.toContain(k)
   })
 
   test('grezze.jsonl con 0600, cartella nuova con 0700', async () => {
