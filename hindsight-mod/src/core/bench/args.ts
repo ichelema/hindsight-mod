@@ -45,7 +45,8 @@ function setValue(arg: string, keys: readonly GateKey[]): [GateKey, unknown] {
 }
 
 const count = (flag: string, v: string | undefined): number => {
-  if (v === undefined || !/^\d+$/.test(v) || Number(v) < 1) return usage(`${flag} vuole un intero maggiore di 0`)
+  // Number.isSafeInteger: troppe cifre danno Infinity o un numero arrotondato.
+  if (v === undefined || !/^\d+$/.test(v) || !Number.isSafeInteger(Number(v)) || Number(v) < 1) return usage(`${flag} vuole un intero maggiore di 0`)
   return Number(v)
 }
 

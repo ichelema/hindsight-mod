@@ -184,7 +184,7 @@ export function parseCorsa(text: string, name = 'corsa.json'): Corsa {
   const { data, versione_mod, lanci, dataset, giri, finestre } = o
   if (
     !config || typeof data !== 'string' || typeof versione_mod !== 'string' || !Array.isArray(lanci) || !lanci.every(isLancio) ||
-    !isObject(dataset) || !Object.values(dataset).every(s => typeof s === 'string') || typeof giri !== 'number' || !Number.isInteger(giri) || giri < 1 ||
+    !isObject(dataset) || !Object.values(dataset).every(s => typeof s === 'string') || typeof giri !== 'number' || !Number.isSafeInteger(giri) || giri < 1 ||
     !Array.isArray(finestre) || !finestre.every(isVoce)
   )
     return fail(`${name}: campi mancanti o non validi`)

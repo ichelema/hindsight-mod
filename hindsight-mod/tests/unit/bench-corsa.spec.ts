@@ -161,7 +161,9 @@ describe('--set', () => {
   })
 
   test('argomenti sbagliati → uso ed exit 2', async () => {
-    for (const argv of [[], ['nuovo'], ['gate', '--giri', 'tre'], ['gate', '--concorrenza', '0'], ['gate', 'a', 'b'], ['gate', '--boh'], ['rapporto'], ['rapporto', DIR, '--giri', '2'], ['rapporto', DIR, '--set', 'retain_gate_model=x']]) {
+    // Cifre che non danno un intero sicuro: 400 nove diventano Infinity, 2^53 + 1 si arrotonda.
+    const enorme = '9'.repeat(400)
+    for (const argv of [[], ['nuovo'], ['gate', '--giri', 'tre'], ['gate', '--concorrenza', '0'], ['gate', '--giri', enorme], ['gate', '--concorrenza', enorme], ['gate', '--giri', '9007199254740993'], ['gate', 'a', 'b'], ['gate', '--boh'], ['rapporto'], ['rapporto', DIR, '--giri', '2'], ['rapporto', DIR, '--set', 'retain_gate_model=x']]) {
       const w = world()
       expect(await w.run(argv)).toBe(2)
       expect(w.err()).toContain('uso: ')
