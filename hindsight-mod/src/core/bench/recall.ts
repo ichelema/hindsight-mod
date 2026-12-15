@@ -94,6 +94,7 @@ export async function readGoldRecall(fixture: (rel: string) => Promise<DatasetFi
 
 // Il massimo del contratto: oltre, il server taglia a 1000.
 const PAGINA = 1000
+const isBank = (b: unknown): b is { bank_id: string } => isObject(b) && typeof b.bank_id === 'string'
 
 // Gli id dei bank del server, pagina per pagina con limit e offset fino a total, timeout recall_timeout per pagina. Una
 // pagina vuota ferma la lettura anche prima di total, così un total che cresce non la fa girare per sempre. Errore,
@@ -108,9 +109,9 @@ export async function bankIds(http: HttpPort, clock: ClockPort, cfg: Pick<Config
     const d = parseJson(r.text)
     const banks = isObject(d) ? d.banks : undefined
     const total = isObject(d) ? d.total : undefined
-    if (!Array.isArray(banks) || !banks.every(b => isObject(b) && typeof b.bank_id === 'string') || typeof total !== 'number' || !Number.isSafeInteger(total) || total < 0)
+    if (!Array.isArray(banks) || !banks.every(isBank) || typeof total !== 'number' || !Number.isSafeInteger(total) || total < 0)
       return fail('elenco dei bank: risposta del server fuori formato')
-    for (const b of banks) ids.add((b as { bank_id: string }).bank_id)
+    for (const b of banks) ids.add(b.bank_id)
     offset += banks.length
     if (banks.length === 0 || offset >= total) return ids
   }
@@ -210,10 +211,9 @@ export async function recallRow(ctx: RecallContext, d: DomandaRecall, giro: numb
   if (!banks.every(b => diProduzione(b.esito)))
     return scrivi({ completa: false, rerank: null, merge: null, rerank_error: null, finale: [], latenza_ms: null })
 
-  const liste = cercati.map(c => c.found ?? [])
-  const [solo] = liste
-  if (liste.length === 1 && solo !== undefined) {
-    const finale = typeof solo === 'string' ? [] : solo.slice(0, cfg.recall_max_results)
+  const [solo] = cercati
+  if (cercati.length === 1 && solo !== undefined) {
+    const finale = Array.isArray(solo.found) ? solo.found.slice(0, cfg.recall_max_results) : []
     return scrivi({ completa: true, rerank: null, merge: null, rerank_error: null, finale: finale.map(m => d.pertinente(m.text)), latenza_ms: (await clock.now()) - t0 })
   }
 
