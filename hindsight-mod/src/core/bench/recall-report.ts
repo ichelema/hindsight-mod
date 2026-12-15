@@ -1,6 +1,6 @@
 import { completi, type Latenza, latenza, mediana } from './metrics'
 import type { CorsaRecall, EsitoChiamata, RecallConfig, RiferimentoRecall, RigaRecall } from './recall'
-import { avvisiDataset, type Confronto, confronto, tabella, tabellaCorsa } from './report'
+import { avvisiDataset, type Confronto, confronto, tabella } from './report'
 
 // Metriche, riepilogo e rapporto del benchmark recall (spec/benchmark/spec.md §7, §8): per giro completo, poi mediana dei
 // giri colonna per colonna; corsa e riferimento con lo stesso codice, ognuno con il suo K (decisione A4 su ICH-498).
@@ -118,7 +118,7 @@ const esiti = (e: Errori) => `non valide ${e.non_valide}, timeout ${e.timeout}, 
 
 export function markdownRecall(r: RiepilogoRecall): string {
   const c = r.corsa
-  const t = r.riferimento ? tabella : tabellaCorsa
+  const t = (prefisso: string) => tabella(r.confronto, prefisso, r.riferimento !== null)
   const out: string[] = ['# Benchmark recall', '']
   if (r.avvisi.length > 0) out.push(...r.avvisi.map(a => `- **Avviso:** ${a}`), '')
   out.push(
@@ -139,11 +139,11 @@ export function markdownRecall(r: RiepilogoRecall): string {
     '',
     '## Recall (mediana dei giri completi)',
     '',
-    ...t(r.confronto, 'qualita.'),
+    ...t('qualita.'),
     '',
     '## Latenze del recall (righe complete, dalla prima richiesta al taglio finale)',
     '',
-    ...t(r.confronto, 'latenze.recall.'),
+    ...t('latenze.recall.'),
     '',
   )
   return out.join('\n')

@@ -193,22 +193,17 @@ const lista = (o: Record<string, number>) => {
 }
 export const tok = (u: Usage | null) => (u === null ? '—' : `ingresso ${u.ingresso}, uscita ${u.uscita}`)
 
-export function tabella(righe: readonly Confronto[], prefisso: string): string[] {
+// conRiferimento falso: solo i numeri della corsa (recall senza --riferimento, §8).
+export function tabella(righe: readonly Confronto[], prefisso: string, conRiferimento = true): string[] {
   return [
-    '| Metrica | Corsa | Riferimento | Differenza |',
-    '|---|---|---|---|',
+    conRiferimento ? '| Metrica | Corsa | Riferimento | Differenza |' : '| Metrica | Corsa |',
+    conRiferimento ? '|---|---|---|---|' : '|---|---|',
     ...righe
       .filter(c => c.metrica.startsWith(prefisso))
-      .map(c => `| ${c.metrica.slice(prefisso.length)} | ${valore(c.corsa, c.unita)} | ${valore(c.riferimento, c.unita)} | ${differenza(c.differenza, c.unita)} |`),
-  ]
-}
-
-// La tabella senza riferimento: solo i numeri della corsa (recall senza --riferimento, §8).
-export function tabellaCorsa(righe: readonly Confronto[], prefisso: string): string[] {
-  return [
-    '| Metrica | Corsa |',
-    '|---|---|',
-    ...righe.filter(c => c.metrica.startsWith(prefisso)).map(c => `| ${c.metrica.slice(prefisso.length)} | ${valore(c.corsa, c.unita)} |`),
+      .map(c => {
+        const rif = conRiferimento ? ` ${valore(c.riferimento, c.unita)} | ${differenza(c.differenza, c.unita)} |` : ''
+        return `| ${c.metrica.slice(prefisso.length)} | ${valore(c.corsa, c.unita)} |${rif}`
+      }),
   ]
 }
 

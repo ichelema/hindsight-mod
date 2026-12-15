@@ -899,8 +899,8 @@ in `project_decisioni-prese.md` (2026-12-15).
   `fetchWithin` o `multiRecall` restituiscono. Un errore tecnico in una ricerca lascia la riga incompleta senza Voyage.
   Latenze con l'orologio attorno a ogni chiamata; la latenza della riga parte dal posto preso. `corsa.json` ha
   `api_base`, `banks` e `k` (controllato contro config e bank). Metriche per giro a 3 decimali, poi mediana; il
-  riferimento (solo una cartella `recall`) usa il suo K. `tabellaCorsa` di `report.ts` dà il rapporto senza
-  riferimento; l'unità `decimali` arrotonda le differenze a 3 decimali.
+  riferimento (solo una cartella `recall`) usa il suo K. `tabella` di `report.ts` con `conRiferimento` falso dà il
+  rapporto senza riferimento; l'unità `decimali` arrotonda le differenze a 3 decimali.
 - **Recall chiamabile dal benchmark** (`recall.ts`, ICH-497, ICH-498): `payload` e `searchBank` (la ricerca su un bank,
   §6) sono esportate per ICH-498 senza cambiare `recall()`; `prepareQuery` (redazione e taglio del §4, la soglia
   minima resta in `recall()` prima della redazione) e `choose` (scelta del §11, testo vuoto escluso) sono estratte da
