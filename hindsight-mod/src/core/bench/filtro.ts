@@ -2,7 +2,7 @@ import type { ClockPort, HttpPort } from '../../ports/ports'
 import type { Config } from '../config'
 import { strip } from '../knowledge-page'
 import { choose, prepareQuery } from '../recall'
-import { bypass, filterResults, isObject, oneOf, type Route } from '../recall-filter'
+import { bypass, filterResults, isObject, oneOf } from '../recall-filter'
 import { parseJson } from '../retain-gate'
 import {
   type CorsaBase,
@@ -155,8 +155,6 @@ export type FiltroContext = {
   grezza: (g: object) => Promise<void>
 }
 
-const CLASSE: Partial<Record<Route, Classe>> = { classifier_high: 'high', classifier_medium: 'medium' }
-
 // Una riga: query del §4 (senza la soglia), taglio, filtro e scelta di produzione. Il posto nel semaforo si prende prima
 // della chiamata e si rende al suo ritorno; dopo il posto la riga ricontrolla lo stop. Una riga senza chiamata non
 // prende il posto e non scrive risposte grezze.
@@ -188,10 +186,10 @@ export async function filtroRow(ctx: FiltroContext, d: Domanda, giro: number): P
     const body = risposta && risposta.stato >= 200 && risposta.stato < 300 ? parseJson(risposta.corpo) : undefined
     filtro = { esito, errore, latenza_ms: f.classifier_latency_ms, usage: tokens(isObject(body) ? body.usage : undefined, 'input_tokens', 'output_tokens') }
   }
-  // Classe dal route della risposta valida; le low non tornano da filterResults: sono i candidati non classificati high
-  // né medium. Destino per identità della memoria.
+  // Classe dalla confidence della risposta valida; le low non tornano da filterResults: sono i candidati non
+  // classificati high né medium. Destino per identità della memoria.
   const valida = esito === 'valida'
-  const route = new Map([...f.auto, ...f.ask].map(r => [r.memory, r.route]))
+  const confidence = new Map([...f.auto, ...f.ask].map(r => [r.memory, r.confidence]))
   const { injected, toAsk } = choose(f.auto, f.ask, cfg)
   await ctx.riga({
     giro,
@@ -200,12 +198,11 @@ export async function filtroRow(ctx: FiltroContext, d: Domanda, giro: number): P
     filtro,
     risultati: risultati.map(({ memoria, pertinente }, indice): Risultato => {
       const b = bypass(memoria, cfg.recall_result_filter_threshold)
-      const r = route.get(memoria)
       return {
         indice,
         pertinente,
         bypass: b,
-        classe: !valida || b ? null : ((r && CLASSE[r]) ?? 'low'),
+        classe: !valida || b ? null : (confidence.get(memoria) ?? 'low'),
         destino: injected.some(x => x.memory === memoria) ? 'iniettata' : toAsk.some(x => x.memory === memoria) ? 'proposta' : 'caduta',
       }
     }),
@@ -225,9 +222,12 @@ export function ridestina(r: RigaFiltro, cfg: FiltroConfig): RigaFiltro {
   return { ...r, risultati: voci.map((v): Risultato => ({ ...v.x, destino: injected.includes(v) ? 'iniettata' : toAsk.includes(v) ? 'proposta' : 'caduta' })) }
 }
 
-const isRisultato = (v: unknown): v is Risultato =>
+// Un candidato di ICH-194, o un risultato di righe.jsonl senza il destino; gli altri campi restano leggibili.
+const isCandidato = (v: unknown): v is Record<string, unknown> & Omit<Risultato, 'destino'> =>
   isObject(v) && typeof v.indice === 'number' && Number.isInteger(v.indice) && typeof v.pertinente === 'boolean' && typeof v.bypass === 'boolean' &&
-  (v.classe === null || oneOf(CLASSI, v.classe)) && oneOf(DESTINI, v.destino)
+  (v.classe === null || oneOf(CLASSI, v.classe))
+
+const isRisultato = (v: unknown): v is Risultato => isCandidato(v) && oneOf(DESTINI, v.destino)
 
 function isRigaFiltro(o: unknown): o is RigaFiltro {
   if (!isObject(o) || typeof o.giro !== 'number' || !Number.isInteger(o.giro) || o.giro < 1 || typeof o.id !== 'string' || typeof o.completa !== 'boolean') return false
@@ -285,10 +285,6 @@ export function riferimentoCorsaFiltro(nome: string, corsaText: string, righe: U
 
 // I risultati delle righe di ICH-194: tagliati a 3 come oggi, come il modello del gate in A6.
 const ICH194_MAX_RESULTS = 3
-
-const isCandidato = (v: unknown): v is Omit<Risultato, 'destino'> =>
-  isObject(v) && typeof v.indice === 'number' && Number.isInteger(v.indice) && typeof v.pertinente === 'boolean' && typeof v.bypass === 'boolean' &&
-  (v.classe === null || oneOf(CLASSI, v.classe))
 
 // Righe di un modello di filtro.jsonl di ICH-194 convertite con la tabella del §8: fallito → esito di produzione con
 // errore (fail-open), la latenza conta; destino ricalcolato con la config della corsa; nessun usage né tentativo fallito.
