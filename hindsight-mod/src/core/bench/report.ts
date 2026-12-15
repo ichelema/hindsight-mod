@@ -67,12 +67,11 @@ function confronti(a: Misura, b: Misura, jev: boolean): Confronto[] {
   for (const c of jev ? (['gate', 'jev'] as const) : (['gate'] as const))
     for (const k of ['p50', 'p95', 'n'] as const) out.push(confronto(`latenze.${c}.${k}`, a.latenze[c][k], b.latenze[c][k]))
   if (jev)
-    for (const p of a.curva ?? [])
+    for (const p of a.curva ?? []) {
+      const q = b.curva?.find(x => x.soglia === p.soglia)
       for (const parte of PARTI)
-        for (const k of ['precisione', 'copertura', 'retain'] as const) {
-          const q = b.curva?.find(x => x.soglia === p.soglia)
-          out.push(confronto(`curva.${p.soglia}.${parte}.${k}`, p[parte][k], q?.[parte][k] ?? null))
-        }
+        for (const k of ['precisione', 'copertura', 'retain'] as const) out.push(confronto(`curva.${p.soglia}.${parte}.${k}`, p[parte][k], q?.[parte][k] ?? null))
+    }
   return out
 }
 
@@ -223,10 +222,11 @@ export function markdown(r: Riepilogo): string {
       `| Soglia | ${PARTI.flatMap(p => ['precisione', 'copertura', 'retain'].map(k => `${p}: ${k}`)).join(' | ')} |`,
       `|---|${PARTI.flatMap(() => ['---', '---', '---']).join('|')}|`,
     )
+    const perNome = new Map(r.confronto.map(x => [x.metrica, x]))
     for (const p of r.metriche.curva) {
       const celle = PARTI.flatMap(parte =>
         (['precisione', 'copertura', 'retain'] as const).map(k => {
-          const x = r.confronto.find(y => y.metrica === `curva.${p.soglia}.${parte}.${k}`)
+          const x = perNome.get(`curva.${p.soglia}.${parte}.${k}`)
           const f = (v: number | null) => (v === null ? '—' : k === 'retain' ? String(v) : comma(v.toFixed(1)))
           return x ? `${f(x.corsa)} / ${f(x.riferimento)} (${x.differenza === null ? '—' : `${x.differenza > 0 ? '+' : ''}${f(x.differenza)}`})` : '—'
         }),
