@@ -37,7 +37,9 @@ function setValue(arg: string, keys: readonly GateKey[]): [GateKey, unknown] {
   if (!isKey(key)) return usage(`--set: chiave sconosciuta ${key}`)
   const k = keys.find(x => x === key)
   if (k === undefined) return usage(`--set: il sottocomando non legge ${key}`)
-  const value = parseJson(raw) ?? raw
+  // Solo un testo che non è JSON resta stringa: il JSON null resta null e la config lo rifiuta.
+  const parsed = parseJson(raw)
+  const value = parsed === undefined ? raw : parsed
   if (!Object.hasOwn(resolveConfig({ [k]: value }, undefined).applied.config, k)) return usage(`--set: valore non valido per ${k}: ${raw}`)
   return [k, value]
 }

@@ -123,6 +123,8 @@ describe('--set', () => {
     ['recall_banks=["a"]', 'il sottocomando non legge recall_banks'],
     ['retain_gate_timeout=0', 'valore non valido per retain_gate_timeout'],
     ['retain_jev_threshold=null', 'valore non valido per retain_jev_threshold'],
+    // JSON null resta null anche per una chiave stringa: non diventa la stringa "null".
+    ['retain_gate_model=null', 'valore non valido per retain_gate_model'],
     ['retain_gate_model=', 'valore non valido per retain_gate_model'],
     ['retain_jev_enabled=sì', 'valore non valido per retain_jev_enabled'],
   ]
@@ -150,6 +152,12 @@ describe('--set', () => {
     expect(w.json<Corsa>(CORSA).config).toMatchObject({ retain_jev_enabled: false, retain_gate_model: 'gpt-x', retain_gate_timeout: 30 })
     expect(w.calls[0]?.timeoutMs).toBe(30000)
     expect(JSON.parse(w.calls[0]?.init?.body ?? '{}').model).toBe('gpt-x')
+  })
+
+  test('la stringa JSON "null" è un valore stringa, diversa da null', async () => {
+    const w = world()
+    expect(await w.run(['gate', DIR, '--giri', '1', '--set', 'retain_gate_model="null"'])).toBe(0)
+    expect(w.json<Corsa>(CORSA).config.retain_gate_model).toBe('null')
   })
 
   test('argomenti sbagliati → uso ed exit 2', async () => {
