@@ -858,3 +858,16 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   con gli stessi codici della corsa (1 con righe mancanti o 4xx contati); `--concorrenza` non sta in `corsa.json` e
   non entra nel confronto della ripresa; `--riferimento` con un file di ICH-194 legge `riepilogo.json` accanto e senza
   quel file dà exit 2.
+- **2026-12-15 (ICH-497, benchmark `filtro`, piano approvato dall'utente; `spec/benchmark/spec.md` §2, §6, §8).**
+  **Decisione dell'utente:** la colonna «medium proposte» di ICH-194 diventa **«proposte»** e conta tutte le memorie che
+  la scelta del §11 del recall manda alla domanda di consenso: con `consent_recall_high` `ask` anche bypass, high,
+  fail-open e filtro spento. Iniettate, proposte e cadute danno sempre il numero dei risultati. Scartate: contare solo
+  le medium proposte (i conti non tornano al totale), rifiutare `ask` con exit 2 (contraddice la issue, che nomina la
+  chiave). **Assunzioni approvate con il piano:** `--set` di `filtro` accetta solo le chiavi di query, taglio, filtro e
+  scelta (non `recall_min_prompt_chars`, che decide se fare il recall); memoria con testo vuoto, regex che non compila
+  e registrazione mancante danno exit 2 prima di scrivere; la percentuale delle iniettate pertinenti si calcola nel
+  giro e poi entra nella mediana, come la precisione del gate; il riferimento ricalcola sempre il destino con la config
+  della corsa, anche se è un'altra corsa, e una riga senza chiamata o non valida ha tutti i risultati automatici;
+  avviso se `recall_max_results` del riferimento è diverso, con 3 per le righe di ICH-194 (come il modello in A6);
+  `refusal` del filtro è una risposta non valida, non un errore tecnico; `rapporto --set retain_jev_threshold` su una
+  corsa `filtro` dà exit 2; nessuna voce in `CHANGELOG.md` (A9). Commento con le decisioni su ICH-497.

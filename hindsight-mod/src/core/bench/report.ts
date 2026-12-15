@@ -1,6 +1,6 @@
 import { CATALOG } from '../config'
 import { type Corsa, type CorsaConfig, type Riferimento, type Riga, stessi, type Usage } from './dataset'
-import type { Provider } from './gate'
+import type { GateProvider } from './gate'
 import { COLONNE, type Colonne, conJev, esatte, type Insieme, type Misura, misura, PARTI, type Parte, scegliSoglia } from './metrics'
 
 // Riepilogo e rapporto del benchmark gate (spec/benchmark/spec.md §8, §9): metriche della corsa e del riferimento
@@ -23,7 +23,7 @@ export type Riepilogo = {
   data: string
   corsa: { data: string; versione_mod: string; versioni_mod: string[]; config: CorsaConfig; dataset: Record<string, string>; giri: number }
   righe: { attese: number; complete: number; mancanti: number }
-  token: Record<Provider, Usage | null>
+  token: Record<GateProvider, Usage | null>
   versioni_jev: Record<string, number>
   rifiutate: number
   // network, 408, 429, 5xx ed errori sconosciuti di tutti i tentativi, anche di righe poi rifatte (§8).
@@ -37,14 +37,13 @@ export type Riepilogo = {
   confronto: Confronto[]
 }
 
-// Token per fornitore su tutti i tentativi; assenti se nessuna riga ha usage (le righe di ICH-194).
-function token(righe: readonly Riga[]): Record<Provider, Usage | null> {
-  const sum = (us: (Usage | null | undefined)[]): Usage | null => {
-    const v = us.filter((u): u is Usage => u !== null && u !== undefined)
-    return v.length === 0 ? null : { ingresso: v.reduce((a, u) => a + u.ingresso, 0), uscita: v.reduce((a, u) => a + u.uscita, 0) }
-  }
-  return { openai: sum(righe.map(r => r.gate.usage)), typesafe: sum(righe.map(r => r.jev?.usage)) }
+// Token su tutti i tentativi; assenti se nessuna riga ha usage (le righe di ICH-194).
+export const somma = (us: (Usage | null | undefined)[]): Usage | null => {
+  const v = us.filter((u): u is Usage => u !== null && u !== undefined)
+  return v.length === 0 ? null : { ingresso: v.reduce((a, u) => a + u.ingresso, 0), uscita: v.reduce((a, u) => a + u.uscita, 0) }
 }
+
+const token = (righe: readonly Riga[]): Record<GateProvider, Usage | null> => ({ openai: somma(righe.map(r => r.gate.usage)), typesafe: somma(righe.map(r => r.jev?.usage)) })
 
 function versioni(righe: readonly Riga[]): Record<string, number> {
   const out: Record<string, number> = {}
@@ -54,10 +53,10 @@ function versioni(righe: readonly Riga[]): Record<string, number> {
 
 const quante = (righe: readonly Riga[], esito: string) => righe.filter(r => r.gate.esito === esito).length + righe.filter(r => r.jev?.esito === esito).length
 
-const unita = (metrica: string): Unita => (/(precisione|copertura)$/.test(metrica) ? 'punti' : /p(50|95)$/.test(metrica) ? 'ms' : 'unità')
+const unita = (metrica: string): Unita => (/(precisione|copertura|percentuale_pertinenti)$/.test(metrica) ? 'punti' : /p(50|95)$/.test(metrica) ? 'ms' : 'unità')
 
 // Differenza sui valori mostrati: le percentuali hanno un decimale.
-function confronto(metrica: string, corsa: number | null, riferimento: number | null): Confronto {
+export function confronto(metrica: string, corsa: number | null, riferimento: number | null): Confronto {
   const u = unita(metrica)
   const d = corsa === null || riferimento === null ? null : u === 'punti' ? Math.round((corsa - riferimento) * 10) / 10 : corsa - riferimento
   return { metrica, corsa, riferimento, differenza: d, unita: u }
@@ -75,6 +74,24 @@ function confronti(a: Misura, b: Misura, jev: boolean): Confronto[] {
         for (const k of ['precisione', 'copertura', 'retain'] as const) out.push(confronto(`curva.${p.soglia}.${parte}.${k}`, p[parte][k], q?.[parte][k] ?? null))
     }
   return out
+}
+
+// Il dataset del riferimento: senza sha256 (righe di ICH-194) una nota fissa e il controllo degli id di ogni giro
+// (decisione A6); altrimenti il confronto degli sha256.
+export function avvisiDataset(
+  dataset: Record<string, string>,
+  rif: { dataset: Record<string, string> | null; giri: number; righe: readonly { giro: number; id: string }[] },
+  ids: Set<string>,
+): string[] {
+  const avvisi: string[] = []
+  if (rif.dataset === null) {
+    avvisi.push('riferimento senza sha256 del dataset (righe di ICH-194): il confronto vale solo se gli id coincidono')
+    for (let g = 1; g <= rif.giri; g++)
+      if (!stessi(new Set(rif.righe.filter(r => r.giro === g).map(r => r.id)), ids))
+        avvisi.push(`dataset del riferimento diverso: il giro ${g} del riferimento non ha gli stessi ${ids.size} id della corsa`)
+  } else if (Object.keys({ ...dataset, ...rif.dataset }).some(k => dataset[k] !== rif.dataset?.[k]))
+    avvisi.push('dataset del riferimento diverso da quello della corsa (sha256)')
+  return avvisi
 }
 
 export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento, data: string): Riepilogo {
@@ -95,13 +112,7 @@ export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento
   if (attese > complete) avvisi.push(`misura incompleta: ${attese - complete} righe mancanti`)
   if (rifiutate > 0) avvisi.push(`${rifiutate} risposte rifiutate dal fornitore`)
   if (chiave > 0) avvisi.push(`${chiave} chiamate con la chiave rifiutata (http 401 o 403): la corsa si è fermata`)
-  if (rif.dataset === null) {
-    avvisi.push('riferimento senza sha256 del dataset (righe di ICH-194): il confronto vale solo se gli id coincidono')
-    for (let g = 1; g <= rif.giri; g++)
-      if (!stessi(new Set(rif.righe.filter(r => r.giro === g).map(r => r.id)), ids))
-        avvisi.push(`dataset del riferimento diverso: il giro ${g} del riferimento non ha gli stessi ${ids.size} id della corsa`)
-  } else if (Object.keys({ ...corsa.dataset, ...rif.dataset }).some(k => corsa.dataset[k] !== rif.dataset?.[k]))
-    avvisi.push('dataset del riferimento diverso da quello della corsa (sha256)')
+  avvisi.push(...avvisiDataset(corsa.dataset, rif, ids))
   const nomiV = new Set(Object.keys(v))
   const nomiRif = new Set(Object.keys(vRif))
   if (nomiV.size > 0 && nomiRif.size > 0 && !stessi(nomiV, nomiRif))
@@ -158,7 +169,7 @@ export function riepilogo(corsa: Corsa, righe: readonly Riga[], rif: Riferimento
 // Markdown ----------------------------------------------------------------------------------------------------------
 
 const comma = (s: string) => s.replace('.', ',')
-const pct = (v: number | null) => (v === null ? '—' : `${comma(v.toFixed(1))}%`)
+export const pct = (v: number | null) => (v === null ? '—' : `${comma(v.toFixed(1))}%`)
 const soglia2 = (v: number) => comma(v.toFixed(2))
 function valore(v: number | null, u: Unita): string {
   if (v === null) return '—'
@@ -173,9 +184,9 @@ const lista = (o: Record<string, number>) => {
   const e = Object.entries(o)
   return e.length === 0 ? '—' : e.map(([k, n]) => `\`${k}\` (${n} chiamate)`).join(', ')
 }
-const tok = (u: Usage | null) => (u === null ? '—' : `ingresso ${u.ingresso}, uscita ${u.uscita}`)
+export const tok = (u: Usage | null) => (u === null ? '—' : `ingresso ${u.ingresso}, uscita ${u.uscita}`)
 
-function tabella(righe: readonly Confronto[], prefisso: string): string[] {
+export function tabella(righe: readonly Confronto[], prefisso: string): string[] {
   return [
     '| Metrica | Corsa | Riferimento | Differenza |',
     '|---|---|---|---|',

@@ -1,5 +1,5 @@
 // CLI dei benchmark della mod (spec/benchmark/spec.md §1): fuori dalla mod, non entra nel manifest e non registra hook.
-// Costruisce porte, file e dati veri e chiama il core. Lancio: mise run bench -- gate [...] | rapporto <dir> [...]
+// Costruisce porte, file e dati veri e chiama il core. Lancio: mise run bench -- gate [...] | filtro [...] | rapporto <dir> [...]
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, truncateSync, writeFileSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -74,10 +74,12 @@ if (import.meta.main) {
       'retain_labels.jsonl': dataFile('fixtures/jev2/retain_labels.jsonl'),
       'split.json': dataFile('fixtures/jev2/split.json'),
     }),
+    fixture: async rel => dataFile(rel),
     riferimento: async () => ({
       gate: readFileSync(join(ROOT, 'doc/benchmark-modelli/gate.jsonl'), 'utf8'),
       riepilogo: readFileSync(join(ROOT, 'doc/benchmark-modelli/riepilogo.json'), 'utf8'),
     }),
+    riferimentoFiltro: async () => readFileSync(join(ROOT, 'doc/benchmark-modelli/filtro.jsonl'), 'utf8'),
   })
   // Gli sleep dei timeout già vinti dalle risposte restano in coda fino a 20 s: l'uscita non li aspetta.
   process.exit(code)

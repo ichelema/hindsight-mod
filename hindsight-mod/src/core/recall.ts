@@ -90,6 +90,25 @@ const logged = ({ memory: m, route, confidence, reason }: Routed<Memory>) => ({
   ...(confidence === undefined ? {} : { confidence, reason }),
 })
 
+// Query del §4, passi 3 e 4, su un prompt già senza spazi ai bordi: redazione, poi taglio a recall_max_prompt_chars, in
+// code point. len è la lunghezza redatta prima del taglio, per recall_truncate. La soglia del passo 2 resta in recall().
+export function prepareQuery(cfg: Pick<Config, 'recall_max_prompt_chars'>, prompt: string): { query: string; len: number } {
+  const redacted = cp(redact(prompt))
+  return { query: redacted.slice(0, cfg.recall_max_prompt_chars).join(''), len: redacted.length }
+}
+
+// Scelta (§11): con automatici le medium cadono, le low sempre. Una memoria con testo vuoto non dà una riga (§13) e
+// non entra: conta solo in routing e n_results.
+export function choose<T extends { memory: { text: string } }>(
+  auto: readonly T[],
+  ask: readonly T[],
+  cfg: Pick<Config, 'consent_recall_high' | 'consent_recall_medium'>,
+): { injected: T[]; toAsk: T[] } {
+  const [pool, choice] = auto.length > 0 ? [auto, cfg.consent_recall_high] : [ask, cfg.consent_recall_medium]
+  const shown = pool.filter(m => strip(m.memory.text) !== '')
+  return { injected: choice === 'use' ? shown : [], toAsk: choice === 'ask' ? shown : [] }
+}
+
 // Il recall di un prompt (§3–§15). null quando non lavora: recall_mode off, oppure nessun bank di lettura.
 // In shadow nessuna domanda: l'evento dice cosa farebbe la mod e il blocco è quello degli injected. In live l'evento
 // recall precede la domanda, recall_consent la segue.
@@ -111,10 +130,10 @@ export async function recall({ http, clock, session, consent, degraded, log }: R
       await emit({ name: 'recall_skip', fields: { reason: 'prompt_too_short', prompt_len: len } })
       return { block: null }
     }
-    const redacted = cp(redact(prompt))
-    if (redacted.length > cfg.recall_max_prompt_chars)
-      await emit({ name: 'recall_truncate', fields: { orig_len: redacted.length, max_chars: cfg.recall_max_prompt_chars } })
-    query = redacted.slice(0, cfg.recall_max_prompt_chars).join('')
+    const prepared = prepareQuery(cfg, prompt)
+    if (prepared.len > cfg.recall_max_prompt_chars)
+      await emit({ name: 'recall_truncate', fields: { orig_len: prepared.len, max_chars: cfg.recall_max_prompt_chars } })
+    query = prepared.query
 
     // Un bank (§6) o più bank (§7), con lo stesso payload.
     const body = payload(cfg, query, await clock.now())
@@ -148,12 +167,7 @@ export async function recall({ http, clock, session, consent, degraded, log }: R
     const results = merged ? found : found.slice(0, cfg.recall_max_results)
     const f = await filterResults(http, clock, cfg, query, results)
 
-    // Scelta (§11): con automatici le medium cadono, le low sempre. Una memoria con testo vuoto non dà una riga (§13) e
-    // non entra: conta solo in routing e n_results.
-    const [pool, choice] = f.auto.length > 0 ? [f.auto, cfg.consent_recall_high] : [f.ask, cfg.consent_recall_medium]
-    const shown = pool.filter(m => strip(m.memory.text) !== '')
-    const injected = choice === 'use' ? shown : []
-    const toAsk = choice === 'ask' ? shown : []
+    const { injected, toAsk } = choose(f.auto, f.ask, cfg)
     await emit({
       name: 'recall',
       fields: {

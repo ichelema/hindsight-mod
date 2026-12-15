@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import type { Jev2Files, Riga } from '../../src/core/bench/dataset'
+import type { DatasetFile, Jev2Files, Riga } from '../../src/core/bench/dataset'
+import { ESITI_FILE, GOLD_FILE, REGISTRAZIONI } from '../../src/core/bench/filtro'
 import type { Provider } from '../../src/core/bench/gate'
 import { type BenchDeps, main, type RunFiles } from '../../src/core/bench/run'
 import { JEV_QUESTIONS } from '../../src/core/retain-jev'
@@ -10,7 +11,7 @@ import type { ClockPort, HttpInit } from '../../src/ports/ports'
 // in memoria e in byte, porte HTTP finte per fornitore. Niente rete, niente attese vere.
 
 export const ROOT = new URL('../../../', import.meta.url)
-export const KEYS = { OPENAI_API_KEY: 'sk-openai-segreta-123', TYPESAFE_API_KEY: 'ts-typesafe-segreta-456' }
+export const KEYS = { OPENAI_API_KEY: 'sk-openai-segreta-123', TYPESAFE_API_KEY: 'ts-typesafe-segreta-456', HINDSIGHT_ANTHROPIC_API_KEY: 'sk-ant-segreta-789' }
 export const HOME = '/home/u'
 export const DIR = '/runs/c1'
 
@@ -45,6 +46,71 @@ export const realDataset = (): Jev2Files => ({
   'split.json': realFile('fixtures/jev2/split.json'),
 })
 export const realRif = () => ({ gate: realText('doc/benchmark-modelli/gate.jsonl'), riepilogo: realText('doc/benchmark-modelli/riepilogo.json') })
+
+// Dataset finto del filtro: 18 domande q01…q18 con 5 memorie registrate ciascuna, di cui il taglio tiene 3. Con i
+// pattern di default (ALFA o beta, min_hits 1) sono pertinenti la prima e la terza: 36 su 54.
+export const QIDS = Array.from({ length: 18 }, (_, i) => `q${String(i + 1).padStart(2, '0')}`)
+export type FakeMem = { text?: unknown; type?: string | null; scores?: unknown }
+export const fakeMems = (id: string): FakeMem[] => [
+  { text: `Alfa: memoria ${id} uno`, type: 'world', scores: { reranker: 0.5 } },
+  { text: `memoria ${id} due`, type: 'observation', scores: { reranker: 0.4 } },
+  { text: `memoria ${id} tre con beta`, type: null, scores: { reranker: 0.3 } },
+  { text: `memoria ${id} quattro alfa`, type: 'world', scores: { reranker: 0.2 } },
+  { text: `memoria ${id} cinque alfa`, type: 'world' },
+]
+export const prompt = (id: string) => `  domanda ${id}: dove sta la config del recall?  `
+type Gold = { expected: string[]; min_hits: number }
+export function fakeGold(o: { mems?: (id: string) => FakeMem[]; gold?: (id: string) => Gold; ids?: string[] } = {}): Map<string, string> {
+  const ids = o.ids ?? QIDS
+  const fname = (id: string) => `2026-${id}.json`
+  const m = new Map<string, string>()
+  m.set(
+    ESITI_FILE,
+    [
+      ...ids.map(id => ({ n: 1, id, group: 'gold-trinity', rec: true, file: fname(id) })),
+      // Righe che il dataset non usa: un'altra registrazione senza recall e un altro gruppo.
+      { n: 2, id: 'q01', group: 'gold-trinity', rec: false },
+      { n: 3, id: 'x01', group: 'altro', rec: true, file: 'altro.json' },
+    ]
+      .map(x => JSON.stringify(x))
+      .join('\n') + '\n',
+  )
+  m.set(GOLD_FILE, JSON.stringify({ meta: {}, queries: ids.map(id => ({ id, query: `query ${id}`, ...(o.gold?.(id) ?? { expected: ['ALFA', 'beta'], min_hits: 1 }) })) }))
+  for (const id of ids)
+    m.set(
+      `${REGISTRAZIONI}/${fname(id)}`,
+      JSON.stringify({
+        stdin: { prompt: prompt(id) },
+        http: [
+          { url: 'http://127.0.0.1:8888/v1/default/banks/trinity-project/memories/recall', response_body: { results: o.mems?.(id) ?? fakeMems(id) } },
+          { url: 'https://api.openai.com/v1/chat/completions', response_body: {} },
+        ],
+      }),
+    )
+  return m
+}
+export const fixtures = (m: Map<string, string>) => async (rel: string): Promise<DatasetFile> => {
+  const t = m.get(rel)
+  if (t === undefined) throw new Error(`ENOENT ${rel}`)
+  return file(t)
+}
+
+// Risposta valida del filtro: una classificazione per ogni candidato della richiesta (le righe [i] dopo l'intestazione
+// delle memorie).
+export type Conf = 'high' | 'medium' | 'low'
+export const candidati = (init: HttpInit | undefined): number[] => {
+  const user: string = JSON.parse(init?.body ?? '{}').messages[0].content
+  return [...(user.split('## Memorie da classificare\n')[1] ?? '').matchAll(/^\[(\d+)\] /gm)].map(x => Number(x[1]))
+}
+export const filtroReply = (init: HttpInit | undefined, conf: (i: number) => Conf, extra: { delay?: number } = {}): Reply => ({
+  status: 200,
+  text: JSON.stringify({
+    content: [{ type: 'text', text: JSON.stringify({ classifications: candidati(init).map(i => ({ index: i, confidence: conf(i), reason: 'specific_history' })) }) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 1000, output_tokens: 50 },
+  }),
+  ...extra,
+})
 
 // Risposte finte: delay in ms virtuali; hang non risponde mai (il timeout lo dà lo sleep di fetchWithin).
 export type Reply = { status: number; text: string; delay?: number } | 'network' | 'hang'
@@ -83,19 +149,23 @@ export const jevReply = (f1: number, extra: { delay?: number; model?: string } =
   delay: extra.delay,
 })
 
-// L'id della finestra dalla richiesta: il messaggio user del gate o la finestra di Jev.
+// L'id della riga dalla richiesta: il messaggio user del gate, la finestra di Jev, il prompt del filtro (dataset finto).
 export function idOf(provider: Provider, init: HttpInit | undefined): string {
   const body = JSON.parse(init?.body ?? '{}')
+  if (provider === 'anthropic') return /domanda (q\d{2})/.exec(body.messages[0].content)?.[1] ?? ''
   const text: string = provider === 'openai' ? body.messages[1].content : body.state.window
   return /finestra (w\d{3})/.exec(text)?.[1] ?? ''
 }
 
 export type Call = { provider: Provider; id: string; url: string; init: HttpInit | undefined; t: number; timeoutMs: number }
-export type Handlers = { openai: (id: string, n: number) => Reply; typesafe: (id: string, n: number) => Reply }
-// Di default: il gate dice retain su un id su tre e uncertain su uno su dieci, Jev dà F1 = (indice mod 10) / 10.
+export type Handler = (id: string, n: number, init: HttpInit | undefined) => Reply
+export type Handlers = Record<Provider, Handler>
+// Di default: il gate dice retain su un id su tre e uncertain su uno su dieci, Jev dà F1 = (indice mod 10) / 10, il
+// filtro dice high su ogni candidato.
 export const DEFAULT: Handlers = {
   openai: id => gateReply(idx(id) % 10 === 9 ? 'uncertain' : idx(id) % 3 === 2 ? 'skip' : 'retain'),
   typesafe: id => jevReply((idx(id) % 10) / 10),
+  anthropic: (_id, _n, init) => filtroReply(init, () => 'high'),
 }
 
 export function world(h: Partial<Handlers> = {}, deps: Partial<Omit<BenchDeps, 'files' | 'clock' | 'http'>> = {}) {
@@ -162,7 +232,7 @@ export function world(h: Partial<Handlers> = {}, deps: Partial<Omit<BenchDeps, '
     fetch: (url: string, init?: HttpInit) => {
       const id = idOf(provider, init)
       calls.push({ provider, id, url, init, t, timeoutMs })
-      const r = handlers[provider](id, calls.filter(c => c.provider === provider).length)
+      const r = handlers[provider](id, calls.filter(c => c.provider === provider).length, init)
       if (r === 'network') return Promise.reject(new Error('rete giù'))
       if (r === 'hang') return new Promise<never>(() => {})
       const res = { status: r.status, ok: r.status >= 200 && r.status < 300, text: r.text }
@@ -181,7 +251,9 @@ export function world(h: Partial<Handlers> = {}, deps: Partial<Omit<BenchDeps, '
     home: HOME,
     version: '0.1.0',
     dataset: async () => fakeDataset(),
+    fixture: fixtures(fakeGold()),
     riferimento: async () => realRif(),
+    riferimentoFiltro: async () => realText('doc/benchmark-modelli/filtro.jsonl'),
     ...deps,
   }
 
