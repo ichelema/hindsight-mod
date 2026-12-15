@@ -46,6 +46,7 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 | `control-plane` | Trinity, sulla VPS | Control Plane web su `localhost:9999` |
 | `embed-bench` | Trinity | bench degli embedding |
 | `install-memory-mod` | questo repo (`mise.toml`, ICH-193) | link `~/.claude/mods/hindsight-mod` (simbolico sulla VPS, junction sul PC); se il percorso esiste e non è quel link si ferma; da usare solo dallo shadow in poi |
+| `bench` | questo repo (`mise.toml`, ICH-496) | benchmark della mod (`spec/benchmark/spec.md`): `bun bench/main.ts` con gli argomenti dopo `--`. Uso nella sezione «Benchmark della mod» qui sotto |
 | `test-mod` | questo repo (`mise.toml`, ICH-193) | copia i tipi dalla mod installata più recente, poi `bun test tests/unit`, `claude plugin test .`, `tsc` e `claude plugin validate` nella cartella `hindsight-mod/`. `validate` controlla i tipi anche dei file di `tests/unit` (che `tsc` esclude) e stampa avvisi TS senza fallire: quelli su `bun:test`, `node:fs` e `import.meta.url` ci sono sempre; un campo obbligatorio nuovo in una porta (per esempio `SessionPort`) ne aggiunge uno per ogni porta finta scritta a mano nei test (ICH-252) |
 
 - `claude plugin test <dir>` vuole la radice della mod (con `hooks/hooks.json`), esegue ogni `*.test.ts` e `*.test.tsx`
@@ -60,6 +61,22 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
   instabile sotto carico: il 2026-12-03 (macchina Linux locale, ICH-260) è fallito una volta su una decina di giri
   (`Expected: [60000, 60000]`, `Received: [60000]`) con un diff che non tocca il battito, e i due giri dopo sono
   passati. Se fallisce solo lui, rilancia `claude plugin test .` prima di indagare.
+
+## Benchmark della mod (ICH-496)
+
+Sulla VPS, dalla radice del repo, con le chiavi nell'ambiente della shell (`OPENAI_API_KEY`; `TYPESAFE_API_KEY` se Jev è
+acceso; mai `ANTHROPIC_API_KEY`):
+
+- `mise run bench -- gate [<dir>] [--giri N] [--concorrenza N] [--set chiave=valore]... [--riferimento <cartella o file>]`:
+  gate e Jev su `jev2`; default 3 giri, 4 chiamate in volo per fornitore, cartella
+  `~/.local/state/hindsight-mod/bench/gate-<AAAAMMGG-hhmmss UTC>`. Rilanciato sulla stessa cartella riprende e rifà
+  solo le righe mancanti; un flag omesso vale il suo default e deve coincidere con la corsa, tranne la soglia di Jev e
+  `--giri` che può crescere.
+- `mise run bench -- rapporto <dir> [--set retain_jev_threshold=<valore>] [--riferimento <cartella o file>]`: ricalcola
+  riepilogo e rapporto senza chiamate; la soglia data si scrive anche in `corsa.json`.
+- Exit: 0 tutto completo; 1 righe mancanti o 4xx contati; 2 uso, chiave mancante o rifiutata, dataset o riferimento non
+  validi, config diversa dalla corsa; 130 Ctrl+C. `mise` passa gli argomenti dopo `--` e l'exit code.
+- Riferimento di default: le righe di luna di `doc/benchmark-modelli/gate.jsonl` (ICH-194).
 
 ## Benchmark del legacy
 

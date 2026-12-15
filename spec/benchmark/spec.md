@@ -97,18 +97,28 @@ costruzione dei dataset non passano (ADR 0021).
 
 ### 1. Moduli
 
-- **Moduli nuovi nel core:** dataset (lettura e controllo dei file dei fixture), esecuzione (giri, concorrenza, ripresa),
-  metriche (gate, filtro, recall, percentili, mediana dei giri, divisione e scelta della soglia), rapporto (riepilogo e
-  markdown, confronto con il riferimento). Nessun import di `claude-code`: i moduli ricevono le porte.
+- **Moduli nuovi nel core** (`src/core/bench/`): dataset (lettura e controllo dei file dei fixture, del file della corsa
+  e del riferimento), argomenti (parsing di argv e di `--set`), esecuzione (giri, concorrenza, ripresa, cartella della
+  corsa), metriche (gate, filtro, recall, percentili, mediana dei giri, divisione e scelta della soglia), rapporto
+  (riepilogo e markdown, confronto con il riferimento). Nessun import di `claude-code` né di API di Node o Bun: i moduli
+  ricevono le porte e i file (decisione A1 dell'utente su ICH-496).
 - **Moduli usati, non duplicati:** il gate (spec del retain §8) e Jev (§9) come due funzioni separate; la preparazione
   della query, la richiesta di recall con un bank e con più bank, il rerank, il taglio, il filtro e la scelta delle
   memorie (spec del recall §4–§11); il catalogo della config con default e validità (spec della fondamenta). Se una di
   queste funzioni non è chiamabile da sola, la issue del benchmark la rende chiamabile senza cambiarne il comportamento.
-- **Porte:** `HttpPort` e `ClockPort` della fondamenta. Lo script dà un adapter di `HttpPort` su `fetch` di Bun, con il
-  timeout per chiamata come la porta della mod (fondamenta §8), e un orologio vero. Nessuna altra porta: niente store,
-  niente log della mod, niente UI.
-- **Script CLI:** uno solo, con i sottocomandi del §2, fuori dal codice che Claude Code carica: non entra nel manifest e
-  non registra hook. Legge argomenti e variabili d'ambiente, costruisce le porte, chiama il core, scrive i file.
+- **Porte:** `HttpPort` e `ClockPort` della fondamenta, una porta HTTP per fornitore. Lo script dà un adapter di
+  `HttpPort` su `fetch` di Bun e un orologio vero; il timeout della chiamata resta quello di `fetchWithin` (fondamenta
+  §8), e l'adapter annulla la richiesta con un segnale che scade un secondo dopo, così `fetchWithin` vince sempre la gara
+  e l'annullamento libera solo la richiesta rimasta in volo. L'adapter non segue i redirect: un 3xx arriva al core con il
+  suo stato ed è un errore tecnico (review di ICH-496).
+- **File della corsa:** un'interfaccia `RunFiles` che il core riceve: elenco di una cartella, creazione con `0700` solo
+  se la cartella non c'è, lettura in byte, scrittura con file temporaneo e rinomina (`corsa.json`, `riepilogo.json`,
+  `rapporto.md`), aggiunta in fondo (`righe.jsonl`, `grezze.jsonl` creato con `0600`), troncamento a una lunghezza in
+  byte. Il core riceve anche le scritture su stdout e stderr, la cartella home, la versione della mod e i testi del
+  dataset (con lo sha256 dei byte) e del riferimento di default. Niente store, niente log della mod, niente UI.
+- **Script CLI:** uno solo, `bench/main.ts` alla radice del repo, con i sottocomandi del §2, fuori dal codice che Claude
+  Code carica: non entra nel manifest e non registra hook. Costruisce porte e file su `node:fs`, passa al core argomenti
+  e variabili d'ambiente ed esce con il codice che il core restituisce.
 - **Task `mise`** nel `mise.toml` del repo: `bench` lancia lo script con gli argomenti passati
   (`mise run bench -- gate ...`).
 - **Dove gira:** sulla VPS, dalla radice del repo, come ogni misura del progetto (`PLAYBOOK.md` §1). Il benchmark del
@@ -141,11 +151,19 @@ Opzioni comuni a `gate`, `filtro` e `recall`:
   del catalogo (oggi `recall_max_results_multibank`, `recall_min_rerank_score` e le quattro `recall_min_*` del payload). Una chiave sconosciuta, una chiave che il sottocomando
   non legge (per esempio `recall_banks`, che `--banks` sostituisce), un valore non valido o una chiave segreta fermano il
   comando con exit 2, prima di ogni chiamata.
+- L'ordine dei controlli di `--set`: chiave segreta (il messaggio non ripete il valore), chiave sconosciuta, chiave che
+  il sottocomando non legge, poi il valore. `chiave=null` non vale: la config salta `null`, quindi non cambierebbe niente.
 - `rapporto <dir>` accetta solo `--set retain_jev_threshold=<valore>`: la soglia di Jev si applica nelle metriche (§5),
-  quindi un'altra soglia non chiede nuove chiamate.
+  quindi un'altra soglia non chiede nuove chiamate. La soglia data si scrive anche in `corsa.json`; senza
+  `--riferimento` `rapporto` usa il riferimento di default e lo nomina in testa (decisione A5 su ICH-496). `rapporto`
+  esce con i codici del §4: 1 se la corsa ha righe mancanti o 4xx contati.
 - Gli altri valori sono i default del catalogo: modello del gate e del filtro, timeout, soglia di Jev, soglie e tetti del
   recall. Il benchmark non legge `/config` né `hindsight-mod.json`.
-- Argomenti sconosciuti, sottocomando mancante, numero non valido: messaggio d'uso su stderr ed exit 2.
+- Argomenti sconosciuti, sottocomando mancante, numero non valido: messaggio d'uso su stderr ed exit 2. Il messaggio
+  non ripete il testo dell'argomento rifiutato, che può essere una chiave scritta nel posto sbagliato: di un flag
+  sconosciuto solo il nome prima di un eventuale `=`, di un valore di `--set` non valido solo la chiave (review di
+  ICH-496). Una cartella vuota (`gate ""`, per esempio da una variabile non impostata) è un errore d'uso, non la
+  cartella di default.
 
 ### 3. Chiavi
 
@@ -160,9 +178,12 @@ Il benchmark gira fuori da Claude Code, dove `/config` non esiste: legge le chia
 
 - Il benchmark non legge mai `ANTHROPIC_API_KEY` (ADR 0014).
 - Prima della prima chiamata il benchmark controlla le chiavi che servono al sottocomando con la config della corsa. Una
-  chiave vuota o assente: messaggio con il nome della variabile su stderr ed exit 2, senza chiamate.
+  chiave vuota, di soli spazi o assente: messaggio con il nome della variabile su stderr ed exit 2, senza chiamate.
 - Le chiavi non finiscono in nessun file della corsa né nel rapporto. Le risposte grezze si salvano senza gli header
-  della richiesta.
+  della richiesta. Una chiave che un fornitore ripete nella risposta (per esempio in un diagnostico di un 4xx) diventa
+  `[chiave]` in `righe.jsonl` e `grezze.jsonl`: il benchmark la sostituisce in ogni stringa della riga prima di
+  serializzarla, nella forma nuda e in quella con l'escape di JSON, che una risposta JSON salvata come testo contiene
+  (review di ICH-496).
 
 ### 4. Corsa, ripresa ed errori
 
@@ -182,17 +203,32 @@ Il benchmark gira fuori da Claude Code, dove `/config` non esiste: legge le chia
     scritto male o un credito esaurito danno 4xx su ogni chiamata e numeri che sembrano plausibili (tutto fail-open
     somiglia alla riga «senza filtro»);
   - `network`, `http 408`, `http 429` o `http 5xx`: errore tecnico, la riga **non** è completa e si rifà al lancio
-    successivo. Vale per ogni fornitore, Voyage compreso;
+    successivo. Vale per ogni fornitore, Voyage compreso. È un errore tecnico anche ogni errore che la tabella non
+    nomina (`http 3xx`, `missing_key`, una stringa inattesa: decisione A8 su ICH-496);
   - `http 401` o `http 403`: chiave rifiutata. Il benchmark smette di partire con nuove chiamate, aspetta quelle in volo,
-    scrive riepilogo e rapporto ed esce con 2.
+    scrive riepilogo e rapporto ed esce con 2. Dopo lo stop non parte nemmeno Jev di una riga con il gate già fatto:
+    quella riga si scrive come tentativo incompleto con Jev `non_partito`, che non è un errore tecnico né una latenza, e
+    la ripresa la rifà intera. Una riga mai partita non scrive tentativi (decisione A2 su ICH-496).
   - Ogni tentativo, completo o no, va in `righe.jsonl` (§9) e nelle risposte grezze.
+- **Concorrenza:** ogni riga prende il posto del fornitore prima della chiamata e lo rende al suo ritorno, così l'attesa
+  in coda non diventa mai timeout né latenza; dopo aver preso il posto ricontrolla lo stop. Le righe partono giro per
+  giro: prima tutto il giro 1.
+- **Cartella:** una cartella assente o vuota è una corsa nuova; una cartella con `corsa.json` è una ripresa; una cartella
+  con altri file e senza `corsa.json`, o con un `corsa.json` o un `righe.jsonl` non valido o illeggibile, o un
+  `grezze.jsonl` illeggibile alla ripresa, ferma il comando con exit 2, anche in `rapporto`; la ripresa legge tutti e due
+  i file prima di troncarne uno. Il benchmark non
+  cambia mai i permessi di una cartella esistente. Tutti i controlli (uso, `--set`, chiavi, dataset, riferimento
+  leggibile, compatibilità con `corsa.json`) passano prima di creare la cartella, scrivere `corsa.json` o troncare.
 - **Ripresa:** con una cartella esistente il benchmark legge `righe.jsonl` e rifà solo le righe senza un tentativo
   completo. La config della corsa (modelli, soglie, timeout, bank, dataset con il loro sha256, giri) sta in `corsa.json`:
-  se il lancio chiede una config diversa, il benchmark si ferma con exit 2 e dice quale valore cambia. Fanno eccezione
+  se il lancio chiede una config diversa, il benchmark si ferma con exit 2 e dice quale valore cambia. Un flag omesso vale
+  il suo default, quindi conta come un valore chiesto (decisione A4 su ICH-496). Fanno eccezione
   `retain_jev_threshold`, che si applica nelle metriche e non entra nel confronto (il lancio la scrive in `corsa.json`,
   così `rapporto` usa la soglia dell'ultimo riepilogo), e `--giri`, che può solo crescere: i giri in più si aggiungono,
-  gli altri restano. Una riga scritta a metà in fondo al file (corsa interrotta durante la
-  scrittura) conta come mancante: prima di aggiungere, il benchmark tronca il file dopo l'ultimo a capo.
+  gli altri restano; un numero minore ferma il comando con exit 2. `--concorrenza` non sta in `corsa.json`. Una riga
+  scritta a metà in fondo al file (corsa interrotta durante la scrittura) conta come mancante: prima di aggiungere, il
+  benchmark tronca il file dopo l'ultimo a capo, contando in byte; lo stesso vale per `grezze.jsonl`. `rapporto` e
+  `--riferimento` saltano la riga a metà senza troncare.
 - **Nessun retry** dentro la corsa: un errore tecnico aspetta il lancio successivo.
 - **Interruzione** (Ctrl+C): le righe già scritte restano; il benchmark esce con 130 senza riepilogo.
 - **Exit code:**
@@ -256,7 +292,8 @@ in produzione trasforma quel caso in una domanda (spec del retain §10).
 3. vince la precisione più alta tra le soglie con precisione e copertura presenti e copertura maggiore o uguale alla
    minima (tolleranza 1e-12); a parità di precisione la copertura più alta; a parità di tutte e due la soglia più bassa;
    nessuna soglia candidata → soglia scelta assente;
-4. il rapporto mostra la soglia scelta con i numeri su `selezione`, su `controllo` e su tutto `jev2`, accanto alla
+4. il rapporto mostra la soglia scelta con i numeri su `selezione`, su `controllo` e su tutto `jev2`, ognuno con il
+   riferimento alla stessa soglia e la differenza (review di ICH-496), accanto alla
    soglia della config e alla copertura minima con il riferimento, il suo `retain_gate_model` e la soglia da cui viene.
    Se il modello del riferimento è diverso dal default del catalogo, il rapporto lo dice in testa: la minima non è più
    «la copertura di oggi». Il benchmark non cambia la config: cambiare la soglia
@@ -360,12 +397,17 @@ finale (`recall_max_results` con un bank, `max_n` con più bank) e `n` = 18:
   | `verdetto`, `motivo`, `latenza_ms` | azione, motivo e latenza del gate |
   | `non_valida` vero | esito «non valida», azione `skip`, motivo `gate_error` |
   | `errore` senza `non_valida` | esito di produzione con errore, azione `skip`, motivo `gate_error` |
-  | `jev.f1`, `jev.latenza_ms`, `jev.errore` | Jev della riga, **solo** se `verdetto` è `retain` (ICH-194 chiamava Jev su ogni finestra; la mod solo sui `retain`); `model` = `jev-1.14.0` per tutte le righe, da `riepilogo.json` (`riproduzione_baseline.versioni_jev`) |
+  | `jev.f1`, `jev.latenza_ms`, `jev.errore` | Jev della riga, **solo** se `verdetto` è `retain` (ICH-194 chiamava Jev su ogni finestra; la mod solo sui `retain`); `model` = `jev-1.14.0` per tutte le righe, da `riepilogo.json` (`riproduzione_baseline.versioni_jev`, se ha una sola versione) |
+  | modello del gate | il letterale `gpt-5.6-luna`, non il default del catalogo |
   | `filtro.jsonl`: `giro`, `domanda`, `latenza_ms` | giro, id, latenza del filtro |
   | `candidati[]`: `indice`, `pertinente`, `bypass`, `classe` | risultati della riga; il destino si ricalcola con la scelta del §6 e la config della corsa |
   | `fallito` vero | fail-open: tutti i risultati iniettati |
 
   Le righe di ICH-194 non hanno `usage` né tentativi falliti: token ed errori tecnici del riferimento sono assenti.
+  Non hanno nemmeno lo sha256 del dataset: il rapporto lo dice in testa con una nota fissa e controlla che ogni giro
+  del riferimento abbia gli stessi id della corsa; un giro diverso è un avviso, come un dataset diverso (decisione A6 su
+  ICH-496). Etichette e metà delle righe di ICH-194 vengono dall'elenco della corsa. `--riferimento` con un file di
+  ICH-194 legge `riepilogo.json` nella stessa cartella.
 - **Confronto:** per ogni metrica presente nella corsa e nel riferimento, il rapporto mostra corsa, riferimento e
   differenza (in punti per le percentuali, in unità per i conteggi, in ms per le latenze). Con un valore assente da una
   delle due parti la differenza è assente. Nessun giudizio: niente PASS, niente FAIL.
@@ -373,12 +415,17 @@ finale (`recall_max_results` con un bank, `max_n` con più bank) e `n` = 18:
   copertura, curva, soglia scelta, conteggi del filtro, MRR, R@k) usano solo i giri completi; se non ce n'è nessuno sono
   assenti. Righe mancanti, errori tecnici, 4xx contati, token e versioni di Jev usano tutti i tentativi di
   `righe.jsonl`; le latenze usano solo le chiamate con un esito di produzione (valida, non valida, timeout, 4xx contato),
-  mai `network`, 408, 429 o 5xx, come le righe di ICH-194. Lo stesso vale per il riferimento.
+  mai `network`, 408, 429 o 5xx, come le righe di ICH-194, in tutti i tentativi e con il numero di chiamate accanto
+  (decisione A7 su ICH-496). Lo stesso vale per il riferimento. Le metriche di qualità usano l'elenco degli id di
+  `corsa.json`, non i fixture correnti (decisione A3 su ICH-496).
 - **Versioni di Jev:** il rapporto elenca i valori di `model` delle risposte di Jev con il numero di chiamate; se il
-  riferimento ha una versione diversa, lo dice in testa.
-- **Testa del rapporto:** sottocomando, data UTC, versione della mod dal manifest, config della corsa (le chiavi lette,
-  senza segreti), dataset con sha256, giri, righe complete e mancanti, token per fornitore (ingresso e uscita da `usage`).
-  Il rapporto non calcola costi: il listino cambia.
+  riferimento ha una versione diversa, lo dice in testa. Una versione assente da una delle due parti non è diversa.
+- **Testa del rapporto:** sottocomando, data UTC, versione della mod e data di inizio da `corsa.json` (il manifest al
+  primo lancio, non quello corrente), config della corsa (le chiavi lette, senza segreti), dataset con sha256, giri,
+  righe complete e mancanti, errori tecnici di tutti i tentativi (anche delle righe poi rifatte), token per fornitore
+  (ingresso e uscita da `usage`), versioni di Jev, riferimento usato. Se
+  i lanci della stessa corsa hanno versioni della mod diverse, lo dice in testa. Il rapporto non calcola costi: il
+  listino cambia.
 - **Percentili:** un metodo solo, a rango più vicino: valore in posizione `ceil(p/100 · n)` (da 1) della lista ordinata;
   nessun valore → assente. Mediana dei giri = percentile 50 dei valori non assenti, colonna per colonna.
 - **Latenze:** p50 e p95 su tutte le chiamate di tutti i giri, non mediana dei giri (come il filtro di ICH-194; il gate
@@ -390,16 +437,19 @@ Nella cartella della corsa:
 
 | File | Contenuto | Testo delle finestre o delle memorie |
 |---|---|---|
-| `corsa.json` | sottocomando, config, dataset con sha256, giri, bank e `K` (per `recall`), versione della mod, data di inizio | no |
-| `righe.jsonl` | una riga JSON per tentativo (§5, §6, §7): id, giro, completa sì o no, esiti, errori tecnici, numeri, etichette (per `gate` anche la metà, `selezione` o `controllo`); per ogni (giro, id) vale l'ultimo tentativo completo | no |
-| `grezze.jsonl` | ogni chiamata: riga, fornitore, richiesta senza header, stato, corpo della risposta, latenza, errore | sì |
+| `corsa.json` | sottocomando, config, dataset con sha256, giri, bank e `K` (per `recall`), versione della mod, data di inizio, i lanci (data e versione della mod di ognuno), per `gate` gli id con etichetta e metà | no |
+| `righe.jsonl` | una riga JSON per tentativo (§5, §6, §7): id, giro, completa sì o no, esiti, errori tecnici, numeri, etichette (per `gate` anche la metà, `selezione` o `controllo`), `usage` e `model` presi al momento della chiamata; per ogni (giro, id) vale l'ultimo tentativo completo | no |
+| `grezze.jsonl` | ogni chiamata, scritta al suo ritorno: riga (giro e id), fornitore, richiesta senza header, stato, corpo della risposta, latenza, esito, errore; in timeout esito `timeout` e nessun corpo, anche se la risposta arriva dopo | sì |
 | `riepilogo.json` | tutte le metriche, la curva delle soglie, il confronto con il riferimento | no |
 | `rapporto.md` | il rapporto in markdown, uguale a quello su stdout | no |
 
 - La cartella sta fuori dal repo per default. `corsa.json`, `righe.jsonl`, `riepilogo.json` e `rapporto.md` si possono
   copiare nel repo (per esempio in `doc/`), come `doc/benchmark-modelli/` di ICH-194, e bastano a `rapporto` e a
   `--riferimento`; `grezze.jsonl` no.
-- Il benchmark crea la cartella con permessi `0700` e `grezze.jsonl` con `0600`.
+- L'elenco degli id di `corsa.json` ha 200 id diversi; alla ripresa sono gli id del dataset. Altrimenti `corsa.json`
+  non è valido ed è exit 2 (review di ICH-496).
+- Il benchmark crea la cartella con permessi `0700`, solo se non c'è, e `grezze.jsonl` con `0600`. Le chiavi non
+  finiscono in nessuno dei cinque file.
 
 ### 10. Rapporto con il legacy
 
@@ -504,5 +554,7 @@ dell'ADR 0015, già usata da ICH-194: è la regola che l'utente ha approvato per
   del retain, fuori da questa spec; il benchmark la registra.
 - **Bank:** il 2026-11-14 il server ha `trinity-project` e `hindsight-mod`, e non ha `Bank_test1` né `Bank_test2`. Le
   domande gold parlano di fatti del bank `trinity-project`.
-- **Da provare nella prima issue:** `fetch` di Bun con `AbortSignal.timeout` come adapter di `HttpPort` (stessi esiti
-  della porta della mod); lettura del campo `model` nella risposta di TypeSafe.
+- **Provati in ICH-496 (2026-12-15):** `fetch` di Bun con `AbortSignal.timeout` come adapter di `HttpPort`, contro un
+  server locale, dà gli esiti della porta della mod (2xx, `http <stato>`, `timeout` da `fetchWithin`, `network`); una
+  chiamata vera a TypeSafe risponde con il campo `model` (`jev-1.14.0`) e `usage` con `input_tokens` e `output_tokens`.
+  La prima corsa vera del benchmark resta al ticket di verifica.

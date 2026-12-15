@@ -1,6 +1,6 @@
 ---
 name: architettura-mod
-description: come è fatta oggi la mod TypeScript in hindsight-mod/ (M2): moduli, gestori in serie, stato di sessione in $.store, battito e sessioni morte, session.end con scadenza, bank, knowledge page, failcheck, recall, evento config, client Hindsight, redazione, con i limiti noti
+description: come è fatta oggi la mod TypeScript in hindsight-mod/ (M2): moduli, gestori in serie, stato di sessione in $.store, battito e sessioni morte, session.end con scadenza, bank, knowledge page, failcheck, recall, evento config, client Hindsight, redazione, benchmark, con i limiti noti
 metadata:
   type: project
 ---
@@ -32,11 +32,12 @@ file.
 | `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11 (`draftItem`, `metadataOf`, `readyItem`, tipo `ReadyItem`, condivisi con le domande da ICH-257), `document_id`, eventi `retain`, `retain_result`, `retain_error` |
 | `src/core/retain-questions.ts` | domande di salvataggio (ICH-257): `askToSave`, `openQuestions`, `fallbackContext`, `PROPOSE_PROMPT`, `PROPOSE_SCHEMA`, tipi `SaveQuestion` e `OpenQuestion` |
 | `src/core/ui.ts` | testi della UI senza `$` (ICH-260): `questionView` (righe del pannello delle domande), `questionsReply`, costanti `PANE_TITLE`, `NO_SURFACE`, `QUESTIONS_FOOTER`. Id del pannello e nome del comando stanno in `hooks/register.ts`: `claude plugin validate` non legge un nome importato (`requestId=?`, «may register what it does not spell») |
-| `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS` |
+| `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS`; `askJev` e `jevF1` esportati per il benchmark (ICH-496) |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
+| `src/core/bench/` | benchmark `gate` (ICH-496): `dataset.ts`, `args.ts`, `gate.ts`, `metrics.ts`, `report.ts`, `run.ts` (`main`); lo lancia `bench/main.ts` alla radice del repo, fuori dalla mod |
 | `src/ports/ports.ts` | porte del core |
 
 ## Gestori in serie (`hooks/register.ts`)
@@ -839,6 +840,40 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   chiaro, non la lunghezza, perché la punteggiatura fra segnaposto cambia da sola.
 - L'insieme largo (`hasOutcomeSecret`, W6–W11) non c'è più dal 2026-11-28 (ADR 0031, ICH-598): serviva solo agli
   esiti dei comandi del retain. `redact.ts` esporta solo `redact`.
+
+## Benchmark (ICH-496)
+
+Spec: `spec/benchmark/spec.md` (oggi solo `gate`; `filtro` e `recall` arrivano con ICH-497 e ICH-498). Decisioni A1–A9
+in `project_decisioni-prese.md` (2026-12-15).
+
+- **Core in `src/core/bench/`**, senza `$` né API di Node o Bun: `run.ts` (`main(argv, env, deps)`, exit code) riceve
+  una porta HTTP per fornitore (`deps.http(provider, timeoutMs)`), `ClockPort`, `out` e `err`, l'interfaccia dei file
+  della corsa `RunFiles` (elenco, `mkdir` 0700, lettura in byte, scrittura con rinomina, append, troncamento in byte),
+  home, versione della mod, testi del dataset con sha256 e del riferimento di default. `args.ts` fa il parsing di argv e
+  di `--set`; `dataset.ts` controlla `jev2`, legge `corsa.json`, `righe.jsonl` (salta la coda a metà) e il riferimento
+  (cartella di una corsa o righe di luna di ICH-194 convertite con la tabella del §8); `gate.ts` fa una riga;
+  `metrics.ts` le metriche, la curva e la scelta della soglia (ADR 0015); `report.ts` `riepilogo.json` e `rapporto.md`.
+- **CLI `bench/main.ts`** alla radice del repo (task `mise run bench`): adapter `bunHttp(timeoutMs)` su `fetch` con
+  `AbortSignal.timeout(timeoutMs + 1000)`, così `fetchWithin` vince sempre la gara, e `redirect: 'manual'`, così un
+  3xx arriva com'è ed è un errore tecnico; `RunFiles` su `node:fs` con
+  scritture sincrone; SIGINT → exit 130; `process.exit` alla fine, perché gli sleep dei timeout già vinti restano in
+  coda fino a 20 s. Lancia `main` solo con `import.meta.main`.
+- **Una riga** (`gate.ts`): posto nel semaforo di OpenAI → `askGate(…, content, [])` → riga grezza; se `retain` e Jev
+  acceso, posto nel semaforo di TypeSafe → `askJev` con la finestra intera. Il posto si prende prima della chiamata,
+  così l'attesa in coda non entra nel timeout né nella latenza; dopo il posto la riga ricontrolla lo stop; lo stop
+  (401/403) si segna prima di rendere il posto. Una porta che registra la sola chiamata dà richiesta (senza header),
+  stato e corpo per `grezze.jsonl` e `usage` e `model` per `righe.jsonl`; in timeout il corpo non si scrive. La soglia
+  di Jev non si applica qui ma nelle metriche, sulla F1 salvata. Ogni riga scritta in `righe.jsonl` e `grezze.jsonl`
+  passa da una sola funzione di `run.ts` che sostituisce le chiavi della corsa (nude e con l'escape di JSON) con
+  `[chiave]` in ogni stringa, prima della serializzazione: un fornitore può ripeterle in un diagnostico. Le letture di `corsa.json` e `righe.jsonl` della cartella
+  passano da `leggi()`, che dà exit 2 su un rifiuto; `corsa.json` vuole 200 id diversi, alla ripresa quelli del dataset.
+- **Esiti** (`classify`): `valida`, `non_valida` (`json`, `format: …`), `timeout`, `rifiutata` (4xx contato) ed
+  `errore` (righe di ICH-194) sono esiti di produzione; `tecnico` (network, 408, 429, 5xx, errori sconosciuti) lascia
+  la riga incompleta; `chiave` (401, 403) ferma la corsa; Jev `non_partito` dopo lo stop.
+- **Test:** `tests/unit/bench-{gate,corsa,rapporto}.spec.ts` con l'aiuto `tests/unit/bench-world.ts` (orologio virtuale
+  che avanza solo quando tutto aspetta un timer, `RunFiles` in memoria in byte, porte finte che leggono l'id della
+  finestra dalla richiesta, dataset finto di 200 finestre). I vettori di contratto di ICH-194 usano
+  `riferimentoIch194` e `misura` sui dati veri; `tests/typecheck/bench.ts` fa controllare i moduli a `tsc`.
 
 ## Test della mod
 

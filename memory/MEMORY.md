@@ -8,7 +8,7 @@ Fatto che cambia → aggiorna il file esistente.
 - [Obiettivo: mod unica hindsight-mod](project_obiettivo-mod-unica.md) — perché portare gli hook Bash+Python di Hindsight in una sola mod TypeScript
 - [Stato e roadmap](project_stato-e-roadmap.md) — milestone corrente, issue unite, stato di server e contratto API: leggi per sapere dove siamo
 - [Decisioni prese](project_decisioni-prese.md) — decisioni dell'utente e delle ADR, in ordine di data, con il perché: leggi prima di decidere o di cambiare una scelta
-- [Architettura della mod](project_architettura-mod.md) — com'è fatta oggi la mod (moduli, stato di sessione, battito, `session.end`, bank, failcheck, redazione, test) con i limiti noti: leggi prima di toccare il codice
+- [Architettura della mod](project_architettura-mod.md) — com'è fatta oggi la mod (moduli, stato di sessione, battito, `session.end`, bank, failcheck, redazione, benchmark, test) con i limiti noti: leggi prima di toccare il codice
 - [Prove dal vivo da fare](project_prove-dal-vivo.md) — prove dal vivo ancora aperte, per issue: leggi prima di una prova in REPL e quando una issue tocca la stessa area
 - [Architettura Python attuale](project_architettura-python-attuale.md) — come funziona il legacy congelato che la mod sostituisce: hook, retain, server, soglia Jev, file chiave
 - [Struttura della cartella](reference_struttura-cartella.md) — cosa contiene ogni file e cartella del repo
