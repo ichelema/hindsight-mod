@@ -838,3 +838,23 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
 - **2026-12-14 (ICH-652, `1_create-worktree`): una issue di soli test usa il prefisso `improvments`.** Linear non dava
   un tipo e la sola label era `ready-for-agent`: l'utente ha scelto `improvments` perché la issue migliora la copertura
   dei test e non corregge un difetto. Scartato: `bug`.
+- **2026-12-15 (ICH-496, benchmark `gate`, piano approvato dall'utente): nove decisioni A1–A9** (`spec/benchmark/spec.md`
+  §1, §2, §4, §8, §9). **A1** cartella della corsa e argomenti passano dal core: interfaccia `RunFiles` e parsing in
+  `args.ts`, così ripresa, troncamento e `--set` si provano con `bun test` e la CLI resta un adapter. **A2** stop su
+  401/403: nessuna chiamata nuova, nemmeno Jev di una riga con il gate fatto, che si scrive incompleta con Jev
+  `non_partito` (né errore tecnico né latenza) e la ripresa rifà intera; una riga mai partita non scrive tentativi;
+  si aspettano le chiamate in volo, poi riepilogo, rapporto ed exit 2. **A3** `corsa.json` tiene gli id con etichetta
+  e metà, e metriche e `rapporto` usano quell'elenco: una corsa copiata in `doc/` resta leggibile anche se i fixture
+  cambiano. **A4** alla ripresa un flag omesso vale il suo default e, se diverso dalla corsa, dà exit 2 col valore
+  che cambia; eccezioni `retain_jev_threshold` (scritta in `corsa.json`) e `--giri`, che può solo crescere. **A5**
+  `rapporto --set retain_jev_threshold` scrive la soglia anche in `corsa.json`; senza `--riferimento` usa quello di
+  default e lo nomina in testa. **A6** le righe di ICH-194 non hanno lo sha256 del dataset: nota fissa in testa e
+  controllo che ogni giro abbia gli stessi id; modello del gate = il letterale `gpt-5.6-luna`. **A7** latenze su ogni
+  chiamata con un esito di produzione, in tutti i tentativi, con il numero di chiamate. **A8** un errore che la
+  tabella del §4 non nomina (`http 3xx`, `missing_key`, stringa inattesa) è un errore tecnico (riga mancante, exit 1);
+  una chiave di soli spazi vale assente, con lo stesso `trim()` di `askOpenAi` e `askJev`; chiavi `OPENAI_API_KEY`
+  sempre, `TYPESAFE_API_KEY` solo con Jev acceso, mai `ANTHROPIC_API_KEY`. **A9** nessuna voce in `CHANGELOG.md`: il
+  benchmark è uno strumento interno, fuori dalla mod caricata. Scelte locali dell'implementazione: `rapporto` esce
+  con gli stessi codici della corsa (1 con righe mancanti o 4xx contati); `--concorrenza` non sta in `corsa.json` e
+  non entra nel confronto della ripresa; `--riferimento` con un file di ICH-194 legge `riepilogo.json` accanto e senza
+  quel file dà exit 2.

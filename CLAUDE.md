@@ -10,6 +10,7 @@ Qui stanno spec, decisioni, memorie e il **codice** della mod in `hindsight-mod/
 | `PLAYBOOK.md` | piano unico: decisioni, fasi M0–M6, ciclo per issue |
 | `memory/` | conoscenza durevole del progetto, con l'indice `memory/MEMORY.md` |
 | `hindsight-mod/` | codice della mod |
+| `bench/` | CLI dei benchmark della mod (`mise run bench`), fuori dal manifest |
 | `CHANGELOG.md` | cambi visibili per chi usa la mod: le voci stanno in `[Unreleased]` fino al rilascio (sezione «Rilascio») |
 | `mise.toml` | task mise (`mise run test-mod` e altri comandi di verifica) |
 | `spec/`, `docs/adr/`, `docs/agents/` | spec per area, ADR e guida al tracker (`docs/agents/issue-tracker.md`) |
