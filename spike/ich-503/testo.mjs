@@ -33,8 +33,10 @@ const testi = new Set(
   }),
 )
 
-// Turni del transcript: ogni voce `user` con ruolo user che non è un risultato di tool apre un turno.
-const inizi = voci.map((v, i) => (v.type === 'user' && v.message?.role === 'user' ? i : -1)).filter(i => i >= 0)
+// Turni del transcript: ogni voce `user` con ruolo user che non è un risultato di tool apre un turno. Anche i
+// risultati di tool sono voci `user`: hanno blocchi `tool_result` nel contenuto.
+const risultatoDiTool = v => Array.isArray(v.message?.content) && v.message.content.some(b => b?.type === 'tool_result')
+const inizi = voci.map((v, i) => (v.type === 'user' && v.message?.role === 'user' && !risultatoDiTool(v) ? i : -1)).filter(i => i >= 0)
 const turni = inizi.map((s, k) => {
   const fine = k + 1 < inizi.length ? inizi[k + 1] : voci.length
   return { voci: voci.slice(s, fine), byte: righe.slice(s, fine).reduce((a, l) => a + bytes(l) + 1, 0) }
