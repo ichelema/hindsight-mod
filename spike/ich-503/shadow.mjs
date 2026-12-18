@@ -34,8 +34,12 @@ const righe = mappa.map(m => {
     banks: rec?.banks ?? null,
     esito: rec?.outcome ?? null,
     n_results: rec?.n_results ?? null,
-    // Candidati inviati al filtro: i risultati meno quelli in bypass (spec §10); null se la chiamata non è partita.
-    inviati: rec && rec.classifier_model !== null && (rec.classifier_latency_ms !== null || rec.classifier_error) ? rec.n_results - rec.routing.bypass : null,
+    // Candidati inviati al filtro: classifier_candidates (ADR 0039); null se la chiamata non è partita. Nei log di prima
+    // il conto n_results - routing.bypass, che con il fail-open dà n_results perché routing.bypass vale 0 (ICH-774).
+    inviati:
+      rec && rec.classifier_candidates !== undefined ? rec.classifier_candidates
+      : rec && rec.classifier_model !== null && (rec.classifier_latency_ms !== null || rec.classifier_error) ? rec.n_results - rec.routing.bypass
+      : null,
     iniettate: rec?.injected?.length ?? null,
     da_chiedere: rec?.to_ask?.length ?? null,
     filtro_errore: rec?.classifier_error ?? null,

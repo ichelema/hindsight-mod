@@ -13,6 +13,8 @@ Diagnosi del finding §9 di `doc/verifica-recall-ich503.md`: il filtro Haiku del
 - **Perché con due bank:** il bypass vale per `scores.reranker` del server, ma con due bank l'ordine è quello di
   Voyage. Un risultato in bypass può finire in mezzo alla lista e lasciare un buco negli indici dei candidati.
 - **Il conteggio di ICH-503 era sbagliato:** i candidati inviati nelle 3 chiamate fallite erano 4, non 5 (§6).
+- **Correzione (ADR 0039):** etichette `0..n-1` per i candidati. Dopo la correzione, sugli stessi insiemi: 0 `json` su
+  81, e nessun peggioramento sulle golden (§8).
 
 ## 2. Metodo
 
@@ -120,6 +122,39 @@ dice quanti risultati erano in bypass.
   falliti dal vivo con la stessa forma di errore, quindi il trasporto non c'entra.
 - Non è provato perché il primo indice 0 conti: con `1, 3, 4` e `2, 4` Haiku non ha mai riempito il buco.
 
-## 8. Correzione
+## 8. Correzione e misura dopo
 
-Da decidere con l'utente (ICH-774, passo 3).
+**Correzione (ADR 0039, decisione dell'utente del 2026-12-18):** i candidati arrivano a Haiku con le etichette `0..n-1`
+nell'ordine dei risultati, e la mod lega la voce k al k-esimo candidato. Il controllo della risposta resta stretto e
+ogni rifiuto dà il fail-open di prima. L'evento `recall` ha il campo `classifier_candidates`, il numero dei candidati
+inviati. Scartate: saltare la voce in più, le due cose insieme, lasciare il fail-open.
+
+**Misura dopo** (stessi insiemi salvati, stesso seed, 81 chiamate vere, tutte HTTP 200):
+
+```bash
+bun spike/ich-774/filtro.ts ~/.claude/tmp/ich774 dopo dopo
+bun spike/ich-774/classifica.mjs ~/.claude/tmp/ich774 dopo
+```
+
+| Gruppo | `json` prima | `json` dopo |
+|---|---|---|
+| G1: due bank, 5 candidati inviati | 0 / 36 | 0 / 36 |
+| GB: due bank con un buco negli indici | 28 / 45 | **0 / 45** |
+| di cui le 3 fallite in ICH-503 | 28 / 30 | **0 / 30** |
+
+**Classificazioni.** La confidence più frequente di ogni memoria è la stessa prima e dopo per 58 memorie su 65. Delle 7
+differenze, 6 sono in G1, dove il messaggio a Haiku è identico prima e dopo: è la variabilità di Haiku fra due corse.
+In GB cambia 1 memoria su 20.
+
+**Qualità sulle golden** (`mise run bench -- filtro` con 3 giri, riferimento la corsa di ICH-503
+`doc/benchmark-ich503/filtro`; corsa in `doc/benchmark-ich774/filtro-dopo/`, senza `grezze.jsonl`):
+
+| Metrica | Dopo | ICH-503 |
+|---|---|---|
+| iniettate | 36 | 36 |
+| iniettate pertinenti | 28 | 27 |
+| pertinenti perse | 4 | 5 |
+| fail-open | 0 | 0 |
+| latenza p50 / p95 | 1012 / 3017 ms | 1215 / 3302 ms |
+
+La rinumerazione non peggiora la qualità sulle golden. Le latenze dipendono dal momento e non provano un effetto.

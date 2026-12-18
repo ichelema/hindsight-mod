@@ -30,6 +30,7 @@ testo iniettato. Prove del 2026-12-18 sulla VPS `ov-beb073`. Un comportamento se
 
 **Finding:** con due bank il filtro Haiku ha risposto fuori formato (`classifier_error` `json`, poi fail-open con
 tutte e 5 le memorie) in 3 chiamate su 6 con 5 candidati inviati, e in 0 su 96 con 1–4; causa UNVERIFIED (§9).
+Correzione di ICH-774: le 3 chiamate fallite avevano 4 candidati, con un buco negli indici (§9).
 
 **Decisione dell'utente (2026-12-18, commento su ICH-503):** la qualità del recall basta per il passaggio a `live`, ma
 prima va trovata la causa del finding del filtro. L'indagine è ICH-774, che blocca ICH-507.
@@ -241,6 +242,12 @@ in produzione», spento il 2026-09-04) e `q01`/`q14` (fatti storici).
 
 ## 9. Finding: risposte del filtro fuori formato con due bank
 
+> **Correzione (ICH-774, `doc/verifica-filtro-ich774.md`).** Il conteggio dei candidati inviati di questo paragrafo è
+> sbagliato per le chiamate fallite: con il fail-open `routing.bypass` vale 0, quindi `n_results - routing.bypass` dà
+> sempre `n_results`. Le 3 chiamate fallite avevano 5 risultati e 1 bypass in mezzo: 4 candidati con un buco negli
+> indici (per esempio `0, 2, 3, 4`). La causa è il buco: Haiku inventa una voce per l'indice mancante. Correzione
+> nell'ADR 0039.
+
 In tutte le prove di oggi il filtro ha dato `classifier_error` `json` 3 volte, sempre con due bank e 5 candidati
 inviati. I candidati inviati sono i risultati meno quelli in bypass (`n_results - routing.bypass` dell'evento
 `recall`, spec §10): una chiamata con 5 risultati e 2 in bypass manda al filtro 3 candidati. `analizza.mjs` e
@@ -265,7 +272,7 @@ risposta rifiutata, e il controllo che fallisce può essere la forma, il numero 
 
 ## 10. UNVERIFIED e limiti
 
-- Causa delle risposte `json` del filtro con due bank (§9).
+- Causa delle risposte `json` del filtro con due bank (§9): trovata da ICH-774.
 - «Nessuna richiesta oltre `GET /banks` e i recall» nel benchmark `recall`: il proxy non vede la CLI, perché
   `api_base` è fisso. La paginazione di `GET /banks` su più pagine resta provata solo con le porte finte.
 - Ctrl+C durante una corsa (exit 130) e la ripresa di una riga a metà: non provati.

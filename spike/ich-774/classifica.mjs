@@ -1,5 +1,7 @@
 // Spike ICH-774, passo 3: classifica le risposte del filtro registrate da filtro.ts, senza usare parse della mod.
 // Uso: bun spike/ich-774/classifica.mjs <dir con insiemi.jsonl e risposte.jsonl> [etichetta]
+// Le etichette sono quelle che Haiku vede (campo etichette, da ADR 0039 0..n-1); le righe senza il campo usano le
+// posizioni nei risultati (indici), come la mod prima di ADR 0039.
 // Su stdout solo numeri, indici, enum e caratteristiche anonime dei candidati (lunghezza, type, bank, somiglianza):
 // mai testi di memorie né del modello. Il tasso di json è per insieme e solo sulle risposte HTTP 200.
 import { readFileSync } from 'node:fs'
@@ -58,6 +60,17 @@ function scheda(cands, i) {
   return `[${i}] cp=${cp(m.text)} type=${m.type ?? 'null'} bank=${sigla(m.bank)} simile=${max.toFixed(2)}${con === null ? '' : `@${con}`} a_capo=${m.text.includes('\n')} motivo_n=${/\[\d+\]/.test(m.text)}`
 }
 
+const mostrate = r => r.etichette ?? r.indici
+// La posizione nei risultati dell'insieme (risultati di candidati.ts) di un'etichetta; undefined se non è un candidato
+// o se la riga usa la lista di un solo bank.
+function posizione(r, etichetta) {
+  const k = r.indici[mostrate(r).indexOf(etichetta)]
+  if (k === undefined || r.variante?.startsWith('bank:')) return undefined
+  if (r.variante !== 'senza_bypass') return k
+  const s = insiemi.get(r.insieme)
+  return s?.risultati.flatMap((m, i) => (typeof m.scores?.reranker === 'number' && Number.isFinite(m.scores.reranker) && m.scores.reranker >= 0.8 ? [] : [i]))[k]
+}
+
 // Classe di una risposta, indipendente da parse: la prima regola violata, con i dettagli.
 function classe(r) {
   if (r.risposta === null) return { classe: 'nessuna_risposta' }
@@ -93,10 +106,11 @@ function classe(r) {
   })
   const fuori = voci.filter(x => !x.schema)
   const dati = voci.map(x => x.index)
-  const mancanti = r.indici.filter(i => !dati.includes(i))
-  const inPiu = dati.filter(i => !r.indici.includes(i))
+  const viste = mostrate(r)
+  const mancanti = viste.filter(i => !dati.includes(i))
+  const inPiu = dati.filter(i => !viste.includes(i))
   const doppi = dati.filter((i, j) => dati.indexOf(i) !== j)
-  const dettagli = { ...info, voci: voci.length, inviati: r.indici.length, indici: dati, mancanti, in_piu: inPiu, doppi }
+  const dettagli = { ...info, voci: voci.length, inviati: viste.length, etichette: viste, indici: dati, mancanti, in_piu: inPiu, doppi }
   if (fuori.length > 0) return { classe: 'voce_fuori_schema', ...dettagli, fuori: fuori.map(x => `${x.chiavi}|${x.index}|${x.confidence}|${x.reason}`) }
   if (mancanti.length > 0 && inPiu.length === 0 && doppi.length === 0) return { classe: 'voci_mancanti', ...dettagli }
   if (inPiu.length > 0 || doppi.length > 0 || mancanti.length > 0) return { classe: 'indici_diversi', ...dettagli }
@@ -141,7 +155,11 @@ for (const r of righe.filter(x => x.classifier_error === 'json')) {
   const cands = candidati(r)
   const coinvolti = [...new Set([...(c.mancanti ?? []), ...(c.doppi ?? []), ...(c.in_piu ?? [])])]
   console.log(`${r.etichetta} ${r.gruppo} ${r.insieme} ${r.variante ?? '-'} giro=${r.giro}: ${JSON.stringify(c)}`)
-  for (const i of coinvolti) console.log(`    ${scheda(cands, i)}`)
+  // La scheda vuole la posizione nella lista della riga: per le etichette 0..n-1 passa da indici.
+  for (const e of coinvolti) {
+    const k = r.indici[mostrate(r).indexOf(e)]
+    console.log(`    etichetta ${e}: ${k === undefined ? 'nessun candidato' : scheda(cands, k)}`)
+  }
 }
 console.log(`classi: ${JSON.stringify(classi)}`)
 
@@ -161,4 +179,40 @@ for (const id of [...g1].sort()) {
   if (s === undefined) continue
   console.log(`${id} fonte=${s.fonte} fallita_ICH503=${s.fallita} uguale_ICH503=${s.uguale}`)
   s.risultati.forEach((_, i) => console.log(`    ${scheda(s.risultati, i)}`))
+}
+
+// Prima e dopo la correzione: confidence più frequente per memoria (posizione nei risultati dell'insieme) -------------
+const modali = rs => {
+  const conta = new Map()
+  for (const r of rs) {
+    if (r.classifier_error !== null || r.risposta === null) continue
+    const d = tryJson(r.risposta.corpo)
+    const t = d.ok ? tryJson(d.v.content?.find(b => b?.type === 'text')?.text ?? '') : { ok: false }
+    if (!t.ok) continue
+    for (const c of t.v.classifications) {
+      const p = posizione(r, c.index)
+      if (p === undefined) continue
+      const k = `${r.insieme}[${p}]`
+      const m = conta.get(k) ?? {}
+      m[c.confidence] = (m[c.confidence] ?? 0) + 1
+      conta.set(k, m)
+    }
+  }
+  return new Map([...conta].map(([k, m]) => [k, Object.entries(m).sort((a, b) => b[1] - a[1])[0][0]]))
+}
+const tutte = jsonl('risposte.jsonl')
+const prima = modali(tutte.filter(r => r.etichetta === 'base' && r.gruppo !== 'G3'))
+const dopo = modali(tutte.filter(r => r.etichetta === 'dopo'))
+if (dopo.size > 0) {
+  console.log('\n## Classificazioni prima e dopo (confidence più frequente per memoria)')
+  let uguali = 0
+  let confrontate = 0
+  for (const [k, v] of [...dopo].sort()) {
+    const p = prima.get(k)
+    if (p === undefined) continue
+    confrontate++
+    if (p === v) uguali++
+    else console.log(`${k}: prima=${p} dopo=${v}`)
+  }
+  console.log(`uguali ${uguali} su ${confrontate}`)
 }

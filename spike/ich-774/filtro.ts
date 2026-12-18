@@ -118,8 +118,13 @@ for (const c of piani) {
   n++
   // La risposta della sola chiamata ad Anthropic; null se non è arrivata (timeout o rete).
   let risposta: { stato: number; corpo: string } | null = null
+  // Le etichette [n] che Haiku vede nel messaggio USER: solo i numeri, non il testo. Prima di ADR 0039 sono le posizioni
+  // nei risultati, dopo sono 0..n-1.
+  let etichette: number[] | null = null
   const http: HttpPort = {
     fetch: async (url, init) => {
+      const user: string = JSON.parse(init?.body ?? '{}').messages?.[0]?.content ?? ''
+      etichette = [...(user.split('\n## Memorie da classificare\n')[1] ?? '').matchAll(/(?:^|\n)\[(\d+)\] \(/g)].map(m => Number(m[1]))
       const r = await base.fetch(url, init)
       risposta = { stato: r.status, corpo: r.text }
       return r
@@ -135,7 +140,9 @@ for (const c of piani) {
     giro: c.giro,
     n_risultati: c.risultati.length,
     indici,
+    etichette,
     banks: c.risultati.map(m => m.bank),
+    classifier_candidates: f.classifier_candidates,
     classifier_error: f.classifier_error,
     classifier_latency_ms: f.classifier_latency_ms,
     routing: f.routing,
