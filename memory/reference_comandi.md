@@ -104,6 +104,13 @@ Sulla VPS, dalla radice del repo, con `HINDSIGHT_ANTHROPIC_API_KEY` e `VOYAGE_AP
 `doc/verifica-recall-ich503.md` §2; ICH-507 li riusa. Ogni corsa chiama Anthropic, Voyage e il server di produzione
 (in sola lettura): chiede il consenso dell'utente.
 
+Filtro sui candidati di due bank (ICH-774, `doc/verifica-filtro-ich774.md` §2 e §8): `spike/ich-774/candidati.ts`
+(recall e rerank una volta, dietro il proxy, insiemi in `~/.claude/tmp/ich774/`; `--solo <id>` rifà una query dopo un
+timeout), `filtro.ts <dir> base|g2|dopo <etichetta> [--conta]` (rigioca `filterResults` e registra solo la risposta;
+`--conta` dà il numero di chiamate senza farle), `classifica.mjs <dir> [etichetta]`. Stesso consenso.
+Test sulla VPS (2026-12-18, richiesta dell'utente dopo un crash del PC durante una corsa): un file alla volta con
+`nice -n 19 ionice -c3 bun test tests/unit/<file>` dalla cartella `hindsight-mod/`, e `free -m` prima.
+
 ## Benchmark del legacy
 
 Da `hooks/hindsight/benchmark/` di Trinity con `PYTHONUTF8=1 python <script>`. I dataset da

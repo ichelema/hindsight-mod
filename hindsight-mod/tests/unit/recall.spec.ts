@@ -364,7 +364,7 @@ describe('blocco', () => {
 
 describe('evento recall', () => {
   const routing = { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }
-  const idle = { classifier_model: null, classifier_latency_ms: null, classifier_error: null }
+  const idle = { classifier_candidates: null, classifier_model: null, classifier_latency_ms: null, classifier_error: null }
 
   test('campi esatti con memorie: would_inject', async () => {
     const w = world(found({ text: 'a', type: 'world' }, { text: 'b', type: 'experience' }))
@@ -554,6 +554,7 @@ describe('filtro: bypass e candidati', () => {
     expect(w.claude()).toEqual([])
     expect(event(r, 'recall')).toMatchObject({
       routing: { bypass: 2, high: 0, medium: 0, low: 0, fail_open: 0 },
+      classifier_candidates: null,
       classifier_model: null,
       classifier_latency_ms: null,
       classifier_error: null,
@@ -592,15 +593,16 @@ describe('filtro: bypass e candidati', () => {
     expect(f.routing).toEqual({ bypass: 0, high: 0, medium: 0, low: 3, fail_open: 0 })
   })
 
-  test('gli indici dei candidati sono quelli della lista dei risultati, anche non contigui', async () => {
-    const w = fworld(found(mem('a', 0.1), mem('b', 0.9), mem('c', 0.2)), classified([c(0, 'high'), c(2, 'high')]))
+  test('le etichette dei candidati sono 0..n-1 nell\'ordine dei risultati, anche con un bypass in mezzo (ADR 0039)', async () => {
+    const w = fworld(found(mem('a', 0.1), mem('b', 0.9), mem('c', 0.2)), classified([c(0, 'high'), c(1, 'high')]))
     const r = await w.run()
-    expect(w.claudeBody().messages[0].content).toEndWith('## Memorie da classificare\n[0] (world) a\n[2] (world) c')
+    expect(w.claudeBody().messages[0].content).toEndWith('## Memorie da classificare\n[0] (world) a\n[1] (world) c')
     expect(routes(r, 'injected')).toEqual([['bypass', 'b'], ['classifier_high', 'a'], ['classifier_high', 'c']])
+    expect(event(r, 'recall')?.classifier_candidates).toBe(2)
   })
 
   test('la soglia viene da recall_result_filter_threshold', async () => {
-    const w = fworld(found(mem('a', 0.5), mem('b', 0.49)), classified([c(1, 'high')]))
+    const w = fworld(found(mem('a', 0.5), mem('b', 0.49)), classified([c(0, 'high')]))
     const r = await w.run({ recall_result_filter_threshold: 0.5 })
     expect(event(r, 'recall')?.routing).toEqual({ bypass: 1, high: 1, medium: 0, low: 0, fail_open: 0 })
   })
@@ -610,14 +612,14 @@ describe('filtro: bypass e candidati', () => {
     const r = await w.run({ recall_result_filter_enabled: false })
     expect(w.claude()).toEqual([])
     expect(routes(r, 'injected')).toEqual([['filter_disabled', 'a'], ['filter_disabled', 'b']])
-    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }, classifier_model: null, classifier_error: null })
+    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }, classifier_candidates: null, classifier_model: null, classifier_error: null })
   })
 
   test('nessun risultato: nessuna chiamata e outcome none', async () => {
     const w = fworld(found())
     const r = await w.run()
     expect(w.claude()).toEqual([])
-    expect(event(r, 'recall')).toMatchObject({ classifier_model: null, classifier_latency_ms: null, classifier_error: null, outcome: 'none' })
+    expect(event(r, 'recall')).toMatchObject({ classifier_candidates: null, classifier_model: null, classifier_latency_ms: null, classifier_error: null, outcome: 'none' })
   })
 
   test('il filtro taglia prima: recall_max_results conta i risultati che vanno al filtro', async () => {
@@ -686,11 +688,12 @@ describe('filtro: richiesta', () => {
 describe('filtro: risposta valida', () => {
   test('voci in disordine: prima i bypass nell\'ordine dei risultati, poi gli high per indice; medium e low per indice', async () => {
     const results = [mem('r0', 0.1), mem('r1', 0.9), mem('r2', 0.1), mem('r3', 0.85), mem('r4', 0.1), mem('r5', 0.1)]
-    const w = fworld(found(...results), classified([c(5, 'high', 'specific_history'), c(2, 'low', 'irrelevant'), c(4, 'medium', 'plausible_but_uncertain'), c(0, 'high')]))
+    const w = fworld(found(...results), classified([c(3, 'high', 'specific_history'), c(1, 'low', 'irrelevant'), c(2, 'medium', 'plausible_but_uncertain'), c(0, 'high')]))
     const r = await w.run()
     expect(event(r, 'recall')).toMatchObject({
       n_results: 6,
       routing: { bypass: 2, high: 2, medium: 1, low: 1, fail_open: 0 },
+      classifier_candidates: 4,
       classifier_model: 'claude-haiku-5-5',
       classifier_latency_ms: 120,
       classifier_error: null,
@@ -707,7 +710,7 @@ describe('filtro: risposta valida', () => {
   })
 
   test('le voci bypass non hanno confidence né reason', async () => {
-    const w = fworld(found(mem('a', 0.9), mem('b', 0.1)), classified([c(1, 'high')]))
+    const w = fworld(found(mem('a', 0.9), mem('b', 0.1)), classified([c(0, 'high')]))
     const r = await w.run()
     expect(event(r, 'recall')?.injected).toEqual([
       { route: 'bypass', type: 'world', text: 'a' },
@@ -735,21 +738,21 @@ describe('filtro: risposta valida', () => {
 
 describe('filtro: fail-open', () => {
   const RESULTS = found(mem('bypass', 0.9), mem('uno', 0.1), mem('due', 0.1))
-  const good = [c(1, 'high'), c(2, 'low')]
+  const good = [c(0, 'high'), c(1, 'low')]
   const valid = JSON.stringify({ classifications: good })
   const bad: [string, Reply, string][] = [
-    ['indice doppio', classified([c(1, 'high'), c(1, 'low')]), 'json'],
-    ['indice mancante', classified([c(1, 'high')]), 'json'],
-    ['indice in più', classified([...good, c(3, 'high')]), 'json'],
-    ['indice di un bypass al posto di un candidato', classified([c(0, 'high'), c(1, 'high')]), 'json'],
-    ['indice booleano', classified([c(true, 'high'), c(2, 'low')]), 'json'],
-    ['indice decimale', classified([c(1.5, 'high'), c(2, 'low')]), 'json'],
-    ['indice testo', classified([c('1', 'high'), c(2, 'low')]), 'json'],
-    ['confidence fuori enum', classified([c(1, 'very_high'), c(2, 'low')]), 'json'],
-    ['reason fuori enum', classified([c(1, 'high', 'useful'), c(2, 'low')]), 'json'],
-    ['proprietà in più nella voce', classified([{ ...c(1, 'high'), note: 'x' }, c(2, 'low')]), 'json'],
-    ['proprietà mancante nella voce', classified([{ index: 1, confidence: 'high' }, c(2, 'low')]), 'json'],
-    ['voce non oggetto', classified([1, c(2, 'low')]), 'json'],
+    ['indice doppio', classified([c(0, 'high'), c(0, 'low')]), 'json'],
+    ['indice mancante', classified([c(0, 'high')]), 'json'],
+    ['indice in più', classified([...good, c(2, 'high')]), 'json'],
+    ['posizioni nei risultati al posto delle etichette', classified([c(1, 'high'), c(2, 'low')]), 'json'],
+    ['indice booleano', classified([c(true, 'high'), c(1, 'low')]), 'json'],
+    ['indice decimale', classified([c(0.5, 'high'), c(1, 'low')]), 'json'],
+    ['indice testo', classified([c('0', 'high'), c(1, 'low')]), 'json'],
+    ['confidence fuori enum', classified([c(0, 'very_high'), c(1, 'low')]), 'json'],
+    ['reason fuori enum', classified([c(0, 'high', 'useful'), c(1, 'low')]), 'json'],
+    ['proprietà in più nella voce', classified([{ ...c(0, 'high'), note: 'x' }, c(1, 'low')]), 'json'],
+    ['proprietà mancante nella voce', classified([{ index: 0, confidence: 'high' }, c(1, 'low')]), 'json'],
+    ['voce non oggetto', classified([0, c(1, 'low')]), 'json'],
     ['proprietà in più nell\'oggetto', message(JSON.stringify({ classifications: good, extra: 1 })), 'json'],
     ['classifications assente', message('{}'), 'json'],
     ['classifications non lista', message('{"classifications":{}}'), 'json'],
@@ -784,7 +787,7 @@ describe('filtro: fail-open', () => {
       const w = fworld(RESULTS, reply)
       const r = await w.run()
       expect(w.claude().length).toBe(1)
-      expect(event(r, 'recall')).toMatchObject({ ...failOpen, classifier_model: 'claude-haiku-5-5', classifier_error: error })
+      expect(event(r, 'recall')).toMatchObject({ ...failOpen, classifier_candidates: 2, classifier_model: 'claude-haiku-5-5', classifier_error: error })
       expect(typeof event(r, 'recall')?.classifier_latency_ms).toBe('number')
       expect(r?.block).toBe(lines('bypass', 'uno', 'due'))
     })
@@ -794,7 +797,7 @@ describe('filtro: fail-open', () => {
       const w = fworld(RESULTS, classified(good))
       const r = await w.run({ anthropic_api_key: key })
       expect(w.claude()).toEqual([])
-      expect(event(r, 'recall')).toMatchObject({ ...failOpen, classifier_model: 'claude-haiku-5-5', classifier_latency_ms: null, classifier_error: 'missing_key' })
+      expect(event(r, 'recall')).toMatchObject({ ...failOpen, classifier_candidates: null, classifier_model: 'claude-haiku-5-5', classifier_latency_ms: null, classifier_error: 'missing_key' })
     })
 
   test('la latenza è quella della chiamata', async () => {
@@ -817,12 +820,32 @@ describe('filtro: fail-open', () => {
   })
 })
 
+describe('filtro: bypass in mezzo ai risultati (ICH-774, ADR 0039)', () => {
+  // Cinque risultati con il bypass in posizione 1: i candidati a, c, d, e vanno al filtro come [0]..[3].
+  const RESULTS = found(mem('a', 0.1), mem('b', 0.9), mem('c', 0.1), mem('d', 0.1), mem('e', 0.1))
+
+  test('USER con le etichette 0..3; le voci in disordine tornano sui candidati giusti', async () => {
+    const w = fworld(RESULTS, classified([c(3, 'high', 'specific_history'), c(2, 'medium', 'plausible_but_uncertain'), c(1, 'low', 'irrelevant'), c(0, 'high')]))
+    const r = await w.run()
+    expect(w.claudeBody().messages[0].content).toEndWith('## Memorie da classificare\n[0] (world) a\n[1] (world) c\n[2] (world) d\n[3] (world) e')
+    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 1, high: 2, medium: 1, low: 1, fail_open: 0 }, classifier_candidates: 4, classifier_error: null })
+    // Con automatici la medium cade (§11): la rimappatura si vede da routing e dagli high a ed e.
+    expect(routes(r, 'injected')).toEqual([['bypass', 'b'], ['classifier_high', 'a'], ['classifier_high', 'e']])
+  })
+
+  test('la risposta rifiutata in ICH-774, con una voce inventata (0..4 per 4 candidati), resta json e fail-open', async () => {
+    const w = fworld(RESULTS, classified([c(0, 'high'), c(1, 'low', 'irrelevant'), c(2, 'medium', 'plausible_but_uncertain'), c(3, 'medium', 'plausible_but_uncertain'), c(4, 'high')]))
+    const r = await w.run()
+    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 5 }, classifier_candidates: 4, classifier_error: 'json' })
+    expect(r?.block).toBe(lines('a', 'b', 'c', 'd', 'e'))
+  })
+})
+
 describe('scelta', () => {
   // Un automatico (bypass) se auto, una medium se medium, sempre una low: il filtro classifica i candidati in ordine.
   function scenario(auto: boolean, medium: boolean, answer: Answer) {
     const results = [...(auto ? [mem('auto', 0.9)] : []), ...(medium ? [mem('medio', 0.1)] : []), mem('basso', 0.2)]
-    const first = auto ? 1 : 0
-    const classifications = [...(medium ? [c(first, 'medium', 'plausible_but_uncertain')] : []), c(first + (medium ? 1 : 0), 'low', 'irrelevant')]
+    const classifications = [...(medium ? [c(0, 'medium', 'plausible_but_uncertain')] : []), c(medium ? 1 : 0, 'low', 'irrelevant')]
     return fworld(found(...results), classified(classifications), answer)
   }
   // Attese del §11: con automatici decide consent_recall_high su di loro, con sole medium consent_recall_medium.
@@ -863,7 +886,7 @@ describe('scelta', () => {
         }
 
   test('con automatici le medium cadono anche con consent_recall_high ask: la domanda ha solo gli automatici', async () => {
-    const w = fworld(found(mem('a', 0.9), mem('m', 0.1), mem('h', 0.1)), classified([c(1, 'medium'), c(2, 'high')]), 'yes')
+    const w = fworld(found(mem('a', 0.9), mem('m', 0.1), mem('h', 0.1)), classified([c(0, 'medium'), c(1, 'high')]), 'yes')
     const r = await w.run({ recall_mode: 'live', consent_recall_high: 'ask', consent_recall_medium: 'use' })
     expect(w.asked.map(m => m.map(x => x.text))).toEqual([['a', 'h']])
     expect(r?.block).toBe(lines('a', 'h'))
@@ -888,7 +911,7 @@ describe('scelta', () => {
   })
 
   test('automatici tutti di testo vuoto: le medium cadono lo stesso', async () => {
-    const w = fworld(found(mem(' ', 0.9), mem('m', 0.1)), classified([c(1, 'medium')]), 'yes')
+    const w = fworld(found(mem(' ', 0.9), mem('m', 0.1)), classified([c(0, 'medium')]), 'yes')
     const r = await w.run({ recall_mode: 'live' })
     expect(w.asked).toEqual([])
     expect(event(r, 'recall')).toMatchObject({ injected: [], to_ask: [], outcome: 'dropped' })
@@ -912,6 +935,7 @@ describe('log', () => {
             ...SHADOW,
             n_results: 2,
             routing: { bypass: 0, high: 0, medium: 1, low: 1, fail_open: 0 },
+            classifier_candidates: 2,
             ...FILTER,
             injected: [],
             to_ask: [{ route: 'classifier_medium', type: null, text: 'medio', confidence: 'medium', reason: 'plausible_but_uncertain' }],
@@ -928,7 +952,7 @@ describe('log', () => {
     expect(r?.events).toEqual([
       {
         name: 'recall',
-        fields: { ...SHADOW, n_results: 1, routing: { bypass: 0, high: 0, medium: 1, low: 0, fail_open: 0 }, ...FILTER, injected: [], to_ask: [], outcome: 'dropped' },
+        fields: { ...SHADOW, n_results: 1, routing: { bypass: 0, high: 0, medium: 1, low: 0, fail_open: 0 }, classifier_candidates: 1, ...FILTER, injected: [], to_ask: [], outcome: 'dropped' },
       },
     ])
   })
@@ -940,7 +964,7 @@ describe('log', () => {
   })
 
   test('live, injected: nessun recall_consent', async () => {
-    const w = fworld(found(mem('a', 0.9), mem('b', 0.1)), classified([c(1, 'high', 'specific_constraint')]))
+    const w = fworld(found(mem('a', 0.9), mem('b', 0.1)), classified([c(0, 'high', 'specific_constraint')]))
     const r = await w.run({ recall_mode: 'live' })
     expect(r?.events).toEqual([
       {
@@ -950,6 +974,7 @@ describe('log', () => {
           mode: 'live',
           n_results: 2,
           routing: { bypass: 1, high: 1, medium: 0, low: 0, fail_open: 0 },
+          classifier_candidates: 1,
           ...FILTER,
           injected: [
             { route: 'bypass', type: 'world', text: 'a' },
@@ -974,6 +999,7 @@ describe('log', () => {
           mode: 'live',
           n_results: 1,
           routing: { bypass: 0, high: 0, medium: 1, low: 0, fail_open: 0 },
+          classifier_candidates: 1,
           ...FILTER,
           injected: [],
           to_ask: [{ route: 'classifier_medium', type: 'world', text: 'm', confidence: 'medium', reason: 'directly_actionable' }],
@@ -1374,7 +1400,7 @@ describe('reranker degradato', () => {
 
 describe('evento recall con più bank', () => {
   const routing = { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }
-  const idle = { classifier_model: null, classifier_latency_ms: null, classifier_error: null }
+  const idle = { classifier_candidates: null, classifier_model: null, classifier_latency_ms: null, classifier_error: null }
 
   test('rerank con la soglia: merge, min_score, min_score_filtered e per_bank_counts', async () => {
     const w = mworld({ [URL]: hits('a'), [ALTRO]: hits('b'), [VOYAGE]: ranked([1, 0.9], [0, 0.1]) })

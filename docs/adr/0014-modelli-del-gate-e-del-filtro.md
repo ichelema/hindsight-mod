@@ -78,7 +78,8 @@ chiave API Anthropic solo per il filtro: cambia la decisione del 2026-10-21 che 
   l'API anche per la sessione.
 - `$.model.complete` non serve né al gate né al filtro.
 - Il filtro controlla la risposta come il legacy (numero e indici delle classificazioni,
-  `confidence`, `reason`); ogni errore o risposta non valida dà il fail-open di oggi.
+  `confidence`, `reason`); ogni errore o risposta non valida dà il fail-open di oggi. Dal 2026-12-18 i candidati hanno
+  le etichette `0..n-1` al posto della posizione nei risultati (ADR 0039, ICH-774).
 - `$.http.fetch` non ha timeout: il timeout del filtro (10 s) si applica con `Promise.race`, come
   per luna.
 - La soglia 0.49 è misurata con `jev-1.14.0`; `jev-latest` può cambiare versione (ADR 0015).

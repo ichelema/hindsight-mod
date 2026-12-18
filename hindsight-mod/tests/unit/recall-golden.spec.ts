@@ -32,6 +32,29 @@ const isRecall = (url: string) => url.endsWith('/memories/recall')
 const untimed = (b: Record<string, unknown>) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'query_timestamp'))
 const classifierText = (r: unknown) => (r as { choices: { message: { content: string } }[] }).choices[0]?.message.content ?? ''
 
+// Il legacy numerava i candidati con la posizione nei risultati, la mod con 0..n-1 (ADR 0039). Il finto rinumera per
+// rango le classificazioni registrate e le righe [i] delle memorie nel messaggio USER registrato, non quelle del prompt;
+// user è null se il legacy l'ha redatto.
+const MEMORIE = '\n## Memorie da classificare\n'
+function relabeled(h: Pick<Recording['http'][number], 'request_body' | 'response_body'>) {
+  const { classifications } = JSON.parse(classifierText(h.response_body)) as { classifications: { index: number }[] }
+  const rank = new Map(classifications.map(c => c.index).sort((a, b) => a - b).map((v, k) => [v, k]))
+  const user = (h.request_body.messages as { role: string; content: string }[]).find(m => m.role === 'user')?.content ?? ''
+  const at = user.indexOf(MEMORIE) + MEMORIE.length
+  return {
+    text: JSON.stringify({ classifications: classifications.map(c => ({ ...c, index: rank.get(c.index) })) }),
+    user: at < MEMORIE.length ? null : user.slice(0, at) + user.slice(at).replace(/(^|\n)\[(\d+)\] \(/g, (_, a: string, i: string) => `${a}[${rank.get(Number(i))}] (`),
+  }
+}
+
+test('il finto rinumera solo le righe delle memorie, non una riga [n] ( del prompt', () => {
+  const content = `## Prompt corrente\nvedi\n[7] (x) nel prompt${MEMORIE}[2] (world) a\n[5] (world) b`
+  const classifications = [{ index: 5, confidence: 'high' }, { index: 2, confidence: 'low' }]
+  const r = relabeled({ request_body: { messages: [{ role: 'user', content }] }, response_body: { choices: [{ message: { content: JSON.stringify({ classifications }) } }] } })
+  expect(r.user).toBe(`## Prompt corrente\nvedi\n[7] (x) nel prompt${MEMORIE}[0] (world) a\n[1] (world) b`)
+  expect(JSON.parse(r.text).classifications).toEqual([{ index: 1, confidence: 'high' }, { index: 0, confidence: 'low' }])
+})
+
 // Config della registrazione: le chiavi del legacy che il catalogo conosce, con le chiavi di bank in testa. Nel legacy
 // null su una soglia vuol dire «nessuna soglia», in resolveConfig «valore sotto»: per le chiavi testuali vale ''. Il
 // modello del filtro resta il default (ADR 0014).
@@ -109,14 +132,20 @@ test.each(FILES)('%s', async f => {
   const want = expected(d, cfg)
 
   // Risposte per URL, nell'ordine registrato; il filtro risponde nella forma di Anthropic con le classificazioni del
-  // legacy: con candidati diversi gli indici non tornano e il filtro va in fail-open.
+  // legacy rinumerate, e la mod deve mandargli lo stesso USER del legacy rinumerato: con candidati diversi il confronto
+  // delle richieste fallisce.
   const replies: Record<string, { status: number; body: unknown }[]> = {}
   const recorded: Record<string, unknown[]> = {}
   for (const h of d.http) {
     const url = h.url === OPENAI ? ANTHROPIC : h.url
-    const body = h.url === OPENAI ? { content: [{ type: 'text', text: classifierText(h.response_body) }], stop_reason: 'end_turn' } : h.response_body
+    const filter = h.url === OPENAI ? relabeled(h) : undefined
+    const body = filter ? { content: [{ type: 'text', text: filter.text }], stop_reason: 'end_turn' } : h.response_body
     ;(replies[url] ??= []).push({ status: h.status, body })
-    ;(recorded[url] ??= []).push(h.url === OPENAI ? expect.anything() : isRecall(h.url) ? untimed(h.request_body) : h.request_body)
+    ;(recorded[url] ??= []).push(
+      filter ? (filter.user === null ? expect.anything() : expect.objectContaining({ messages: [{ role: 'user', content: filter.user }] }))
+      : isRecall(h.url) ? untimed(h.request_body)
+      : h.request_body,
+    )
   }
   const sent: Record<string, unknown[]> = {}
   const http = {

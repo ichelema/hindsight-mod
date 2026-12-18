@@ -19,7 +19,7 @@ export const bunHttp = (timeoutMs: number): HttpPort => ({
   },
 })
 
-const clock: ClockPort = {
+export const clock: ClockPort = {
   now: async () => Date.now(),
   sleep: ms => new Promise(r => setTimeout(r, ms)),
   after: (ms, fn) => {

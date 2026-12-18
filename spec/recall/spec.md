@@ -1,7 +1,7 @@
 # Spec — Recall della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: recall · Stato: approvata (2026-10-25) · Issue: ICH-193, spec su Linear ICH-197 ·
-ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0011, 0013, 0014, 0018
+ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0011, 0013, 0014, 0018, 0039
 
 Fonti: `PLAYBOOK.md` A.6, A.7, A.8; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, marker del reranker); `doc/inventario-legacy.md` (REC, F, MB, RL, chiavi
@@ -263,8 +263,9 @@ Logica di `route_results` (F:160-252); modello e chiamata dell'ADR 0014.
 - **Filtro spento** (`recall_result_filter_enabled` falso) o nessun risultato: tutti i risultati sono «automatici» con
   `route` `filter_disabled`, senza chiamata.
 - **Bypass:** un risultato con `scores.reranker` numero finito (non booleano) maggiore o uguale a
-  `recall_result_filter_threshold` (0.8) è automatico con `route` `bypass`. Gli altri sono candidati, ognuno con il suo
-  indice nella lista dei risultati (contato da 0, anche se non contiguo). Nessun candidato: nessuna chiamata.
+  `recall_result_filter_threshold` (0.8) è automatico con `route` `bypass`. Gli altri sono candidati, nell'ordine dei
+  risultati; il k-esimo ha l'etichetta k, contata da 0 (ADR 0039: il legacy usava la posizione nella lista dei
+  risultati, anche non contigua). Nessun candidato: nessuna chiamata.
 - **Richiesta:** POST `https://api.anthropic.com/v1/messages`, timeout `recall_result_filter_timeout` (10 s), header
   `Content-Type: application/json`, `anthropic-version: 2023-06-01`, `x-api-key: <anthropic_api_key>`. Corpo:
 
@@ -310,18 +311,19 @@ Logica di `route_results` (F:160-252); modello e chiamata dell'ADR 0014.
   ```
 
 - **USER** (F:90-97): `## Prompt corrente\n<primi 6000 code point della query>\n\n## Memorie da classificare\n` e poi una
-  riga per candidato, unite con `\n`: `[<indice>] (<tipo>) <testo>`. `tipo` è `type`, oppure `?` se `type` manca, è
+  riga per candidato, unite con `\n`: `[<etichetta>] (<tipo>) <testo>`. `tipo` è `type`, oppure `?` se `type` manca, è
   `null` o è vuoto. `testo` sono i primi 3000 code point di `text`, senza togliere gli spazi.
 - **Risposta valida** (ADR 0014; F:198-231):
   - stato 2xx e corpo JSON; `stop_reason` diverso da `refusal`; il primo blocco di `content` con `type` `text` dà il
     testo;
   - il testo è JSON e rispetta SCHEMA: proprietà richieste, nessuna proprietà in più, tipi (un booleano non è un intero),
     valori degli enum;
-  - `classifications` ha una voce per candidato; gli indici sono esattamente quelli dei candidati, senza doppioni.
+  - `classifications` ha una voce per candidato; gli indici sono esattamente le etichette `0..n-1`, senza doppioni.
+    Anche una sola voce in più, per esempio per un'etichetta che non c'è, rende la risposta non valida (ADR 0039).
 - **Esito valido:** `high` → automatico, `route` `classifier_high`; `medium` → da chiedere, `route` `classifier_medium`;
-  `low` → scartato, `route` `classifier_low`. Ordine degli automatici: prima i bypass nell'ordine dei risultati, poi gli
-  high in ordine crescente di indice, qualunque sia l'ordine delle voci in `classifications`. Anche le medium e le low
-  seguono l'ordine crescente di indice (F:212). Ogni memoria tiene anche `confidence` e `reason` per il log.
+  `low` → scartato, `route` `classifier_low`. La voce con `index` k vale per il k-esimo candidato. Ordine degli
+  automatici: prima i bypass nell'ordine dei risultati, poi gli high nell'ordine dei risultati, qualunque sia l'ordine
+  delle voci in `classifications`. Anche le medium e le low seguono l'ordine dei risultati (F:212). Ogni memoria tiene anche `confidence` e `reason` per il log.
 - **Fail-open:** con qualsiasi errore (chiave vuota, rete, timeout, stato, risposta non valida) tutti i risultati, bypass
   compresi, diventano automatici con `route` `fail_open`, e `classifier_error` dice il tipo di errore. Oggi è uguale: un
   filtro rotto non deve far perdere memorie.
@@ -426,6 +428,9 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
     di `banks`, i risultati della lista del §7 punto 1 dopo il taglio, prima dei doppioni (0 per un bank in errore;
     ICH-248);
   - `n_results` (dopo il taglio del §9), `routing` con i conteggi di oggi `bypass`, `high`, `medium`, `low`, `fail_open`;
+  - `classifier_candidates` (ADR 0039): i candidati inviati al filtro, anche quando la risposta va in fail-open;
+    `null` quando la chiamata non parte (filtro spento, nessun risultato, nessun candidato, chiave vuota). Con il
+    fail-open `routing.bypass` vale 0: i bypass di quella chiamata sono `n_results - classifier_candidates`;
   - `classifier_model`, `classifier_latency_ms`, `classifier_error`: tutti `null` quando la chiamata al filtro non parte
     (filtro spento, nessun risultato, nessun candidato); con la chiave vuota `classifier_model` è il modello,
     `classifier_latency_ms` è `null` e `classifier_error` è `missing_key`;
@@ -473,9 +478,10 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
     con decimali, `relevance_score` assente o stringa) come rerank fallito;
   - **reranker degradato:** i due messaggi, il loro ordine, nessuna chiamata in `shadow`;
   - **filtro:** bypass a 0,8 esatto; nessun candidato; corpo della richiesta uguale carattere per carattere a SYSTEM,
-    USER (con `type` nullo e vuoto) e SCHEMA; risposta valida; ogni violazione (indice doppio, mancante, in più, booleano,
+    USER (con `type` nullo e vuoto) e SCHEMA; etichette `0..n-1` con un bypass in mezzo e voci in disordine che tornano
+    sui candidati giusti (ADR 0039); risposta valida; ogni violazione (indice doppio, mancante, in più, booleano,
     `confidence` o `reason` fuori enum, proprietà in più, `refusal`, stato 4xx, timeout, chiave vuota) dà fail-open su
-    tutti i risultati;
+    tutti i risultati, anche la risposta di ICH-774 con una voce per l'etichetta che non c'è;
   - **scelta:** ogni combinazione di `consent_recall_high` e `consent_recall_medium` con automatici sì/no e medium sì/no;
     risposte `yes`, `no`, `timeout`, `no_ui`;
   - **blocco:** testo esatto; `type` assente, `null` e vuoto; entità; testo vuoto; spazi ai bordi come Python (U+001C e
@@ -493,8 +499,11 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
   - nei casi con iniezione, il blocco uguale all'`additionalContext` dello stdout registrato; nei 3 casi con la domanda in
     chat, l'esito `asked` con le stesse memorie medium.
   - Una registrazione ha lo stdout redatto per intero dalle fixture (`[REDACTED]`): lì il test controlla solo la scelta.
-  - La richiesta al filtro non si confronta: il modello è cambiato (ADR 0014). Le classificazioni registrate provano il
-    percorso, non la qualità; la qualità l'ha misurata ICH-194.
+  - Della richiesta al filtro si confronta solo il messaggio USER: il modello è cambiato (ADR 0014). Il legacy etichettava
+    i candidati con la posizione nei risultati, la mod con `0..n-1` (ADR 0039): il filtro finto rinumera per rango le
+    classificazioni registrate e le righe delle memorie del messaggio USER registrato. Nell'unica registrazione con il
+    messaggio USER redatto il test non lo confronta. Le classificazioni registrate provano il percorso, non la qualità; la qualità l'ha
+    misurata ICH-194.
 - **Punto di bordo: mod caricata con `claude plugin test`** e `$` finto, approvato dall'utente il 2026-10-25. Pochi
   test, solo i collegamenti:
   - `prompt.submit` con un recall che trova memorie high: `next` riceve il blocco in fondo a `context`, senza togliere
@@ -534,7 +543,8 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
 - **Differenze dal legacy coperte da ADR:** domanda con i bottoni e config del consenso (ADR 0006); attesa del clic fino
   a 60 s al posto della domanda in chat e del TTL di 900 s (ADR 0007); pannello a ogni larghezza (ADR 0008); niente debug
   nel contesto (ADR 0009); prompt redatto prima di uscire dalla macchina (ADR 0013); filtro Haiku via API (ADR 0014);
-  validità più stretta di cinque chiavi e risposte di Hindsight o di Voyage fuori formato trattate come errore (ADR 0018).
+  validità più stretta di cinque chiavi e risposte di Hindsight o di Voyage fuori formato trattate come errore (ADR 0018);
+  etichette `0..n-1` per i candidati del filtro e campo `classifier_candidates` nell'evento `recall` (ADR 0039).
 - **Differenze di meccanismo, senza ADR:** `prompt.submit` con `context` al posto dell'hook `UserPromptSubmit`; ricerche
   parallele con le promesse al posto dei thread; nessuno stato del pending; domanda solo per i prompt della persona;
   `query_timestamp` con i millisecondi; tipo di errore del rerank al posto del nome dell'eccezione.

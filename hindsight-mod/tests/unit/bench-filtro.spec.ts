@@ -90,9 +90,10 @@ describe('riga', () => {
     expect(await w.run(['filtro', DIR, '--giri', '1'], ANT)).toBe(0)
     expect(anth(w)).toHaveLength(18)
     const user: string = JSON.parse(anth(w).find(x => x.id === 'q01')?.init?.body ?? '{}').messages[0].content
+    // Etichette 0..n-1 dei candidati, non la posizione nei risultati (ADR 0039).
     expect(user).toContain('\n[0] (world) ')
-    expect(user).not.toContain('\n[1] ')
-    expect(user).toContain('\n[2] (?) ')
+    expect(user).toContain('\n[1] (?) ')
+    expect(user).not.toContain('\n[2] ')
     expect(riga(w, 'q01')?.risultati.map(r => [r.bypass, r.classe, r.destino])).toEqual([
       [false, 'low', 'caduta'],
       [true, null, 'iniettata'],
