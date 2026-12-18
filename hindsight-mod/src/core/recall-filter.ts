@@ -184,7 +184,7 @@ export async function filterResults<M extends Candidate>(http: HttpPort, clock: 
 
   const model = cfg.recall_result_filter_model
   const key = cfg.anthropic_api_key.trim()
-  if (key === '') return done(all('fail_open'), { classifier_candidates: null, classifier_model: model, classifier_latency_ms: null, classifier_error: 'missing_key' })
+  if (key === '') return done(all('fail_open'), { ...idle, classifier_model: model, classifier_error: 'missing_key' })
   const { ms, result } = await classify(http, clock, cfg, key, query, candidates)
   const sent = { classifier_candidates: candidates.length, classifier_model: model, classifier_latency_ms: ms }
   if (typeof result === 'string') return done(all('fail_open'), { ...sent, classifier_error: result })

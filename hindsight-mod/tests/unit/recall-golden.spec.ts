@@ -40,7 +40,7 @@ function relabeled(h: Recording['http'][number]) {
   const user = (h.request_body.messages as { role: string; content: string }[]).find(m => m.role === 'user')?.content ?? ''
   return {
     text: JSON.stringify({ classifications: classifications.map(c => ({ ...c, index: rank.get(c.index) })) }),
-    user: user.includes('\n## Memorie da classificare\n') ? user.replace(/\n\[(\d+)\] \(/g, (all, i: string) => (rank.has(Number(i)) ? `\n[${rank.get(Number(i))}] (` : all)) : null,
+    user: user.includes('\n## Memorie da classificare\n') ? user.replace(/\n\[(\d+)\] \(/g, (_, i: string) => `\n[${rank.get(Number(i))}] (`) : null,
   }
 }
 
