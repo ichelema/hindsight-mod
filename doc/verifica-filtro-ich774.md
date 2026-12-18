@@ -7,9 +7,11 @@ Diagnosi del finding §9 di `doc/verifica-recall-ich503.md`: il filtro Haiku del
 
 - **Causa:** quando gli indici dei candidati inviati al filtro hanno un buco e partono da 0, Haiku risponde con una
   voce in più per l'indice del buco. Per esempio, con gli indici `0, 2, 3, 4` la risposta ha le voci `0, 1, 2, 3, 4`.
-  `parse` rifiuta la risposta perché gli indici non sono quelli dei candidati, e la mod va in fail-open.
-- **Riprodotta:** i 3 insiemi falliti in ICH-503 hanno oggi gli stessi 5 candidati, nello stesso ordine. Danno `json`
-  in 10, 8 e 10 chiamate su 10. Gli stessi candidati senza i bypass, quindi con indici contigui, danno 0 `json` su 15.
+  Prima dell'ADR 0039 `parse` rifiutava la risposta perché gli indici non erano quelli dei candidati, e la mod andava
+  in fail-open.
+- **Riprodotta:** i 3 insiemi falliti in ICH-503 hanno oggi gli stessi 5 risultati, nello stesso ordine: 4 candidati e
+  1 bypass in mezzo. Danno `json` in 10, 8 e 10 chiamate su 10. Gli stessi candidati senza i bypass, quindi con indici
+  contigui, danno 0 `json` su 15.
 - **Perché con due bank:** il bypass vale per `scores.reranker` del server, ma con due bank l'ordine è quello di
   Voyage. Un risultato in bypass può finire in mezzo alla lista e lasciare un buco negli indici dei candidati.
 - **Il conteggio di ICH-503 era sbagliato:** i candidati inviati nelle 3 chiamate fallite erano 4, non 5 (§6).
@@ -92,8 +94,8 @@ memoria all'altra, ma cambia un po' il giudizio di Haiku.
 
 ## 5. Il buco nasce dal rerank di Voyage
 
-I risultati in bypass sono quelli con `scores.reranker` del server ≥ 0.8 (spec §10). Gli indici dei candidati sono le
-posizioni nella lista dei risultati, anche non contigue.
+I risultati in bypass sono quelli con `scores.reranker` del server ≥ 0.8 (spec §10). Prima dell'ADR 0039 gli indici dei
+candidati erano le posizioni nella lista dei risultati, anche non contigue.
 
 - **Un bank:** la lista è nell'ordine del server. Nelle prove di oggi il buco è raro: 3 liste su 105 con almeno un
   candidato, a K=5. In produzione un bank ha K=3 (`recall_max_results`).
@@ -112,8 +114,8 @@ una chiamata fallita il conto dà sempre `n_results`. Le 3 chiamate fallite avev
 candidati inviati con un buco. La conclusione «3 su 6 con 5 candidati inviati, 0 su 96 con 1–4» non vale: il numero
 dei candidati non c'entra.
 
-L'evento `recall` non permette di contare i candidati inviati di una chiamata fallita: `routing` con il fail-open non
-dice quanti risultati erano in bypass.
+Prima dell'ADR 0039 l'evento `recall` non permetteva di contare i candidati inviati di una chiamata fallita: `routing`
+con il fail-open non dice quanti risultati erano in bypass. Da ICH-774 l'evento ha il campo `classifier_candidates`.
 
 ## 7. Limiti
 
