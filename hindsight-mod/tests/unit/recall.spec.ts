@@ -554,6 +554,7 @@ describe('filtro: bypass e candidati', () => {
     expect(w.claude()).toEqual([])
     expect(event(r, 'recall')).toMatchObject({
       routing: { bypass: 2, high: 0, medium: 0, low: 0, fail_open: 0 },
+      classifier_candidates: null,
       classifier_model: null,
       classifier_latency_ms: null,
       classifier_error: null,
@@ -611,14 +612,14 @@ describe('filtro: bypass e candidati', () => {
     const r = await w.run({ recall_result_filter_enabled: false })
     expect(w.claude()).toEqual([])
     expect(routes(r, 'injected')).toEqual([['filter_disabled', 'a'], ['filter_disabled', 'b']])
-    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }, classifier_model: null, classifier_error: null })
+    expect(event(r, 'recall')).toMatchObject({ routing: { bypass: 0, high: 0, medium: 0, low: 0, fail_open: 0 }, classifier_candidates: null, classifier_model: null, classifier_error: null })
   })
 
   test('nessun risultato: nessuna chiamata e outcome none', async () => {
     const w = fworld(found())
     const r = await w.run()
     expect(w.claude()).toEqual([])
-    expect(event(r, 'recall')).toMatchObject({ classifier_model: null, classifier_latency_ms: null, classifier_error: null, outcome: 'none' })
+    expect(event(r, 'recall')).toMatchObject({ classifier_candidates: null, classifier_model: null, classifier_latency_ms: null, classifier_error: null, outcome: 'none' })
   })
 
   test('il filtro taglia prima: recall_max_results conta i risultati che vanno al filtro', async () => {
