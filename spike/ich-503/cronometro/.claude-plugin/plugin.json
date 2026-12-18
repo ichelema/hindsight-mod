@@ -1,0 +1,14 @@
+{
+  "name": "ich503-cronometro",
+  "version": "0.0.1",
+  "description": "Spike di ICH-503: misura in prompt.submit il tempo dell'hook di hindsight-mod (next.trace) e l'attesa del prompt",
+  "author": { "name": "Ichelema", "url": "" },
+  "userConfig": {
+    "out_dir": {
+      "type": "string",
+      "title": "Cartella delle misure",
+      "description": "Cartella assoluta dove scrivere un file JSON per prompt. Vuota: il cronometro non misura.",
+      "default": ""
+    }
+  }
+}
