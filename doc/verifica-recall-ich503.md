@@ -87,8 +87,9 @@ baseline, ricalcolata da `fixtures/hs-golden/esiti.jsonl`.
 ## 3. Confronto con il legacy: registrazioni golden
 
 L'utente ha scelto il confronto sulle 96 registrazioni golden di ICH-250, non il recall del legacy riacceso: costo
-nullo e confronto esatto, perché le risposte dei modelli sono fissate. Con il legacy riacceso il filtro del legacy
-(OpenAI) e quello della mod (Haiku, ADR 0014) avrebbero scelto memorie diverse quasi sempre.
+nullo e confronto esatto, perché le risposte dei modelli sono fissate. Con il legacy riacceso le differenze fra il
+filtro del legacy (OpenAI) e quello della mod (Haiku, ADR 0014) si sarebbero mescolate a quelle del recall; quanto
+spesso i due filtri scelgono memorie diverse non è misurato qui.
 
 `bun test tests/unit/recall-golden.spec.ts` sul commit `8666624`: **97 pass, 0 fail** (96 registrazioni più il
 controllo del loro numero). Il test esegue `recall()` del core in `live` con le risposte registrate di Hindsight, di

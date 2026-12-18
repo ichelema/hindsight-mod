@@ -887,8 +887,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   della ripresa per contenuto). Commento con le decisioni su ICH-498.
 - **2026-12-18 (ICH-503, verifica del recall, piano approvato dall'utente, commento su ICH-503,
   `doc/verifica-recall-ich503.md`).** (1) **Confronto in shadow sulle 96 golden di ICH-250**, non sul recall del legacy
-  riacceso: costo nullo e confronto esatto; con il legacy riacceso il filtro OpenAI del legacy e quello Haiku della mod
-  (ADR 0014) avrebbero scelto memorie diverse quasi sempre. `recall_enabled` del legacy resta `false`. (2) **Durata
+  riacceso: costo nullo e confronto esatto; con il legacy riacceso le differenze fra il filtro OpenAI del legacy e
+  quello Haiku della mod (ADR 0014) si sarebbero mescolate a quelle del recall (quanto spesso differiscono non è
+  misurato). `recall_enabled` del legacy resta `false`. (2) **Durata
   misurata con il cronometro** di `spike/ich-503/cronometro/`, una mod di prova sopra `hindsight-mod`: tempo dell'hook =
   `ms` della voce `hindsight-mod` di `next.trace`; attesa del prompt = `t1 - t0` intorno a `await next(e)`. Nessun
   campo nuovo nell'evento `recall`; ICH-507 riusa il metodo. (3) **Sessioni di prova in `live` solo dietro un proxy
