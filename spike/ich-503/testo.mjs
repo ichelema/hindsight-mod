@@ -21,7 +21,17 @@ const crono = readdirSync(`${dir}/crono`)
   .sort((a, b) => a.t0 - b.t0)
 const righe = readFileSync(transcript, 'utf8').split('\n').filter(Boolean)
 const voci = righe.map(l => JSON.parse(l))
-const corpi = corpiFile ? readFileSync(corpiFile, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []
+// Le righe `(tipo) testo` di tutte le memorie delle risposte del recall registrate dal proxy: vuoto senza corpi.
+const testi = new Set(
+  (corpiFile ? readFileSync(corpiFile, 'utf8').trim().split('\n') : []).flatMap(l => {
+    const c = JSON.parse(l)
+    try {
+      return (JSON.parse(c.body).results ?? []).map(m => `(${m.type ?? '?'}) ${String(m.text ?? '').trim()}`)
+    } catch {
+      return []
+    }
+  }),
+)
 
 // Turni del transcript: ogni voce `user` con ruolo user che non è un risultato di tool apre un turno.
 const inizi = voci.map((v, i) => (v.type === 'user' && v.message?.role === 'user' ? i : -1)).filter(i => i >= 0)
@@ -40,7 +50,7 @@ for (const [k, c] of crono.entries()) {
   const allegati = t ? t.voci.filter(v => v.type === 'attachment' && v.attachment?.type === 'hook_additional_context') : []
   const contenuti = allegati.flatMap(a => a.attachment.content ?? [])
   const richiesta = t ? t.voci.filter(v => v.type === 'api-request-blob' && v.message?.role === 'user').map(v => JSON.stringify(v.message.content)) : []
-  const forma = blocco ? formaSec13(blocco, corpi) : null
+  const forma = blocco ? formaSec13(blocco) : null
   const riga = {
     turno: k + 1,
     blocco: blocco !== undefined,
@@ -73,18 +83,9 @@ console.log(
 
 // Forma del §13: intestazione, righe `- (tipo) testo`, chiusura; ogni testo uguale al `text` (senza spazi ai bordi) di
 // una memoria di una risposta del recall registrata dal proxy. Senza corpi, solo la forma.
-function formaSec13(blocco, corpi) {
+function formaSec13(blocco) {
   if (!blocco.startsWith(HEADER) || !blocco.endsWith(TRAILER)) return { ok: false, motivo: 'intestazione o chiusura' }
   const linee = blocco.slice(HEADER.length, -TRAILER.length).split('\n')
-  const testi = new Set(
-    corpi.flatMap(c => {
-      try {
-        return (JSON.parse(c.body).results ?? []).map(m => `(${m.type ?? '?'}) ${String(m.text ?? '').trim()}`)
-      } catch {
-        return []
-      }
-    }),
-  )
   const fuori = linee.filter(l => !/^- \([^)]*\) \S/.test(l) || (testi.size > 0 && !testi.has(l.slice(2).replace(/ {2}\[entities: .*\]$/, ''))))
   return { ok: fuori.length === 0, linee: linee.length, fuori_forma_o_corpo: fuori.length, corpi: testi.size > 0 }
 }
