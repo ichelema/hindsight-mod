@@ -185,7 +185,7 @@ l'hook: l'evento della mod è completo. Nessuna query conteneva un segreto da re
 |---|---|---|
 | Server muto | `live`, un bank, proxy che non risponde | hook 10 006 ms, `recall_error` `timeout`, nessun blocco, prompt entrato |
 | Server fermato | `systemctl --user stop hindsight.service` fatto dall'utente, loop fermo, `api_base` diretto su 8888 | hook 4 ms, `recall_error` `network`, nessun blocco, prompt entrato; dopo il riavvio `/health` 200 |
-| Voyage giù | REPL, `live`, due bank, chiave Voyage finta, `failcheck_mode: off` | 8 candidati (2 + 6), `rerank_error` `http 401`, `merge` `rerank-failed-min-score` (soglia 0,6, spec §8), nessun risultato, esito `none`; nello store nessuna chiave `fc:rr:` |
+| Voyage giù | REPL, `live`, due bank, chiave Voyage finta, `failcheck_mode: off` | 8 candidati (2 + 6), `rerank_error` `http 401`, `merge` `rerank-failed-min-score` (soglia 0,6, spec §7 punto 6), nessun risultato, esito `none`; nello store nessuna chiave `fc:rr:` |
 
 ## 7. Testo iniettato
 
