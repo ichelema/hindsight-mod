@@ -184,6 +184,10 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   di record», «un task_type uguale a un nome di Object.prototype ha rango 9») per il timeout di 5 s. Lanciato
   subito dopo, `bun test tests/unit` passava 379/0 in 1,5 s. Prima di leggerlo come un difetto guarda `free -h`
   e riesegui il file da solo; lancia `test-mod` con `run_in_background`.
+- **Test a bassa priorità** (2026-12-18, ICH-774, richiesta dell'utente): il PC dell'utente è andato in crash mentre
+  sulla VPS giravano `bun test` su due file; l'utente lo lega alla mancanza di risorse. Da allora i test si lanciano un
+  file alla volta, con `free -m` prima, `nice -n 19 ionice -c3 bun test tests/unit/<file>` dalla cartella
+  `hindsight-mod/` e `nice -n 19 ionice -c3 mise run test-mod` in background (`reference_comandi.md`).
 
 ## Solo PC (Windows, MSYS2)
 
