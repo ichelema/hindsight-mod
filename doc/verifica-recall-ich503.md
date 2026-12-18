@@ -282,3 +282,8 @@ risposta rifiutata, e il controllo che fallisce può essere la forma, il numero 
 - `recall_enabled` del legacy è rimasto `false`; nessun file di Trinity è cambiato.
 - Proxy fermo, file di settings delle prove cancellati, corpi registrati dal proxy e prompt estratti cancellati,
   server con `/health` 200.
+- **Restano 40 sessioni di prova nella cronologia dei progetti veri:** il gruppo `veri` lancia `claude -p` nella
+  cartella vera di Trinity e di questo repo, quindi i 40 transcript (20 per progetto, con i prompt dell'utente
+  rigiocati) stanno in `~/.claude/projects/-mnt-data-AI-Claude-Trinity/` e `…-hindsight-mod/` e compaiono in
+  `/resume`. I loro id sono in `mappa.jsonl` della corsa (`~/.claude/tmp/ich503/F-veri/`); ogni corsa `veri` ne
+  aggiunge altri.

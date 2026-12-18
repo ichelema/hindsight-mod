@@ -86,7 +86,9 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   settings `0600`, carica il cronometro e punta al proxy in sola lettura `spike/ich-503/proxy.ts`, che inoltra solo i
   recall di due bank. Comandi in `doc/verifica-recall-ich503.md` §2. Insidie:
   - `~/.claude/tmp` è un link a `/mnt/data/home-offload/claude-tmp`: i transcript delle prove stanno in
-    `~/.claude/projects/-mnt-data-home-offload-claude-tmp-…`;
+    `~/.claude/projects/-mnt-data-home-offload-claude-tmp-…`. Fa eccezione il gruppo `veri` di `corsa.mjs`, che gira
+    nella cartella vera del progetto: i suoi transcript finiscono nella cronologia di Trinity e di questo repo e
+    compaiono in `/resume` (40 dopo ICH-503; gli id sono in `mappa.jsonl` della corsa);
   - in `claude -p` haiku risponde a un prompt reale anche in 77 s: `--append-system-prompt` con «una parola» porta il
     processo a 8 s. Per lo shadow serve il contrario, una risposta lunga: la sessione deve restare aperta finché il
     recall staccato finisce;

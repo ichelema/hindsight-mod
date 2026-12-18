@@ -3,7 +3,8 @@
 //   gruppo reali  → i 60 prompt reali delle golden (gruppo reali-trinity), un bank: trinity-project
 //   gruppo gold   → le 18 domande gold (gruppo gold-multibank), due bank: hindsight-mod,trinity-project con Voyage
 //   gruppo veri   → i prompt di ICH503_PROMPT (file di prompt-veri.mjs), ognuno nella cartella del suo progetto, con
-//                   la mod installata in ~/.claude/mods e i bank della config (auto,core)
+//                   la mod installata in ~/.claude/mods e i bank della config (auto,core). Ogni prompt lascia una
+//                   sessione nella cronologia vera del progetto (`/resume`): gli id sono in mappa.jsonl
 //   Con un elenco di id si fanno solo quelli. Un riscaldamento (il primo id, ripetuto) precede la corsa e non conta.
 // Ambiente: ICH503_MODO (live|shadow, default live), ICH503_OPZIONI in più (vedi lancia.sh), ICH503_RISCALDA=0 per
 // saltare il riscaldamento, ICH503_SISTEMA per il system prompt aggiunto. Il prompt passa da stdin: niente shell né a
