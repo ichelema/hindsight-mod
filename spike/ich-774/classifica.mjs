@@ -14,7 +14,10 @@ if (!dir) {
 const jsonl = f => readFileSync(`${dir}/${f}`, 'utf8').split('\n').filter(l => l.trim() !== '').map(l => JSON.parse(l))
 // L'ultima riga di ogni id: candidati.ts --solo aggiunge le query rifatte.
 const insiemi = new Map(jsonl('insiemi.jsonl').map(s => [s.id, s]))
-const righe = jsonl('risposte.jsonl').filter(r => solo === undefined || r.etichetta === solo)
+const tutte = jsonl('risposte.jsonl')
+const righe = tutte.filter(r => solo === undefined || r.etichetta === solo)
+// Bypass con la soglia di default (0.8), come bypass() della mod.
+const inBypass = m => typeof m.scores?.reranker === 'number' && Number.isFinite(m.scores.reranker) && m.scores.reranker >= 0.8
 
 const CONF = ['low', 'medium', 'high']
 const REASONS = ['directly_actionable', 'generic_or_redundant', 'irrelevant', 'plausible_but_uncertain', 'specific_constraint', 'specific_history', 'specific_preference', 'tangential']
@@ -43,7 +46,7 @@ function candidati(r) {
   if (r.variante === null) return s.risultati
   if (r.variante.startsWith('bank:')) return s.un_bank[r.variante.slice(5)] ?? []
   // senza_bypass: i risultati con scores.reranker sotto la soglia di default (0.8).
-  return s.risultati.filter(m => !(typeof m.scores?.reranker === 'number' && Number.isFinite(m.scores.reranker) && m.scores.reranker >= 0.8))
+  return s.risultati.filter(m => !inBypass(m))
 }
 
 // Caratteristiche anonime di un candidato: lunghezza, type, bank, somiglianza massima con un altro, a capo, motivo [n].
@@ -68,7 +71,7 @@ function posizione(r, etichetta) {
   if (k === undefined || r.variante?.startsWith('bank:')) return undefined
   if (r.variante !== 'senza_bypass') return k
   const s = insiemi.get(r.insieme)
-  return s?.risultati.flatMap((m, i) => (typeof m.scores?.reranker === 'number' && Number.isFinite(m.scores.reranker) && m.scores.reranker >= 0.8 ? [] : [i]))[k]
+  return s?.risultati.flatMap((m, i) => (inBypass(m) ? [] : [i]))[k]
 }
 
 // Classe di una risposta, indipendente da parse: la prima regola violata, con i dettagli.
@@ -200,7 +203,6 @@ const modali = rs => {
   }
   return new Map([...conta].map(([k, m]) => [k, Object.entries(m).sort((a, b) => b[1] - a[1])[0][0]]))
 }
-const tutte = jsonl('risposte.jsonl')
 const prima = modali(tutte.filter(r => r.etichetta === 'base' && r.gruppo !== 'G3'))
 const dopo = modali(tutte.filter(r => r.etichetta === 'dopo'))
 if (dopo.size > 0) {

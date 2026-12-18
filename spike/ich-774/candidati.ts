@@ -13,13 +13,12 @@
 // Uscita: <dir>/insiemi.jsonl (0600) con i testi delle memorie: la cartella resta privata e si cancella a fine issue.
 // Su stdout solo conteggi.
 import { appendFileSync, chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { bunHttp } from '../../bench/main'
+import { bunHttp, clock } from '../../bench/main'
 import { resolveConfig } from '../../hindsight-mod/src/core/config'
 import { cp, strip } from '../../hindsight-mod/src/core/knowledge-page'
 import { multiRecall } from '../../hindsight-mod/src/core/multibank'
 import { type Memory, payload, prepareQuery, searchBank } from '../../hindsight-mod/src/core/recall'
 import { bypass } from '../../hindsight-mod/src/core/recall-filter'
-import type { ClockPort } from '../../hindsight-mod/src/ports/ports'
 
 const BANKS = ['hindsight-mod', 'trinity-project'] as const
 const PROXY = 'http://127.0.0.1:18897/v1/default'
@@ -46,18 +45,6 @@ if (solo === null && existsSync(out)) {
 }
 if (solo === null) writeFileSync(out, '', { mode: 0o600 })
 
-const clock: ClockPort = {
-  now: async () => Date.now(),
-  sleep: ms => new Promise(r => setTimeout(r, ms)),
-  after: (ms, fn) => {
-    const t = setTimeout(fn, ms)
-    return { cancel: () => clearTimeout(t) }
-  },
-  every: (ms, fn) => {
-    const t = setInterval(fn, ms)
-    return { cancel: () => clearInterval(t) }
-  },
-}
 const cfg = { ...resolveConfig({}, undefined).config, api_base: PROXY, voyage_api_key: voyage }
 const http = bunHttp(Math.max(cfg.recall_timeout, cfg.recall_rerank_timeout) * 1000)
 const logText = (text: string) => cp(strip(text)).slice(0, LOG_TEXT_CHARS).join('')

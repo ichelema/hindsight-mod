@@ -10,10 +10,10 @@
 // Uscita: righe aggiunte a <dir>/risposte.jsonl (0600). La porta registra solo la risposta di Anthropic, non la
 // richiesta, che contiene prompt e memorie. Su stdout solo conteggi ed esiti.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
-import { bunHttp } from '../../bench/main'
+import { bunHttp, clock } from '../../bench/main'
 import { resolveConfig } from '../../hindsight-mod/src/core/config'
 import { bypass, filterResults } from '../../hindsight-mod/src/core/recall-filter'
-import type { ClockPort, HttpPort } from '../../hindsight-mod/src/ports/ports'
+import type { HttpPort } from '../../hindsight-mod/src/ports/ports'
 
 const RIPETI = { fallita: 10, altra: 4, buco: 5, unBank: 2, g2: 5 }
 const SEED = 774
@@ -30,18 +30,6 @@ if (!conta && key === '') {
   process.exit(2)
 }
 
-const clock: ClockPort = {
-  now: async () => Date.now(),
-  sleep: ms => new Promise(r => setTimeout(r, ms)),
-  after: (ms, fn) => {
-    const t = setTimeout(fn, ms)
-    return { cancel: () => clearTimeout(t) }
-  },
-  every: (ms, fn) => {
-    const t = setInterval(fn, ms)
-    return { cancel: () => clearInterval(t) }
-  },
-}
 const cfg = { ...resolveConfig({}, undefined).config, anthropic_api_key: key }
 const base = bunHttp(cfg.recall_result_filter_timeout * 1000)
 
@@ -53,7 +41,7 @@ const insiemi: Insieme[] = [
 ]
 
 // Gli indici che filterResults manda al filtro: le posizioni dei risultati non in bypass.
-const threshold = resolveConfig({}, undefined).config.recall_result_filter_threshold
+const threshold = cfg.recall_result_filter_threshold
 const indici = (l: readonly Candidato[]) => l.flatMap((m, i) => (bypass(m, threshold) ? [] : [i]))
 const buco = (l: readonly Candidato[]) => {
   const ix = indici(l)
