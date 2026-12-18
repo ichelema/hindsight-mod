@@ -23,33 +23,27 @@ const logs = readdirSync(`${dir}/logs`).filter(f => f.endsWith('.jsonl'))
 const proxy = proxyLog ? jsonl(proxyLog) : []
 
 const righe = mappa.map(m => {
-  const c = crono.filter(x => x.session === m.session)
+  const c = crono.find(x => x.session === m.session)
   const ev = logs.filter(f => f.includes(m.session.slice(0, 8))).flatMap(f => jsonl(`${dir}/logs/${f}`))
   const rec = ev.find(e => e.event === 'recall')
   const skip = ev.find(e => e.event === 'recall_skip')
   const errore = ev.find(e => e.event === 'recall_error')
-  const cfg = ev.find(e => e.event === 'config')
-  const c0 = c[0]
-  const finestra = c0 ? proxy.filter(p => Date.parse(p.ts) >= c0.t0 && Date.parse(p.ts) <= (rec ? Date.parse(rec.ts) : c0.t1)) : []
+  const finestra = c ? proxy.filter(p => Date.parse(p.ts) >= c.t0 && Date.parse(p.ts) <= (rec ? Date.parse(rec.ts) : c.t1)) : []
   return {
     id: m.id,
     riscaldamento: m.riscaldamento,
     exit: m.exit,
-    misure: c.length,
-    valida: c0?.valid ?? false,
-    comando: c0?.command ?? null,
-    hs_ms: c0?.hs?.ms ?? null,
-    attesa_ms: c0?.wait_ms ?? null,
-    blocco: Array.isArray(c0?.added_context) ? c0.added_context.length : null,
+    valida: c?.valid ?? false,
+    comando: c?.command ?? null,
+    hs_ms: c?.hs?.ms ?? null,
+    attesa_ms: c?.wait_ms ?? null,
     esito: rec?.outcome ?? (skip ? 'skip' : errore ? `errore:${errore.error}` : null),
     n_results: rec?.n_results ?? null,
     filtro_ms: rec?.classifier_latency_ms ?? null,
-    filtro_errore: rec?.classifier_error ?? null,
     merge: rec?.merge ?? null,
     rerank_error: rec?.rerank_error ?? null,
     hindsight_ms: finestra.filter(p => typeof p.ms === 'number' && p.status === 200).map(p => p.ms),
     bloccate: finestra.filter(p => p.blocked).length,
-    config: cfg ? { mode: cfg.recall_mode ?? cfg.config?.recall_mode ?? null } : null,
   }
 })
 
