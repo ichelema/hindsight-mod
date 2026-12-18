@@ -81,3 +81,14 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   Una mod di prova in `$R` con un comando che chiama `$.ui.open` e un pannello che scrive nella prima riga
   `e.props.placement` e `e.props.scroll.bodyRows` misura l'altezza data da Claude Code; si carica con un secondo
   `--plugin-dir` in coda ad `avvia.sh`. Layout, altre mod e focus: `.claude/skills/verify/SKILL.md`.
+- **Misure del recall contro il server vero (2026-12-18, ICH-503, Claude Code 2.1.352, VPS):** al posto di `avvia.sh`
+  si usa `spike/ich-503/lancia.sh`. Ha le stesse protezioni, ma passa le chiavi lette dall'ambiente in un file di
+  settings `0600`, carica il cronometro e punta al proxy in sola lettura `spike/ich-503/proxy.ts`, che inoltra solo i
+  recall di due bank. Comandi in `doc/verifica-recall-ich503.md` §2. Insidie:
+  - `~/.claude/tmp` è un link a `/mnt/data/home-offload/claude-tmp`: i transcript delle prove stanno in
+    `~/.claude/projects/-mnt-data-home-offload-claude-tmp-…`;
+  - in `claude -p` haiku risponde a un prompt reale anche in 77 s: `--append-system-prompt` con «una parola» porta il
+    processo a 8 s. Per lo shadow serve il contrario, una risposta lunga: la sessione deve restare aperta finché il
+    recall staccato finisce;
+  - dopo `mise run install-memory-mod` ogni lancio con `--plugin-dir` della mod carica due copie (la seconda arriva da
+    `CLAUDE_CODE_PLUGIN_DIRS`): con la mod installata usa `ICH503_MOD=installata` o togli la variabile.

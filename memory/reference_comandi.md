@@ -96,6 +96,14 @@ acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; `VOYAGE_API_KEY` per `recall
 - Riferimento di default: le righe di luna di `doc/benchmark-modelli/gate.jsonl` per `gate`, le righe `haikuapi` di
   `doc/benchmark-modelli/filtro.jsonl` per `filtro` (ICH-194); nessuno per `recall`.
 
+## Misure del recall dal vivo (ICH-503)
+
+Sulla VPS, dalla radice del repo, con `HINDSIGHT_ANTHROPIC_API_KEY` e `VOYAGE_API_KEY` nell'ambiente: gli strumenti di
+`spike/ich-503/` (proxy in sola lettura, lanciatore, cronometro, `corsa.mjs reali|gold|veri`, `analizza.mjs`,
+`shadow.mjs`, `testo.mjs`, `prompt-veri.mjs`). Comandi, metodo della durata e risultati in
+`doc/verifica-recall-ich503.md` §2; ICH-507 li riusa. Ogni corsa chiama Anthropic, Voyage e il server di produzione
+(in sola lettura): chiede il consenso dell'utente.
+
 ## Benchmark del legacy
 
 Da `hooks/hindsight/benchmark/` di Trinity con `PYTHONUTF8=1 python <script>`. I dataset da
