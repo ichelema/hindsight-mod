@@ -181,6 +181,7 @@ export async function recall({ http, clock, session, consent, degraded, log }: R
         ...merged?.event,
         n_results: results.length,
         routing: f.routing,
+        classifier_candidates: f.classifier_candidates,
         classifier_model: f.classifier_model,
         classifier_latency_ms: f.classifier_latency_ms,
         classifier_error: f.classifier_error,

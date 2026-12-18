@@ -900,7 +900,23 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `hindsight.service` l'ha fatto l'utente; benchmark `recall` su `trinity-project` e su `hindsight-mod,trinity-project`.
   (6) **Qualità del recall: basta per il passaggio a `live`, ma prima va trovata la causa delle risposte `json` del
   filtro con due bank e 5 candidati inviati** (3 su 6, fail-open con tutte e 5 le memorie; all'utente era stato
-  mostrato «3 su 10», contando i risultati e non i candidati inviati: corretto dopo la review): issue ICH-774, che blocca
+  mostrato «3 su 10», contando i risultati e non i candidati inviati: corretto dopo la review; ICH-774 ha poi trovato
+  che anche «5 candidati» era sbagliato, erano 4 con un buco negli indici): issue ICH-774, che blocca
   ICH-507. Scartati: issue sul filtro non bloccante (in `live`, nei repo a due bank, memorie non filtrate) e «qualità
   non basta». (7) **Stato finale: link della mod tolto** da `~/.claude/mods`, perché con la mod installata
   `avvia.sh` carica due copie; ICH-507 la reinstalla. Scartati: mod installata con tutto `off` o in `shadow`.
+- **2026-12-18 (ICH-774, filtro del recall con due bank): diagnosi con uno spike, poi etichette `0..n-1` (ADR 0039).**
+  (1) **Prefisso `bug`** in `1_create-worktree`: la issue non aveva un tipo e la sola label `ready-for-agent`, ma indaga
+  un difetto e lo corregge (diversa da ICH-652, solo test). Scartato: `improvments`. (2) **La risposta rifiutata si
+  rende visibile con uno script di spike** (`spike/ich-774/`), mod e spec invariate per la diagnosi. Scartati: un campo
+  nuovo nell'evento `recall` con ADR subito (testo del modello nel log); spike e campo dopo. (3) **Correzione A:
+  etichette `0..n-1`** nel messaggio USER, rimappate sui candidati; controllo stretto e fail-open invariati. Perché: con
+  un buco che parte da 0 Haiku inventa una voce (28 rifiuti su 30), con le etichette contigue 0 su 15; due pareri
+  indipendenti (Claude e GPT) concordi. Scartati: B saltare la voce in più (un giudizio spostato sulla voce inventata
+  farebbe cadere in silenzio una memoria utile; 3 memorie su 12 cambiano giudizio con il buco), C le due cose insieme
+  (tolleranza speculativa), D lasciare il fail-open (blocca ICH-507). (4) **Campo `classifier_candidates`**
+  nell'evento `recall`: i candidati inviati, `null` se la chiamata non parte, anche con la chiave vuota. Perché: con il
+  fail-open `routing.bypass` vale 0 e il conto di ICH-503 dava 5 candidati invece di 4. Scartati: anche
+  `classifier_indices` con gli indici rifiutati, nessun campo. Assunzioni approvate con il piano: dati privati in
+  `~/.claude/tmp/ich774/` fino a fine issue, prompt veri solo di questo repo, tasso per insieme sulle risposte HTTP 200,
+  stop se lo spike non riproduce, `bench filtro` dopo la correzione, confronto delle classificazioni prima e dopo.

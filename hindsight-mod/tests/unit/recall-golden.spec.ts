@@ -32,6 +32,18 @@ const isRecall = (url: string) => url.endsWith('/memories/recall')
 const untimed = (b: Record<string, unknown>) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'query_timestamp'))
 const classifierText = (r: unknown) => (r as { choices: { message: { content: string } }[] }).choices[0]?.message.content ?? ''
 
+// Il legacy numerava i candidati con la posizione nei risultati, la mod con 0..n-1 (ADR 0039). Il finto rinumera per
+// rango le classificazioni registrate e le righe [i] del messaggio USER registrato; user è null se il legacy l'ha redatto.
+function relabeled(h: Recording['http'][number]) {
+  const { classifications } = JSON.parse(classifierText(h.response_body)) as { classifications: { index: number }[] }
+  const rank = new Map(classifications.map(c => c.index).sort((a, b) => a - b).map((v, k) => [v, k]))
+  const user = (h.request_body.messages as { role: string; content: string }[]).find(m => m.role === 'user')?.content ?? ''
+  return {
+    text: JSON.stringify({ classifications: classifications.map(c => ({ ...c, index: rank.get(c.index) })) }),
+    user: user.includes('\n## Memorie da classificare\n') ? user.replace(/\n\[(\d+)\] \(/g, (all, i: string) => (rank.has(Number(i)) ? `\n[${rank.get(Number(i))}] (` : all)) : null,
+  }
+}
+
 // Config della registrazione: le chiavi del legacy che il catalogo conosce, con le chiavi di bank in testa. Nel legacy
 // null su una soglia vuol dire «nessuna soglia», in resolveConfig «valore sotto»: per le chiavi testuali vale ''. Il
 // modello del filtro resta il default (ADR 0014).
@@ -109,14 +121,20 @@ test.each(FILES)('%s', async f => {
   const want = expected(d, cfg)
 
   // Risposte per URL, nell'ordine registrato; il filtro risponde nella forma di Anthropic con le classificazioni del
-  // legacy: con candidati diversi gli indici non tornano e il filtro va in fail-open.
+  // legacy rinumerate, e la mod deve mandargli lo stesso USER del legacy rinumerato: con candidati diversi il confronto
+  // delle richieste fallisce.
   const replies: Record<string, { status: number; body: unknown }[]> = {}
   const recorded: Record<string, unknown[]> = {}
   for (const h of d.http) {
     const url = h.url === OPENAI ? ANTHROPIC : h.url
-    const body = h.url === OPENAI ? { content: [{ type: 'text', text: classifierText(h.response_body) }], stop_reason: 'end_turn' } : h.response_body
+    const filter = h.url === OPENAI ? relabeled(h) : undefined
+    const body = filter ? { content: [{ type: 'text', text: filter.text }], stop_reason: 'end_turn' } : h.response_body
     ;(replies[url] ??= []).push({ status: h.status, body })
-    ;(recorded[url] ??= []).push(h.url === OPENAI ? expect.anything() : isRecall(h.url) ? untimed(h.request_body) : h.request_body)
+    ;(recorded[url] ??= []).push(
+      filter ? (filter.user === null ? expect.anything() : expect.objectContaining({ messages: [{ role: 'user', content: filter.user }] }))
+      : isRecall(h.url) ? untimed(h.request_body)
+      : h.request_body,
+    )
   }
   const sent: Record<string, unknown[]> = {}
   const http = {

@@ -258,10 +258,13 @@ file.
   Nel `finally` la mod chiude sempre il pannello, anche con `no_ui` (decisione dell'utente del 2026-11-28). Il pannello
   si disegna con `ui.render` di `Pane` e `requestId` `hindsight-recall`, solo mentre la domanda aspetta.
 - Filtro (`src/core/recall-filter.ts`, `filterResults`): gira anche in `shadow`, sui risultati già tagliati e con la
-  query del payload. Bypass con `scores.reranker` ≥ soglia; i candidati vanno ad Anthropic con `fetchWithin`.
-  `classifier_*` sono `null` se la chiamata non parte; con chiave vuota `classifier_model` c'è e `classifier_latency_ms`
-  è `null`. `classifier_error`: `missing_key`, `timeout`, `network`, `http <stato>`, `json` (anche fuori schema),
-  `refusal`. `routing` conta le route: in fail-open `bypass` vale 0.
+  query del payload. Bypass con `scores.reranker` ≥ soglia; i candidati vanno ad Anthropic con `fetchWithin`, con le
+  etichette `[0]..[n-1]` nell'ordine dei risultati (ADR 0039, ICH-774: con la posizione nei risultati e un buco, Haiku
+  inventa una voce per l'indice mancante). `parse` vuole esattamente le etichette `0..n-1`. `classifier_*` sono `null`
+  se la chiamata non parte; con chiave vuota `classifier_model` c'è, `classifier_latency_ms` e `classifier_candidates`
+  sono `null`. `classifier_candidates` è il numero dei candidati inviati, anche con il fail-open. `classifier_error`:
+  `missing_key`, `timeout`, `network`, `http <stato>`, `json` (anche fuori schema), `refusal`. `routing` conta le
+  route: in fail-open `bypass` vale 0, quindi i bypass di quella chiamata sono `n_results - classifier_candidates`.
 - Scelta (§11) in `recall.ts`: con automatici vale `consent_recall_high`, senza vale `consent_recall_medium`. Il testo
   vuoto si toglie dopo la scelta: automatici tutti vuoti fanno cadere le medium (`dropped`).
 - `recall_result_filter_timeout` e `recall_result_filter_threshold` sono `number`, mai `null`.
@@ -275,9 +278,10 @@ file.
   - `recall_error` `timeout` dopo 10 s con il server muto e `network` con il servizio fermato, senza blocco;
   - Voyage giù → `rerank-failed-min-score`, senza chiavi `fc:rr:`;
   - blocco nel transcript identico a quello passato a `next`;
-  - con due bank e 5 candidati inviati (`n_results - routing.bypass`) il filtro ha dato `classifier_error` `json`
-    (fail-open) 3 volte su 6, e 0 su 96 con 1–4 candidati inviati; causa non
-    trovata: la mod non registra la risposta rifiutata.
+  - con due bank il filtro ha dato `classifier_error` `json` (fail-open) 3 volte. ICH-774 ha trovato la causa
+    (`doc/verifica-filtro-ich774.md`): un bypass in mezzo ai risultati lasciava un buco negli indici dei candidati
+    (`0, 2, 3, 4`) e Haiku rispondeva `0..4`. Il conto «5 candidati inviati» di ICH-503 era sbagliato: con il
+    fail-open `routing.bypass` vale 0. Corretto con l'ADR 0039: dopo, 0 `json` su 81 sugli stessi insiemi.
 
 ## Retain (ICH-252, ICH-253, ICH-254, ICH-255, ICH-256)
 
