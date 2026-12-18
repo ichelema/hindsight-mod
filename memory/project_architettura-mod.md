@@ -269,6 +269,15 @@ file.
   o il messaggio di un'eccezione. `banks` dell'evento passa da `bankEvent`. Memorie tutte con testo vuoto: `injected`
   vuota e `outcome` `dropped`.
 - Trailer del blocco = `TRAILER` di `knowledge-page.ts`.
+- Provato dal vivo (ICH-503, 2026-12-18, VPS, `doc/verifica-recall-ich503.md`):
+  - hook in `live`: p50/p95 2558/3817 ms con un bank e 2537/3358 ms con due bank, contro 2820/4218 e 3088/4557 del
+    legacy; hook in `shadow` 2–7 ms;
+  - `recall_error` `timeout` dopo 10 s con il server muto e `network` con il servizio fermato, senza blocco;
+  - Voyage giù → `rerank-failed-min-score`, senza chiavi `fc:rr:`;
+  - blocco nel transcript identico a quello passato a `next`;
+  - con due bank e 5 candidati inviati (`n_results - routing.bypass`) il filtro ha dato `classifier_error` `json`
+    (fail-open) 3 volte su 6, e 0 su 96 con 1–4 candidati inviati; causa non
+    trovata: la mod non registra la risposta rifiutata.
 
 ## Retain (ICH-252, ICH-253, ICH-254, ICH-255, ICH-256)
 

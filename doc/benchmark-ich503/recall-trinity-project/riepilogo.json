@@ -1,0 +1,169 @@
+{
+  "sottocomando": "recall",
+  "data": "2026-12-18T14:10:12.191Z",
+  "corsa": {
+    "data": "2026-12-18T14:10:06.869Z",
+    "versione_mod": "0.1.0",
+    "versioni_mod": [
+      "0.1.0"
+    ],
+    "api_base": "http://127.0.0.1:8888/v1/default",
+    "config": {
+      "recall_max_prompt_chars": 1500,
+      "recall_budget": "mid",
+      "recall_max_tokens": 2048,
+      "recall_tags": [
+        "claude-code"
+      ],
+      "recall_tags_match": "any",
+      "recall_types": [
+        "observation",
+        "world",
+        "experience"
+      ],
+      "recall_include_entities": false,
+      "recall_min_semantic": null,
+      "recall_min_keyword": null,
+      "recall_min_reranker": 0.45,
+      "recall_min_final": null,
+      "recall_timeout": 10,
+      "recall_rerank_timeout": 6,
+      "recall_per_bank_candidates": 6,
+      "recall_max_results": 3,
+      "recall_max_results_multibank": 5,
+      "recall_min_rerank_score": 0.6
+    },
+    "banks": [
+      "trinity-project"
+    ],
+    "k": 3,
+    "dataset": {
+      "gold_questions.json": "04c77d40a0e5f22b2400599abfe351e20b8938db68fd59d821300c838f7b5e05"
+    },
+    "giri": 1
+  },
+  "righe": {
+    "attese": 18,
+    "complete": 18,
+    "mancanti": 0
+  },
+  "token": {
+    "voyage": null
+  },
+  "errori": {
+    "hindsight": {
+      "non_valide": 0,
+      "timeout": 0,
+      "rifiutate": 0,
+      "tecnici": 0,
+      "chiave": 0
+    },
+    "voyage": {
+      "non_valide": 0,
+      "timeout": 0,
+      "rifiutate": 0,
+      "tecnici": 0,
+      "chiave": 0
+    }
+  },
+  "riferimento": null,
+  "avvisi": [],
+  "note": [
+    "`q02` chiede l'embedder «ora in produzione» e si aspetta ZeroEntropy, spento il 2026-09-04",
+    "`q01` e `q14` chiedono fatti storici"
+  ],
+  "metriche": {
+    "giri_completi": [
+      1
+    ],
+    "qualita": {
+      "domande": 18,
+      "mrr": 0.639,
+      "r1": 0.556,
+      "r3": 0.722,
+      "trovate_in_k": 13,
+      "trovate_nel_server": 15,
+      "risultati_medi": 3
+    },
+    "latenze": {
+      "recall": {
+        "p50": 965,
+        "p95": 1881,
+        "n": 18
+      }
+    }
+  },
+  "metriche_riferimento": null,
+  "confronto": [
+    {
+      "metrica": "qualita.domande",
+      "corsa": 18,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "unità"
+    },
+    {
+      "metrica": "qualita.mrr",
+      "corsa": 0.639,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "decimali"
+    },
+    {
+      "metrica": "qualita.r1",
+      "corsa": 0.556,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "decimali"
+    },
+    {
+      "metrica": "qualita.r3",
+      "corsa": 0.722,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "decimali"
+    },
+    {
+      "metrica": "qualita.trovate_in_k",
+      "corsa": 13,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "unità"
+    },
+    {
+      "metrica": "qualita.trovate_nel_server",
+      "corsa": 15,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "unità"
+    },
+    {
+      "metrica": "qualita.risultati_medi",
+      "corsa": 3,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "decimali"
+    },
+    {
+      "metrica": "latenze.recall.p50",
+      "corsa": 965,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "ms"
+    },
+    {
+      "metrica": "latenze.recall.p95",
+      "corsa": 1881,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "ms"
+    },
+    {
+      "metrica": "latenze.recall.n",
+      "corsa": 18,
+      "riferimento": null,
+      "differenza": null,
+      "unita": "unità"
+    }
+  ]
+}

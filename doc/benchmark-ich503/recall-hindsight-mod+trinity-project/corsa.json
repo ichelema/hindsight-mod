@@ -1,0 +1,70 @@
+{
+  "sottocomando": "recall",
+  "data": "2026-12-18T14:10:16.158Z",
+  "versione_mod": "0.1.0",
+  "lanci": [
+    {
+      "data": "2026-12-18T14:10:16.158Z",
+      "versione_mod": "0.1.0"
+    },
+    {
+      "data": "2026-12-18T14:10:37.363Z",
+      "versione_mod": "0.1.0"
+    }
+  ],
+  "api_base": "http://127.0.0.1:8888/v1/default",
+  "config": {
+    "recall_max_prompt_chars": 1500,
+    "recall_budget": "mid",
+    "recall_max_tokens": 2048,
+    "recall_tags": [
+      "claude-code"
+    ],
+    "recall_tags_match": "any",
+    "recall_types": [
+      "observation",
+      "world",
+      "experience"
+    ],
+    "recall_include_entities": false,
+    "recall_min_semantic": null,
+    "recall_min_keyword": null,
+    "recall_min_reranker": 0.45,
+    "recall_min_final": null,
+    "recall_timeout": 10,
+    "recall_rerank_timeout": 6,
+    "recall_per_bank_candidates": 6,
+    "recall_max_results": 3,
+    "recall_max_results_multibank": 5,
+    "recall_min_rerank_score": 0.6
+  },
+  "banks": [
+    "hindsight-mod",
+    "trinity-project"
+  ],
+  "k": 5,
+  "dataset": {
+    "gold_questions.json": "04c77d40a0e5f22b2400599abfe351e20b8938db68fd59d821300c838f7b5e05"
+  },
+  "giri": 1,
+  "domande": [
+    "q01",
+    "q02",
+    "q03",
+    "q04",
+    "q05",
+    "q06",
+    "q07",
+    "q08",
+    "q09",
+    "q10",
+    "q11",
+    "q12",
+    "q13",
+    "q14",
+    "q15",
+    "q16",
+    "q17",
+    "q18"
+  ]
+}
