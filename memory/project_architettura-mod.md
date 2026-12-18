@@ -275,7 +275,8 @@ file.
   - `recall_error` `timeout` dopo 10 s con il server muto e `network` con il servizio fermato, senza blocco;
   - Voyage giù → `rerank-failed-min-score`, senza chiavi `fc:rr:`;
   - blocco nel transcript identico a quello passato a `next`;
-  - con due bank e 5 candidati il filtro ha dato `classifier_error` `json` (fail-open) 3 volte su 10, causa non
+  - con due bank e 5 candidati inviati (`n_results - routing.bypass`) il filtro ha dato `classifier_error` `json`
+    (fail-open) 3 volte su 6, e 0 su 96 con 1–4 candidati inviati; causa non
     trovata: la mod non registra la risposta rifiutata.
 
 ## Retain (ICH-252, ICH-253, ICH-254, ICH-255, ICH-256)

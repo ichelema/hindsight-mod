@@ -29,7 +29,7 @@ testo iniettato. Prove del 2026-12-18 sulla VPS `ov-beb073`. Un comportamento se
 | Stato finale scelto dall'utente | link della mod tolto da `~/.claude/mods`; `recall_enabled` del legacy `false` | §11 |
 
 **Finding:** con due bank il filtro Haiku ha risposto fuori formato (`classifier_error` `json`, poi fail-open con
-tutte e 5 le memorie) in 3 chiamate su 10 con 5 candidati; causa UNVERIFIED (§9).
+tutte e 5 le memorie) in 3 chiamate su 6 con 5 candidati inviati, e in 0 su 96 con 1–4; causa UNVERIFIED (§9).
 
 **Decisione dell'utente (2026-12-18, commento su ICH-503):** la qualità del recall basta per il passaggio a `live`, ma
 prima va trovata la causa del finding del filtro. L'indagine è ICH-774, che blocca ICH-507.
@@ -237,19 +237,25 @@ in produzione», spento il 2026-09-04) e `q01`/`q14` (fatti storici).
 
 ## 9. Finding: risposte del filtro fuori formato con due bank
 
-In tutte le prove di oggi il filtro ha dato `classifier_error` `json` 3 volte, sempre con due bank e 5 candidati:
+In tutte le prove di oggi il filtro ha dato `classifier_error` `json` 3 volte, sempre con due bank e 5 candidati
+inviati. I candidati inviati sono i risultati meno quelli in bypass (`n_results - routing.bypass` dell'evento
+`recall`, spec §10): una chiamata con 5 risultati e 2 in bypass manda al filtro 3 candidati. `analizza.mjs` e
+`shadow.mjs` li stampano nella colonna `inviati`; `shadow.mjs` dà anche il riepilogo `filtro_per_inviati`.
 
-| Corsa | Chiamate con 5 candidati | `json` | Chiamate con 1–4 candidati | `json` |
+| Corsa | Chiamate con 5 candidati inviati | `json` | Chiamate con 1–4 candidati inviati | `json` |
 |---|---|---|---|---|
-| Gold due bank (§4, con il riscaldamento) | 4 | 1 (`q18`) | 9 | 0 |
-| Prompt veri, questo repo (§5) | 6 | 2 | 8 | 0 |
+| Gold due bank (§4, con il riscaldamento) | 2 | 1 (`q18`) | 11 | 0 |
+| Prompt veri, questo repo (§5) | 4 | 2 | 10 | 0 |
 | Un bank (§4, §5, §7, prova iniziale) | 0 | — | 75 | 0 |
+| **Totale** | **6** | **3 (50%)** | **96** | **0** |
 
 Con `json` la mod va in fail-open (spec §10): `routing.fail_open` 5 e tutte e 5 le memorie sarebbero entrate senza
-filtro. Il comportamento è quello della spec; il dato riguarda la qualità.
+filtro. Il comportamento è quello della spec; il dato riguarda la qualità. Con un bank nessuna chiamata ha inviato 5
+candidati, quindi dai dati dal vivo non si distingue se pesi il numero dei candidati o la presenza di due bank.
 
 La corsa di diagnosi `filtro --giri 1 --set recall_max_results=5` (`doc/benchmark-ich503/filtro-k5-diagnosi/`) non lo
-riproduce: con 5 candidati presi dalle golden (un bank) Haiku risponde bene 18 volte su 18. La mod non registra la
+riproduce: sulle golden (un bank) 12 righe su 18 inviano 5 candidati (le altre 3 o 4), e Haiku risponde bene in tutte
+e 18. La mod non registra la
 risposta rifiutata, e il controllo che fallisce può essere la forma, il numero delle voci o gli indici (lo schema di
 `output_config` non fissa numero e indici). **Causa UNVERIFIED.**
 

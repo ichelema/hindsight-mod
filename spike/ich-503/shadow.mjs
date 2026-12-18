@@ -34,6 +34,8 @@ const righe = mappa.map(m => {
     banks: rec?.banks ?? null,
     esito: rec?.outcome ?? null,
     n_results: rec?.n_results ?? null,
+    // Candidati inviati al filtro: i risultati meno quelli in bypass (spec §10); null se la chiamata non è partita.
+    inviati: rec && rec.classifier_model !== null && (rec.classifier_latency_ms !== null || rec.classifier_error) ? rec.n_results - rec.routing.bypass : null,
     iniettate: rec?.injected?.length ?? null,
     da_chiedere: rec?.to_ask?.length ?? null,
     filtro_errore: rec?.classifier_error ?? null,
@@ -44,10 +46,10 @@ const righe = mappa.map(m => {
   }
 })
 
-console.log('id\tstrato\texit\tvalida\ths_ms\tblocco\tbank\tesito\tn\tinj\task\teventi\tfiltro_err\tmerge\trerank_err\tquery\tredatte')
+console.log('id\tstrato\texit\tvalida\ths_ms\tblocco\tbank\tesito\tn\tinviati\tinj\task\teventi\tfiltro_err\tmerge\trerank_err\tquery\tredatte')
 for (const r of righe)
   console.log(
-    [r.id, r.strato, r.exit, r.valida, r.hs_ms, r.blocco, (r.banks ?? []).join('+'), r.esito, r.n_results, r.iniettate, r.da_chiedere, r.eventi.join(','), r.filtro_errore ?? '', r.merge ?? '', r.rerank_error ?? '', r.query_caratteri, r.query_redatte].join('\t'),
+    [r.id, r.strato, r.exit, r.valida, r.hs_ms, r.blocco, (r.banks ?? []).join('+'), r.esito, r.n_results, r.inviati ?? '', r.iniettate, r.da_chiedere, r.eventi.join(','), r.filtro_errore ?? '', r.merge ?? '', r.rerank_error ?? '', r.query_caratteri, r.query_redatte].join('\t'),
   )
 
 const conta = (xs, f) => xs.reduce((a, x) => ({ ...a, [f(x)]: (a[f(x)] ?? 0) + 1 }), {})
@@ -66,6 +68,10 @@ const out = {
   bank_per_progetto: conta(righe.filter(r => r.banks), r => `${r.progetto}:${r.banks.join('+')}`),
   merge: conta(righe.filter(r => r.merge), r => r.merge),
   filtro_errori: righe.filter(r => r.filtro_errore).length,
+  // Per numero di candidati inviati: chiamate del filtro ed errori (ICH-774).
+  filtro_per_inviati: righe
+    .filter(r => r.inviati !== null)
+    .reduce((a, r) => ({ ...a, [r.inviati]: { chiamate: (a[r.inviati]?.chiamate ?? 0) + 1, errori: (a[r.inviati]?.errori ?? 0) + (r.filtro_errore ? 1 : 0) } }), {}),
   rerank_errori: righe.filter(r => r.rerank_error).length,
   query_con_redazione: righe.filter(r => r.query_redatte > 0).map(r => r.id),
   query_max_caratteri: Math.max(0, ...righe.map(r => r.query_caratteri)),

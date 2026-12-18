@@ -39,7 +39,10 @@ const righe = mappa.map(m => {
     attesa_ms: c?.wait_ms ?? null,
     esito: rec?.outcome ?? (skip ? 'skip' : errore ? `errore:${errore.error}` : null),
     n_results: rec?.n_results ?? null,
+    // Candidati inviati al filtro: i risultati meno quelli in bypass (spec §10); null se la chiamata non è partita.
+    inviati: rec && rec.classifier_model !== null && (rec.classifier_latency_ms !== null || rec.classifier_error) ? rec.n_results - rec.routing.bypass : null,
     filtro_ms: rec?.classifier_latency_ms ?? null,
+    filtro_errore: rec?.classifier_error ?? null,
     merge: rec?.merge ?? null,
     rerank_error: rec?.rerank_error ?? null,
     hindsight_ms: finestra.filter(p => typeof p.ms === 'number' && p.status === 200).map(p => p.ms),
@@ -47,9 +50,9 @@ const righe = mappa.map(m => {
   }
 })
 
-console.log('id\triscald\texit\tvalida\ths_ms\tattesa_ms\tesito\tn\tfiltro_ms\tmerge\trerank_error\thindsight_ms\tbloccate\tcomando')
+console.log('id\triscald\texit\tvalida\ths_ms\tattesa_ms\tesito\tn\tinviati\tfiltro_ms\tfiltro_err\tmerge\trerank_error\thindsight_ms\tbloccate\tcomando')
 for (const r of righe)
-  console.log([r.id, r.riscaldamento ? 's' : '', r.exit, r.valida, r.hs_ms, r.attesa_ms, r.esito, r.n_results, r.filtro_ms, r.merge, r.rerank_error, r.hindsight_ms.join('+'), r.bloccate, r.comando ?? ''].join('\t'))
+  console.log([r.id, r.riscaldamento ? 's' : '', r.exit, r.valida, r.hs_ms, r.attesa_ms, r.esito, r.n_results, r.inviati ?? '', r.filtro_ms, r.filtro_errore ?? '', r.merge, r.rerank_error, r.hindsight_ms.join('+'), r.bloccate, r.comando ?? ''].join('\t'))
 
 const contano = righe.filter(r => !r.riscaldamento && r.valida && r.esito !== 'skip' && r.esito !== null)
 const scartate = righe.filter(r => !r.riscaldamento && !contano.includes(r)).map(r => `${r.id}(${r.esito ?? 'nessun evento'}${r.valida ? '' : ',non valida'})`)
