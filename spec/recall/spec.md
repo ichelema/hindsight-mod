@@ -501,8 +501,8 @@ riga   = "- (" + tipo + ") " + testo + ("  [entities: " + entità unite con ", "
   - Una registrazione ha lo stdout redatto per intero dalle fixture (`[REDACTED]`): lì il test controlla solo la scelta.
   - Della richiesta al filtro si confronta solo il messaggio USER: il modello è cambiato (ADR 0014). Il legacy etichettava
     i candidati con la posizione nei risultati, la mod con `0..n-1` (ADR 0039): il filtro finto rinumera per rango le
-    classificazioni registrate e le righe del messaggio USER registrato. Nell'unica registrazione con il messaggio USER
-    redatto il test non lo confronta. Le classificazioni registrate provano il percorso, non la qualità; la qualità l'ha
+    classificazioni registrate e le righe delle memorie del messaggio USER registrato. Nell'unica registrazione con il
+    messaggio USER redatto il test non lo confronta. Le classificazioni registrate provano il percorso, non la qualità; la qualità l'ha
     misurata ICH-194.
 - **Punto di bordo: mod caricata con `claude plugin test`** e `$` finto, approvato dall'utente il 2026-10-25. Pochi
   test, solo i collegamenti:

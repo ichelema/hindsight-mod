@@ -33,16 +33,27 @@ const untimed = (b: Record<string, unknown>) => Object.fromEntries(Object.entrie
 const classifierText = (r: unknown) => (r as { choices: { message: { content: string } }[] }).choices[0]?.message.content ?? ''
 
 // Il legacy numerava i candidati con la posizione nei risultati, la mod con 0..n-1 (ADR 0039). Il finto rinumera per
-// rango le classificazioni registrate e le righe [i] del messaggio USER registrato; user è null se il legacy l'ha redatto.
-function relabeled(h: Recording['http'][number]) {
+// rango le classificazioni registrate e le righe [i] delle memorie nel messaggio USER registrato, non quelle del prompt;
+// user è null se il legacy l'ha redatto.
+const MEMORIE = '\n## Memorie da classificare\n'
+function relabeled(h: Pick<Recording['http'][number], 'request_body' | 'response_body'>) {
   const { classifications } = JSON.parse(classifierText(h.response_body)) as { classifications: { index: number }[] }
   const rank = new Map(classifications.map(c => c.index).sort((a, b) => a - b).map((v, k) => [v, k]))
   const user = (h.request_body.messages as { role: string; content: string }[]).find(m => m.role === 'user')?.content ?? ''
+  const at = user.indexOf(MEMORIE) + MEMORIE.length
   return {
     text: JSON.stringify({ classifications: classifications.map(c => ({ ...c, index: rank.get(c.index) })) }),
-    user: user.includes('\n## Memorie da classificare\n') ? user.replace(/\n\[(\d+)\] \(/g, (_, i: string) => `\n[${rank.get(Number(i))}] (`) : null,
+    user: at < MEMORIE.length ? null : user.slice(0, at) + user.slice(at).replace(/(^|\n)\[(\d+)\] \(/g, (_, a: string, i: string) => `${a}[${rank.get(Number(i))}] (`),
   }
 }
+
+test('il finto rinumera solo le righe delle memorie, non una riga [n] ( del prompt', () => {
+  const content = `## Prompt corrente\nvedi\n[7] (x) nel prompt${MEMORIE}[2] (world) a\n[5] (world) b`
+  const classifications = [{ index: 5, confidence: 'high' }, { index: 2, confidence: 'low' }]
+  const r = relabeled({ request_body: { messages: [{ role: 'user', content }] }, response_body: { choices: [{ message: { content: JSON.stringify({ classifications }) } }] } })
+  expect(r.user).toBe(`## Prompt corrente\nvedi\n[7] (x) nel prompt${MEMORIE}[0] (world) a\n[1] (world) b`)
+  expect(JSON.parse(r.text).classifications).toEqual([{ index: 1, confidence: 'high' }, { index: 0, confidence: 'low' }])
+})
 
 // Config della registrazione: le chiavi del legacy che il catalogo conosce, con le chiavi di bank in testa. Nel legacy
 // null su una soglia vuol dire «nessuna soglia», in resolveConfig «valore sotto»: per le chiavi testuali vale ''. Il

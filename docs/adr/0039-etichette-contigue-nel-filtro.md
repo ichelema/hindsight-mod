@@ -66,5 +66,5 @@ con il buco e senza. Il campo nuovo rende contabili i candidati anche nel fail-o
 Scostamento dalla logica del legacy (`memory/feedback_regole-porting.md`, regola 2): il legacy etichetta i candidati con
 la posizione nei risultati. Il messaggio USER cambia solo quando un bypass precede un candidato: nelle registrazioni
 golden 25 richieste al filtro su 81, una con il messaggio redatto. Il test `recall-golden.spec.ts` rinumera per rango
-le classificazioni registrate e le righe del messaggio USER registrato, e controlla che la mod mandi lo stesso messaggio
-USER, tranne quello redatto; fixture ed esiti attesi non cambiano. L'evento `recall` ha un campo in più del legacy.
+le classificazioni registrate e le righe delle memorie del messaggio USER registrato, e controlla che la mod mandi lo
+stesso messaggio USER, tranne quello redatto; fixture ed esiti attesi non cambiano. L'evento `recall` ha un campo in più del legacy.
