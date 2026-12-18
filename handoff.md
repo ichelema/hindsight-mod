@@ -21,17 +21,13 @@ Ultimo aggiornamento: 2026-12-18 · Sessione: interattiva-20261218-ich-503 · Mi
    ```
 3. Ogni corsa vera chiama il server di produzione e i fornitori a pagamento: chiede il consenso dell'utente
    (`memory/reference_comandi.md`, «Benchmark della mod» e «Misure del recall dal vivo»).
-4. Quando l'utente conferma la ricarica del credito OpenAI del server Hindsight, rifai i retain di ICH-503 falliti il
-   2026-12-18 (`credit_balance_exhausted`): i fatti stanno in `memory/project_decisioni-prese.md` (voce del
-   2026-12-18) e in `doc/verifica-recall-ich503.md`.
-5. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501, e prova delle
+4. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501, e prova delle
    domande perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677): righe in `memory/project_prove-dal-vivo.md`, ricetta in
    `memory/reference_verifica-dal-vivo.md`.
-6. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+5. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
-- Ricaricare il credito OpenAI del server Hindsight: i retain falliscono con `credit_balance_exhausted`.
 - Scadenza di `session.end` (ICH-677, `doc/spike-ich677.md`): vicino ai 4 MiB 2 catene del conteggio su 240 hanno
   superato 1 s, ed è un limite inferiore. Accetti il caso com'è, oppure vuoi una issue per ridurre il rischio?
 - Il catalogo delle chiavi è su Linear (ICH-631, M5): la valutazione si fa con la mod in uso.
