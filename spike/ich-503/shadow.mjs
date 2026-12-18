@@ -30,7 +30,6 @@ const righe = mappa.map(m => {
     hs_ms: c?.hs ? Math.round(c.hs.ms) : null,
     blocco: Array.isArray(c?.added_context) ? c.added_context.length : null,
     eventi: ev.map(e => e.event).filter(n => n.startsWith('recall')),
-    mode: rec?.mode ?? null,
     config_shadow: JSON.stringify(cfg ?? {}).includes('"recall_mode":"shadow"'),
     banks: rec?.banks ?? null,
     esito: rec?.outcome ?? null,
@@ -42,7 +41,6 @@ const righe = mappa.map(m => {
     rerank_error: rec?.rerank_error ?? null,
     query_caratteri: [...query].length,
     query_redatte: (query.match(/\[REDACTED\]/g) ?? []).length,
-    bloccate: c ? proxy.filter(p => p.blocked && Date.parse(p.ts) >= c.t0 - 1000 && Date.parse(p.ts) <= c.t1 + 15000).length : null,
   }
 })
 
