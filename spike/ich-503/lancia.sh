@@ -8,6 +8,9 @@
 #                    VOYAGE_API_KEY dell'ambiente)
 #   ICH503_API_BASE  server della mod; default il proxy in sola lettura http://127.0.0.1:18897/v1/default.
 #                    Il server vero (:8888) solo con ICH503_SERVER_VERO=1 (prova con il servizio fermato).
+#   ICH503_MOD       `installata`: usa la mod di ~/.claude/mods (caricata da CLAUDE_CODE_PLUGIN_DIRS) invece di
+#                    quella di questo repo con --plugin-dir
+#   ICH503_CWD       cartella in cui gira Claude Code (es. un progetto vero); default la cartella della prova
 # Nella cartella: logs/ (log della mod), crono/ (misure del cronometro), settings.json (cancellato all'uscita).
 set -euo pipefail
 
@@ -58,7 +61,12 @@ trap 'rm -f "$settings"' EXIT
 export HS_CFG_RECALL_ENABLED=false HS_CFG_RETAIN_ENABLED=false HS_CFG_FAILCHECK_ENABLED=false
 export HS_CFG_MENTAL_MODELS_INJECT_ON_START=false HINDSIGHT_API_URL=http://127.0.0.1:9
 
-cd "$tmp"
+plugins=(--plugin-dir "$crono" --plugin-dir "$mod")
+if [ "${ICH503_MOD:-}" = installata ]; then
+  [ -e "$HOME/.claude/mods/hindsight-mod" ] || { echo "lancia.sh: la mod non è installata in ~/.claude/mods" >&2; exit 2; }
+  plugins=(--plugin-dir "$crono")
+fi
+cd "${ICH503_CWD:-$tmp}"
 # Il cronometro va caricato prima della mod: l'ordine non è garantito, lo prova `valid` in ogni misura.
 claude --setting-sources project,local --strict-mcp-config --settings "$settings" \
-  --plugin-dir "$crono" --plugin-dir "$mod" --model haiku "$@"
+  "${plugins[@]}" --model haiku "$@"

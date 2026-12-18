@@ -2,6 +2,8 @@
 // Uso: bun spike/ich-503/corsa.mjs <gruppo> <cartella sotto ~/.claude/tmp/ich503/> [id,id,...]
 //   gruppo reali  → i 60 prompt reali delle golden (gruppo reali-trinity), un bank: trinity-project
 //   gruppo gold   → le 18 domande gold (gruppo gold-multibank), due bank: hindsight-mod,trinity-project con Voyage
+//   gruppo veri   → i prompt di ICH503_PROMPT (file di prompt-veri.mjs), ognuno nella cartella del suo progetto, con
+//                   la mod installata in ~/.claude/mods e i bank della config (auto,core)
 //   Con un elenco di id si fanno solo quelli. Un riscaldamento (il primo id, ripetuto) precede la corsa e non conta.
 // Ambiente: ICH503_MODO (live|shadow, default live), ICH503_OPZIONI in più (vedi lancia.sh), ICH503_RISCALDA=0 per
 // saltare il riscaldamento, ICH503_SISTEMA per il system prompt aggiunto. Il prompt passa da stdin: niente shell né a
@@ -14,24 +16,35 @@ const [gruppo, dir, scelta] = process.argv.slice(2)
 const GRUPPI = {
   reali: { esiti: 'reali-trinity', banks: 'trinity-project', chiavi: 'anthropic' },
   gold: { esiti: 'gold-multibank', banks: 'hindsight-mod,trinity-project', chiavi: 'anthropic,voyage' },
+  veri: { banks: null, chiavi: 'anthropic,voyage' },
 }
 const g = GRUPPI[gruppo]
-if (!g || !dir) {
-  console.error('uso: bun spike/ich-503/corsa.mjs reali|gold <cartella> [id,id,...]')
+if (!g || !dir || (gruppo === 'veri' && !process.env.ICH503_PROMPT)) {
+  console.error('uso: bun spike/ich-503/corsa.mjs reali|gold|veri <cartella> [id,id,...] (veri vuole ICH503_PROMPT)')
   process.exit(2)
 }
 const root = new URL('../../', import.meta.url).pathname
 const lancia = `${root}spike/ich-503/lancia.sh`
 const modo = process.env.ICH503_MODO ?? 'live'
-const esiti = readFileSync(`${root}fixtures/hs-golden/esiti.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l))
-const righe = esiti.filter(r => r.group === g.esiti && r.file)
+const righe =
+  gruppo === 'veri'
+    ? readFileSync(process.env.ICH503_PROMPT, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+    : readFileSync(`${root}fixtures/hs-golden/esiti.jsonl`, 'utf8')
+        .trim()
+        .split('\n')
+        .map(l => JSON.parse(l))
+        .filter(r => r.group === g.esiti && r.file)
 const prompt = id => {
   const r = righe.find(x => x.id === id)
-  return JSON.parse(readFileSync(`${root}fixtures/hs-golden/hindsight-recall/${r.file}`, 'utf8')).stdin.prompt
+  return r.text ?? JSON.parse(readFileSync(`${root}fixtures/hs-golden/hindsight-recall/${r.file}`, 'utf8')).stdin.prompt
+}
+const extra = id => {
+  const r = righe.find(x => x.id === id)
+  return gruppo === 'veri' ? { ICH503_MOD: 'installata', ICH503_CWD: r.cwd } : {}
 }
 let ids = [...new Set(righe.map(r => r.id))]
 if (scelta) ids = scelta.split(',').filter(id => ids.includes(id))
-const opzioni = [`"recall_mode":"${modo}"`, `"recall_banks":"${g.banks}"`, process.env.ICH503_OPZIONI].filter(Boolean).join(',')
+const opzioni = [`"recall_mode":"${modo}"`, g.banks && `"recall_banks":"${g.banks}"`, process.env.ICH503_OPZIONI].filter(Boolean).join(',')
 
 const lista = process.env.ICH503_RISCALDA === '0' ? ids.map(id => [id, false]) : [[ids[0], true], ...ids.map(id => [id, false])]
 console.log(`corsa: AVVIO gruppo=${gruppo} modo=${modo} bank=${g.banks} prompt=${ids.length} cartella=${dir}`)
@@ -46,7 +59,7 @@ for (const [i, [id, riscaldamento]] of lista.entries()) {
     stdin: new TextEncoder().encode(prompt(id)),
     stdout: 'pipe',
     stderr: 'pipe',
-    env: { ...process.env, ICH503_OPZIONI: opzioni, ICH503_CHIAVI: g.chiavi },
+    env: { ...process.env, ICH503_OPZIONI: opzioni, ICH503_CHIAVI: g.chiavi, ...extra(id) },
   })
   const timer = setTimeout(() => p.kill(), 180_000)
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
@@ -57,7 +70,9 @@ for (const [i, [id, riscaldamento]] of lista.entries()) {
   try {
     costo = JSON.parse(out).total_cost_usd ?? null
   } catch {}
-  appendFileSync(`${dir}/mappa.jsonl`, `${JSON.stringify({ id, session, riscaldamento, modo, banks: g.banks, exit, processo_ms: ms, costo_usd: costo })}\n`)
+  const r = righe.find(x => x.id === id)
+  const dove = gruppo === 'veri' ? { progetto: r.progetto, strato: r.strato } : {}
+  appendFileSync(`${dir}/mappa.jsonl`, `${JSON.stringify({ id, session, riscaldamento, modo, banks: g.banks, ...dove, exit, processo_ms: ms, costo_usd: costo })}\n`)
   if (exit !== 0) {
     falliti += 1
     console.log(`corsa: [${i + 1}/${lista.length}] ${id} ERRORE exit=${exit} ${err.trim().split('\n').slice(-3).join(' | ')}`)
