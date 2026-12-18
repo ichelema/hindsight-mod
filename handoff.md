@@ -34,5 +34,3 @@ Ultimo aggiornamento: 2026-12-18 · Sessione: interattiva-20261218-ich-774 · Mi
 - Il catalogo delle chiavi è su Linear (ICH-631, M5): la valutazione si fa con la mod in uso.
 - Pannelli sopra il prompt alti 5 righe per `pluginPanes.inlineRows: 5` in `~/.claude.json` (ICH-662): per averli più
   alti togli la chiave a Claude Code chiuso (non provato).
-- Le cartelle private delle prove di ICH-503 (`~/.claude/tmp/ich503/`, con i testi delle memorie) sono ancora sulla VPS:
-  `doc/verifica-recall-ich503.md` dice di cancellarle a fine prova. Le cancello, o servono a ICH-507?
