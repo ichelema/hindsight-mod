@@ -98,8 +98,11 @@ non un confronto dal vivo: i dati sono di ottobre 2026 e non vedono i bank di og
 
 ## 4. Latenze
 
-Gruppi della baseline (`doc/baseline-legacy.md` §3), con la mod in `live` dietro il proxy. Cache del server calda
-dopo il riscaldamento; un processo Claude Code nuovo per prompt, come il processo Python nuovo del legacy.
+Gruppi della baseline (`doc/baseline-legacy.md` §3), con la mod in `live` dietro il proxy; un processo Claude Code
+nuovo per prompt, come il processo Python nuovo del legacy. Il riscaldamento ha scaldato la cache del server solo
+nelle gold: nei prompt reali era `r01`, che salta il recall, quindi `r02` (2786 ms) è il primo recall della corsa.
+Senza `r02` il p50 dei prompt reali vale 2540 ms invece di 2558 e il p95 non cambia (3817). `corsa.mjs` ora sceglie
+come riscaldamento il primo prompt di almeno 24 caratteri.
 
 **Prompt reali, un bank (`trinity-project`).** 60 prompt; `r01`, `r17` e `r48` sono sotto i 24 caratteri e saltano
 il recall, come nella baseline: restano 57 misure valide su 57.

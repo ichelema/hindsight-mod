@@ -5,7 +5,8 @@
 //   gruppo veri   → i prompt di ICH503_PROMPT (file di prompt-veri.mjs), ognuno nella cartella del suo progetto, con
 //                   la mod installata in ~/.claude/mods e i bank della config (auto,core). Ogni prompt lascia una
 //                   sessione nella cronologia vera del progetto (`/resume`): gli id sono in mappa.jsonl
-//   Con un elenco di id si fanno solo quelli. Un riscaldamento (il primo id, ripetuto) precede la corsa e non conta.
+//   Con un elenco di id si fanno solo quelli. Un riscaldamento (il primo id con un prompt di almeno 24 caratteri,
+//   ripetuto) precede la corsa e non conta.
 // Ambiente: ICH503_MODO (live|shadow, default live), ICH503_OPZIONI in più (vedi lancia.sh), ICH503_RISCALDA=0 per
 // saltare il riscaldamento, ICH503_SISTEMA per il system prompt aggiunto. Il prompt passa da stdin: niente shell né a
 // capo persi.
@@ -43,7 +44,10 @@ const opzioni = [`"recall_mode":"${modo}"`, g.banks && `"recall_banks":"${g.bank
 // ICH503_SISTEMA la cambia, per esempio una risposta lunga che tiene aperta la sessione oltre un recall staccato.
 const sistema = process.env.ICH503_SISTEMA ?? 'Reply with the single word "ok" and nothing else.'
 
-const lista = process.env.ICH503_RISCALDA === '0' ? ids.map(id => [id, false]) : [[ids[0], true], ...ids.map(id => [id, false])]
+// Il riscaldamento è il primo prompt che arriva al recall: sotto i 24 caratteri (recall_min_prompt_chars) la mod salta
+// il recall e non scalda né il server né il filtro.
+const scalda = ids.find(id => [...testo(righe.find(x => x.id === id)).trim()].length >= 24) ?? ids[0]
+const lista = process.env.ICH503_RISCALDA === '0' ? ids.map(id => [id, false]) : [[scalda, true], ...ids.map(id => [id, false])]
 console.log(`corsa: AVVIO gruppo=${gruppo} modo=${modo} bank=${g.banks} prompt=${ids.length} cartella=${dir}`)
 let falliti = 0
 for (const [i, [id, riscaldamento]] of lista.entries()) {
