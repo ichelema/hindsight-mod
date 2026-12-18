@@ -11,8 +11,10 @@ Tipi: `<mod>/.claude-plugin/types/claude-code/index.d.ts` (generati dal motore; 
 `~/.claude/mods/jev-skill-suggestion/`). I tipi installati prevalgono sulla doc. Le mod si
 caricano da `~/.claude/mods` (`CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`) all'avvio;
 **reload senza riavvio** (doc 2.1.290, 2026-10-09): `/reload-plugins` ricarica le mod installate,
-`claude --plugin-dir <dir>` ricarica il modulo hook al salvataggio. Non verificato: se il reload
-al salvataggio vale anche per `CLAUDE_CODE_PLUGIN_DIRS`. Struttura minima: `.claude-plugin/plugin.json`,
+`claude --plugin-dir <dir>` ricarica il modulo hook al salvataggio. **Una mod aggiunta a `~/.claude/mods` parte
+anche nelle sessioni già aperte** (2.1.352, VPS, 2026-12-18, ICH-503): un minuto dopo `mise run install-memory-mod`
+`hindsight-mod` ha scritto `session_start`, `config` e `bank` in 4 sessioni aperte prima dell'installazione, compresa
+quella che l'aveva installata. Installare la mod vuol dire accenderla subito ovunque: prima scegli le options. Struttura minima: `.claude-plugin/plugin.json`,
 `hooks/hooks.json` (`{"modules": ["./register.ts"]}`), `hooks/register.ts` (`.tsx` per JSX, con `h`
 e `Fragment` globali). Claude Code scrive i tipi solo per le mod installate, non per quelle caricate
 con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191, 2.1.308).

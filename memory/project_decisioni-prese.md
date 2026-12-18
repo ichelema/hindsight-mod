@@ -897,3 +897,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   dai suoi transcript (`spike/ich-503/prompt-veri.mjs`), con la mod installata in `~/.claude/mods`: prova la mod con
   prompt mirati invece di prompt scritti per l'occasione, e senza lavoro manuale. (5) Lo stop vero di
   `hindsight.service` l'ha fatto l'utente; benchmark `recall` su `trinity-project` e su `hindsight-mod,trinity-project`.
+  (6) **Qualità del recall: basta per il passaggio a `live`, ma prima va trovata la causa delle risposte `json` del
+  filtro con due bank e 5 candidati** (3 su 10, fail-open con tutte e 5 le memorie): issue ICH-774, che blocca
+  ICH-507. Scartati: issue sul filtro non bloccante (in `live`, nei repo a due bank, memorie non filtrate) e «qualità
+  non basta». (7) **Stato finale: link della mod tolto** da `~/.claude/mods`, perché con la mod installata
+  `avvia.sh` carica due copie; ICH-507 la reinstalla. Scartati: mod installata con tutto `off` o in `shadow`.

@@ -26,10 +26,13 @@ testo iniettato. Prove del 2026-12-18 sulla VPS `ov-beb073`. Un comportamento se
 | Server giù | PASS: servizio fermato, porta chiusa e server muto | §6 |
 | Voyage giù con più bank | PASS: `rerank_error` `http 401`, ripiego, nessuna `fc:rr:` | §6 |
 | Testo iniettato uguale al §13, caratteri e crescita del transcript | PASS: 6 blocchi su 6 | §7 |
-| `recall_mode` finale scelto dall'utente | da fare a fine issue | §10 |
+| Stato finale scelto dall'utente | link della mod tolto da `~/.claude/mods`; `recall_enabled` del legacy `false` | §11 |
 
 **Finding:** con due bank il filtro Haiku ha risposto fuori formato (`classifier_error` `json`, poi fail-open con
 tutte e 5 le memorie) in 3 chiamate su 10 con 5 candidati; causa UNVERIFIED (§9).
+
+**Decisione dell'utente (2026-12-18, commento su ICH-503):** la qualità del recall basta per il passaggio a `live`, ma
+prima va trovata la causa del finding del filtro. L'indagine è ICH-774, che blocca ICH-507.
 
 ## 2. Metodo
 
@@ -260,4 +263,15 @@ risposta rifiutata, e il controllo che fallisce può essere la forma, il numero 
   erano automatiche. Il pannello resta nelle prove di ICH-249.
 - Una sola giornata e un solo server, con i bank di oggi; le latenze di Anthropic, Voyage e del server cambiano nel
   tempo.
-- Decisione dell'utente sulla qualità e `recall_mode` finale: da scrivere.
+
+## 11. Stato finale
+
+- **Mod non installata:** su scelta dell'utente il link `~/.claude/mods/hindsight-mod` è stato tolto dopo le prove;
+  ICH-507 la reinstalla con `mise run install-memory-mod`.
+- **Una mod aggiunta a `~/.claude/mods` parte subito anche nelle sessioni già aperte** (Claude Code 2.1.352): un
+  minuto dopo l'installazione `hindsight-mod` girava in 4 sessioni aperte, compresa quella della verifica. Con tutti i
+  `*_mode` a `off` ha scritto solo `session_start`, `config` e `bank`, e nello store sono rimaste le 4 schede
+  `s:<id>:meta`. Per ICH-507: prima di installare la mod vanno scelte le options.
+- `recall_enabled` del legacy è rimasto `false`; nessun file di Trinity è cambiato.
+- Proxy fermo, file di settings delle prove cancellati, corpi registrati dal proxy e prompt estratti cancellati,
+  server con `/health` 200.
