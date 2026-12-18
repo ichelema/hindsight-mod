@@ -919,6 +919,11 @@ in `project_decisioni-prese.md` (2026-12-15).
   finestra dalla richiesta, dataset finto di 200 finestre; per il recall un server finto con l'elenco dei bank, il recall
   per bank, Voyage e l'URL passato al gestore). I vettori di contratto di ICH-194 usano
   `riferimentoIch194` e `misura` sui dati veri; `tests/typecheck/bench.ts` fa controllare i moduli a `tsc`.
+- **Prime corse vere** (ICH-503, 2026-12-18, VPS, `doc/benchmark-ich503/`): `filtro` (54 chiamate, `usage` letto,
+  36 iniettate e 27 pertinenti contro 33 e 27 di `haikuapi`) e `recall` su uno e due bank (`usage.total_tokens` di
+  Voyage, MRR 0,639 e 0,500) senza errori. Provati dal vivo: cartella `0700` e `grezze.jsonl` `0600`; ripresa di una
+  corsa completa con 0 righe e 0 chiamate, exit 0; chiave Anthropic finta → «chiave rifiutata da Anthropic (http 401):
+  nessuna chiamata nuova» su stderr, exit 2, corsa ferma dopo le 4 chiamate già in volo, chiave assente dai file.
 
 ## Test della mod
 
