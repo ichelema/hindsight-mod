@@ -34,32 +34,26 @@ const righe =
         .split('\n')
         .map(l => JSON.parse(l))
         .filter(r => r.group === g.esiti && r.file)
-const prompt = id => {
-  const r = righe.find(x => x.id === id)
-  return r.text ?? JSON.parse(readFileSync(`${root}fixtures/hs-golden/hindsight-recall/${r.file}`, 'utf8')).stdin.prompt
-}
-const extra = id => {
-  const r = righe.find(x => x.id === id)
-  return gruppo === 'veri' ? { ICH503_MOD: 'installata', ICH503_CWD: r.cwd } : {}
-}
+const testo = r => r.text ?? JSON.parse(readFileSync(`${root}fixtures/hs-golden/hindsight-recall/${r.file}`, 'utf8')).stdin.prompt
 let ids = [...new Set(righe.map(r => r.id))]
 if (scelta) ids = scelta.split(',').filter(id => ids.includes(id))
 const opzioni = [`"recall_mode":"${modo}"`, g.banks && `"recall_banks":"${g.banks}"`, process.env.ICH503_OPZIONI].filter(Boolean).join(',')
+// La risposta del modello arriva dopo l'hook e non entra nelle misure: una parola sola accorcia il processo.
+// ICH503_SISTEMA la cambia, per esempio una risposta lunga che tiene aperta la sessione oltre un recall staccato.
+const sistema = process.env.ICH503_SISTEMA ?? 'Reply with the single word "ok" and nothing else.'
 
 const lista = process.env.ICH503_RISCALDA === '0' ? ids.map(id => [id, false]) : [[ids[0], true], ...ids.map(id => [id, false])]
 console.log(`corsa: AVVIO gruppo=${gruppo} modo=${modo} bank=${g.banks} prompt=${ids.length} cartella=${dir}`)
 let falliti = 0
 for (const [i, [id, riscaldamento]] of lista.entries()) {
+  const r = righe.find(x => x.id === id)
   const session = randomUUID()
   const t = Date.now()
-  // La risposta del modello arriva dopo l'hook e non entra nelle misure: una parola sola accorcia il processo.
-  // ICH503_SISTEMA la cambia, per esempio una risposta lunga che tiene aperta la sessione oltre un recall staccato.
-  const sistema = process.env.ICH503_SISTEMA ?? 'Reply with the single word "ok" and nothing else.'
   const p = Bun.spawn(['bash', lancia, dir, '-p', '--tools', '', '--session-id', session, '--output-format', 'json', '--append-system-prompt', sistema], {
-    stdin: new TextEncoder().encode(prompt(id)),
+    stdin: new TextEncoder().encode(testo(r)),
     stdout: 'pipe',
     stderr: 'pipe',
-    env: { ...process.env, ICH503_OPZIONI: opzioni, ICH503_CHIAVI: g.chiavi, ...extra(id) },
+    env: { ...process.env, ICH503_OPZIONI: opzioni, ICH503_CHIAVI: g.chiavi, ...(gruppo === 'veri' ? { ICH503_MOD: 'installata', ICH503_CWD: r.cwd } : {}) },
   })
   const timer = setTimeout(() => p.kill(), 180_000)
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
@@ -70,7 +64,6 @@ for (const [i, [id, riscaldamento]] of lista.entries()) {
   try {
     costo = JSON.parse(out).total_cost_usd ?? null
   } catch {}
-  const r = righe.find(x => x.id === id)
   const dove = gruppo === 'veri' ? { progetto: r.progetto, strato: r.strato } : {}
   appendFileSync(`${dir}/mappa.jsonl`, `${JSON.stringify({ id, session, riscaldamento, modo, banks: g.banks, ...dove, exit, processo_ms: ms, costo_usd: costo })}\n`)
   if (exit !== 0) {
