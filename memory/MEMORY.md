@@ -15,7 +15,7 @@ Fatto che cambia → aggiorna il file esistente.
 - [API delle mod verificate](reference_api-mod-verificate.md) — cosa fanno davvero l'API delle mod e il kit di test, provato dal vivo o dai tipi, per versione di Claude Code: leggi prima di usare un'API
 - [Verifica dal vivo della mod](reference_verifica-dal-vivo.md) — ricetta per provare la mod dal vivo (`avvia.sh`, opzioni, tmux) con le insidie
 - [Comandi](reference_comandi.md) — comandi di test, task mise e benchmark, con le insidie: leggi prima di lanciare un controllo
-- [Server Hindsight sulla VPS](reference_server-hindsight.md) — versione del server sulla VPS (1.3.1, contratto riallineato il 2026-12-10) e differenze dalla 1.3.0 e dalla 1.2.1, forma del GET di una memoria, misure della 1.2.1 (reflect, bank, documenti, transfer): leggi prima di toccare il server
+- [Server Hindsight sulla VPS](reference_server-hindsight.md) — versione del server sulla VPS (1.3.1, contratto riallineato il 2026-12-10) e differenze dalla 1.3.0 e dalla 1.2.1, forma del GET di una memoria, PATCH e refresh di pagine e mental model, misure della 1.2.1 (reflect, bank, documenti, transfer): leggi prima di toccare il server
 - [Baseline del legacy](reference_baseline-legacy.md) — misure del legacy (ICH-186): gate, recall, registrazioni, con le insidie: riferimento per i confronti
 - [Benchmark ICH-170](reference_benchmark-ich170.md) — primo benchmark di Haiku contro luna sul gate, con le lezioni: storico
 - [Benchmark ICH-194](reference_benchmark-ich194.md) — benchmark di Haiku e luna su gate e filtro, soglie Jev e costi: leggi per la scelta dei modelli

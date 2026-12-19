@@ -18,7 +18,7 @@ Qui stanno spec, decisioni, memorie e il **codice** della mod in `hindsight-mod/
 | `fixtures/`, `spike/` | dataset redatti del benchmark, spike usa-e-getta |
 | `LOOP.md`, `loop/` | loop autonomo sulla VPS |
 | `hindsight.config.json` | missioni, mental model e pagine del bank Hindsight `hindsight-mod` |
-| `.claude/` | hook `SessionStart`, hook della clean room (`hooks/clean-room.sh`), permessi, ricetta `skills/verify/` per le prove dal vivo, worktree delle issue |
+| `.claude/` | hook `SessionStart`, hook della clean room (`hooks/clean-room.sh`), permessi, ricetta `skills/verify/` per le prove dal vivo, skill `skills/hindsight-bank/` (stato del lavoro nel retain e configurazione del bank), worktree delle issue |
 
 Ogni file e cartella in dettaglio: `memory/reference_struttura-cartella.md`.
 
@@ -80,7 +80,7 @@ Vale nelle sessioni interattive: il loop non fa merge e su `master` committa sol
 
 Prima di scrivere controlla che il checkout principale sia su `master`, in pari con `origin/master` e con `git status` vuoto. Se una condizione manca o un controllo del passo 1 fallisce, lascia i file come sono e di' all'utente che la chiusura resta da fare.
 
-1. **Controlli.** `mise run test-mod` dal checkout principale: il repo non ha una CI (con la memoria esaurita: `memory/feedback_insidie-ambiente.md`). Su Linear la issue è a Done, messa dall'automazione: se non lo è, dillo all'utente. Dopo una PR parziale riportala in Todo (stesso file, «PR parziale e Linear»).
+1. **Controlli.** `mise run test-mod` dal checkout principale: il repo non ha una CI (con la memoria esaurita: `memory/feedback_insidie-ambiente.md`). Su Linear la issue è a Done, messa dall'automazione: se non lo è, dillo all'utente. Dopo una PR parziale riportala in Todo (stesso file, «PR parziale e Linear»). Nella stessa richiesta a Linear chiedi le issue aperte della milestone corrente: servono al paragrafo «Stato del lavoro» del retain del passo 5.
 2. **Scrivi ciò che solo il merge rende vero.**
    - `memory/project_stato-e-roadmap.md`: la issue tra le unite, con PR e commit di merge; la data nel titolo e nella `description`; la milestone se cambia.
    - `memory/project_prove-dal-vivo.md`: togli le prove fatte nella issue, dopo aver controllato che l'esito sia nel file indicato in testa; aggiungi i comportamenti della issue provati solo nei test.
@@ -139,7 +139,8 @@ La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più
 - **Forma:** `content` ricco e crudo, con il perché e i riferimenti (issue, PR, commit, file); azioni in forma attiva con soggetto `Claude Code`; `context` di una riga che comincia con `Claude Code riferisce il proprio lavoro:` e nomina il dominio. Nessun tag oltre ai due.
 - **Mai:** segreti, dati personali, log e stack trace interi, ciò che sta già nel codice o nella git history, lo stato effimero della sessione.
 - **Non sostituisce `memory/`:** un fatto durevole va anche nel suo file di `memory/`.
-- **Fine sessione:** il passo 6 di «Fine della sessione» salva ciò che manca.
+- **Fine sessione:** il passo 6 di «Fine della sessione» salva ciò che manca. Dopo una «Chiusura dopo il merge» o un rilascio quel retain chiude con il paragrafo «Stato del lavoro» di `.claude/skills/hindsight-bank/SKILL.md`.
+- **Configurazione:** `hindsight.config.json` non arriva da solo nel bank. Dopo ogni modifica del file applicala al bank come dice «Configurazione del bank» di `.claude/skills/hindsight-bank/SKILL.md`: sono chiamate REST, un'eccezione ai soli tool `mcp__hindsight__*`.
 - **Loop autonomo:** solo recall e pagine; il retain resta vietato (`LOOP.md` §1 e §5) e `reflect` non si usa.
 
 ## Agent skills

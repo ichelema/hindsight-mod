@@ -1,6 +1,6 @@
 ---
 name: server-hindsight
-description: server Hindsight sulla VPS, 1.3.1 dal 2026-12-02 (contratto e tipi riallineati il 2026-12-10; differenze dalla 1.3.0 e dalla 1.2.1 sugli endpoint della mod e sui tool MCP; forma del GET di una memoria) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
+description: server Hindsight sulla VPS, 1.3.1 dal 2026-12-02 (contratto e tipi riallineati il 2026-12-10; differenze dalla 1.3.0 e dalla 1.2.1 sugli endpoint della mod e sui tool MCP; forma del GET di una memoria; PATCH e refresh di pagine e mental model, provati il 2026-12-19) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
 metadata:
   type: reference
 ---
@@ -53,6 +53,19 @@ metadata:
   `vector`. Il PostgreSQL di sistema non ha `vector`: per un ripristino di prova servono i binari di
   `~/.pg0/installation/18.7.0/bin` (`initdb` in una cartella temporanea, socket nella cartella, `listen_addresses=''`,
   `pg_restore --no-owner --no-acl -j 4`: 8 s). Le tabelle `banks`, `documents` e `memory_units` stanno in `public`.
+- **Pagine e mental model, visti il 2026-12-19 sulla VPS (bank `hindsight-mod`, senza issue, su richiesta
+  dell'utente):** `GET /mental-models` elenca anche le pagine ma lascia a null `source_query`, `content`, `max_tokens`
+  e `trigger`: si leggono con `GET /mental-models/{id}`. `PATCH /pages/nodes/{node_id}` con `source_query` e `tags`
+  avvia da solo la riscrittura della pagina, anche con valori uguali a quelli già sul bank; con il solo `trigger` non
+  la avvia. `trigger` è una patch parziale, su `PATCH /pages/nodes/{node_id}` e su `PATCH /mental-models/{id}`:
+  `{"trigger": {"mode": "full"}}` lascia `refresh_cron`, `full_refresh_cron`, `fact_types` ed
+  `exclude_mental_models`. `PATCH /mental-models/{id}` con `source_query` e `max_tokens` uguali non avvia la
+  riscrittura: la avvia `POST /mental-models/{id}/refresh`, che con `{"mode": "full"}` riscrive da zero qualunque sia
+  `trigger.mode`. `PATCH /config` con `{"updates": {...}}` cambia solo le chiavi inviate. Fino a quel giorno i 6
+  elementi del bank (5 pagine e `recurring-learnings`) erano in `delta`, dove un elenco intero è un blocco solo, e
+  `recurring-learnings` aveva `max_tokens` 1024 con un testo di 6293 caratteri; ora sono in `full`, con `max_tokens`
+  2500 per il mental model, e la pagina «Feature Work» non ha più il filtro `knowledge:feature-work`. Le 6 riscritture
+  complete sono finite in 40 s. Procedura: `.claude/skills/hindsight-bank/SKILL.md`.
 
 # Server Hindsight 1.2.1 sulla VPS: misure e stato (2026-11-15)
 
