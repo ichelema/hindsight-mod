@@ -117,6 +117,10 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **PR parziale e Linear:** il merge di una PR collegata a una issue la porta in Done anche senza
   `Fixes`, con `Part of ICH-NNN` nel testo e da un branch senza l'id (PR #12, ICH-193, 2026-10-27).
   Dopo il merge di una PR parziale riporta la issue in Todo con `issueUpdate`.
+- **`Refs ICH-NNN` e Linear:** anche una riga `Refs` nel corpo di una PR collega la issue citata, e all'apertura della PR
+  la issue passa da Todo a In Progress. La PR #74 (ICH-503) ha `Refs ICH-507`: ICH-507 è passata a In Progress il
+  2026-12-18, 6 s dopo l'apertura, e ci è rimasta dopo il merge fino al 2026-12-21 (causa dedotta dagli orari). Dopo il
+  merge controlla anche le issue citate con `Refs` e riportale in Todo con `issueUpdate`.
 - **PR unita per errore:** GitHub non riapre una PR unita, e il merge cancella il branch remoto e porta la issue in
   Done. Ricetta usata per ICH-255 (2026-12-01, PR #46 → #47), su scelta dell'utente: `git revert -m 1 <merge>` su
   `master` e push (controlla che l'albero sia uguale al commit prima del merge); sul branch del worktree merge
