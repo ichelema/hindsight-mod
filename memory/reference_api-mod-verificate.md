@@ -319,3 +319,13 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - `/hindsight-domande`, che la mod registra al primo evento, risponde anche come primo input della REPL, prima di
     ogni prompt. Quale evento lo registra non è stato guardato: per la voce ICH-573 all'avvio della REPL
     `session.start` non arriva (domanda aperta nella riga ICH-260 di `project_prove-dal-vivo.md`).
+- Provato dal vivo il 2026-12-22 con Claude Code 2.1.354 sulla VPS (ICH-499, `doc/verifica-knowledge-page-ich499.md`):
+  - **`next.budget.ms` vale 40 000**, non 10 000: i tipi danno 40 s «in a build with no JIT» (e 15 s invece di 1 a un
+    `.catch`). Dopo `$.clock.sleep(1000)` `remainingMs` è 38 998. Le prove del 2026-11-20 con la guardia dopo circa 8 s
+    (2.1.328) non valgono qui: leggi sempre `next.budget`, mai un numero fisso.
+  - Il contesto degli hook classici di `SessionStart` sta nel transcript in due tipi di allegato: `hook_success` (`content`
+    = stdout, con `command`) e `hook_additional_context` (`content` = lista, per `additionalContext`).
+  - `/clear` dà `source: clear` e `/compact` `source: compact` alla mod anche con Trinity attivo; con `--resume` e con
+    `--fork-session` in `claude -p` la knowledge page non fa richieste.
+  - **All'avvio di una REPL la mod può partire due volte entro circa 1,5 s:** in due REPL su tre il log comincia con
+    `config`, senza `session_start` (causa dedotta: la seconda partenza arriva prima della prima scrittura del log).

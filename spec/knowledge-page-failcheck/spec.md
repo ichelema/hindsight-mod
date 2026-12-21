@@ -164,7 +164,9 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
     ensure-up ha già smesso di aspettare il tunnel. In quel caso l'attesa finisce prima dei 20 s di oggi: è un limite
     della piattaforma, non una scelta di logica;
   - se il budget finisce comunque, Claude Code esegue `next(e)` al posto del gestore: il contesto degli hook di Trinity
-    resta, senza il blocco della mod.
+    resta, senza il blocco della mod;
+  - il budget dipende dalla versione installata: 10 s, oppure 40 s senza JIT (tipi di 2.1.354). Sulla VPS è 40 s (provato il
+    2026-12-22, ICH-499): la guardia non scatta e l'attesa arriva ai 20 s di oggi.
 
 ### 4. Knowledge page: cosa
 
