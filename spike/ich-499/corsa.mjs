@@ -4,14 +4,11 @@
 //   ripresa   attraverso proxy.mjs: startup di controllo, resume, fork, startup di controllo
 //   repl <trinity|fuori> <session> [solo]   sessione interattiva (da tmux); `solo` = senza il plugin Trinity
 //   esamina <session> [ms]       esame di una sessione interattiva dal suo id
-import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { CWD, DIR, PROXY, comando, esamina, log, misura, pulisciSettings, scrivi } from './comune.mjs'
+import { CWD, PROXY, comando, esamina, leggi, log, misura, pulisciSettings, scrivi } from './comune.mjs'
 
 const [gruppo, a, b, c] = process.argv.slice(2)
 process.on('exit', () => gruppo !== 'esamina' && pulisciSettings())
-const richieste = da => (existsSync(`${DIR}/proxy.jsonl`) ? readFileSync(`${DIR}/proxy.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [])
-  .filter(r => Date.parse(r.ts) >= da).length
+const richieste = da => leggi('proxy').filter(r => Date.parse(r.ts) >= da).length
 
 if (gruppo === 'repl') {
   const { argv, env } = comando({ session: b, trinity: c !== 'solo' })
@@ -19,18 +16,18 @@ if (gruppo === 'repl') {
 } else if (gruppo === 'esamina') {
   console.log(JSON.stringify(esamina(a, Number(b ?? 0)), null, 1))
 } else if (gruppo === 'ripresa') {
-  const passo = async (nome, args, extra = {}) => {
+  const passo = async (nome, args) => {
     const da = Date.now()
-    const r = await misura(nome, { cwd: CWD.trinity, api: PROXY, args, ...extra })
+    const r = await misura(nome, { cwd: CWD.trinity, api: PROXY, args })
     const n = richieste(da)
     scrivi({ gruppo: `${nome}-richieste`, session: r.session, richieste: n })
     log(`${nome}: richieste al proxy ${n}, session_start nella finestra ${r.session_start}, eventi knowledge_page ${r.kp.length}`)
     return r
   }
-  const prima = await passo('controllo', [], { session: randomUUID() })
+  const prima = await passo('controllo', [])
   await passo('resume', ['--resume', prima.session])
   await passo('fork', ['--resume', prima.session, '--fork-session'])
-  await passo('controllo', [], { session: randomUUID() })
+  await passo('controllo', [])
 } else if (['base', 'trinity', 'fuori', 'progetto'].includes(gruppo)) {
   const n = Number(a ?? 1)
   log(`AVVIO ${gruppo} n=${n}`)
