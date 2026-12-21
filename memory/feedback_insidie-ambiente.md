@@ -67,16 +67,20 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **Legacy congelato (tag `legacy-baseline`):** prima di leggere il legacy lancia
   `git -C "$TRINITY_PLUGIN_DIR" diff --stat legacy-baseline master -- hooks/hindsight/`. Fino al
   2026-11-08 i file di `hooks/hindsight/` erano uguali al tag, tranne le righe cambiate da `75c67ef` (due
-  benchmark; il commit cambia anche due descrizioni di `mise.toml`). Stato controllato il 2026-11-22: il
-  diff mostra 11 file (290 righe aggiunte, 55 tolte). Oltre ai due
-  file di `benchmark/` di `75c67ef` ci sono `README.md`, `hindsight-ensure-up.sh`, `hindsight-mm-inject.sh`,
-  `lib/hindsight_config.py`, `ops/hindsight-set-mission.sh`, `tools/hindsight-check.sh` e i test
-  `test_hindsight_check_migrated.py`, `test_hindsight_ensure_up.py`, `test_hindsight_mm_inject.py`. Vengono
-  dai commit Trinity `aaf567f` (2026-11-08, tunnel via unit systemd utente), `49a718e` (2026-11-15, tunnel
-  anche su macOS), `802b792` e `1dd02b8` (2026-11-21, cache dello slug e mental model dal bank del
-  progetto) e `52b1326` (2026-11-22, set-mission sul bank del progetto). Il 2026-11-22 l'utente ha deciso
-  che tutti questi commit sono cambi attesi: `loop/prompt.md` §4 li elenca, e il loop scrive il diff in
-  `handoff.md` solo se `git log legacy-baseline..master -- hooks/hindsight/` mostra un altro commit.
+  benchmark; il commit cambia anche due descrizioni di `mise.toml`). Stato controllato il 2026-12-19: il diff mostra 16 file (602 righe aggiunte, 62 tolte).
+  Oltre ai file di `75c67ef` (due benchmark) e ai commit dell'elenco atteso `aaf567f` (2026-11-08,
+  tunnel via unit systemd utente), `49a718e` (2026-11-15, tunnel anche su macOS), `802b792` e
+  `1dd02b8` (2026-11-21, cache dello slug e mental model dal bank del progetto), `52b1326`
+  (2026-11-22, set-mission sul bank del progetto), ci sono `a05058d` (2026-11-24, test di
+  inject-core-behavior per SubagentStart), `744d8e7` (2026-11-28, seed delle pagine in delta con
+  refresh a cron), `e7d3a1a` (2026-11-30, shim MCP che riduce le recall, ADR 0033), `4ddc216`
+  (2026-11-30) e `7f9fdc8` (2026-12-01) sul filtro MCP. Fra i file nuovi:
+  `mcp/hindsight-mcp-filter.mjs`, `mcp/hindsight-mcp-shim.sh`, `test_hindsight_mcp_filter.py`,
+  `ops/hindsight-mental-models.sh`, `test_inject_core_behavior.py`. Il 2026-11-22 l'utente ha
+  deciso che i commit fino a `52b1326` sono cambi attesi (`loop/prompt.md` §4 li elenca); gli ultimi
+  cinque (`a05058d`, `744d8e7`, `e7d3a1a`, `4ddc216`, `7f9fdc8`) non sono nella lista di
+  `loop/prompt.md` §4: il loop li segnerà in `handoff.md` come commit non attesi finché l'utente
+  non li accetta o aggiorna la lista.
 - **Clean room e subagenti:** nella review di ICH-247 (2026-11-24, macchina Linux locale) un subagente
   `trinity:reviewer` ha letto `hooks/hindsight/` di Trinity: i deny di `PLAYBOOK.md` §5 non lo hanno fermato. Nel
   prompt di un reviewer o di un implementer scrivi che il Python del legacy non si legge. Dal 2026-12-01 c'è anche

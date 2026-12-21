@@ -109,7 +109,7 @@ Filtro sui candidati di due bank (ICH-774, `doc/verifica-filtro-ich774.md` §2 e
 timeout), `filtro.ts <dir> base|g2|dopo <etichetta> [--conta]` (rigioca `filterResults` e registra solo la risposta;
 `--conta` dà il numero di chiamate senza farle), `classifica.mjs <dir> [etichetta]`. Stesso consenso.
 Test sulla VPS (2026-12-18, richiesta dell'utente dopo un crash del PC durante una corsa): un file alla volta con
-`nice -n 19 ionice -c3 bun test tests/unit/<file>` dalla cartella `hindsight-mod/`, e `free -m` prima.
+`nice -n 19 ionice -c3 bun test tests/unit/<file>` dalla cartella `hindsight-mod/`, e `free -m` prima; la suite intera con `nice -n 19 ionice -c3 mise run test-mod` in background.
 
 ## Benchmark del legacy
 

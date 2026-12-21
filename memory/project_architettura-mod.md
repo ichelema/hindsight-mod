@@ -37,7 +37,7 @@ file.
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
 | `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
-| `src/core/bench/` | benchmark `gate` (ICH-496): `dataset.ts`, `args.ts`, `gate.ts`, `metrics.ts`, `report.ts`, `run.ts` (`main`); lo lancia `bench/main.ts` alla radice del repo, fuori dalla mod |
+| `src/core/bench/` | benchmark `gate`, `filtro` e `recall` (ICH-496, ICH-497, ICH-498): `dataset.ts`, `args.ts`, `gate.ts`, `metrics.ts`, `report.ts`, `filtro.ts`, `filtro-report.ts`, `recall.ts`, `recall-report.ts`, `run.ts` (`main`); lo lancia `bench/main.ts` alla radice del repo, fuori dalla mod |
 | `src/ports/ports.ts` | porte del core |
 
 ## Gestori in serie (`hooks/register.ts`)

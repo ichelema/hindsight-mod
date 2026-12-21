@@ -81,7 +81,7 @@ metadata:
   `retain_params` e `text_length`; su `hindsight-mod` `retain_params` ha solo `context`.
 - `GET /mental-models` elenca anche le knowledge page (`is_page`); il contratto 1.2.1 ha `pages` e `pages/tree` accanto
   a `knowledge-base/*`. `/reflect` non ha un modo asincrono; `context` è deprecato.
-- Sulla VPS non esistono `logs/promote-state.json` né `logs/dream/` di Trinity: promote e dream non sono mai partiti qui.
+- Sulla VPS il 2026-12-19 esistono `logs/promote-state.json` e `logs/dream/` di Trinity: `logs/dream/state.json` cita un `last_report` in `E:/msys64/…` e in `logs/dream/projects/` c'è il report di progetto di ratacharm del 2026-12-19. La loro presenza non prova che promote e dream siano partiti qui.
 - **Transfer nativo** (prove del 2026-11-15 per ICH-492): `POST /banks/{b}/transfer/export` asincrono, poi
   `GET /operations/{id}` e download da `GET /v1/default/files/download/<storage_key>`. `hindsight-mod` < 1 s, 57 KB;
   `trinity-project` 6 s, 29,4 MB. L'archivio ZIP ha `manifest.json` (`schema_version` 1), documenti con i fatti,
