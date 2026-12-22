@@ -166,11 +166,12 @@ export async function knowledgePage(
   const pieces: string[] = []
   let missing = ids
   for (const [b, bank] of banks.entries()) {
-    const replies = await Promise.all(missing.map((id, i) => (b === 0 && i === 0 ? probe : get(bank, id, PAGE_TIMEOUT_MS))))
-    const pages = replies.map((r, i) => page(names[b] as string, missing[i] as string, r))
+    const pages = await Promise.all(
+      missing.map(async (id, i) => page(names[b] as string, id, b === 0 && i === 0 ? probe : await get(bank, id, PAGE_TIMEOUT_MS))),
+    )
     ev.pages.push(...pages.map(p => p.log))
     pieces.push(...pages.flatMap(p => (p.piece === undefined ? [] : [p.piece])))
-    missing = missing.filter((_, i) => !pages[i]?.log.used)
+    missing = pages.filter(p => !p.log.used).map(p => p.log.id)
     if (missing.length === 0) break
   }
   if (pieces.length === 0) {

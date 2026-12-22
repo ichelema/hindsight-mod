@@ -146,8 +146,6 @@ const fromText = (v: string) => {
   return t === '' ? null : NUMBER.test(t) ? Number(t) : v
 }
 
-const idOf = (model: unknown) => (model as { id?: unknown } | null)?.id
-
 // Precedenza del §3: ogni fonte parte dal valore sotto.
 export function resolveConfig(options: Readonly<Record<string, unknown>>, project: Readonly<Record<string, unknown>> | undefined): Resolved {
   const config: Record<string, Value> = Object.fromEntries(Object.entries(CATALOG).map(([k, e]) => [k, e.def]))
@@ -182,7 +180,7 @@ export function resolveConfig(options: Readonly<Record<string, unknown>>, projec
   if (project) take('project', project)
   // ADR 0040: un progetto che definisce mental_models senza un elenco valido di id li inietta tutti, nel suo ordine.
   if (applied.project.mental_models && !applied.project.mental_models_inject_ids)
-    config.mental_models_inject_ids = (config.mental_models as unknown[]).map(idOf).filter(id => typeof id === 'string')
+    config.mental_models_inject_ids = (config.mental_models as ({ id?: unknown } | null)[]).map(m => m?.id).filter(id => typeof id === 'string')
   return { config: config as Config, applied, ignored }
 }
 
