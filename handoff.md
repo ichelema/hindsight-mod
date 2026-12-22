@@ -30,8 +30,6 @@ Ultimo aggiornamento: 2026-12-22 · Sessione: interattiva-20261222-ich-798 · Mi
 
 ## In attesa dell'utente
 
-- Transcript delle prove di ICH-798: 49 file, elencati per percorso in `~/.claude/tmp/ich499/transcript-ich798.txt` sulla
-  VPS. Li cancello?
 - Cinque commit di Trinity in `hooks/hindsight/` non sono tra quelli attesi di `loop/prompt.md` §4: `a05058d`,
   `744d8e7`, `e7d3a1a`, `4ddc216`, `7f9fdc8`. Li accetti? Serve prima di riavviare il loop.
 - M3 non ha issue aperte su Linear: la milestone corrente passa a M5, oppure resta M3?

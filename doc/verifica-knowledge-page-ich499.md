@@ -220,5 +220,7 @@ il testo atteso viene dalle pagine lette dal server) attraverso un proxy che ino
 | `mental_model_inject_banks` nel file del progetto | ignorata con `blocked`, pagine dal bank del progetto |
 | REPL in tmux su `zj-radar`, con Trinity: `startup`, `/compact keep:0`, `/clear` | tre `would_inject` con lo stesso testo, 3 pagine |
 
+I 49 transcript delle due corse sono stati cancellati per id il 2026-12-22, con la conferma dell'utente.
+
 **UNVERIFIED:** l'ordine delle pagine con più bank rispetto al legacy; le pagine del progetto con il server vero fermo o
 appena riavviato (qui solo simulato); il PC.
