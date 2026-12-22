@@ -204,4 +204,21 @@ bun spike/ich-499/corsa.mjs progetto 2 "$PWD" <radice di un altro progetto>
 bun spike/ich-499/corsa.mjs vuoto 2
 ```
 
-**UNVERIFIED:** più bank in `mental_model_inject_banks` con pagine vere (provato solo nei test).
+### Seconda corsa, sull'ultimo commit della PR (`a0156f7`, dopo le semplificazioni e i fix delle review)
+
+**24 sessioni valide su 24 uguali al legacy:** 2 per ognuno degli 8 progetti con pagine proprie (ai quattro della
+tabella si aggiungono `termway` 4942 code point, `ratacharm` 4950, `wt` 4833, `Remit_Mappa` 2995), 2 con il bank che non
+esiste, 3 in Trinity, 3 fuori da git. Poi i casi che il confronto non copre, in sessioni senza Trinity (il legacy non c'è,
+il testo atteso viene dalle pagine lette dal server) attraverso un proxy che inoltra solo le GET dei mental model:
+
+| Prova | Esito |
+|---|---|
+| `mental_model_inject_banks` `auto,core`, id `user-profile` e `recurring-learnings` | 3 GET: due al progetto, una al core per il solo id mancante; il `recurring-learnings` del progetto vince su quello del core; testo atteso |
+| `mental_models` con `..` come prima voce, server che risponde 503 per tre volte | `attempts` 4, `wait_ms` 3011, `ids` senza `..`, `would_inject`; `ignored` vuoto nell'evento `config` |
+| `knowledge_page_mode: live` nella sola sessione di prova | `injected`, un solo blocco nel contesto, testo atteso; alla domanda se vede le pagine il modello risponde «yes», con la mod a `off` «No» |
+| `resume` e `fork` di quella sessione | 0 richieste, nessun evento |
+| `mental_model_inject_banks` nel file del progetto | ignorata con `blocked`, pagine dal bank del progetto |
+| REPL in tmux su `zj-radar`, con Trinity: `startup`, `/compact keep:0`, `/clear` | tre `would_inject` con lo stesso testo, 3 pagine |
+
+**UNVERIFIED:** l'ordine delle pagine con più bank rispetto al legacy; le pagine del progetto con il server vero fermo o
+appena riavviato (qui solo simulato); il PC.

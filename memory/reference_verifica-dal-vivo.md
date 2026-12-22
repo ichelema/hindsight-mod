@@ -103,3 +103,12 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   - il legacy si carica dal working tree di Trinity: controlla commit e `git status` prima e dopo;
   - prima di fermare o riavviare `hindsight.service`: niente backup in corso o previsto entro 30 minuti (parte alle 00:20 circa), nessuna operazione
     `pending` o `processing`, memoria libera. Con il server fermo una sessione con Trinity ci mette circa 43 s ad aprirsi.
+- **Casi fuori dal confronto con il legacy (2026-12-22, ICH-798, Claude Code 2.1.354, VPS):** uno script che importa
+  `comando` ed `eventi` da `spike/ich-499/comune.mjs` e riscrive le `options` nel file di `--settings` prova ogni chiave
+  (`live`, `mental_model_inject_banks`) senza toccare `/config`; `trinity: false` toglie il legacy. Un proxy Bun in
+  `api_base` che risponde 503 alle prime N richieste simula il server in avvio senza fermare quello vero. Insidie:
+  - per sapere se il modello vede un blocco, chiedi «sì o no» e ripeti con la mod a `off`: alla richiesta di citare il
+    blocco alla lettera haiku rifiuta, e la prova sembra fallita. Il testo esatto si legge nel transcript (`contesto`);
+  - in una REPL di tmux aperta da Claude, prima del primo turno la riga di stato (mod `statusline`) mostra modello, id e
+    uso della sessione che l'ha lanciata: la sessione giusta si riconosce dall'intestazione e dagli argomenti del
+    processo (`--session-id`). Le righe «new in mods/; restart to apply» compaiono anche se la mod è attiva.

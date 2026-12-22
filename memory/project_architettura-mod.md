@@ -171,8 +171,9 @@ file.
 - **Pagine del bank del progetto (ICH-798, ADR 0040):** `knowledgePage` legge dai bank di `mental_model_inject_banks`
   (default `auto`), nell'ordine; a ogni bank dopo il primo chiede solo gli id ancora senza contenuto. Gli id li decide
   `resolveConfig`: se il file del progetto ha `mental_models` e non un `mental_models_inject_ids` valido, la chiave
-  effettiva `mental_models_inject_ids` diventa la lista degli id definiti. Dal vivo 16 sessioni su 16 uguali al legacy
-  (rapporto §10).
+  effettiva `mental_models_inject_ids` diventa la lista degli id definiti. Dal vivo, sull'ultimo commit
+  della PR, 24 sessioni su 24 uguali al legacy in 8 progetti, in Trinity e fuori da git; provati anche due bank, `live` in
+  una sessione di prova, `compact` e `clear` (rapporto §10).
 - `mental_models` è l'unica chiave con `kind` `objects` e regola `only` (solo nel file del progetto; da `/config` è
   `blocked`). Le voci malformate restano nella lista, non danno un id (come quelle con id `.` o `..`) e non lanciano: `resolveConfig` gira in `start()` prima del log, e un
   errore lì spegnerebbe la mod senza una riga.
