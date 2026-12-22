@@ -175,6 +175,5 @@ blocca ICH-505. Dopo ICH-798 si ripete solo il confronto nei progetti (`corsa.mj
   `knowledge_page_mode` in `/config` non è mai cambiato (`off`), e `~/.claude/settings.json` ha lo stesso hash di prima.
 - Trinity invariata: stesso commit e `git status` vuoto prima e dopo.
 - Server attivo con `/health` 200, timer di riaccensione tolto, nessuna operazione fallita nata durante le prove.
-- Log, righe ed elenco degli id stanno in `~/.claude/tmp/ich499/`. I transcript di prova (nella cronologia di
-  Trinity, in quella di questo repo e in una cartella a parte) restano fino al merge; poi si cancellano per id
-  da `sessioni.txt`, con la conferma dell'utente.
+- Log, righe ed elenco degli id stanno in `~/.claude/tmp/ich499/`. Gli 80 transcript di prova sono
+  stati cancellati per id il 2026-12-22, dopo il merge, con la conferma dell'utente.

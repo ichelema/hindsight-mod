@@ -3,34 +3,38 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-18 · Sessione: interattiva-20261218-ich-774 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-22 · Sessione: interattiva-20261222-ich-499 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17):
-   l'utente lavora in modo interattivo. Il ciclo di una issue segue la tabella «Passi del ciclo di una issue» di
-   `CLAUDE.md`. Per sapere su quale macchina sei usa `hostname` (`ov-beb073` = VPS), non il percorso.
-2. Scegli con l'utente la prossima issue. ICH-507 (recall in `live`) resta bloccata da ICH-504 e ICH-506. ICH-504
-   (regole di `inject-core-behavior.sh` in Trinity) è libera; ICH-506 (failcheck in `live`) aspetta ICH-500 e ICH-505.
-   Sulla VPS anche ICH-502 (prima corsa vera di `mise run bench -- gate`), ICH-499, ICH-500, ICH-508; altrove ICH-572,
-   ICH-265, ICH-266; bug ICH-545, ICH-546, ICH-547. Poi proponi il comando e fermati:
+   l'utente lavora in modo interattivo. Per sapere su quale macchina sei usa `hostname` (`ov-beb073` = VPS).
+2. Issue consigliata: ICH-798 (la mod inietta le pagine del bank del progetto, come il legacy). Blocca ICH-505 e quindi
+   la catena 505 → 506 → 507. Vuole prima un'ADR con due decisioni dell'utente, scritte nella issue: come la mod sa quali
+   pagine iniettare, e quale richiesta fa da sonda. Poi proponi il comando e fermati:
 
    ```text
-   /trinity:workflow:1_create-worktree master ICH-NNN
+   /trinity:workflow:1_create-worktree master ICH-798
    ```
-3. Ogni corsa vera chiama il server di produzione e i fornitori a pagamento: chiede il consenso dell'utente
-   (`memory/reference_comandi.md`, «Benchmark della mod» e «Misure del recall dal vivo»).
-4. Test un file alla volta e a bassa priorità, `test-mod` in background (`memory/feedback_insidie-ambiente.md`, «Test a
-   bassa priorità»).
-5. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501, e prova delle
-   domande perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677); il filtro con le etichette `0..n-1` di ICH-774 si
-   prova con ICH-507. Righe in `memory/project_prove-dal-vivo.md`, ricetta in `memory/reference_verifica-dal-vivo.md`.
-6. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+3. Altre issue libere: sulla VPS ICH-500 (failcheck in shadow, serve a ICH-506) e ICH-502 (prima corsa vera di
+   `mise run bench -- gate`); ICH-504 (regole di `inject-core-behavior.sh` in Trinity, serve a ICH-507); ICH-265, ICH-266;
+   ICH-572; bug ICH-545, ICH-546, ICH-547.
+4. Per ICH-500 riusa `spike/ich-499/` (sessioni con Trinity attivo e la mod installata) e
+   `memory/reference_verifica-dal-vivo.md`: riavvii e stop di `hindsight.service` li lancia l'utente.
+5. Ogni corsa vera chiama il server di produzione e i fornitori a pagamento: chiede il consenso dell'utente
+   (`memory/reference_comandi.md`). Test un file alla volta e a bassa priorità, `test-mod` in background.
+6. Prova dal vivo di ICH-661 e ICH-663 sulla VPS, in una volta sola, su un bank usa-e-getta come ICH-501, e prova delle
+   domande perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677). Righe in `memory/project_prove-dal-vivo.md`.
+7. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
+- Cinque commit di Trinity in `hooks/hindsight/` non sono tra quelli attesi di `loop/prompt.md` §4: `a05058d`,
+  `744d8e7`, `e7d3a1a`, `4ddc216`, `7f9fdc8`. Li accetti? Serve prima di riavviare il loop.
+- M3 non ha issue aperte su Linear: la milestone corrente passa a M5, oppure resta M3?
 - Scadenza di `session.end` (ICH-677, `doc/spike-ich677.md`): vicino ai 4 MiB 2 catene del conteggio su 240 hanno
   superato 1 s, ed è un limite inferiore. Accetti il caso com'è, oppure vuoi una issue per ridurre il rischio?
+- `session_start` manca nel log di 3 REPL su 4 appena aperte (`doc/verifica-knowledge-page-ich499.md` §8): vuoi una issue?
 - Il catalogo delle chiavi è su Linear (ICH-631, M5): la valutazione si fa con la mod in uso.
 - Pannelli sopra il prompt alti 5 righe per `pluginPanes.inlineRows: 5` in `~/.claude.json` (ICH-662): per averli più
   alti togli la chiave a Claude Code chiuso (non provato).
