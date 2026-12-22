@@ -18,7 +18,7 @@ senza prova è UNVERIFIED. Le differenze sono descritte con posizione, lunghezza
 |---|---|---|
 | Mod collegata, shadow nelle sole sessioni di prova, legacy invariato | PASS | §2 |
 | In shadow il contesto ha solo il blocco del legacy | PASS: contesto identico con e senza la mod | §3 |
-| `startup`: blocco uguale a quello del legacy | PASS in Trinity e fuori da git (40 su 40); **finding F1** negli altri progetti | §3, §7 |
+| `startup`: blocco uguale a quello del legacy | PASS in Trinity e fuori da git (45 su 45); **finding F1** negli altri progetti | §3, §7 |
 | `clear` e `compact`: `would_inject` | PASS | §4 |
 | `resume` e `fork`: nessuna richiesta | PASS | §4 |
 | Attesa a caldo e a freddo | misurata | §5 |
@@ -42,7 +42,12 @@ altre funzioni `off`, log in una cartella privata.
   niente.
 - **Blocco del legacy:** allegato `hook_additional_context` di `SessionStart` nel transcript della stessa sessione.
 - **Coppia valida:** hash di `name` e `content` delle pagine, commit e `git status` di Trinity e della mod uguali prima
-  e dopo la sessione; nel log lo shadow; nella riga `init` una sola copia della mod. Nessuna coppia è stata scartata.
+  e dopo la sessione; nel log lo shadow; nella riga `init` una sola copia della mod. Nessuna coppia è stata scartata
+  perché non valida.
+- **Sessioni fuori dal conto:** la prima sessione con la mod e 3 del gruppo `base` lanciate a mod già installata, per provare
+  che il controllo le rifiuta. Tutte e 4 avevano il blocco uguale a quello del legacy.
+- **Sessioni di riferimento:** le 6 senza la mod vengono da `recuperate.jsonl`, ricostruito dai transcript con uno script
+  fuori dal repo, perché le righe originali erano state cancellate. `analizza.mjs` non le comprende.
 - **Failcheck del legacy spento** nelle sole sessioni di prova (`HS_CFG_FAILCHECK_ENABLED=false`): segnerebbe come visti
   avvisi destinati all'utente.
 - Una sessione alla volta, senza `nice`. Lo script dei riavvii l'ha lanciato l'utente.
@@ -53,10 +58,13 @@ Per ripetere (con la mod installata):
 bun spike/ich-499/corsa.mjs trinity 20     # anche: fuori 10, progetto 5
 bun spike/ich-499/proxy.mjs                # in background, poi:
 bun spike/ich-499/corsa.mjs ripresa
-bun spike/ich-499/server.mjs freddo        # riavvia hindsight.service: lo lancia l'utente
+bun spike/ich-499/server.mjs freddo        # riavvia hindsight.service: lo lancia l'utente (pronto: solo 5 riavvii)
 bun spike/ich-499/server.mjs giu           # ferma hindsight.service: lo lancia l'utente
 bun spike/ich-499/analizza.mjs
 ```
+
+`PASS` vuol dire che ogni sessione è valida e che i blocchi sono uguali (con `giu`: `not_ready` e risposta in ogni
+sessione). `corsa.mjs progetto` dà quindi `FAIL` finché ICH-798 non è fatta.
 
 ## 3. Confronto dei blocchi (`startup`)
 
@@ -64,7 +72,7 @@ bun spike/ich-499/analizza.mjs
 |---|---|---|---|---|
 | Repo di Trinity, a caldo | 20 | 20 | 2 pagine, 5829 code point, `f48ac9da9d9c0295` | lo stesso |
 | Repo di Trinity, controlli attraverso il proxy | 2 | 2 | lo stesso | lo stesso |
-| Repo di Trinity, dopo un riavvio del server | 8 | 8 | lo stesso | lo stesso |
+| Repo di Trinity, dopo un riavvio del server | 13 | 13 | lo stesso | lo stesso |
 | Fuori da git | 10 | 10 | lo stesso | lo stesso |
 | Repo `hindsight-mod` | 5 | **0** | lo stesso | 1 pagina, 4122 code point, `aebc33f90ad581ce` |
 
@@ -103,18 +111,26 @@ p50 e p95 con il metodo nearest-rank; con 3 e 5 campioni il p95 è il massimo.
 | A caldo, Trinity | 20 | 1 | 16 / 32 | 34 / 62 |
 | A caldo, fuori da git | 10 | 1 | 14 / 27 | 39 / 53 |
 | A caldo, `hindsight-mod` | 5 | 1 | 19 / 23 | 39 / 76 |
-| A freddo, server appena pronto | 5 | 1 | 17 / 36 | 28 / 78 |
+| A freddo, server appena pronto | 5 | 1 | 42 / 88 | 51 / 101 |
 | A freddo, durante l'avvio del server | 3 | 5, 7, 10 | 6067 / 9086 | 6104 / 9093 |
 
-- Dopo `systemctl restart` il server risponde a `/health` in 5,0–9,8 s (8 riavvii). Una sessione aperta subito aspetta
+- Dopo `systemctl restart` il server risponde a `/health` in 5,0–9,8 s (13 riavvii). Una sessione aperta subito aspetta
   il server e riceve il blocco, uguale a quello del legacy. L'avvio insieme alla macchina è più lento: 26 s il
   2026-12-18, oltre i 20 s di attesa; una sessione aperta in quei primi secondi resterebbe senza blocco (dedotto).
+- «Server appena pronto»: la sessione parte 12–13 ms dopo il primo `/health` 200, senza altre letture in mezzo. Una prima
+  serie di 5 (17/36 ms) è stata rifatta dopo la review, perché lo strumento leggeva le pagine subito prima della sessione
+  e scaldava il server.
 - I numeri comprendono la contesa con gli hook del legacy, che in `live` non ci sarà. Durante parte della corsa a caldo
   girava anche un `rspec` di un'altra sessione.
 
 ## 6. Server fermo
 
 `hindsight.service` fermo per 218 s, con un timer systemd armato per riaccenderlo.
+
+**Scostamento dal piano:** il piano vietava stop e riavvii dalle 00:00 alle 00:45, per il backup. L'utente ha chiesto di
+partire subito dopo il backup: riavvii e stop sono andati dalle 00:22:04 alle 00:27:05 del 2026-12-22, un minuto dopo la
+fine del backup (00:20:23–00:21:04, riuscito). La regola dello script è ora «mai con il backup in corso o previsto entro
+30 minuti».
 
 | Prova | Sessioni | Esito dell'evento | `wait_ms` | Sessione |
 |---|---|---|---|---|
@@ -147,10 +163,11 @@ blocca ICH-505. Dopo ICH-798 si ripete solo il confronto nei progetti (`corsa.mj
 - Il giro da `/config`: `knowledge_page_mode` scritto nei settings dell'utente e il reload che ne segue. Passa a ICH-505.
 - `not_ready` con motivo `budget` su 2.1.354, e insieme al contesto di Trinity.
 - Taglio oltre il tetto con pagine vere (§3).
-- **`session_start` assente nel log di due REPL su tre.** Il file comincia con `config`. Causa dedotta: all'avvio di una
+- **`session_start` assente nel log di tre REPL su quattro** (due con un id scritto a mano, una con un id casuale). Il
+  file comincia con `config`. Causa dedotta: all'avvio di una
   REPL la mod parte due volte entro circa 1,5 s (visto nel log di una sessione dell'utente, dove `config` e `bank`
   compaiono due volte); se la seconda partenza arriva prima della prima scrittura del log, le righe della prima si
-  perdono e la sessione risulta già nota. L'evento `knowledge_page` c'era in tutte e tre.
+  perdono e la sessione risulta già nota. L'evento `knowledge_page` c'era in tutte e quattro.
 
 ## 9. Stato finale
 
@@ -158,6 +175,6 @@ blocca ICH-505. Dopo ICH-798 si ripete solo il confronto nei progetti (`corsa.mj
   `knowledge_page_mode` in `/config` non è mai cambiato (`off`), e `~/.claude/settings.json` ha lo stesso hash di prima.
 - Trinity invariata: stesso commit e `git status` vuoto prima e dopo.
 - Server attivo con `/health` 200, timer di riaccensione tolto, nessuna operazione fallita nata durante le prove.
-- Log, righe ed elenco degli id stanno in `~/.claude/tmp/ich499/`. I transcript di prova (46 nella cronologia di
-  Trinity, 5 in quella di questo repo, gli altri in una cartella a parte) restano fino al merge; poi si cancellano per id
+- Log, righe ed elenco degli id stanno in `~/.claude/tmp/ich499/`. I transcript di prova (nella cronologia di
+  Trinity, in quella di questo repo e in una cartella a parte) restano fino al merge; poi si cancellano per id
   da `sessioni.txt`, con la conferma dell'utente.

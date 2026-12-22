@@ -101,5 +101,5 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   - la mod installata parte anche nelle sessioni aperte dell'utente e scrive in `hindsight-mod/logs/` del checkout
     principale; a fine prove si toglie il link;
   - il legacy si carica dal working tree di Trinity: controlla commit e `git status` prima e dopo;
-  - prima di fermare o riavviare `hindsight.service`: niente backup in corso o vicino (00:20 circa), nessuna operazione
+  - prima di fermare o riavviare `hindsight.service`: niente backup in corso o previsto entro 30 minuti (parte alle 00:20 circa), nessuna operazione
     `pending` o `processing`, memoria libera. Con il server fermo una sessione con Trinity ci mette circa 43 s ad aprirsi.

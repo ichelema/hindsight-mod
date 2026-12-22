@@ -928,5 +928,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   **Criteri cambiati:** shadow con `--settings` nelle sole sessioni di prova; `not_ready` al primo controllo dopo 20 s,
   non «entro 20 s»; «a freddo» in due misure (durante l'avvio, appena pronto). (4) **Failcheck del legacy spento nelle
   sole sessioni di prova.** (5) **Stop e riavvii del server li lancia l'utente** con uno script che arma prima un timer
-  systemd di riaccensione; mai con il backup in corso o entro 30 minuti. (6) **Stato finale: link della mod tolto**, come
+  systemd di riaccensione; mai con il backup in corso o se parte entro 30 minuti. Il piano diceva «niente stop dalle 00:00 alle 00:45»: la notte
+  del 22 l'utente ha chiesto di partire subito, e la regola è diventata questa. (6) **Stato finale: link della mod tolto**, come
   in ICH-503. Transcript di prova cancellati per id dopo il merge, con la conferma dell'utente.

@@ -166,7 +166,7 @@ file.
 - `classic.SessionStart` arriva prima di `session.start`: `ensure` apre una sessione solo con un id
   nuovo, anche a `session.start`.
 - **Verificata in shadow (ICH-499, 2026-12-22, `doc/verifica-knowledge-page-ich499.md`):** blocco uguale al legacy in
-  Trinity e fuori da git (40 sessioni su 40); attesa a caldo 16/32 ms (p50/p95); con il server fermo `not_ready` dopo
+  Trinity e fuori da git (45 sessioni su 45); attesa 16/32 ms a caldo e 42/88 ms a server appena riavviato (p50/p95); con il server fermo `not_ready` dopo
   20,1 s.
 - **Limite noto (ICH-798, blocca ICH-505):** la mod legge sempre le due pagine del core; dal commit Trinity `1dd02b8` il
   legacy inietta quelle del bank del progetto. Negli altri progetti i blocchi sono diversi.
