@@ -486,7 +486,8 @@ della spec dei comandi (§14), e può uscire con il Python condiviso dopo l'ulti
     `limit`; `min_scores` con risultati → KO; `min_scores` con stato 500 e `{"results": []}` → KO; solo sul core;
   - **tag:** `q=claude-code` nell'URL; voce esatta → OK con il conteggio; solo `claude-code-x` → KO;
   - **mental model:** lista paginata (150 voci); id iniettato assente, presente vuoto, presente con contenuto; errore
-    della lista → KO e nessun GET dei contenuti; nessun bank di iniezione che risolve al core → SKIP; definizioni del
+    della lista → KO e nessun GET dei contenuti; con il default pagine lette dal bank del progetto e nessuna GET
+    delle pagine del core; con più bank, id presente solo nel secondo → OK; nessun id → SKIP; definizioni del
     progetto presenti con contenuto, presenti vuote (bank diverso dal core → KO con `refresh`), assenti, incomplete,
     lista vuota; id iniettato e definito nello stesso bank letto una volta sola; pagine a ogni profondità dell'albero;
   - **config:** note con file di progetto, chiavi ignorate, flag, bank, log e cartella degli archivi; nessuna chiave
