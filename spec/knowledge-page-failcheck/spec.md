@@ -179,8 +179,8 @@ Logica di oggi (MM:36-150), con i bank e gli id del commit Trinity `1dd02b8` (AD
    bank fuori dalla lista. Una lista vuota, o `$.session.repo()` che rifiuta, vale il core, come per gli altri bank.
 2. **Id:** nell'ordine, senza doppioni (vale il primo). Senza id: niente. La fonte è la prima che c'è:
    - `mental_models_inject_ids` nel file del progetto, anche vuota; `null` o un valore non valido vale come assente;
-   - gli id delle voci di `mental_models` nel file del progetto, nell'ordine; una voce senza un `id` stringa non dà un id;
-     lista vuota → nessun id;
+   - gli id delle voci di `mental_models` nel file del progetto, nell'ordine; una voce senza un `id` stringa, o
+     con `.` o `..` (ADR 0029), non dà un id e le altre restano; lista vuota → nessun id;
    - `mental_models_inject_ids` da `/config`, poi il default.
 3. **Attesa del server.** La prima pagina del primo bank fa da sonda:
    - un tentativo è una GET di quella pagina con timeout 3 s;

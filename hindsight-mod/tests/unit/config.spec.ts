@@ -86,6 +86,11 @@ describe('mental_models del progetto', () => {
     expect(r.ignored).toEqual([])
   })
 
+  test('un id . o .. (ADR 0029) si salta come una voce malformata, le altre restano', () => {
+    expect(ids({ mental_models: [{ id: '..' }, { id: 'a' }, { id: '.' }, { id: '.b' }] })).toEqual(['a', '.b'])
+    expect(ids({ mental_models: [{ id: '..' }] })).toEqual([])
+  })
+
   test('una chiave che non è una lista è invalid e lascia gli id sotto', () => {
     for (const bad of [{ id: 'a' }, 'a', 1]) {
       const r = project({ mental_models: bad })

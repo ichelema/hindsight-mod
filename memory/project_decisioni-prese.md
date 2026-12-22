@@ -941,3 +941,5 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `mental_models_inject_ids`: le definizioni non stanno in due file finché gira il legacy. (5) **Prerequisiti di ICH-505**
   scritti in un commento su quella issue: file in ogni progetto, remote di Trinity sul PC, nessun `auto,core` esplicito in
   `/config`. (6) **Prefisso `bug`** senza chiedere: issue nata da un finding, come ICH-633 e ICH-774.
+  (7) **Id `.` o `..` in una voce di `mental_models`** (dalla review, 2026-12-22): si salta solo quella voce. Scartato:
+  ignorare tutte le definizioni, come per l'elenco esplicito (ADR 0029): un errore toglierebbe tutte le pagine.

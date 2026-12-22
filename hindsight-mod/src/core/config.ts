@@ -179,8 +179,10 @@ export function resolveConfig(options: Readonly<Record<string, unknown>>, projec
   take('config', options)
   if (project) take('project', project)
   // ADR 0040: un progetto che definisce mental_models senza un elenco valido di id li inietta tutti, nel suo ordine.
+  // Una voce con un id . o .. (ADR 0029) si salta come una malformata: non deve fare da sonda del server.
   if (applied.project.mental_models && !applied.project.mental_models_inject_ids)
-    config.mental_models_inject_ids = (config.mental_models as ({ id?: unknown } | null)[]).map(m => m?.id).filter(id => typeof id === 'string')
+    config.mental_models_inject_ids = (config.mental_models as ({ id?: unknown } | null)[]).map(m => m?.id)
+      .filter(id => typeof id === 'string' && !dotSegment(id))
   return { config: config as Config, applied, ignored }
 }
 

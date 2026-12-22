@@ -174,7 +174,7 @@ file.
   effettiva `mental_models_inject_ids` diventa la lista degli id definiti. Dal vivo 16 sessioni su 16 uguali al legacy
   (rapporto §10).
 - `mental_models` è l'unica chiave con `kind` `objects` e regola `only` (solo nel file del progetto; da `/config` è
-  `blocked`). Le voci malformate restano nella lista e non lanciano: `resolveConfig` gira in `start()` prima del log, e un
+  `blocked`). Le voci malformate restano nella lista, non danno un id (come quelle con id `.` o `..`) e non lanciano: `resolveConfig` gira in `start()` prima del log, e un
   errore lì spegnerebbe la mod senza una riga.
 - Nell'evento `knowledge_page` i nomi dei bank (`banks`, `pages[].bank`) passano da `bankEvent`.
 - **Limite noto:** un progetto senza `hindsight-mod.json` usa gli id di default, che di solito nel suo bank non esistono:

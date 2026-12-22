@@ -31,6 +31,9 @@ Casi che la issue non decideva, approvati dall'utente con il piano del 2026-12-2
 - con più bank il blocco segue l'ordine dei bank, poi quello degli id;
 - `mental_models` vuota, o con sole voci senza un id testuale, vuol dire «nessuna pagina»;
 - un `mental_models_inject_ids` `null` o non valido vale come assente;
+- una voce di `mental_models` con un id `.` o `..` (ADR 0029) si salta e le altre restano, come una voce senza id
+  (decisione dell'utente del 2026-12-22, dalla review). Scartato: ignorare tutte le definizioni, come per l'elenco
+  esplicito, perché un solo errore toglierebbe al progetto tutte le sue pagine. Il log non segnala la voce saltata;
 - un id che un bank non dà per un errore o un timeout si cerca nel bank dopo;
 - se `$.session.repo()` rifiuta, o se la lista dei bank è vuota, vale il core, come per gli altri bank (fondamenta §7).
 

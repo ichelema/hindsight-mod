@@ -373,6 +373,13 @@ describe('pagine del bank del progetto', () => {
     expect(r?.event).toMatchObject({ outcome: 'injected', attempts: 3 })
   })
 
+  test('server che si avvia e prima voce con id ..: la sonda è la prima pagina valida e la mod aspetta', async () => {
+    const { env, run } = world({ 'progetto/a': ['network', 'network', page('uno', 'A')] }, PROJECT)
+    const r = await run(cfgOf({}, defines('..', 'a')))
+    expect(env.urls).toEqual(Array(3).fill(url('a', 'progetto')))
+    expect(r?.event).toMatchObject({ ids: ['a'], outcome: 'injected', attempts: 3 })
+  })
+
   test('server fermo: solo la sonda, e gli altri bank non si interrogano', async () => {
     const { env, run } = world({ 'user-profile': 'network' }, PROJECT)
     const r = await run(cfgOf({ mental_model_inject_banks: 'auto,core' }))
