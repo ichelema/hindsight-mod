@@ -86,8 +86,12 @@ describe('mental_models del progetto', () => {
     expect(r.ignored).toEqual([])
   })
 
-  test('un id . o .. (ADR 0029) si salta come una voce malformata, le altre restano', () => {
-    expect(ids({ mental_models: [{ id: '..' }, { id: 'a' }, { id: '.' }, { id: '.b' }] })).toEqual(['a', '.b'])
+  test('un id . o .. (ADR 0029) si salta come una voce malformata, le altre restano e il log non la segnala', () => {
+    const dots = [{ id: '..' }, { id: 'a' }, { id: '.' }, { id: '.b' }]
+    const r = project({ mental_models: dots })
+    expect(r.config.mental_models_inject_ids).toEqual(['a', '.b'])
+    expect(r.config.mental_models).toEqual(dots)
+    expect(r.ignored).toEqual([])
     expect(ids({ mental_models: [{ id: '..' }] })).toEqual([])
   })
 
