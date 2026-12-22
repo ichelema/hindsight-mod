@@ -56,4 +56,4 @@ scrivi l'esito nel file giusto (`reference_api-mod-verificate.md` per Claude Cod
 | ICH-253 | quante memorie torna il recall senza `limit` su un bank con molte memorie; la scadenza comune con un orologio vero. Recall senza `limit` e forma di `/memories/list` provati il 2026-12-01 (server 1.3.0) |
 | ICH-587 | la scheda rifiutata alla nascita (store vicino ai 4 MiB, riempito prima dell'avvio con `--session-id`), poi un reload: nel log nessun secondo `session_start` |
 | ICH-499 | knowledge page: `knowledge_page_mode` scritto da `/config` (non da `--settings`) e il reload che ne segue, con ICH-505; il taglio oltre `mental_models_inject_max_chars` con pagine vere; `not_ready` con motivo `budget` dove `next.budget.ms` è 10 s; la causa di `session_start` assente nel log di una REPL appena aperta |
-| ICH-798 | dopo il porting: `bun spike/ich-499/corsa.mjs progetto 5` con la mod installata, in `hindsight-mod` e in un altro progetto con pagine sue |
+| ICH-798 | knowledge page con più bank in `mental_model_inject_banks` e pagine vere (il resto è provato: `doc/verifica-knowledge-page-ich499.md` §10) |

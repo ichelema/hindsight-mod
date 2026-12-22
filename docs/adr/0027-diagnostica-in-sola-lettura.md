@@ -44,7 +44,8 @@ INTENTIONAL CHANGE.
 - le mission controllate sono le tre che `/hindsight-mission` manda (`retain_mission`, `reflect_mission`,
   `observations_mission`); oggi il controllo guarda solo le prime due;
 - i mental model del bank del progetto si controllano con le definizioni della config effettiva (`mental_models`,
-  `knowledge_pages`), non con tre id scritti nel codice; quelli del core con `mental_models_inject_ids`;
+  `knowledge_pages`), non con tre id scritti nel codice; quelli iniettati a inizio sessione con
+  `mental_models_inject_ids`, sui bank di `mental_model_inject_banks` (dall'ADR 0040 il bank del progetto, prima il core);
 - con il server spento i controlli che lo chiamano si saltano, invece di dare un KO ciascuno;
 - i 3 documenti `check-1234-…` già nel core restano: li toglie, se l'utente vuole, il ticket di passaggio.
 

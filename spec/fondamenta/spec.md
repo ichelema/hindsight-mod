@@ -1,7 +1,7 @@
 # Spec — Fondamenta della mod `hindsight-mod`
 
 Milestone: M2 — Foundation · Area: fondamenta · Stato: approvata (2026-10-24) · Issue: ICH-193, spec su Linear ICH-195 · ADR: 0002, 0003,
-0005, 0009, 0011, 0013, 0014, 0015, 0036
+0005, 0009, 0011, 0013, 0014, 0015, 0036, 0040
 
 Fonti: `PLAYBOOK.md` §1, §6 (M2), §7, §11, §13; `spec/00-macro.md` §4; `doc/inventario-legacy.md`
 («Matrice approvata», chiavi di config, funzioni di C, S, DBG, LCK); `doc/api/endpoints.md`;
@@ -164,6 +164,8 @@ mod (ADR 0005 chiede alla spec l'elenco esatto):
 - il blocco dei bank: `api_base`, `core_bank`, `retain_bank`, `recall_banks`, `core_repo`;
 - `debug_log_dir`, al posto di `debug_log_file`;
 - `mental_model_inject_banks`;
+- al contrario, `mental_models` vale solo nel file di progetto, perché `/config` non ha oggetti (§3): da `/config` si
+  ignora con il motivo `blocked` (ADR 0040);
 - le chiavi segrete: `openai_api_key`, `typesafe_api_key`, `anthropic_api_key`, `voyage_api_key`.
   Con la sua chiave OpenAI, un repo di terzi vedrebbe nel suo account le richieste del gate;
 - i flag delle funzioni (§6), **solo in salita**: un file di progetto può abbassare un flag
@@ -201,7 +203,8 @@ aggiunge la issue che porta l'area. Nomi uguali al legacy dove la chiave esiste 
 | `voyage_api_key` | vuoto, `sensitive` | stringa | bloccata | recall (multi-bank) |
 | `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe, non `.` né `..` (§7) | sì | knowledge page |
 | `mental_models_inject_max_chars` | `9500` | numero | sì | knowledge page |
-| `mental_model_inject_banks` | `auto`, `core` | lista come `recall_banks` | bloccata | knowledge page |
+| `mental_model_inject_banks` | `auto` (ADR 0040) | lista come `recall_banks` | bloccata | knowledge page |
+| `mental_models` | vuota | lista di oggetti (spec dei comandi §3) | solo nel file di progetto | knowledge page (ADR 0040), comandi |
 | `failcheck_window_hours` | `24` | numero | sì | failcheck |
 | `failcheck_timeout` | `3` | numero | sì | failcheck |
 | `failcheck_page_limit` | `100` | numero | sì | failcheck |
@@ -265,7 +268,7 @@ aggiunge la issue che porta l'area. Nomi uguali al legacy dove la chiave esiste 
   `mental_models_inject_on_start`;
 - sostituita: `debug_log_file` da `debug_log_dir` (§10);
 - con gli strumenti, dopo il retain (ADR 0004): `promote_model`, `reflect_budget`,
-  `reflect_max_tokens`, `mental_model_max_tokens`, `mental_models`, `knowledge_pages`,
+  `reflect_max_tokens`, `mental_model_max_tokens`, `knowledge_pages`,
   `retain_mission`, `reflect_mission`, `observations_mission`, `bank.promote_exclude_banks`.
 
 ### 6. Flag delle funzioni
@@ -321,7 +324,8 @@ C:488-577); meccanismo nuovo per leggere il repo.
 - **Nomi `.` e `..` (ADR 0029):** un parser URL toglie questi segmenti, anche scritti `%2E`, e la
   richiesta non arriva al bank. In `core_bank`, `retain_bank`, `recall_banks`,
   `mental_model_inject_banks` e `mental_models_inject_ids` un nome così non è un valore valido (§3);
-  una lista che lo contiene si ignora intera. Conta il nome come va nell'URL: dopo il trim per
+  una lista che lo contiene si ignora intera. Tra le voci di `mental_models` si salta invece solo quella con un id così
+  (ADR 0040). Conta il nome come va nell'URL: dopo il trim per
   `retain_bank` e per le due liste di bank, alla lettera per `core_bank` e per gli id. Uno slug `.`
   o `..` vale come uno slug vuoto (regola di `auto`, punto 3). Un nome di cartella `.` o `..`
   (radice non canonica) non è un nome: `auto` vale `core_bank`, come per la radice di un volume. Un nome che arriva

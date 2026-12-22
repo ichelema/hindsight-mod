@@ -64,7 +64,7 @@ bun spike/ich-499/analizza.mjs
 ```
 
 `PASS` vuol dire che ogni sessione è valida e che i blocchi sono uguali (con `giu`: `not_ready` e risposta in ogni
-sessione). `corsa.mjs progetto` dà quindi `FAIL` finché ICH-798 non è fatta.
+sessione). Da ICH-798 `corsa.mjs progetto [n] [radice...]` e `corsa.mjs vuoto [n]` lavorano su copie di prova (§10).
 
 ## 3. Confronto dei blocchi (`startup`)
 
@@ -156,7 +156,7 @@ comportamento di prima: legge sempre `user-profile` e `project-conventions` dal 
 repo di Trinity e fuori da git. In `live` ogni altro progetto riceverebbe le pagine di Trinity al posto delle sue.
 
 **Decisione dell'utente (2026-12-21):** la verifica misura la mod com'è; il cambio lo porta ICH-798, con un'ADR, e
-blocca ICH-505. Dopo ICH-798 si ripete solo il confronto nei progetti (`corsa.mjs progetto`).
+blocca ICH-505. Dopo ICH-798 si ripete solo il confronto nei progetti (`corsa.mjs progetto`): esito nel §10.
 
 ## 8. UNVERIFIED e osservazioni
 
@@ -177,3 +177,31 @@ blocca ICH-505. Dopo ICH-798 si ripete solo il confronto nei progetti (`corsa.mj
 - Server attivo con `/health` 200, timer di riaccensione tolto, nessuna operazione fallita nata durante le prove.
 - Log, righe ed elenco degli id stanno in `~/.claude/tmp/ich499/`. Gli 80 transcript di prova sono
   stati cancellati per id il 2026-12-22, dopo il merge, con la conferma dell'utente.
+
+## 10. Ripetizione dopo ICH-798 (2026-12-22): F1 chiuso
+
+La mod legge le pagine dal bank del progetto (ADR 0040). Confronto ripetuto sulla VPS, Claude Code 2.1.354, mod del
+branch `bug/ICH-798` collegata per la prova e poi tolta: **16 sessioni valide su 16 con il blocco uguale a quello del
+legacy**, carattere per carattere.
+
+| Gruppo | Sessioni | Uguali | Blocco | Cosa prova |
+|---|---|---|---|---|
+| `hindsight-mod` | 2 | 2 | 1 pagina, 4142 code point | `mental_models_inject_ids` nel file del progetto |
+| `notcursesruby` | 2 | 2 | 1 pagina, 3808 | id presi da `mental_models` |
+| `Ethereal` | 2 | 2 | 1 pagina, 5305 | 3 mental model nel bank, 1 definito: entra solo quello |
+| `zj-radar` | 2 | 2 | 3 pagine, 7265 | ordine del file, diverso da quello del server |
+| Progetto con un bank che non esiste | 2 | 2 | nessuno | `empty` al primo tentativo, nessuna pagina del core, bank non creato |
+| Trinity | 3 | 3 | 2 pagine, 5829 | invariato |
+| Fuori da git | 3 | 3 | 2 pagine, 5829 | invariato |
+
+I progetti sono copie di prova in `~/.claude/tmp/ich499/progetti/`: una cartella git con lo stesso remote, il
+`hindsight.config.json` del progetto per il legacy e un `hindsight-mod.json` per la mod, con le chiavi delle pagine dello
+stesso file (`hindsight-mod` ha già il suo). I repo veri non si toccano, e la prova gira anche da un worktree prima del
+merge: la mod legge il file dal checkout principale, dove il file nuovo ancora non c'è.
+
+```bash
+bun spike/ich-499/corsa.mjs progetto 2 "$PWD" <radice di un altro progetto>
+bun spike/ich-499/corsa.mjs vuoto 2
+```
+
+**UNVERIFIED:** più bank in `mental_model_inject_banks` con pagine vere (provato solo nei test).

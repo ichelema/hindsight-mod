@@ -724,7 +724,7 @@ altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sar
 
 - **Id:** `hindsight-impostazioni`, aperto da `/hindsight`, quindi collocato a ogni larghezza.
 - **Righe:** da `$.config.list()`, solo quelle con `key` che comincia con `hindsight-mod.`. Le 59 chiavi del catalogo
-  della fondamenta (§5), `debug_panel` e le chiavi degli strumenti hanno ognuna una sola scheda, in questa tabella, che
+  della fondamenta (§5) con un campo in `/config` (tutte tranne `mental_models`, ADR 0040), `debug_panel` e le chiavi degli strumenti hanno ognuna una sola scheda, in questa tabella, che
   sta nel core della UI; dentro una scheda le righe seguono l'ordine del catalogo.
 
   | Scheda | Chiavi |
@@ -898,7 +898,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
     domanda avvisata), avviso che copre tutte le domande;
   - conteggio a `session.end` e somma delle chiavi `ui:lost:`;
   - vista della fascia: blocco della domanda solo con il pannello non in vista;
-  - righe delle impostazioni: una sola scheda per ognuna delle 59 chiavi del catalogo e per `debug_panel`, scheda
+  - righe delle impostazioni: una sola scheda per ognuna delle 59 chiavi del catalogo con un campo in `/config` e per `debug_panel`, scheda
     `Altre` per una riga sconosciuta, ordine, lettura del testo di un campo (numero, lista, testo vuoto) e controllo con
     le regole di validità della config, chiavi `sensitive` mai in chiaro, valore del progetto diverso, riga bloccata;
   - apertura da sola dell'Inspector: tipi di evento che la fanno partire, pannello delle domande aperto, chiusura della

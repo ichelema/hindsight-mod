@@ -1,5 +1,5 @@
 import type { ClockPort, HttpPort, SessionPort } from '../ports/ports'
-import { bankUrl, resolveBanks } from './banks'
+import { bankEvent, bankUrl, resolveBanks } from './banks'
 import type { Config } from './config'
 import { callHindsight, type HindsightEsito } from './hindsight'
 
@@ -54,8 +54,10 @@ function block(pieces: string[], maxChars: number) {
   return { text: HEADER + pieces.join(SEP) + TRAILER, truncated }
 }
 
-// Una pagina nel log: stato HTTP o tipo di errore, caratteri del content, usata oppure il motivo dello scarto.
+// Una pagina nel log: bank interrogato, stato HTTP o tipo di errore, caratteri del content, usata oppure il motivo dello
+// scarto. Con più bank un id ha una voce per ogni bank interrogato.
 export type PageLog = {
+  bank: string
   id: string
   status?: number
   error?: 'timeout' | 'network' | 'invalid'
@@ -65,19 +67,19 @@ export type PageLog = {
 }
 
 // Pagina valida (§4, punti 5–6): 2xx, oggetto JSON, content stringa non vuota dopo il trim; titolo da name o dall'id.
-function page(id: string, r: HindsightEsito): { piece?: string; log: PageLog } {
+function page(bank: string, id: string, r: HindsightEsito): { piece?: string; log: PageLog } {
   if (!r.ok) {
-    if (r.kind === 'timeout' || r.kind === 'network' || r.kind === 'invalid') return { log: { id, error: r.kind, chars: 0, used: false } }
-    return { log: { id, status: r.status, chars: 0, used: false, skipped: r.kind === 'json' ? 'json' : 'status' } }
+    if (r.kind === 'timeout' || r.kind === 'network' || r.kind === 'invalid') return { log: { bank, id, error: r.kind, chars: 0, used: false } }
+    return { log: { bank, id, status: r.status, chars: 0, used: false, skipped: r.kind === 'json' ? 'json' : 'status' } }
   }
   const d = r.data
   if (d === null || typeof d !== 'object' || Array.isArray(d))
-    return { log: { id, status: r.status, chars: 0, used: false, skipped: 'not_object' } }
+    return { log: { bank, id, status: r.status, chars: 0, used: false, skipped: 'not_object' } }
   const { content, name } = d as { content?: unknown; name?: unknown }
   const text = typeof content === 'string' ? strip(content) : ''
-  if (text === '') return { log: { id, status: r.status, chars: 0, used: false, skipped: 'content' } }
+  if (text === '') return { log: { bank, id, status: r.status, chars: 0, used: false, skipped: 'content' } }
   const title = typeof name === 'string' ? name : id
-  return { piece: `### ${title}\n\n${text}`, log: { id, status: r.status, chars: cp(text).length, used: true } }
+  return { piece: `### ${title}\n\n${text}`, log: { bank, id, status: r.status, chars: cp(text).length, used: true } }
 }
 
 // Pronto: il server ha risposto con uno stato sotto 500, anche 404 o 422 (§4, punto 3). Un nome non valido non parte
@@ -88,7 +90,7 @@ export type Outcome = 'injected' | 'would_inject' | 'no_target' | 'not_ready' | 
 export type KnowledgePageEvent = {
   mode: Config['knowledge_page_mode']
   source: string
-  bank: string | null
+  banks: string[]
   ids: string[]
   outcome: Outcome
   reason?: 'timeout' | 'budget'
@@ -115,23 +117,23 @@ export async function knowledgePage(
   if (mode === 'off' || !injectsOn(source)) return null
   const t0 = await clock.now()
   const ev: KnowledgePageEvent = {
-    mode, source, bank: null, ids: [], outcome: 'no_target', attempts: 0, wait_ms: 0, pages: [], chars: 0, truncated: false, ms: 0, text: '',
+    mode, source, banks: [], ids: [], outcome: 'no_target', attempts: 0, wait_ms: 0, pages: [], chars: 0, truncated: false, ms: 0, text: '',
   }
   const done = async (text: string | null) => ({ text, event: { ...ev, ms: (await clock.now()) - t0 } })
 
-  // Bersaglio (§4, punti 1–2): solo il core definisce knowledge page; id nell'ordine, senza vuoti né doppioni.
+  // Bersaglio (§4, punti 1–2, ADR 0040): i bank della lista e gli id, nell'ordine, senza vuoti né doppioni.
   const ids = [...new Set(cfg.mental_models_inject_ids.filter(id => strip(id) !== ''))]
   if (ids.length === 0) return done(null)
-  // Gli id nel log anche senza bersaglio: no_target per il bank si distingue da no_target per la lista vuota.
   ev.ids = ids
-  const banks = await resolveBanks({ ...cfg, recall_banks: cfg.mental_model_inject_banks }, session)
-  if (!banks.recall_banks.includes(cfg.core_bank)) return done(null)
-  ev.bank = cfg.core_bank
-  const base = bankUrl(cfg.api_base, cfg.core_bank)
-  const get = (id: string, timeoutMs: number) =>
-    callHindsight(http, clock, { bankUrl: base, method: 'get', path: '/mental-models/{mental_model_id}', params: { mental_model_id: id }, query: { detail: 'content' }, timeoutMs })
+  const resolved = await resolveBanks({ ...cfg, recall_banks: cfg.mental_model_inject_banks }, session)
+  const banks = resolved.recall_banks
+  // Nel log i nomi passano da bankEvent: uno slug può venire da un remote con credenziali.
+  const names = bankEvent(resolved).recall_banks
+  ev.banks = names
+  const get = (bank: string, id: string, timeoutMs: number) =>
+    callHindsight(http, clock, { bankUrl: bankUrl(cfg.api_base, bank), method: 'get', path: '/mental-models/{mental_model_id}', params: { mental_model_id: id }, query: { detail: 'content' }, timeoutMs })
 
-  // Attesa del server (§4, punto 3, e guardia del budget del §3): la prima pagina fa da sonda.
+  // Attesa del server (§4, punto 3, e guardia del budget del §3): la prima pagina del primo bank fa da sonda.
   const first = ids[0] as string
   // La sonda si ripete finché il server non è pronto: l'esito pronto vale come prima pagina, l'ultimo non pronto
   // dice nel log perché la mod si è fermata (stato 5xx, rete o scadenza).
@@ -139,7 +141,7 @@ export async function knowledgePage(
   const w0 = await clock.now()
   for (;;) {
     ev.attempts++
-    probe = await get(first, FIRST_TIMEOUT_MS)
+    probe = await get(banks[0] as string, first, FIRST_TIMEOUT_MS)
     if (ready(probe)) break
     if ((await clock.now()) - w0 >= WAIT_MS) {
       ev.reason = 'timeout'
@@ -154,16 +156,24 @@ export async function knowledgePage(
   }
   ev.wait_ms = (await clock.now()) - w0
   if (ev.reason) {
-    ev.pages = [page(first, probe).log]
+    ev.pages = [page(names[0] as string, first, probe).log]
     ev.outcome = 'not_ready'
     return done(null)
   }
 
-  // Altre pagine (§4, punto 4): una GET ciascuna, in parallelo, senza nuovi tentativi.
-  const rest = await Promise.all(ids.slice(1).map(id => get(id, PAGE_TIMEOUT_MS)))
-  const pages = [probe, ...rest].map((r, i) => page(ids[i] as string, r))
-  ev.pages = pages.map(p => p.log)
-  const pieces = pages.flatMap(p => (p.piece === undefined ? [] : [p.piece]))
+  // Altre pagine (§4, punto 4): una GET ciascuna, in parallelo, senza nuovi tentativi. A ogni bank dopo il primo vanno
+  // solo gli id ancora senza contenuto: vale il primo bank che lo ha.
+  const pieces: string[] = []
+  let missing = ids
+  for (const [b, bank] of banks.entries()) {
+    const pages = await Promise.all(
+      missing.map(async (id, i) => page(names[b] as string, id, b === 0 && i === 0 ? probe : await get(bank, id, PAGE_TIMEOUT_MS))),
+    )
+    ev.pages.push(...pages.map(p => p.log))
+    pieces.push(...pages.flatMap(p => (p.piece === undefined ? [] : [p.piece])))
+    missing = pages.filter(p => !p.log.used).map(p => p.log.id)
+    if (missing.length === 0) break
+  }
   if (pieces.length === 0) {
     ev.outcome = 'empty'
     return done(null)

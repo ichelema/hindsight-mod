@@ -33,7 +33,8 @@ sempre al core, come oggi.
 
 **Conseguenze:** in un progetto la mission va al bank del progetto e non più al core. Per cambiare le mission del core
 serve una sessione nel repo di Trinity. L'iniezione delle pagine all'avvio non cambia: legge solo dal core
-(`spec/knowledge-page-failcheck/spec.md`).
+(`spec/knowledge-page-failcheck/spec.md`). **Superato dall'ADR 0040 (2026-12-22):** anche l'iniezione legge dal bank del
+progetto.
 
 **Decisione dell'utente del 2026-11-15** (spec dei comandi, ICH-193). Scartati: sempre il core, come la mission di
 oggi; il bank del progetto con un argomento `core`.

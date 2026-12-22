@@ -508,9 +508,10 @@ function fakePages(on: On, fetched: string[], below = async () => ({ additionalC
   // Sotto la mod: l'hook di un altro plugin che lascia la sua voce.
   on('classic.SessionStart', below as never)
 }
+// Il repo finto è /repo senza remote: il bank del progetto è repo.
 const PAGES = [
-  'http://127.0.0.1:8888/v1/default/banks/trinity-project/mental-models/user-profile?detail=content',
-  'http://127.0.0.1:8888/v1/default/banks/trinity-project/mental-models/project-conventions?detail=content',
+  'http://127.0.0.1:8888/v1/default/banks/repo/mental-models/user-profile?detail=content',
+  'http://127.0.0.1:8888/v1/default/banks/repo/mental-models/project-conventions?detail=content',
 ]
 
 for (const source of ['startup', 'clear', 'compact'] as const)
@@ -526,6 +527,16 @@ test(`con live e ${source} il blocco va in fondo ad additionalContext e la voce 
       + '### Pagina project-conventions\n\ncontenuto di project-conventions\n\nUse as consultative context. Verify mutable facts against the repo.',
   ])
   expect(fetched).toEqual(PAGES)
+})
+
+test('le pagine definite in mental_models del file del progetto vengono dal suo bank', { options: { knowledge_page_mode: 'live' } }, async ($, on) => {
+  const fetched: string[] = []
+  fakeFs(on, new Map([['/repo/hindsight-mod.json', '{"mental_models":[{"id":"recurring-learnings","source_query":"q"}]}']]))
+  fakePages(on, fetched)
+
+  const r = await $.classic.SessionStart({ source: 'startup' } as never)
+  expect(fetched).toEqual(['http://127.0.0.1:8888/v1/default/banks/repo/mental-models/recurring-learnings?detail=content'])
+  expect(r.additionalContext?.[1]).toContain('### Pagina recurring-learnings\n\ncontenuto di recurring-learnings')
 })
 
 for (const source of ['resume', 'fork'] as const)
@@ -551,7 +562,7 @@ test('con shadow additionalContext resta com è e il log ha l evento knowledge_p
   const events = [...files.values()].flatMap(t => t.split('\n').filter(Boolean).map(l => JSON.parse(l)))
   const kp = events.filter(e => e.event === 'knowledge_page')
   expect(kp.length).toBe(1)
-  expect(kp[0]).toMatchObject({ mode: 'shadow', source: 'startup', bank: 'trinity-project', outcome: 'would_inject', attempts: 1 })
+  expect(kp[0]).toMatchObject({ mode: 'shadow', source: 'startup', banks: ['repo'], outcome: 'would_inject', attempts: 1 })
   expect(kp[0].text).toMatch(/^## Hindsight knowledge pages/)
 })
 

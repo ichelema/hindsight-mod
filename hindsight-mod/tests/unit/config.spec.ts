@@ -8,10 +8,10 @@ const project = (values: Record<string, unknown>) => resolveConfig({}, values)
 describe('catalogo e precedenza', () => {
   test('senza fonti valgono i default del §5, con i quattro flag a off', () => {
     const { config, applied, ignored } = resolveConfig({}, undefined)
-    expect(Object.keys(config).length).toBe(59)
+    expect(Object.keys(config).length).toBe(60)
     expect(config).toMatchObject({
       knowledge_page_mode: 'off', failcheck_mode: 'off', recall_mode: 'off', retain_mode: 'off',
-      api_base: 'http://127.0.0.1:8888/v1/default', recall_banks: ['auto', 'core'], debug_log_enabled: true,
+      api_base: 'http://127.0.0.1:8888/v1/default', recall_banks: ['auto', 'core'], mental_model_inject_banks: ['auto'], mental_models: [], debug_log_enabled: true,
       recall_result_filter_model: 'claude-haiku-5-5', retain_jev_threshold: 0.49, recall_min_semantic: null,
       retain_window_max_chars: 10000, consent_recall_medium: 'ask',
     })
@@ -57,6 +57,56 @@ describe('catalogo e precedenza', () => {
     ])
     expect(JSON.parse('{"__proto__": 1}')).toHaveProperty('__proto__')
     expect(project(JSON.parse('{"__proto__": 1}')).ignored).toEqual([{ source: 'project', key: '__proto__', reason: 'unknown' }])
+  })
+})
+
+// ADR 0040: gli id da iniettare di un progetto che definisce i suoi mental model.
+describe('mental_models del progetto', () => {
+  const DEF = ['user-profile', 'project-conventions']
+  const ids = (values: Record<string, unknown>, options = {}) => resolveConfig(options, values).config.mental_models_inject_ids
+  const models = [{ id: 'b', source_query: 'q' }, { id: 'a', name: 'A', source_query: 'q' }]
+
+  test('senza mental_models_inject_ids valgono tutti gli id definiti, nell ordine, anche sopra /config', () => {
+    expect(ids({ mental_models: models })).toEqual(['b', 'a'])
+    expect(ids({ mental_models: models }, { mental_models_inject_ids: 'x,y' })).toEqual(['b', 'a'])
+    expect(ids({ mental_models: [] })).toEqual([])
+  })
+
+  test('l elenco del progetto vince, anche vuoto; null o non valido vale come assente', () => {
+    expect(ids({ mental_models: models, mental_models_inject_ids: ['a'] })).toEqual(['a'])
+    expect(ids({ mental_models: models, mental_models_inject_ids: [] })).toEqual([])
+    for (const bad of [null, 'a', ['..'], [1]]) expect(ids({ mental_models: models, mental_models_inject_ids: bad })).toEqual(['b', 'a'])
+  })
+
+  test('voci malformate: restano nella lista per il seed, non danno id e non lanciano', () => {
+    const bad = [null, 'x', 3, [], {}, { id: 7 }, { id: 'a' }]
+    const r = project({ mental_models: bad })
+    expect(r.config.mental_models_inject_ids).toEqual(['a'])
+    expect(r.config.mental_models).toEqual(bad)
+    expect(r.ignored).toEqual([])
+  })
+
+  test('un id . o .. (ADR 0029) si salta come una voce malformata, le altre restano e il log non la segnala', () => {
+    const dots = [{ id: '..' }, { id: 'a' }, { id: '.' }, { id: '.b' }]
+    const r = project({ mental_models: dots })
+    expect(r.config.mental_models_inject_ids).toEqual(['a', '.b'])
+    expect(r.config.mental_models).toEqual(dots)
+    expect(r.ignored).toEqual([])
+    expect(ids({ mental_models: [{ id: '..' }] })).toEqual([])
+  })
+
+  test('una chiave che non è una lista è invalid e lascia gli id sotto', () => {
+    for (const bad of [{ id: 'a' }, 'a', 1]) {
+      const r = project({ mental_models: bad })
+      expect(r.ignored).toEqual([{ source: 'project', key: 'mental_models', reason: 'invalid' }])
+      expect(r.config.mental_models_inject_ids).toEqual(DEF)
+    }
+  })
+
+  test('da /config si ignora con blocked', () => {
+    const r = resolveConfig({ mental_models: models }, undefined)
+    expect(r.ignored).toEqual([{ source: 'config', key: 'mental_models', reason: 'blocked' }])
+    expect(r.config).toMatchObject({ mental_models: [], mental_models_inject_ids: DEF })
   })
 })
 

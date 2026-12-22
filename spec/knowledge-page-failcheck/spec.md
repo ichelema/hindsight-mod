@@ -1,7 +1,7 @@
 # Spec — Knowledge page e failcheck della mod `hindsight-mod`
 
 Milestone: M3 — Memory Engine · Area: knowledge page e failcheck · Stato: approvata (2026-10-24) · Issue: ICH-193, spec su Linear ICH-196 · ADR:
-0001, 0002, 0003, 0004, 0005, 0008, 0009, 0011, 0013, 0016, 0017, 0018
+0001, 0002, 0003, 0004, 0005, 0008, 0009, 0011, 0013, 0016, 0017, 0018, 0040
 
 Fonti: `PLAYBOOK.md` A.8, A.10, A.11; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`; `doc/inventario-legacy.md`
 (MM, FC, chiavi `failcheck_*` e `mental_model*`); `doc/api/endpoints.md` e i tipi Hindsight 1.3.1 (`get_mental_model`,
@@ -36,7 +36,8 @@ Sono le prime due funzioni da passare nella mod (ADR 0002). Oggi hanno questi li
 La mod porta le due funzioni con la stessa logica, dietro i flag `knowledge_page_mode` e `failcheck_mode` della
 fondamenta.
 
-- **Knowledge page:** a `classic.SessionStart` la mod legge le pagine dal bank core e aggiunge al contesto della sessione
+- **Knowledge page:** a `classic.SessionStart` la mod legge le pagine dal bank del progetto (il core in Trinity e fuori da
+  git, ADR 0040) e aggiunge al contesto della sessione
   lo stesso blocco di oggi: intestazione, pagine, taglio proporzionale, trailer. Lo fa all'avvio, dopo `/clear` e dopo
   la compattazione (decisione D2, ADR 0017).
 - **Failcheck:** a ogni prompt di una sessione interattiva la mod controlla le operazioni fallite dei bank, i retain della
@@ -51,11 +52,11 @@ L'utente confronta il log con il legacy prima del passaggio.
 
 1. Come utente, voglio che all'avvio della sessione il modello conosca il mio profilo e le convenzioni di progetto, così non le ripeto a ogni sessione.
 2. Come utente, voglio lo stesso blocco di oggi (stessa intestazione, stesso ordine, stesso taglio, stesso trailer), così il passaggio alla mod non cambia cosa legge il modello.
-3. Come utente, voglio scegliere le pagine con `mental_models_inject_ids`, così aggiungo o tolgo una pagina senza toccare il codice.
+3. Come utente, voglio scegliere le pagine con `mental_models_inject_ids`, oppure ricevere tutte quelle che il progetto definisce in `mental_models`, così aggiungo o tolgo una pagina senza toccare il codice.
 4. Come utente, voglio un tetto ai caratteri del blocco (`mental_models_inject_max_chars`, 9500), con lo stesso algoritmo di oggi, così le pagine non riempiono il contesto.
 5. Come utente, voglio che oltre il tetto ogni pagina perda una parte proporzionale alla sua lunghezza, a fine riga e con un marcatore visibile, così nessuna pagina sparisce del tutto.
 6. Come utente, voglio che il trailer del blocco non venga mai tagliato, così il retain riconosce il blocco e non lo salva come memoria nuova.
-7. Come utente, voglio che le pagine vengano dal bank core, e solo se uno dei bank di `mental_model_inject_banks` è il core, come oggi.
+7. Come utente, voglio che le pagine vengano dal bank del progetto in cui lavoro, e dal core solo in Trinity e fuori da git, così un progetto non riceve pagine che descrivono Trinity (ADR 0040).
 8. Come utente, voglio che un repo di terzi non possa cambiare i bank delle pagine, così un progetto non mette testo suo nel contesto.
 9. Come utente sul PC, voglio che la mod aspetti il server fino a 20 s mentre il tunnel si apre, così le pagine arrivano anche all'avvio a freddo.
 10. Come utente, voglio che con il server giù la sessione parta dopo l'attesa, senza pagine e senza errori.
@@ -128,9 +129,10 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
 |---|---|---|---|
 | `knowledge_page_mode` | `off` | — | solo verso il basso |
 | `failcheck_mode` | `off` | — | solo verso il basso |
-| `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe; gli id vuoti si ignorano; `.` e `..` non sono validi (ADR 0029) | sì |
+| `mental_models_inject_ids` | `user-profile`, `project-conventions` | lista di stringhe; gli id vuoti si ignorano; `.` e `..` non sono validi (ADR 0029); senza un valore valido nel file del progetto valgono gli id di `mental_models` (§4) | sì |
+| `mental_models` | vuota | lista; le voci non si controllano (spec dei comandi §3) | solo nel file di progetto |
 | `mental_models_inject_max_chars` | `9500` | intero maggiore di 0 | sì |
-| `mental_model_inject_banks` | `auto`, `core` | come `recall_banks` | bloccata |
+| `mental_model_inject_banks` | `auto` | come `recall_banks` | bloccata |
 | `failcheck_window_hours` | `24` | numero finito maggiore di 0 | sì |
 | `failcheck_timeout` | `3` | regola dei timeout della fondamenta: numero finito, non booleano, maggiore di 0 | sì |
 | `failcheck_page_limit` | `100` | numero finito con parte intera al massimo 100 (ADR 0030); la mod usa `max(1, parte intera del valore)`, come oggi | sì |
@@ -170,16 +172,19 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
 
 ### 4. Knowledge page: cosa
 
-Logica di oggi (MM:36-150):
+Logica di oggi (MM:36-150), con i bank e gli id del commit Trinity `1dd02b8` (ADR 0040):
 
-1. **Bersaglio.** Se `mental_models_inject_ids`, senza gli id vuoti, è vuota: niente. Se nessun nome di
-   `mental_model_inject_banks` risolve a `core_bank` (risoluzione della fondamenta §7): niente. Altrimenti le pagine si
-   leggono dal bank `core_bank`, perché solo il core definisce knowledge page (ICH-104). Con il default `auto`, `core` il
-   bersaglio è sempre il core.
-2. **Id:** nell'ordine della config, senza doppioni (vale il primo).
-3. **Attesa del server.** La prima pagina fa da sonda:
-   - un tentativo è una GET della prima pagina con timeout 3 s;
-   - il server è pronto se risponde con uno stato HTTP sotto 500, anche 404 o 422;
+1. **Bank.** Le pagine vengono dai bank di `mental_model_inject_banks`, nell'ordine (risoluzione della fondamenta §7). Con
+   il default `auto`: il bank del progetto in un progetto, il core in Trinity e fuori da git. Nessuna richiesta va a un
+   bank fuori dalla lista. Una lista vuota, o `$.session.repo()` che rifiuta, vale il core, come per gli altri bank.
+2. **Id:** nell'ordine, senza doppioni (vale il primo). Senza id: niente. La fonte è la prima che c'è:
+   - `mental_models_inject_ids` nel file del progetto, anche vuota; `null` o un valore non valido vale come assente;
+   - gli id delle voci di `mental_models` nel file del progetto, nell'ordine; una voce senza un `id` stringa, o
+     con `.` o `..` (ADR 0029), non dà un id e le altre restano; lista vuota → nessun id;
+   - `mental_models_inject_ids` da `/config`, poi il default.
+3. **Attesa del server.** La prima pagina del primo bank fa da sonda:
+   - un tentativo è una GET di quella pagina con timeout 3 s;
+   - il server è pronto se risponde con uno stato HTTP sotto 500, anche 404 (pagina o bank che non esiste) o 422;
    - il server non è pronto con un errore di rete, un timeout o uno stato da 500 in su;
    - un id `.` o `..` non parte mai (fondamenta §8, ICH-555): la sonda smette come con una risposta pronta, e la pagina
      va nel log con `error: 'invalid'`;
@@ -187,10 +192,11 @@ Logica di oggi (MM:36-150):
      ferma e non inietta niente; altrimenti aspetta 1 s, con la guardia sul budget del §3, e riprova;
    - la risposta del tentativo pronto vale come prima pagina, senza una richiesta in più.
 4. **Altre pagine:** una GET per pagina, timeout 2 s, nessun nuovo tentativo. Le GET possono partire in parallelo: il
-   risultato non cambia.
+   risultato non cambia. Con più bank, a ogni bank dopo il primo vanno solo gli id ancora senza una pagina valida, per
+   qualsiasi motivo (anche un errore o un timeout): ogni id viene dal primo bank che ha il suo contenuto.
 5. **Pagina valida:** stato 2xx, corpo JSON che è un oggetto, campo `content` stringa non vuota dopo il trim. Altrimenti
    la pagina si salta. Il titolo è il campo `name` se è una stringa, altrimenti l'id.
-6. **Pezzo di una pagina:** `### <titolo>\n\n<content dopo il trim>`.
+6. **Pezzo di una pagina:** `### <titolo>\n\n<content dopo il trim>`. I pezzi seguono l'ordine dei bank, poi quello degli id.
 7. **Nessun pezzo:** niente.
 8. **Testo.** Costanti esatte (tra parentesi la lunghezza):
 
@@ -233,11 +239,13 @@ Logica di oggi (MM:36-150):
 
 - **`shadow`:** stesse richieste e stesso testo; il gestore restituisce il risultato di `next(e)` senza cambiarlo.
 - **Evento `knowledge_page`** nel log di debug, uno per gestore che lavora, in `shadow` e in `live`:
-  - `mode`, `source`, `bank`, `ids`;
+  - `mode`, `source`, `banks` (i bank risolti, nell'ordine), `ids`;
   - `outcome`: `injected` (in shadow `would_inject`), `no_target`, `not_ready`, `empty`;
   - `attempts` e `wait_ms` dell'attesa;
-  - per ogni pagina: `id`, stato HTTP o tipo di errore, `chars`, `used` oppure il motivo dello scarto;
-  - `chars` del blocco, `truncated`, `ms` totali, `text` del blocco.
+  - per ogni pagina chiesta a un bank: `bank`, `id`, stato HTTP o tipo di errore, `chars`, `used` oppure il motivo dello scarto;
+  - `chars` del blocco, `truncated`, `ms` totali, `text` del blocco;
+  - i nomi dei bank passano dalla regola dell'evento `bank` (fondamenta §10): uno slug che può portare credenziali esce
+    come `[REDACTED]`.
 - Il legacy non scrive eventi di log per le knowledge page: l'evento è nuovo e serve al confronto dello shadow (M5).
 
 ### 6. Failcheck: quando
@@ -463,7 +471,9 @@ comuni a tutte le sessioni. La mod non legge quei file.
     - guardia del budget con un `next.budget.remainingMs` finto: sotto 2000 ms la mod smette di aspettare (`not_ready`,
       motivo `budget`) e non fa altre pause;
     - pagina con `content` vuoto, nullo o non stringa; corpo non JSON; JSON non oggetto; `name` assente;
-    - id doppi e id vuoti; lista vuota; nessun bank che risolve al core;
+    - id doppi e id vuoti; lista vuota;
+    - bank del progetto (ADR 0040): pagine definite nel file e loro ordine, nessuna richiesta al core, bank senza pagine o
+      che non esiste, Trinity e fuori da git; con più bank, primo che ha il contenuto; slug nascosto nel log;
     - taglio con i vettori V1, V2 e V3; trailer intatto; tetto non valido che lascia 9500;
     - `source`: blocco con `startup`, `clear` e `compact`; niente con `resume` e `fork`.
   - **Vettori del taglio**, calcolati il 2026-10-24 con l'algoritmo del legacy:
@@ -553,6 +563,8 @@ comuni a tutte le sessioni. La mod non legge quei file.
   `failcheck_timeout`), titolo dall'id se `name` non è una stringa (oggi con `null` il titolo era `None`), `content` non
   stringa saltato (oggi l'hook falliva), JSON non oggetto da `/operations` trattato come errore del bank (oggi l'hook
   falliva), record senza `created_at` leggibile saltato (oggi finiva in un gruppo con `created` vuoto, mai potato).
+- **Riferimento del legacy per le pagine:** non il tag `legacy-baseline` ma il commit Trinity `1dd02b8` (2026-11-21), per i
+  bank e gli id delle knowledge page (ADR 0040, ICH-798).
 - **Differenze di meccanismo, senza ADR:** gestore `classic.SessionStart` della mod al posto dello script; `next(e)`
   avviato prima dell'attesa; altre pagine in parallelo; id codificato nell'URL; data senza offset letta come UTC (oggi
   l'hook falliva); stato in `$.store` con una chiave per anomalia e passi che si fermano al primo errore; shadow senza

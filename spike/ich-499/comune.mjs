@@ -1,9 +1,10 @@
 // Spike ICH-499: sessioni di prova di Claude Code con Trinity (legacy) e la mod installata in ~/.claude/mods, e lettura
 // di ciò che lasciano: evento knowledge_page nel log della mod, blocco del legacy nel transcript.
 // I testi delle pagine non finiscono mai in righe.jsonl: solo lunghezze, posizioni e hash.
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import { basename, resolve } from 'node:path'
 
 export const HOME = process.env.HOME
 export const DIR = `${HOME}/.claude/tmp/ich499`
@@ -12,9 +13,11 @@ export const ROOT = spawnSync('git', ['-C', import.meta.dirname, 'rev-parse', '-
 export const TRINITY = realpathSync(`${HOME}/.claude/skills/trinity`)
 export const SERVER = 'http://127.0.0.1:8888'
 export const PROXY = 'http://127.0.0.1:18899'
-export const CWD = { trinity: TRINITY, fuori: `${DIR}/fuori`, progetto: ROOT }
+export const CWD = { trinity: TRINITY, fuori: `${DIR}/fuori` }
+// Il checkout dello spike, anche un worktree: lì sta hindsight-mod.json prima del merge.
+export const QUI = resolve(import.meta.dirname, '../..')
 const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)'
-const PAGINE = [['trinity-project', 'user-profile'], ['trinity-project', 'project-conventions'], ['hindsight-mod', 'recurring-learnings']]
+const PAGINE = [['trinity-project', 'user-profile'], ['trinity-project', 'project-conventions']]
 
 for (const d of [DIR, LOGS, CWD.fuori]) {
   mkdirSync(d, { recursive: true, mode: 0o700 })
@@ -35,12 +38,34 @@ const json = testo => testo.split('\n').flatMap(l => {
 })
 const jsonl = path => (existsSync(path) ? json(readFileSync(path, 'utf8')) : [])
 
+// Copia di prova di un progetto (ICH-798): cartella git con lo stesso remote, il hindsight.config.json del legacy e il
+// hindsight-mod.json della mod, quello del progetto se c'è, altrimenti con le chiavi delle pagine del file del legacy
+// (spec comandi §14). Il repo vero non si tocca. Senza radice: un progetto con un remote il cui bank non esiste.
+export function copiaProgetto(radice) {
+  const remote = radice ? git(radice, 'remote', 'get-url', 'origin') : 'https://github.com/ichelema/senza-bank-798.git'
+  const bank = remote.split(/[/:]/).pop().replace(/\.git$/, '')
+  const dir = `${DIR}/progetti/${radice ? basename(radice) : bank}`
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  spawnSync('git', ['init', '-q', dir])
+  git(dir, 'remote', 'add', 'origin', remote)
+  if (!radice) return { dir, bank, pagine: [] }
+  const vecchio = JSON.parse(readFileSync(`${radice}/hindsight.config.json`, 'utf8'))
+  copyFileSync(`${radice}/hindsight.config.json`, `${dir}/hindsight.config.json`)
+  if (existsSync(`${radice}/hindsight-mod.json`)) copyFileSync(`${radice}/hindsight-mod.json`, `${dir}/hindsight-mod.json`)
+  else {
+    const { mental_models, mental_models_inject_ids } = vecchio
+    writeFileSync(`${dir}/hindsight-mod.json`, JSON.stringify({ mental_models, mental_models_inject_ids }))
+  }
+  return { dir, bank, pagine: vecchio.mental_models.map(m => [bank, m.id]) }
+}
+
 // Hash di name + content di ogni pagina: last_refreshed_at non vede una PATCH a mano.
-export async function pagine() {
-  return Object.fromEntries(await Promise.all(PAGINE.map(async ([bank, id]) => {
+export async function pagine(altre = []) {
+  return Object.fromEntries(await Promise.all([...PAGINE, ...altre].map(async ([bank, id]) => {
     const r = await fetch(`${SERVER}/v1/default/banks/${bank}/mental-models/${id}?detail=content`, { signal: AbortSignal.timeout(5000) }).catch(() => null)
     const j = r?.ok ? await r.json() : null
-    return [id, j ? sha(`${j.name}\0${j.content}`) : null]
+    return [`${bank}/${id}`, j ? sha(`${j.name}\0${j.content}`) : null]
   })))
 }
 
@@ -132,13 +157,15 @@ export function esamina(session, dopo = 0) {
   const e = kp.at(-1)
   const ctx = contesto(session)
   const blocchi = ctx.filter(x => x.t.includes(HEADER))
+  // Nessuna pagina per tutti e due è un esito uguale solo se la mod ha letto il server (empty), non se non era pronto.
+  const nessuna = e?.outcome === 'empty' && blocchi.length === 0
   return {
     session_start: ev.filter(x => x.event === 'session_start').length,
     shadow: ev.filter(x => x.event === 'config').at(-1)?.flags?.knowledge_page_mode ?? null,
     kp: kp.map(({ text, ts, event, ...r }) => ({ ...r, redatto: cp(text) !== r.chars })),
     blocchi_nel_contesto: blocchi.length,
     contesto: ctx.map(x => `${x.da}:${sha(x.t)}`).sort(),
-    confronto: e && e.text !== '' && blocchi.length > 0 ? confronta(e.text, blocchi[0].t) : null,
+    confronto: nessuna ? { uguali: true, code_point: 0 } : e && e.text !== '' && blocchi.length > 0 ? confronta(e.text, blocchi[0].t) : null,
   }
 }
 
@@ -152,16 +179,16 @@ export const valida = (r, { trinity = true } = {}) =>
 // Una misura completa: pagine e versioni prima e dopo; se cambiano, la coppia non vale e si rifà (una volta).
 // unica: la misura dipende dal server appena riavviato o fermo. Leggere le pagine prima lo scalderebbe, e un secondo giro
 // troverebbe un altro stato: qui si guardano solo le versioni, le pagine le controlla chi chiama.
-export async function misura(gruppo, opzioni, { unica = false } = {}) {
+export async function misura(gruppo, opzioni, { unica = false, altre = [] } = {}) {
   for (let giro = 1; ; giro++) {
-    const prima = { v: versioni(), p: unica ? null : await pagine() }
+    const prima = { v: versioni(), p: unica ? null : await pagine(altre) }
     const s = await sessione(opzioni)
-    const dopo = { v: versioni(), p: unica ? null : await pagine() }
+    const dopo = { v: versioni(), p: unica ? null : await pagine(altre) }
     const stabile = JSON.stringify(prima) === JSON.stringify(dopo)
     const r = { gruppo, giro, stabile, ...s, ...esamina(s.session, s.inizio), pagine: dopo.p, versioni: dopo.v }
     scrivi(r)
     const k = r.kp.at(-1)
-    log(`${gruppo} exit=${r.exit} ${k ? `${k.outcome}${k.reason ? `/${k.reason}` : ''} attempts=${k.attempts} wait=${k.wait_ms} ms=${k.ms}` : 'nessun evento'} uguali=${r.confronto?.uguali ?? '-'} blocchi=${r.blocchi_nel_contesto} contesto=${r.contesto.length}/${sha(r.contesto.join())} mod=${r.mod} ok=${r.risposta_ok}${stabile ? '' : ' INSTABILE'}`)
+    log(`${gruppo} exit=${r.exit} ${k ? `${k.outcome}${k.reason ? `/${k.reason}` : ''} attempts=${k.attempts} wait=${k.wait_ms} ms=${k.ms}` : 'nessun evento'} banks=${k?.banks ?? '-'} chars=${k?.chars ?? '-'} uguali=${r.confronto?.uguali ?? '-'} blocchi=${r.blocchi_nel_contesto} contesto=${r.contesto.length}/${sha(r.contesto.join())} mod=${r.mod} ok=${r.risposta_ok}${stabile ? '' : ' INSTABILE'}`)
     if (stabile || unica || giro === 2) return r
   }
 }

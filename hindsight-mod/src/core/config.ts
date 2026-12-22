@@ -3,10 +3,12 @@ import type { FsPort, SessionPort } from '../ports/ports'
 // Config effettiva (spec/fondamenta/spec.md §3–§6, ADR 0005): default del catalogo → /config → file del progetto.
 // Niente hindsight.config.json di Trinity, niente variabili d'ambiente, niente api_url.
 
-type Value = string | number | boolean | readonly string[] | null
-type Kind = 'string' | 'number' | 'boolean' | 'list'
-// free: il file del progetto la cambia; blocked: il file non la tocca (§4); down: flag che il file può solo abbassare (D1).
-type Rule = 'free' | 'blocked' | 'down'
+type Value = string | number | boolean | readonly unknown[] | null
+// objects: lista di oggetti. Le voci non si controllano qui: una voce malformata resta nella lista (spec comandi §3).
+type Kind = 'string' | 'number' | 'boolean' | 'list' | 'objects'
+// free: il file del progetto la cambia; blocked: il file non la tocca (§4); down: flag che il file può solo abbassare (D1);
+// only: vale solo nel file del progetto, perché /config non accetta oggetti (§3).
+type Rule = 'free' | 'blocked' | 'down' | 'only'
 // valid riceve un valore che ha già il tipo di kind. text: numero che arriva anche come testo, con il testo vuoto per null.
 type Entry<T extends Value> = { kind: Kind; def: T; valid: (v: never) => boolean; project: Rule; sensitive: boolean; text?: boolean }
 
@@ -61,7 +63,8 @@ export const CATALOG = {
   mental_models_inject_ids: list(['user-profile', 'project-conventions'], { valid: (v: readonly string[]) => !v.some(dotSegment) }),
   // ADR 0018: un tetto che non è un intero maggiore di 0 lascia il valore sotto.
   mental_models_inject_max_chars: entry<number>('number', 9500, { valid: (v: number) => Number.isInteger(v) && v > 0 }),
-  mental_model_inject_banks: list(['auto', 'core'], { valid: bankNames, ...blocked }),
+  mental_model_inject_banks: list(['auto'], { valid: bankNames, ...blocked }),
+  mental_models: entry<readonly unknown[]>('objects', [], { project: 'only' }),
   // Il failcheck fa i conti con questi tre valori: mai null.
   failcheck_window_hours: entry<number>('number', 24, { valid: positive }),
   failcheck_timeout: entry<number>('number', 3, { valid: positive }),
@@ -130,6 +133,7 @@ export type Resolved = { config: Config; applied: Record<Source, Record<string, 
 const hasKind = (kind: Kind, v: unknown) =>
   kind === 'number' ? typeof v === 'number' && Number.isFinite(v)
   : kind === 'list' ? Array.isArray(v) && v.every(x => typeof x === 'string')
+  : kind === 'objects' ? Array.isArray(v)
   : typeof v === kind
 
 // /config non mostra i campi multiple (prova di ICH-235): una lista arriva come stringa con valori separati da virgola.
@@ -160,7 +164,7 @@ export function resolveConfig(options: Readonly<Record<string, unknown>>, projec
         : e.text && typeof raw === 'string' ? fromText(raw)
         : raw
       const reason: Reason | undefined =
-        source === 'project' && e.project === 'blocked' ? 'blocked'
+        e.project === (source === 'project' ? 'blocked' : 'only') ? 'blocked'
         : !(e.text && v === null) && (!hasKind(e.kind, v) || !e.valid(v as never)) ? 'invalid'
         : source === 'project' && e.project === 'down' && MODES.indexOf(v as Mode) > MODES.indexOf(config[key] as Mode) ? 'raise_not_allowed'
         : undefined
@@ -174,6 +178,11 @@ export function resolveConfig(options: Readonly<Record<string, unknown>>, projec
   }
   take('config', options)
   if (project) take('project', project)
+  // ADR 0040: un progetto che definisce mental_models senza un elenco valido di id li inietta tutti, nel suo ordine.
+  // Una voce con un id . o .. (ADR 0029) si salta come una malformata: non deve fare da sonda del server.
+  if (applied.project.mental_models && !applied.project.mental_models_inject_ids)
+    config.mental_models_inject_ids = (config.mental_models as ({ id?: unknown } | null)[]).map(m => m?.id)
+      .filter(id => typeof id === 'string' && !dotSegment(id))
   return { config: config as Config, applied, ignored }
 }
 
