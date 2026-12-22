@@ -57,10 +57,10 @@ test('il finto rinumera solo le righe delle memorie, non una riga [n] ( del prom
 
 // Config della registrazione: le chiavi del legacy che il catalogo conosce, con le chiavi di bank in testa. Nel legacy
 // null su una soglia vuol dire «nessuna soglia», in resolveConfig «valore sotto»: per le chiavi testuali vale ''. Il
-// modello del filtro resta il default (ADR 0014).
+// modello del filtro resta il default (ADR 0014). mental_models non passa da /config (ADR 0040) e il recall non la legge.
 function configOf({ bank, recall_enabled, recall_result_filter_model, ...rest }: Recording['config']): Config {
   expect(recall_enabled).toBe(true)
-  const known = Object.entries({ ...rest, ...bank }).filter(([k]) => Object.hasOwn(CATALOG, k))
+  const known = Object.entries({ ...rest, ...bank }).filter(([k]) => Object.hasOwn(CATALOG, k) && CATALOG[k as ConfigKey].project !== 'only')
   const options = {
     ...Object.fromEntries(known.map(([k, v]) => [k, v === null && CATALOG[k as ConfigKey].text ? '' : v])),
     recall_mode: 'live',

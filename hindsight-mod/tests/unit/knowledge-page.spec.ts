@@ -7,8 +7,8 @@ import type { ClockPort, SessionRepo } from '../../src/ports/ports'
 
 const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)\n\n'
 const TRAILER = '\n\nUse as consultative context. Verify mutable facts against the repo.'
-const BASE = 'http://127.0.0.1:8888/v1/default/banks/trinity-project/mental-models'
-const url = (id: string) => `${BASE}/${id}?detail=content`
+const CORE = 'trinity-project'
+const url = (id: string, bank = CORE) => `http://127.0.0.1:8888/v1/default/banks/${bank}/mental-models/${id}?detail=content`
 const cp = (s: string) => Array.from(s).length
 
 // Una risposta del server finto: stato e corpo, oppure un errore di rete, oppure una richiesta che non risponde mai.
@@ -18,8 +18,9 @@ const raw = (status: number, text: string): Reply => ({ status, text })
 
 // Mondo finto con tempo virtuale: now() legge `t`; una pausa (sleep da 1000 ms) avanza `t` e finisce subito.
 // Lo sleep del timeout di fetchWithin finisce, avanzando `t`, solo se la richiesta è una 'timeout'; altrimenti non finisce
-// mai e la gara la vince la risposta. replies: per id una risposta, o una sequenza (una per chiamata, l'ultima si ripete).
-function world(replies: Record<string, Reply | Reply[]>, repo: SessionRepo | null | 'rifiuta' = { root: '/w', remote: null }) {
+// mai e la gara la vince la risposta. replies: per «bank/id», o per id in ogni bank, una risposta o una sequenza (una per
+// chiamata, l'ultima si ripete). Senza repo la sessione è fuori da git: auto vale il core.
+function world(replies: Record<string, Reply | Reply[]>, repo: SessionRepo | null | 'rifiuta' = null) {
   const env = {
     t: 0,
     urls: [] as string[],
@@ -49,10 +50,12 @@ function world(replies: Record<string, Reply | Reply[]>, repo: SessionRepo | nul
       env.urls.push(u)
       const id = decodeURIComponent(u.slice(u.indexOf('/mental-models/') + '/mental-models/'.length, u.indexOf('?')))
       env.ids.push(id)
-      const n = counts.get(id) ?? 0
-      counts.set(id, n + 1)
+      const bank = /\/banks\/([^/]+)\//.exec(u)?.[1] ?? ''
+      const key = Object.hasOwn(replies, `${bank}/${id}`) ? `${bank}/${id}` : id
+      const n = counts.get(key) ?? 0
+      counts.set(key, n + 1)
       env.onFetch?.(env.urls.length)
-      const entry = replies[id]
+      const entry = replies[key]
       const r: Reply = entry === undefined ? { status: 404, text: '{"detail":"Not found"}' } : Array.isArray(entry) ? (entry[Math.min(n, entry.length - 1)] as Reply) : entry
       if (r === 'network') return Promise.reject(new Error('ECONNREFUSED'))
       if (r === 'timeout') {
@@ -66,8 +69,9 @@ function world(replies: Record<string, Reply | Reply[]>, repo: SessionRepo | nul
   const run = (cfg: ReturnType<typeof cfgOf>, source = 'startup') => knowledgePage({ http, clock, session }, cfg, source, () => env.remaining)
   return { env, run }
 }
+const PROJECT: SessionRepo = { root: '/w/progetto', remote: 'git@github.com:altri/progetto.git' }
 
-const cfgOf = (extra: Record<string, unknown> = {}) => resolveConfig({ knowledge_page_mode: 'live', ...extra }, undefined).config
+const cfgOf = (extra: Record<string, unknown> = {}, project?: Record<string, unknown>) => resolveConfig({ knowledge_page_mode: 'live', ...extra }, project).config
 const pauses = (env: { sleeps: number[] }) => env.sleeps.filter(ms => ms === 1000)
 
 const twoPages = { 'user-profile': page('profilo', 'Profilo'), 'project-conventions': page('regole', 'Convenzioni') }
@@ -159,7 +163,7 @@ describe('attesa del server', () => {
     const { env, run } = world(twoPages)
     const r = await run(cfgOf())
     expect(env.ids).toEqual(['user-profile', 'project-conventions'])
-    expect(r?.event.pages[0]).toEqual({ id: 'user-profile', status: 200, chars: 7, used: true })
+    expect(r?.event.pages[0]).toEqual({ bank: CORE, id: 'user-profile', status: 200, chars: 7, used: true })
   })
 
   test('dopo tentativi falliti la prima pagina riceve una sola GET riuscita', async () => {
@@ -230,8 +234,8 @@ describe('pagine non valide', () => {
     const r = await run(cfgOf())
     expect(r?.text).toBe(`${HEADER}### Profilo\n\nprofilo${TRAILER}`)
     expect(r?.event.pages).toEqual([
-      { id: 'user-profile', status: 200, chars: 7, used: true },
-      { id: 'project-conventions', status, chars: 0, used: false, skipped },
+      { bank: CORE, id: 'user-profile', status: 200, chars: 7, used: true },
+      { bank: CORE, id: 'project-conventions', status, chars: 0, used: false, skipped },
     ])
   })
 
@@ -239,16 +243,16 @@ describe('pagine non valide', () => {
     const { run } = world({ 'user-profile': page(''), 'project-conventions': page('regole', 'Convenzioni') })
     const r = await run(cfgOf())
     expect(r?.text).toBe(`${HEADER}### Convenzioni\n\nregole${TRAILER}`)
-    expect(r?.event.pages[0]).toEqual({ id: 'user-profile', status: 200, chars: 0, used: false, skipped: 'content' })
+    expect(r?.event.pages[0]).toEqual({ bank: CORE, id: 'user-profile', status: 200, chars: 0, used: false, skipped: 'content' })
   })
 
   test('errori di rete e timeout delle pagine dopo la prima: error nel log, nessun skipped', async () => {
     const { run } = world({ 'user-profile': page('profilo', 'Profilo'), a: 'network', b: 'timeout' })
     const r = await run(cfgOf({ mental_models_inject_ids: ['user-profile', 'a', 'b'] }))
     expect(r?.event.pages).toEqual([
-      { id: 'user-profile', status: 200, chars: 7, used: true },
-      { id: 'a', error: 'network', chars: 0, used: false },
-      { id: 'b', error: 'timeout', chars: 0, used: false },
+      { bank: CORE, id: 'user-profile', status: 200, chars: 7, used: true },
+      { bank: CORE, id: 'a', error: 'network', chars: 0, used: false },
+      { bank: CORE, id: 'b', error: 'timeout', chars: 0, used: false },
     ])
     expect(r?.event.outcome).toBe('injected')
   })
@@ -299,55 +303,134 @@ describe('bersaglio e id', () => {
     expect(env.urls).toEqual([])
     expect(r?.text).toBeNull()
     expect(r?.event.outcome).toBe('no_target')
-    expect(r?.event.bank).toBeNull()
-  })
-
-  test('nessun bank di mental_model_inject_banks risolve al core: no_target, nessuna richiesta', async () => {
-    const { env, run } = world(twoPages)
-    const r = await run(cfgOf({ mental_model_inject_banks: 'altro' }))
-    expect(env.urls).toEqual([])
-    expect(r?.text).toBeNull()
-    expect(r?.event.outcome).toBe('no_target')
-    expect(r?.event.bank).toBeNull()
-    // Gli id configurati restano nel log: la causa si distingue dalla lista vuota.
-    expect(r?.event.ids).toEqual(['user-profile', 'project-conventions'])
-  })
-
-  test('auto in un repo di un altro progetto: no_target', async () => {
-    const { env, run } = world(twoPages, { root: '/w/altro', remote: 'git@github.com:altri/progetto.git' })
-    const r = await run(cfgOf({ mental_model_inject_banks: 'auto' }))
-    expect(env.urls).toEqual([])
-    expect(r?.event.outcome).toBe('no_target')
-  })
-
-  test('auto nel repo del core: il bersaglio è il core', async () => {
-    const { env, run } = world(twoPages, { root: '/w/trinity', remote: 'git@github.com:ichelema/trinity.git' })
-    const r = await run(cfgOf({ mental_model_inject_banks: 'auto' }))
-    expect(env.urls).toEqual([url('user-profile'), url('project-conventions')])
-    expect(r?.event.bank).toBe('trinity-project')
-    expect(r?.event.outcome).toBe('injected')
-  })
-
-  test('con il default (auto, core) il bersaglio è sempre il core, anche in un altro repo', async () => {
-    const { env, run } = world(twoPages, { root: '/w/altro', remote: 'git@github.com:altri/progetto.git' })
-    const r = await run(cfgOf())
-    expect(env.urls).toHaveLength(2)
-    expect(r?.event.bank).toBe('trinity-project')
+    expect(r?.event.banks).toEqual([])
   })
 
   test('repo() che rifiuta: auto vale il core', async () => {
     const { env, run } = world(twoPages, 'rifiuta')
     const r = await run(cfgOf({ mental_model_inject_banks: 'auto' }))
     expect(env.urls).toEqual([url('user-profile'), url('project-conventions')])
-    expect(r?.event.bank).toBe('trinity-project')
+    expect(r?.event.banks).toEqual([CORE])
   })
 
   test('id codificato come i nomi dei bank', async () => {
     const { env, run } = world({ 'a b/c': page('uno', 'A') })
     await run(cfgOf({ mental_models_inject_ids: ['a b/c'] }))
-    expect(env.urls).toEqual([`${BASE}/a%20b%2Fc?detail=content`])
+    expect(env.urls).toEqual([url('a%20b%2Fc')])
   })
 })
+
+// ADR 0040: le pagine vengono dai bank di mental_model_inject_banks, con il default dal solo bank del progetto.
+describe('pagine del bank del progetto', () => {
+  const learnings = { 'progetto/recurring-learnings': page('lezioni', 'Apprendimenti') }
+  const defines = (...ids: string[]) => ({ mental_models: ids.map(id => ({ id, source_query: 'q' })) })
+
+  test('un progetto con mental_models riceve le sue pagine, nell ordine del file, e il core non riceve richieste', async () => {
+    const { env, run } = world({ 'progetto/b': page('due', 'B'), 'progetto/a': page('uno', 'A'), ...twoPages }, PROJECT)
+    const r = await run(cfgOf({}, defines('b', 'a')))
+    expect(env.urls).toEqual([url('b', 'progetto'), url('a', 'progetto')])
+    expect(r?.text).toBe(`${HEADER}### B\n\ndue\n\n### A\n\nuno${TRAILER}`)
+    expect(r?.event).toMatchObject({ banks: ['progetto'], ids: ['b', 'a'], outcome: 'injected' })
+    expect(r?.event.pages.map(p => p.bank)).toEqual(['progetto', 'progetto'])
+  })
+
+  test('mental_models_inject_ids del progetto vince sulle definizioni', async () => {
+    const { env, run } = world(learnings, PROJECT)
+    const r = await run(cfgOf({}, { ...defines('altra', 'recurring-learnings'), mental_models_inject_ids: ['recurring-learnings'] }))
+    expect(env.urls).toEqual([url('recurring-learnings', 'progetto')])
+    expect(r?.text).toBe(`${HEADER}### Apprendimenti\n\nlezioni${TRAILER}`)
+  })
+
+  test('bank del progetto senza le pagine, o che non esiste (404): empty subito e nessuna pagina del core', async () => {
+    const { env, run } = world({ 'trinity-project/user-profile': page('profilo'), 'trinity-project/project-conventions': page('regole') }, PROJECT)
+    const r = await run(cfgOf())
+    expect(env.urls).toEqual([url('user-profile', 'progetto'), url('project-conventions', 'progetto')])
+    expect(pauses(env)).toEqual([])
+    expect(r?.text).toBeNull()
+    expect(r?.event).toMatchObject({ outcome: 'empty', attempts: 1, banks: ['progetto'] })
+  })
+
+  test('un progetto che definisce una lista vuota non riceve pagine: no_target senza richieste', async () => {
+    const { env, run } = world(twoPages, PROJECT)
+    const r = await run(cfgOf({}, { mental_models: [] }))
+    expect(env.urls).toEqual([])
+    expect(r?.event.outcome).toBe('no_target')
+  })
+
+  test('nel repo del core le due pagine del core, come fuori da git', async () => {
+    const trinity = world(twoPages, { root: '/w/trinity', remote: 'git@github.com:ichelema/Trinity.git' })
+    const outside = world(twoPages)
+    const [t, o] = [await trinity.run(cfgOf()), await outside.run(cfgOf())]
+    expect(trinity.env.urls).toEqual([url('user-profile'), url('project-conventions')])
+    expect(outside.env.urls).toEqual(trinity.env.urls)
+    expect(t?.text).toBe(`${HEADER}### Profilo\n\nprofilo\n\n### Convenzioni\n\nregole${TRAILER}`)
+    expect(o?.text).toBe(t?.text as string)
+    expect(t?.event.banks).toEqual([CORE])
+  })
+
+  test('server che si avvia: la sonda si ripete sulla prima pagina del bank del progetto', async () => {
+    const { env, run } = world({ 'progetto/recurring-learnings': ['network', raw(503, 'x'), page('lezioni', 'Apprendimenti')] }, PROJECT)
+    const r = await run(cfgOf({}, defines('recurring-learnings')))
+    expect(env.urls).toEqual(Array(3).fill(url('recurring-learnings', 'progetto')))
+    expect(r?.event).toMatchObject({ outcome: 'injected', attempts: 3 })
+  })
+
+  test('server fermo: solo la sonda, e gli altri bank non si interrogano', async () => {
+    const { env, run } = world({ 'user-profile': 'network' }, PROJECT)
+    const r = await run(cfgOf({ mental_model_inject_banks: 'auto,core' }))
+    expect(env.urls).toEqual(Array(21).fill(url('user-profile', 'progetto')))
+    expect(r?.event.outcome).toBe('not_ready')
+  })
+
+  test('lista dei bank vuota: vale il core (fondamenta §7)', async () => {
+    const { run } = world(twoPages, PROJECT)
+    expect((await run(cfgOf({ mental_model_inject_banks: '' })))?.event.banks).toEqual([CORE])
+  })
+})
+
+describe('più bank', () => {
+  const both = { mental_model_inject_banks: 'auto,core' }
+
+  test('ogni id viene dal primo bank che ha il contenuto; al bank dopo vanno solo gli id mancanti', async () => {
+    const { env, run } = world({
+      'progetto/a': raw(404, '{}'), 'progetto/b': page('b del progetto', 'B'), 'progetto/c': page('  ', 'C'),
+      'trinity-project/a': page('a del core', 'A'), 'trinity-project/b': page('b del core', 'B'), 'trinity-project/c': page('c del core', 'C'),
+    }, PROJECT)
+    const r = await run(cfgOf({ ...both, mental_models_inject_ids: 'a,b,c' }))
+    expect(env.urls).toEqual([url('a', 'progetto'), url('b', 'progetto'), url('c', 'progetto'), url('a'), url('c')])
+    // Ordine dei bank, poi degli id.
+    expect(r?.text).toBe(`${HEADER}### B\n\nb del progetto\n\n### A\n\na del core\n\n### C\n\nc del core${TRAILER}`)
+    expect(r?.event.pages.map(p => [p.bank, p.id, p.used])).toEqual([
+      ['progetto', 'a', false], ['progetto', 'b', true], ['progetto', 'c', false], [CORE, 'a', true], [CORE, 'c', true],
+    ])
+  })
+
+  test('con tutte le pagine nel primo bank il secondo non riceve richieste', async () => {
+    const { env, run } = world(twoPages, PROJECT)
+    await run(cfgOf(both))
+    expect(env.urls).toEqual([url('user-profile', 'progetto'), url('project-conventions', 'progetto')])
+  })
+
+  test('un errore del primo bank dopo la sonda manda l id al bank dopo, con la scadenza di 2 s', async () => {
+    const { env, run } = world({ 'progetto/a': page('uno', 'A'), 'progetto/b': 'timeout', 'trinity-project/b': 'timeout' }, PROJECT)
+    const r = await run(cfgOf({ ...both, mental_models_inject_ids: 'a,b' }))
+    expect(env.sleeps).toEqual([3000, 2000, 2000])
+    expect(r?.event.pages.slice(1)).toEqual([
+      { bank: 'progetto', id: 'b', error: 'timeout', chars: 0, used: false },
+      { bank: CORE, id: 'b', error: 'timeout', chars: 0, used: false },
+    ])
+    expect(r?.event.outcome).toBe('injected')
+  })
+})
+
+test.each<[string, Reply]>([['injected', page('c')], ['empty', raw(404, '{"detail":"Bank not found"}')], ['not_ready', 'network']])(
+  'remote con credenziali, esito %s: slug nascosto in ogni campo del log, vero solo nell URL', async (outcome, reply) => {
+    const { env, run } = world({ 'user-profile': reply }, { root: '/w', remote: 'https://utente:pa/ss@host/org/segreto.git' })
+    const r = await run(cfgOf({ mental_models_inject_ids: 'user-profile' }))
+    expect(env.urls[0]).toBe(url('user-profile', 'segreto'))
+    expect(r?.event).toMatchObject({ outcome, banks: ['[REDACTED]'], pages: [{ bank: '[REDACTED]' }] })
+    expect(JSON.stringify(r?.event)).not.toMatch(/segreto|pa\/ss|utente/)
+  })
 
 describe('testo e taglio', () => {
   test('senza taglio: HEADER, pezzi uniti con riga vuota, TRAILER', async () => {
@@ -471,14 +554,14 @@ describe('evento knowledge_page', () => {
     expect(r?.event).toEqual({
       mode: 'live',
       source: 'clear',
-      bank: 'trinity-project',
+      banks: [CORE],
       ids: ['user-profile', 'project-conventions'],
       outcome: 'injected',
       attempts: 1,
       wait_ms: 0,
       pages: [
-        { id: 'user-profile', status: 200, chars: 7, used: true },
-        { id: 'project-conventions', status: 200, chars: 6, used: true },
+        { bank: CORE, id: 'user-profile', status: 200, chars: 7, used: true },
+        { bank: CORE, id: 'project-conventions', status: 200, chars: 6, used: true },
       ],
       chars: cp(text),
       truncated: false,
@@ -494,19 +577,19 @@ describe('evento knowledge_page', () => {
     expect(r?.event.wait_ms).toBe(1000)
   })
 
-  test('no_target: evento senza bank, pagine né testo', async () => {
+  test('no_target: evento senza bank, pagine né testo (lista di id vuota)', async () => {
     const { run } = world(twoPages)
     const r = await run(cfgOf({ mental_models_inject_ids: [] }))
-    expect(r?.event).toMatchObject({ mode: 'live', source: 'startup', bank: null, outcome: 'no_target', attempts: 0, wait_ms: 0, pages: [], chars: 0, truncated: false, text: '' })
+    expect(r?.event).toMatchObject({ mode: 'live', source: 'startup', banks: [], outcome: 'no_target', attempts: 0, wait_ms: 0, pages: [], chars: 0, truncated: false, text: '' })
   })
 })
 
 describe('casi aggiunti dalla review', () => {
   test('not_ready: l evento porta l esito dell ultimo tentativo della sonda', async () => {
     for (const [reply, log] of [
-      [raw(503, '{}'), { id: 'user-profile', status: 503, chars: 0, used: false, skipped: 'status' }],
-      ['network', { id: 'user-profile', error: 'network', chars: 0, used: false }],
-      ['timeout', { id: 'user-profile', error: 'timeout', chars: 0, used: false }],
+      [raw(503, '{}'), { bank: CORE, id: 'user-profile', status: 503, chars: 0, used: false, skipped: 'status' }],
+      ['network', { bank: CORE, id: 'user-profile', error: 'network', chars: 0, used: false }],
+      ['timeout', { bank: CORE, id: 'user-profile', error: 'timeout', chars: 0, used: false }],
     ] as const) {
       const { run } = world({ 'user-profile': reply })
       const r = await run(cfgOf())
@@ -519,7 +602,7 @@ describe('casi aggiunti dalla review', () => {
     const { env, run } = world({ 'user-profile': page('profilo', 'Profilo'), 'project-conventions': 'timeout' })
     const r = await run(cfgOf())
     expect(env.sleeps).toEqual([3000, 2000])
-    expect(r?.event.pages[1]).toEqual({ id: 'project-conventions', error: 'timeout', chars: 0, used: false })
+    expect(r?.event.pages[1]).toEqual({ bank: CORE, id: 'project-conventions', error: 'timeout', chars: 0, used: false })
   })
 
   test('trim con gli spazi di Python: U+001C e U+0085 si tolgono, U+FEFF resta', async () => {
@@ -551,6 +634,6 @@ test('id .. come prima pagina: nessuna richiesta, nessuna attesa, error invalid 
   expect(env.ids).toEqual(['project-conventions'])
   expect(pauses(env)).toEqual([])
   expect(r?.event.attempts).toBe(1)
-  expect(r?.event.pages[0]).toEqual({ id: '..', error: 'invalid', chars: 0, used: false })
+  expect(r?.event.pages[0]).toEqual({ bank: CORE, id: '..', error: 'invalid', chars: 0, used: false })
   expect(r?.text).toBe(`${HEADER}### Convenzioni\n\nregole${TRAILER}`)
 })

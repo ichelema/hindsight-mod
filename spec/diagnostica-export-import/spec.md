@@ -1,7 +1,7 @@
 # Spec — Diagnostica, export e import della mod `hindsight-mod`
 
 Milestone: M6 — Release · Area: strumenti, diagnostica (4 di 4) · Stato: approvata (2026-11-15) · Issue: ICH-193, spec su Linear ICH-492 ·
-ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0013, 0024, 0027, 0028
+ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0013, 0024, 0027, 0028, 0040
 
 Fonti: `docs/adr/0004` (perimetro), `0024` (bank dei comandi), `0027` (diagnostica in sola lettura), `0028` (export e
 import nativi); `spec/fondamenta/spec.md` (§3–§5 config, §6 flag, §7 bank, §8 porta HTTP, §10 log, §11 redazione);
@@ -235,14 +235,16 @@ diverso. URL del bank come fondamenta §7.
    retain non ha mai salvato nel core`; altrimenti KO con il motivo.
 6. **Lista dei mental model:** GET `/banks/{bank}/mental-models` fino all'ultima pagina, come `list` della spec dei
    comandi (§8). Un errore → KO `mental model non letti: <motivo>`, e i punti 7–9 non partono.
-7. **Knowledge page iniettate** (solo sul core, e solo se un nome di `mental_model_inject_banks` risolve a
-   `core_bank`, come la spec delle knowledge page): per ogni id non vuoto di `mental_models_inject_ids`:
+7. **Knowledge page iniettate** (solo sui bank a cui risolve `mental_model_inject_banks`, come la spec delle knowledge
+   page §4: con il default il bank del progetto, il core in Trinity e fuori da git, ADR 0040): per ogni id non vuoto di
+   `mental_models_inject_ids` effettiva; con più bank un id è KO solo se nessuno ha il suo contenuto:
    - id assente dalla lista → KO `mental model <id> assente: /hindsight-mental-models seed`;
    - GET `/banks/{bank}/mental-models/{id}?detail=content`, timeout 5 s, id percent-encoded: `content` stringa non
      vuota dopo il trim → OK `mental model <id>: contenuto presente (<n> caratteri)`; vuota → KO `mental model <id>
      vuoto: /hindsight-mental-models refresh <id>`; errore → KO con il motivo.
 
-   Nessun id, o nessun bank di iniezione che risolve al core → SKIP `nessuna knowledge page da iniettare`.
+   Nessun id → SKIP `nessuna knowledge page da iniettare`. Da decidere con la issue della diagnostica: l'esito in un
+   progetto che non definisce pagine, dove gli id di default non esistono nel suo bank.
 8. **Mental model definiti** (solo sul bank del progetto, anche quando è il core): per ogni voce di `mental_models`
    della config effettiva, nell'ordine: voce senza `id` o `source_query` stringa → KO `definizione incompleta (voce
    <n>)`; id assente → KO `mental model <id> assente: /hindsight-mental-models seed`; id nella lista → lettura del

@@ -77,7 +77,7 @@
     "mental_models_inject_ids": {
       "type": "string",
       "title": "Knowledge page da iniettare",
-      "description": "Id delle knowledge page del bank del core, separati da virgola, nell'ordine in cui entrano nel contesto.",
+      "description": "Id delle knowledge page da leggere nei bank qui sotto, separati da virgola, nell'ordine in cui entrano nel contesto. Il file hindsight-mod.json del progetto può cambiarli, con questa chiave o con le definizioni in mental_models.",
       "default": "user-profile,project-conventions"
     },
     "mental_models_inject_max_chars": {
@@ -89,8 +89,8 @@
     "mental_model_inject_banks": {
       "type": "string",
       "title": "Bank delle knowledge page",
-      "description": "Bank separati da virgola: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank. Le knowledge page entrano solo se uno di questi è il bank del core.",
-      "default": "auto,core"
+      "description": "Bank separati da virgola: auto (il bank del progetto corrente), core (il bank del core) o nomi di bank. Le knowledge page si leggono da questi bank, nell'ordine: ogni pagina viene dal primo bank che la ha.",
+      "default": "auto"
     },
     "failcheck_window_hours": {
       "type": "number",

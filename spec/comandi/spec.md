@@ -1,7 +1,7 @@
 # Spec — Comandi della mod `hindsight-mod`: reflect, promote, dream, mental model e mission
 
 Milestone: M6 — Release · Area: strumenti, comandi (3 di 4) · Stato: approvata (2026-11-15) · Issue: ICH-193, spec su Linear ICH-480 ·
-ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0011, 0013, 0014, 0022, 0023, 0024, 0025, 0026
+ADR: 0001, 0002, 0003, 0004, 0005, 0006, 0009, 0011, 0013, 0014, 0022, 0023, 0024, 0025, 0026, 0040
 
 Fonti: `docs/adr/0004` (perimetro), `0023` (permessi dei tool), `0024` (bank dei comandi), `0025` (daily note),
 `0026` (difetti del legacy); `spec/fondamenta/spec.md` (§3–§5 config, §7 bank, §8 porta HTTP, §9 store, §10 log, §11 redazione);
@@ -165,7 +165,7 @@ Chiavi nuove nel catalogo della fondamenta (§5):
 | `retain_mission` | vuota | stringa | sì | comandi |
 | `reflect_mission` | vuota | stringa | sì | comandi |
 | `observations_mission` | vuota | stringa | sì | comandi |
-| `mental_models` | vuota | lista di oggetti (sotto) | solo nel file di progetto | comandi |
+| `mental_models` | vuota | lista di oggetti (sotto) | solo nel file di progetto | comandi; già nel catalogo per la knowledge page (ADR 0040) |
 | `knowledge_pages` | vuota | lista di oggetti (sotto) | solo nel file di progetto | comandi |
 | `dream_daily_dir` | vuota | percorso | bloccata | comandi |
 
@@ -738,8 +738,12 @@ Un ticket interattivo, dopo il ticket dei tool MCP che porta il modulo dei perme
 
 1. **Config del core:** `hindsight-mod.json` alla radice di Trinity con `retain_mission`, `reflect_mission`,
    `observations_mission`, `mental_models` e `knowledge_pages` presi da `hindsight.config.json` di Trinity. Nel repo di
-   questa mod, `hindsight-mod.json` con le stesse chiavi di `hindsight.config.json` (`edb00a4`). Il legacy continua a
-   leggere i suoi file.
+   questa mod, `hindsight-mod.json` con le stesse chiavi di `hindsight.config.json` (`edb00a4`); il file c'è già da ICH-798
+   con il solo `mental_models_inject_ids`, che poi si può togliere. Il legacy continua a leggere i suoi file.
+   - **Trinity:** il file deve avere anche `mental_models_inject_ids` con `user-profile` e `project-conventions`. Con le
+     sole definizioni la mod inietterebbe tutte e tre le pagine (ADR 0040).
+   - **Pagine a inizio sessione:** la parte che riguarda `mental_models` negli altri progetti serve già prima di
+     `knowledge_page_mode: live` (ICH-505): senza il file un progetto non riceve le sue pagine.
    - **Altri progetti** (decisione dell'utente del 2026-11-28): su ogni macchina (VPS, Linux locale, PC) il ticket
      cerca i `hindsight.config.json` alla radice dei progetti e, per ognuno, scrive `hindsight-mod.json` alla radice
      git con le chiavi del catalogo della mod che il file contiene. Il 2026-11-28 sulla macchina Linux locale erano
@@ -828,7 +832,7 @@ della diagnostica. `hindsight.config.json` di Trinity e di questo repo esce con 
 ## Fuori perimetro
 
 - La diagnostica `hindsight-check.sh`, export e import: sono la spec degli strumenti 4 di 4.
-- L'iniezione delle knowledge page all'avvio: resta quella della sua spec, solo dal core.
+- L'iniezione delle knowledge page all'avvio: resta quella della sua spec (dall'ADR 0040 dal bank del progetto).
 - Un comando per cancellare o cambiare mental model e knowledge page già creati (il legacy non lo aveva).
 - La lettura delle mission attuali del bank, o un confronto con la config, prima di mandarle.
 - Il job notturno di dream (`claude -p "/trinity:dream"`, un TODO del legacy mai fatto) e un job del triage di promote.
