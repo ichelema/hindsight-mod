@@ -931,3 +931,13 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   systemd di riaccensione; mai con il backup in corso o se parte entro 30 minuti. Il piano diceva «niente stop dalle 00:00 alle 00:45»: la notte
   del 22 l'utente ha chiesto di partire subito, e la regola è diventata questa. (6) **Stato finale: link della mod tolto**, come
   in ICH-503. Transcript di prova cancellati per id dopo il merge, con la conferma dell'utente.
+- **2026-12-22 (ICH-798, pagine del bank del progetto, ADR 0040, piano approvato dall'utente, commento su ICH-798).**
+  (1) **Quali pagine: le definizioni del progetto**, con la regola del legacy: `mental_models_inject_ids` di
+  `hindsight-mod.json`, altrimenti tutti gli id di `mental_models`, altrimenti il valore sotto. Scartati: solo l'elenco di
+  id (chi lo dimentica non riceve niente), tutti i mental model del bank dal server (blocco diverso in `Ethereal` e
+  `zj-radar`). (2) **Sonda: la prima pagina del primo bank**; scartati `/health` e la prima pagina del core. (3) **Casi
+  non decisi dalla issue:** `repo()` che rifiuta e lista dei bank vuota valgono il core (fondamenta §7 invariata); con più
+  bank un errore del primo manda l'id al bank dopo. (4) **`hindsight-mod.json` di questo repo** ha solo
+  `mental_models_inject_ids`: le definizioni non stanno in due file finché gira il legacy. (5) **Prerequisiti di ICH-505**
+  scritti in un commento su quella issue: file in ogni progetto, remote di Trinity sul PC, nessun `auto,core` esplicito in
+  `/config`. (6) **Prefisso `bug`** senza chiedere: issue nata da un finding, come ICH-633 e ICH-774.

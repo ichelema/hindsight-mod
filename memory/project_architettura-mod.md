@@ -168,8 +168,17 @@ file.
 - **Verificata in shadow (ICH-499, 2026-12-22, `doc/verifica-knowledge-page-ich499.md`):** blocco uguale al legacy in
   Trinity e fuori da git (45 sessioni su 45); attesa 16/32 ms a caldo e 42/88 ms a server appena riavviato (p50/p95); con il server fermo `not_ready` dopo
   20,1 s.
-- **Limite noto (ICH-798, blocca ICH-505):** la mod legge sempre le due pagine del core; dal commit Trinity `1dd02b8` il
-  legacy inietta quelle del bank del progetto. Negli altri progetti i blocchi sono diversi.
+- **Pagine del bank del progetto (ICH-798, ADR 0040):** `knowledgePage` legge dai bank di `mental_model_inject_banks`
+  (default `auto`), nell'ordine; a ogni bank dopo il primo chiede solo gli id ancora senza contenuto. Gli id li decide
+  `resolveConfig`: se il file del progetto ha `mental_models` e non un `mental_models_inject_ids` valido, la chiave
+  effettiva `mental_models_inject_ids` diventa la lista degli id definiti. Dal vivo 16 sessioni su 16 uguali al legacy
+  (rapporto §10).
+- `mental_models` è l'unica chiave con `kind` `objects` e regola `only` (solo nel file del progetto; da `/config` è
+  `blocked`). Le voci malformate restano nella lista e non lanciano: `resolveConfig` gira in `start()` prima del log, e un
+  errore lì spegnerebbe la mod senza una riga.
+- Nell'evento `knowledge_page` i nomi dei bank (`banks`, `pages[].bank`) passano da `bankEvent`.
+- **Limite noto:** un progetto senza `hindsight-mod.json` usa gli id di default, che di solito nel suo bank non esistono:
+  nessuna pagina. I file servono prima di `live` (ICH-505).
 
 ## Failcheck (ICH-243, ICH-244, ICH-245)
 
