@@ -45,9 +45,11 @@ export async function pagine() {
 }
 
 const git = (dir, ...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).stdout.trim()
-const stato = (dir, sotto = '.') => `${git(dir, 'rev-parse', '--short', 'HEAD')}:${sha(git(dir, 'status', '--short', '--', sotto))}`
+const stato = dir => `${git(dir, 'rev-parse', '--short', 'HEAD')}:${sha(git(dir, 'status', '--short', '--', '.'))}`
 // Il legacy e la mod si caricano dai due working tree: un commit a metà corsa cambia ciò che si misura.
-const versioni = () => ({ trinity: stato(TRINITY), mod: stato(ROOT, 'hindsight-mod') })
+// La mod è quella del link in ~/.claude/mods, che può puntare a un worktree; senza link (gruppo base) il checkout principale.
+const LINK = `${HOME}/.claude/mods/hindsight-mod`
+const versioni = () => ({ trinity: stato(TRINITY), mod: stato(existsSync(LINK) ? realpathSync(LINK) : `${ROOT}/hindsight-mod`) })
 
 export function memoria() {
   const libera = Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024
@@ -143,17 +145,23 @@ export function esamina(session, dopo = 0) {
 export const scrivi = riga => appendFileSync(`${DIR}/righe.jsonl`, `${JSON.stringify(riga)}\n`, { mode: 0o600 })
 export const leggi = (nome = 'righe') => jsonl(`${DIR}/${nome}.jsonl`)
 
+// Una sessione che prova qualcosa: ha risposto, le pagine e il codice erano fermi, una sola mod in shadow, un evento.
+export const valida = (r, { trinity = true } = {}) =>
+  r.exit === 0 && r.risposta_ok && r.stabile && r.trinity === trinity && r.mod === 1 && r.shadow === 'shadow' && r.kp.length === 1
+
 // Una misura completa: pagine e versioni prima e dopo; se cambiano, la coppia non vale e si rifà (una volta).
-export async function misura(gruppo, opzioni, { conPagine = true } = {}) {
+// unica: la misura dipende dal server appena riavviato o fermo. Leggere le pagine prima lo scalderebbe, e un secondo giro
+// troverebbe un altro stato: qui si guardano solo le versioni, le pagine le controlla chi chiama.
+export async function misura(gruppo, opzioni, { unica = false } = {}) {
   for (let giro = 1; ; giro++) {
-    const prima = { v: versioni(), p: conPagine ? await pagine() : null }
+    const prima = { v: versioni(), p: unica ? null : await pagine() }
     const s = await sessione(opzioni)
-    const dopo = { v: versioni(), p: conPagine ? await pagine() : null }
+    const dopo = { v: versioni(), p: unica ? null : await pagine() }
     const stabile = JSON.stringify(prima) === JSON.stringify(dopo)
     const r = { gruppo, giro, stabile, ...s, ...esamina(s.session, s.inizio), pagine: dopo.p, versioni: dopo.v }
     scrivi(r)
     const k = r.kp.at(-1)
     log(`${gruppo} exit=${r.exit} ${k ? `${k.outcome}${k.reason ? `/${k.reason}` : ''} attempts=${k.attempts} wait=${k.wait_ms} ms=${k.ms}` : 'nessun evento'} uguali=${r.confronto?.uguali ?? '-'} blocchi=${r.blocchi_nel_contesto} contesto=${r.contesto.length}/${sha(r.contesto.join())} mod=${r.mod} ok=${r.risposta_ok}${stabile ? '' : ' INSTABILE'}`)
-    if (stabile || giro === 2) return r
+    if (stabile || unica || giro === 2) return r
   }
 }
