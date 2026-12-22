@@ -94,3 +94,12 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
     recall staccato finisce;
   - dopo `mise run install-memory-mod` ogni lancio con `--plugin-dir` della mod carica due copie (la seconda arriva da
     `CLAUDE_CODE_PLUGIN_DIRS`): con la mod installata usa `ICH503_MOD=installata` o togli la variabile.
+- **Prove con Trinity attivo (2026-12-22, ICH-499, Claude Code 2.1.354, VPS):** per confrontare la mod con il legacy si
+  usa `spike/ich-499/corsa.mjs`, con la mod installata: niente `--setting-sources`, `HS_CFG_FAILCHECK_ENABLED=false`, una
+  sessione `claude -p` in circa 3 s. Insidie:
+  - `/compact` in una conversazione corta lo rifiuta la mod `vcc-compact`: usa `/compact keep:0`;
+  - la mod installata parte anche nelle sessioni aperte dell'utente e scrive in `hindsight-mod/logs/` del checkout
+    principale; a fine prove si toglie il link;
+  - il legacy si carica dal working tree di Trinity: controlla commit e `git status` prima e dopo;
+  - prima di fermare o riavviare `hindsight.service`: niente backup in corso o previsto entro 30 minuti (parte alle 00:20 circa), nessuna operazione
+    `pending` o `processing`, memoria libera. Con il server fermo una sessione con Trinity ci mette circa 43 s ad aprirsi.

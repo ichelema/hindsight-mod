@@ -920,3 +920,14 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `classifier_indices` con gli indici rifiutati, nessun campo. Assunzioni approvate con il piano: dati privati in
   `~/.claude/tmp/ich774/` fino a fine issue, prompt veri solo di questo repo, tasso per insieme sulle risposte HTTP 200,
   stop se lo spike non riproduce, `bench filtro` dopo la correzione, confronto delle classificazioni prima e dopo.
+- **2026-12-21 (ICH-499, verifica della knowledge page, piano approvato dall'utente, commento su ICH-499,
+  `doc/verifica-knowledge-page-ich499.md`).** (1) **La mod seguirà il legacy sulle pagine del bank del progetto** (commit
+  Trinity `1dd02b8`), con una issue a parte e un'ADR (ICH-798, blocca ICH-505); ICH-499 misura la mod com'è. Scartati:
+  porting prima della verifica (nessuna misura fino al merge); tenere le pagine del core in ogni progetto (è il difetto
+  che l'utente ha corretto nel legacy). (2) **Prefisso `improvments`** senza chiedere, come ICH-503 e ICH-652. (3)
+  **Criteri cambiati:** shadow con `--settings` nelle sole sessioni di prova; `not_ready` al primo controllo dopo 20 s,
+  non «entro 20 s»; «a freddo» in due misure (durante l'avvio, appena pronto). (4) **Failcheck del legacy spento nelle
+  sole sessioni di prova.** (5) **Stop e riavvii del server li lancia l'utente** con uno script che arma prima un timer
+  systemd di riaccensione; mai con il backup in corso o se parte entro 30 minuti. Il piano diceva «niente stop dalle 00:00 alle 00:45»: la notte
+  del 22 l'utente ha chiesto di partire subito, e la regola è diventata questa. (6) **Stato finale: link della mod tolto**, come
+  in ICH-503. Transcript di prova cancellati per id dopo il merge, con la conferma dell'utente.

@@ -653,7 +653,7 @@ Da 2.1.295 a 2.1.301 sono stati aggiunti `prompt.change`, `$.prompt.media`, `$.s
 ### B.L Limiti dichiarati
 
 - «EARLY ACCESS: this surface may change between releases without notice» (T:4).
-- Budget degli hook: 10 s di tempo proprio, 1 s per `.catch`, 5 s dopo l'abort (T:5230-5267); un hook che fallisce viene saltato (T:4036-4041).
+- Budget degli hook: 10 s di tempo proprio, 1 s per `.catch`, 5 s dopo l'abort (T:5230-5267); con 2.1.354, in una build senza JIT, 40 s e 15 s per `.catch` (VPS, ICH-499); un hook che fallisce viene saltato (T:4036-4041).
 - I/O: `$.fs` 4 MiB per file (T:3302-3304); `$.store` 4 MiB (T:3447); `process.run` 30 s default, 10 min max, 4 MiB per stream (T:3590-3594); `http.fetch` senza streaming, corpo max 4 MiB, policy web-fetch dell'organizzazione (T:5374-5391, 3557-3559).
 - Niente React/Ink: JSX produce dati, props sottoinsieme di Box/Text (T:9773-9779, 15486-15494).
 - Il campo sensitive `typesafeApiKey` di jev-skill-suggestion è in chiaro in S:160 (scritto dal template chezmoi `.chezmoitemplates/claude-settings.json:171-174` da `$TYPESAFE_API_KEY`; il valore non è nel repo dotfiles né nella sua storia, verificato).

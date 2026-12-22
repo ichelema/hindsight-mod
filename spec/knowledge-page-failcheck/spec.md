@@ -154,7 +154,7 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
   Trinity sotto la mod (ensure-up, che sul PC apre il tunnel) girano in parallelo con l'attesa. Alla fine il gestore
   restituisce il risultato di `next(e)` con il blocco aggiunto in fondo ad `additionalContext` (una voce). Senza blocco, o
   con un errore qualsiasi, il gestore restituisce il risultato di `next(e)` senza cambiarlo.
-- **Budget dell'hook (10 s di tempo proprio, `HookBudget`):** il tempo proprio si ferma mentre `next(e)` o una chiamata
+- **Budget dell'hook (10 s di tempo proprio, 40 s in una build senza JIT, `HookBudget`):** il tempo proprio si ferma mentre `next(e)` o una chiamata
   `$` sono in volo, ma non durante un `$.clock.sleep` da solo. Le regole dell'attesa (§4):
   - ogni pausa di 1 s è un `$.clock.sleep(1000)`. Mentre `next(e)` è ancora in volo (sul PC ensure-up apre il tunnel) la
     pausa non consuma budget; i tentativi sono GET in volo e non lo consumano mai;
@@ -164,7 +164,9 @@ Chiavi del catalogo della fondamenta (§5) usate da quest'area, con le regole di
     ensure-up ha già smesso di aspettare il tunnel. In quel caso l'attesa finisce prima dei 20 s di oggi: è un limite
     della piattaforma, non una scelta di logica;
   - se il budget finisce comunque, Claude Code esegue `next(e)` al posto del gestore: il contesto degli hook di Trinity
-    resta, senza il blocco della mod.
+    resta, senza il blocco della mod;
+  - il budget dipende dalla build di Claude Code: 10 s, oppure 40 s senza JIT (tipi di 2.1.354). Sulla VPS è 40 s (provato
+    il 2026-12-22, ICH-499): la guardia non scatta e l'attesa arriva ai 20 s di oggi.
 
 ### 4. Knowledge page: cosa
 
