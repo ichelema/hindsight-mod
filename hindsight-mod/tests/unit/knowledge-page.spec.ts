@@ -51,11 +51,10 @@ function world(replies: Record<string, Reply | Reply[]>, repo: SessionRepo | nul
       const id = decodeURIComponent(u.slice(u.indexOf('/mental-models/') + '/mental-models/'.length, u.indexOf('?')))
       env.ids.push(id)
       const bank = /\/banks\/([^/]+)\//.exec(u)?.[1] ?? ''
-      const key = Object.hasOwn(replies, `${bank}/${id}`) ? `${bank}/${id}` : id
-      const n = counts.get(key) ?? 0
-      counts.set(key, n + 1)
+      const n = counts.get(u) ?? 0
+      counts.set(u, n + 1)
       env.onFetch?.(env.urls.length)
-      const entry = replies[key]
+      const entry = replies[`${bank}/${id}`] ?? replies[id]
       const r: Reply = entry === undefined ? { status: 404, text: '{"detail":"Not found"}' } : Array.isArray(entry) ? (entry[Math.min(n, entry.length - 1)] as Reply) : entry
       if (r === 'network') return Promise.reject(new Error('ECONNREFUSED'))
       if (r === 'timeout') {
@@ -322,7 +321,6 @@ describe('bersaglio e id', () => {
 
 // ADR 0040: le pagine vengono dai bank di mental_model_inject_banks, con il default dal solo bank del progetto.
 describe('pagine del bank del progetto', () => {
-  const learnings = { 'progetto/recurring-learnings': page('lezioni', 'Apprendimenti') }
   const defines = (...ids: string[]) => ({ mental_models: ids.map(id => ({ id, source_query: 'q' })) })
 
   test('un progetto con mental_models riceve le sue pagine, nell ordine del file, e il core non riceve richieste', async () => {
@@ -335,7 +333,7 @@ describe('pagine del bank del progetto', () => {
   })
 
   test('mental_models_inject_ids del progetto vince sulle definizioni', async () => {
-    const { env, run } = world(learnings, PROJECT)
+    const { env, run } = world({ 'progetto/recurring-learnings': page('lezioni', 'Apprendimenti') }, PROJECT)
     const r = await run(cfgOf({}, { ...defines('altra', 'recurring-learnings'), mental_models_inject_ids: ['recurring-learnings'] }))
     expect(env.urls).toEqual([url('recurring-learnings', 'progetto')])
     expect(r?.text).toBe(`${HEADER}### Apprendimenti\n\nlezioni${TRAILER}`)
