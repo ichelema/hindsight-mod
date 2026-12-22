@@ -71,7 +71,7 @@ possono stare insieme; il passaggio toglie gli script da Trinity (§12).
 12. Come utente, voglio che un recall che risponde con un errore dia KO con il codice e il motivo.
 13. Come utente, voglio sapere se il server rispetta le soglie `min_scores`, come oggi.
 14. Come utente, voglio sapere se il core ha memorie con il tag `claude-code`, cercato per nome e non tra i primi 20.
-15. Come utente, voglio che la diagnostica controlli che le knowledge page iniettate all'avvio esistano sul core e abbiano un contenuto.
+15. Come utente, voglio che la diagnostica controlli che le knowledge page iniettate all'avvio esistano nei bank da cui vengono (di norma quello del progetto, ADR 0040) e abbiano un contenuto.
 16. Come utente, voglio che un mental model vuoto dia KO con il comando che lo rinfresca.
 17. Come utente, voglio che la diagnostica controlli i mental model e le knowledge page definiti per il mio progetto, con il comando del seed quando mancano.
 18. Come utente, voglio che un mental model mancante dia KO anche con il server lento o spento, e non un falso OK.
