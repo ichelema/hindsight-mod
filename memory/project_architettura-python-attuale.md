@@ -27,7 +27,7 @@ cambiano solo EU, MM, `hooks/hooks.json`, `inject-core-behavior.sh` e tre test; 
 - **Server** (dal commit `ac5d887`): solo sulla VPS `infomaniak`, su `127.0.0.1:8888` (dai PC via tunnel);
   nessun server né Postgres locale, nessun fallback.
 - **Interruttori:** `recall_enabled` e `retain_enabled` sono `false` dal commit `76c064d` (recall e
-  retain si fanno a mano via MCP); torneranno con la mod. Restano attivi ensure-up, mm-inject,
+  retain si fanno a mano via MCP); torneranno con la mod. Dal 2026-12-24 è spento anche mm-inject (ICH-505: le pagine le dà la mod). Restano attivi ensure-up,
   failcheck e la gestione dei pending ancora validi.
 - **Produzione 6–9 ottobre 2026** (184 eventi del gate, col flusso di allora basato sullo Stop
   hook): 45 `jev_rejected`, 38 `retain`, 22 `uncertain`, 26 `duplicate`. Evento `retain_gate` in

@@ -331,3 +331,11 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - In tre REPL su quattro il log della mod comincia con `config`, senza `session_start`, anche con un id di sessione
     casuale. Causa dedotta, non provata: all'avvio la mod parte due volte entro circa 1,5 s, e la seconda partenza arriva
     prima della prima scrittura del log.
+- Provato dal vivo il 2026-12-23 con Claude Code 2.1.357 sulla VPS (ICH-505, `doc/passaggio-knowledge-page-ich505.md` §3),
+  con la mod in `~/.claude/mods` e 4 sessioni aperte:
+  - **Un ricaricamento della mod non rilancia `classic.SessionStart`**: né il salvataggio in `/config` né
+    `/reload-plugins`. La knowledge page non arriva una seconda volta.
+  - Un salvataggio in `/config` ricarica la mod in **tutte** le sessioni aperte entro 1 s; `/reload-plugins` solo in quella
+    che lo esegue; un `touch` di `hooks/register.ts` in nessuna, in 75 s.
+  - Il transcript segna l'origine di ogni avvio in `attachment.hookName` (`SessionStart:startup`, `:clear`, `:compact`) sulle
+    righe `hook_success`; la riga `hook_additional_context` ha solo `SessionStart`.

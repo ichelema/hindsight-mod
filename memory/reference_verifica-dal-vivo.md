@@ -58,7 +58,8 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   `HSV_OPZIONI` con `retain_bank`, `recall_banks`, `core_bank` e `mental_model_inject_banks` sul bank di prova e le
   chiavi lette da `OPENAI_API_KEY` e `TYPESAFE_API_KEY` dell'ambiente: le chiavi non passano mai dal comando tmux né
   dal transcript (l'evento `config` le mostra solo come `set`). Il bank si crea alla prima POST `/memories`.
-- **Altre mod nella sessione di prova (2026-12-01):** con `avvia.sh` si caricano anche le mod dell'utente fuori da
+- **Altre mod nella sessione di prova (2026-12-01; dal 2026-12-23 `avvia.sh` non ne carica nessuna, salvo
+  `HSV_PLUGIN_DIRS`):** con `avvia.sh` si caricavano anche le mod dell'utente fuori da
   Trinity (si è visto `jev-skill-suggestion` scrivere righe nel transcript): non sono hook di Hindsight, ma sporcano
   la schermata catturata.
 - **Prova con le domande (2026-12-05, ICH-501, Claude Code 2.1.337):** `consent_retain_sure: ask` trasforma ogni
@@ -93,7 +94,8 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
     processo a 8 s. Per lo shadow serve il contrario, una risposta lunga: la sessione deve restare aperta finché il
     recall staccato finisce;
   - dopo `mise run install-memory-mod` ogni lancio con `--plugin-dir` della mod carica due copie (la seconda arriva da
-    `CLAUDE_CODE_PLUGIN_DIRS`): con la mod installata usa `ICH503_MOD=installata` o togli la variabile.
+    `CLAUDE_CODE_PLUGIN_DIRS`): con la mod installata usa `ICH503_MOD=installata` o togli la variabile. **Sulla VPS la mod
+    è installata dal 2026-12-23 (ICH-505)**: `avvia.sh` svuota la variabile da sé, gli altri lanci a mano no.
 - **Prove con Trinity attivo (2026-12-22, ICH-499, Claude Code 2.1.354, VPS):** per confrontare la mod con il legacy si
   usa `spike/ich-499/corsa.mjs`, con la mod installata: niente `--setting-sources`, `HS_CFG_FAILCHECK_ENABLED=false`, una
   sessione `claude -p` in circa 3 s. Insidie:
@@ -112,3 +114,6 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   - in una REPL di tmux aperta da Claude, prima del primo turno la riga di stato (mod `statusline`) mostra modello, id e
     uso della sessione che l'ha lanciata: la sessione giusta si riconosce dall'intestazione e dagli argomenti del
     processo (`--session-id`). Le righe «new in mods/; restart to apply» compaiono anche se la mod è attiva.
+- **Chi dà le knowledge page, con la configurazione vera (2026-12-23, ICH-505):** `bun spike/ich-505/pagine.mjs` conta i
+  blocchi di ogni avvio (`nuova`, `ripresa`, `repl`, `esamina`) e controlla le sessioni vere dopo un momento dato
+  (`osserva <ISO>`). `spike/ich-499/corsa.mjs` resta per il confronto in shadow, che vuole il legacy acceso.

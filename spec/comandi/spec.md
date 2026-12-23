@@ -743,7 +743,9 @@ Un ticket interattivo, dopo il ticket dei tool MCP che porta il modulo dei perme
    - **Trinity:** il file deve avere anche `mental_models_inject_ids` con `user-profile` e `project-conventions`. Con le
      sole definizioni la mod inietterebbe tutte e tre le pagine (ADR 0040).
    - **Pagine a inizio sessione:** la parte che riguarda `mental_models` negli altri progetti serve già prima di
-     `knowledge_page_mode: live` (ICH-505): senza il file un progetto non riceve le sue pagine.
+     `knowledge_page_mode: live` (ICH-505): senza il file un progetto non riceve le sue pagine. Sulla VPS i 7 progetti con
+     pagine sue hanno il file dal 2026-12-23, con il solo `mental_models_inject_ids` e fuori da git (`.git/info/exclude`,
+     decisione dell'utente): qui si completa.
    - **Altri progetti** (decisione dell'utente del 2026-11-28): su ogni macchina (VPS, Linux locale, PC) il ticket
      cerca i `hindsight.config.json` alla radice dei progetti e, per ognuno, scrive `hindsight-mod.json` alla radice
      git con le chiavi del catalogo della mod che il file contiene. Il 2026-11-28 sulla macchina Linux locale erano

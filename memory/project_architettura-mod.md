@@ -179,7 +179,10 @@ file.
   errore lì spegnerebbe la mod senza una riga.
 - Nell'evento `knowledge_page` i nomi dei bank (`banks`, `pages[].bank`) passano da `bankEvent`.
 - **Limite noto:** un progetto senza `hindsight-mod.json` usa gli id di default, che di solito nel suo bank non esistono:
-  nessuna pagina. I file servono prima di `live` (ICH-505).
+  nessuna pagina, senza avviso. Dal 2026-12-23 i 7 progetti con pagine sue sulla VPS ce l'hanno, fuori da git (ICH-505).
+- **In `live` sulla VPS dal 2026-12-24** (ICH-505, `doc/passaggio-knowledge-page-ich505.md`): la mod è installata come link
+  al checkout principale, il legacy è spento. Il gestore non controlla se un altro hook ha già messo il blocco: con il
+  legacy riacceso i blocchi sarebbero due.
 
 ## Failcheck (ICH-243, ICH-244, ICH-245)
 

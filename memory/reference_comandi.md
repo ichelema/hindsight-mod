@@ -45,7 +45,7 @@ Forma: `mise -C <repo> run <task>` (funziona da Bash).
 | `db-dump`, `db-restore` | Trinity, sulla VPS | dump e ripristino del DB Hindsight (timer giornaliero per il dump) |
 | `control-plane` | Trinity, sulla VPS | Control Plane web su `localhost:9999` |
 | `embed-bench` | Trinity | bench degli embedding |
-| `install-memory-mod` | questo repo (`mise.toml`, ICH-193) | link `~/.claude/mods/hindsight-mod` (simbolico sulla VPS, junction sul PC); se il percorso esiste e non è quel link si ferma; da usare solo dallo shadow in poi |
+| `install-memory-mod` | questo repo (`mise.toml`, ICH-193) | link `~/.claude/mods/hindsight-mod` (simbolico sulla VPS, junction sul PC); se il percorso esiste e non è quel link si ferma; da usare solo dallo shadow in poi. Sulla VPS il link c'è dal 2026-12-23 (ICH-505) e punta al checkout principale: non lanciarlo da un worktree |
 | `bench` | questo repo (`mise.toml`, ICH-496) | benchmark della mod (`spec/benchmark/spec.md`): `bun bench/main.ts` con gli argomenti dopo `--`. Uso nella sezione «Benchmark della mod» qui sotto |
 | `test-mod` | questo repo (`mise.toml`, ICH-193) | copia i tipi dalla mod installata più recente, poi `bun test tests/unit`, `claude plugin test .`, `tsc` e `claude plugin validate` nella cartella `hindsight-mod/`. `validate` controlla i tipi anche dei file di `tests/unit` (che `tsc` esclude) e stampa avvisi TS senza fallire: quelli su `bun:test`, `node:fs` e `import.meta.url` ci sono sempre; un campo obbligatorio nuovo in una porta (per esempio `SessionPort`) ne aggiunge uno per ogni porta finta scritta a mano nei test (ICH-252) |
 
