@@ -9,38 +9,27 @@
 //   osserva <ISO>                         sessioni vere dopo quel momento: PASS se nessuna anomalia
 // I testi delle pagine non si stampano mai: solo numero, lunghezza e hash.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
-import { CWD, HOME, ROOT, TRINITY, cp, log, memoria, sha } from '../ich-499/comune.mjs'
+import { CWD, HEADER, HOME, ROOT, TRINITY, comando, cp, eventi, jsonl, log, sessione, sha, transcript } from '../ich-499/comune.mjs'
 
-const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)'
 const PROGETTI = `${HOME}/.claude/projects`
 const LOGS = `${ROOT}/hindsight-mod/logs`
 const INIETTA = ['startup', 'clear', 'compact']
 const LENTA_MS = 5000
 const dove = x => ({ ...CWD, qui: ROOT })[x] ?? x
 
-const righe = path => readFileSync(path, 'utf8').split('\n').flatMap(l => {
-  try {
-    return [JSON.parse(l)]
-  } catch {
-    return []
-  }
-})
-
-const legacyAcceso = () => JSON.parse(readFileSync(`${TRINITY}/hindsight.config.json`, 'utf8')).mental_models_inject_on_start
-const modo = () => JSON.parse(readFileSync(`${HOME}/.claude/settings.json`, 'utf8')).pluginConfigs?.['hindsight-mod@inline']?.options?.knowledge_page_mode ?? 'off'
+const leggi = path => JSON.parse(readFileSync(path, 'utf8'))
 function stato() {
   const link = `${HOME}/.claude/mods/hindsight-mod`
-  return { mod: existsSync(link) ? realpathSync(link) : null, knowledge_page_mode: modo(), legacy: legacyAcceso() }
+  return {
+    mod: existsSync(link) ? realpathSync(link) : null,
+    knowledge_page_mode: leggi(`${HOME}/.claude/settings.json`).pluginConfigs?.['hindsight-mod@inline']?.options?.knowledge_page_mode ?? 'off',
+    legacy: leggi(`${TRINITY}/hindsight.config.json`).mental_models_inject_on_start,
+  }
 }
-
-const fileDi = session => readdirSync(PROGETTI).map(d => `${PROGETTI}/${d}/${session}.jsonl`).find(existsSync)
-const eventi = session => (existsSync(LOGS) ? readdirSync(LOGS) : []).filter(f => f.includes(session.slice(0, 8))).sort()
-  .flatMap(f => righe(`${LOGS}/${f}`)).filter(e => e.event === 'knowledge_page')
 
 // Gli avvii di un transcript: l'origine viene da hookName (SessionStart:<source>), i blocchi dagli allegati fino all'avvio
 // dopo. Un fork copia le righe della sessione madre: `da` (ms) tiene solo gli avvii nuovi, gli altri sono ereditati.
-export function avvii(rows, da = 0) {
+function avvii(rows, da = 0) {
   const out = []
   for (const r of rows) {
     const a = r.attachment
@@ -63,73 +52,61 @@ export function avvii(rows, da = 0) {
 
 // Un avvio con l'evento della mod che lo riguarda: stessa origine, entro 60 s.
 const conEvento = (session, lista) => {
-  const ev = eventi(session)
+  const ev = eventi(session, LOGS).filter(e => e.event === 'knowledge_page')
   return lista.map(k => {
     const suoi = ev.filter(e => e.source === k.source && Math.abs(Date.parse(e.ts) - k.t) < 60_000)
-    return { ...k, eventi: suoi.map(({ mode, outcome, reason, banks, ids, wait_ms, text }) => ({ mode, outcome, reason, banks, ids, wait_ms, hash: text ? sha(text) : null })) }
+    return { ...k, eventi: suoi.map(({ text, ...e }) => ({ ...e, hash: text ? sha(text) : null })) }
   })
 }
 const descrivi = k => `${new Date(k.t).toISOString().slice(11, 19)} ${k.source ?? '?'} blocchi=${k.blocchi.length} ${k.blocchi.map(b => `${b.chars}/${b.hash}`).join(',') || '-'} errori=${k.errori} mod=${k.eventi.map(e => `${e.mode}:${e.outcome}${e.reason ? `/${e.reason}` : ''}:${e.wait_ms}ms:${e.hash ?? '-'}`).join(',') || 'nessun evento'}`
 
 // Chi ha dato il blocco: i due testi sono uguali, quindi decidono l'evento injected della mod e l'interruttore del legacy.
-export const autore = (k, legacy) => (k.eventi.some(e => e.outcome === 'injected' && k.blocchi.some(b => b.hash === e.hash)) ? 'mod' : legacy && k.blocchi.length ? 'legacy' : 'nessuno')
+const autore = (k, legacy) => (k.eventi.some(e => e.outcome === 'injected' && k.blocchi.some(b => b.hash === e.hash)) ? 'mod' : legacy && k.blocchi.length ? 'legacy' : 'nessuno')
 
-const ambiente = { ...process.env, HS_CFG_FAILCHECK_ENABLED: 'false' }
-const base = ['claude', '--strict-mcp-config', '--model', 'haiku', '--tools', '']
-async function sessione(cwd, args) {
-  memoria()
-  const da = Date.now()
-  const p = Bun.spawn([...base, '-p', '--output-format', 'stream-json', '--verbose', '--append-system-prompt', 'Reply with the single word "ok" and nothing else.', ...args],
-    { cwd, env: ambiente, stdin: new TextEncoder().encode('Reply only: ok'), stdout: 'pipe', stderr: 'pipe' })
-  const timer = setTimeout(() => p.kill(), 180_000)
-  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
-  const exit = await p.exited
-  clearTimeout(timer)
-  const init = out.split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)).find(r => r.type === 'system' && r.subtype === 'init')
-  const nomi = (init?.plugins ?? []).map(x => x.name)
-  const session = init?.session_id
-  const file = session && fileDi(session)
-  const nuovi = file ? conEvento(session, avvii(righe(file), da)) : []
-  return { session, exit, claude: init?.claude_code_version, mod: nomi.filter(n => n === 'hindsight-mod').length, trinity: nomi.includes('trinity'), nuovi, err: err.trim().slice(0, 300) }
+// Una sessione claude -p con le opzioni di /config, e i suoi avvii nuovi.
+async function prova(cwd, args = []) {
+  const r = await sessione({ cwd, args, vera: true })
+  return { ...r, nuovi: conEvento(r.session, avvii(transcript(r.session), r.inizio)) }
 }
 
-const [comando, ...a] = process.argv.slice(2)
+const [cosa, ...a] = process.argv.slice(2)
 const esito = (ok, testo) => {
   log(`${ok ? 'PASS' : 'FAIL'} ${testo}`)
   process.exitCode = ok ? 0 : 1
 }
 
-if (comando === 'stato') {
+if (cosa === 'stato') {
   console.log(JSON.stringify(stato()))
-} else if (comando === 'nuova') {
+} else if (cosa === 'nuova') {
   const [atteso, cartella, n = '1'] = a
   const s = stato()
   log(`AVVIO nuova atteso=${atteso} ${JSON.stringify(s)}`)
   let buone = 0
   for (let i = 0; i < Number(n); i++) {
-    const r = await sessione(dove(cartella), ['--session-id', randomUUID()])
+    const r = await prova(dove(cartella))
     const k = r.nuovi[0]
     const ok = r.exit === 0 && r.trinity && r.nuovi.length === 1 && k.source === 'startup' && k.blocchi.length === 1 && k.errori === 0
       && autore(k, s.legacy) === atteso && (atteso === 'legacy' || (r.mod === 1 && !s.legacy))
     if (ok) buone++
-    log(`${cartella} ${r.session} claude=${r.claude} mod=${r.mod} exit=${r.exit} ${r.nuovi.map(descrivi).join(' | ')}${r.err ? ` stderr=${r.err}` : ''}`)
+    log(`${cartella} ${r.session} claude=${r.claude} mod=${r.mod} exit=${r.exit} ${r.nuovi.map(descrivi).join(' | ')}${r.errore ? ` errore=${r.errore}` : ''}`)
   }
   esito(buone === Number(n), `nuova ${cartella}: ${buone}/${n} con un solo blocco, dato da ${atteso}`)
-} else if (comando === 'ripresa') {
+} else if (cosa === 'ripresa') {
   const cwd = dove(a[0])
-  const prima = await sessione(cwd, ['--session-id', randomUUID()])
-  const resume = await sessione(cwd, ['--resume', prima.session])
-  const fork = await sessione(cwd, ['--resume', prima.session, '--fork-session'])
+  const prima = await prova(cwd)
+  const resume = await prova(cwd, ['--resume', prima.session])
+  const fork = await prova(cwd, ['--resume', prima.session, '--fork-session'])
   for (const [nome, r] of Object.entries({ prima, resume, fork })) log(`${nome} ${r.session} mod=${r.mod} exit=${r.exit} ${r.nuovi.map(descrivi).join(' | ') || 'nessun avvio nel transcript'}`)
   const zero = r => r.exit === 0 && r.mod === 1 && r.nuovi.every(k => k.blocchi.length === 0 && k.eventi.length === 0)
   esito(prima.nuovi[0]?.blocchi.length === 1 && zero(resume) && zero(fork) && fork.session !== prima.session, 'ripresa: nessun blocco nuovo con resume e fork')
-} else if (comando === 'repl') {
-  process.exit(await Bun.spawn([...base, '--session-id', a[1]], { cwd: dove(a[0]), env: ambiente, stdio: ['inherit', 'inherit', 'inherit'] }).exited)
-} else if (comando === 'esamina') {
-  const file = fileDi(a[0])
-  if (!file) throw new Error(`nessun transcript per ${a[0]}`)
-  for (const k of conEvento(a[0], avvii(righe(file), a[1] ? Date.parse(a[1]) : 0))) console.log(descrivi(k))
-} else if (comando === 'osserva') {
+} else if (cosa === 'repl') {
+  const { argv, env } = comando({ session: a[1], vera: true })
+  process.exit(await Bun.spawn(argv, { cwd: dove(a[0]), env, stdio: ['inherit', 'inherit', 'inherit'] }).exited)
+} else if (cosa === 'esamina') {
+  const rows = transcript(a[0])
+  if (rows.length === 0) throw new Error(`nessun transcript per ${a[0]}`)
+  for (const k of conEvento(a[0], avvii(rows, a[1] ? Date.parse(a[1]) : 0))) console.log(descrivi(k))
+} else if (cosa === 'osserva') {
   const da = Date.parse(a[0])
   if (Number.isNaN(da)) throw new Error('osserva: serve un momento ISO')
   log(`AVVIO osserva da ${new Date(da).toISOString()} ${JSON.stringify(stato())}`)
@@ -142,7 +119,7 @@ if (comando === 'stato') {
       const path = `${PROGETTI}/${d}/${f}`
       if (statSync(path).mtimeMs < da) continue
       const session = f.slice(0, -6)
-      const rows = righe(path)
+      const rows = jsonl(path)
       // --setting-sources project,local toglie Trinity e le opzioni dell'utente: niente inject-core-behavior.sh, non conta.
       if (!rows.some(r => r.attachment?.command?.includes('inject-core-behavior.sh'))) continue
       const lista = conEvento(session, avvii(rows, da))
@@ -164,7 +141,7 @@ if (comando === 'stato') {
   }
   for (const x of anomalie) console.log(x)
   esito(anomalie.length === 0, `osserva: ${conta.sessioni} sessioni nuove, ${conta.avvii} avvii, ${anomalie.length} da guardare`)
-} else if (comando !== undefined) {
+} else {
   console.error('uso: vedi la testata di pagine.mjs')
   process.exitCode = 2
 }
