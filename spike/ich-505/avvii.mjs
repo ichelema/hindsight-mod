@@ -43,3 +43,28 @@ export function conEventi(lista, eventi) {
 // Chi ha dato il blocco: i due testi sono uguali, quindi decidono l'evento injected della mod e l'interruttore del
 // legacy. Si confronta la lunghezza, calcolata prima della redazione del log: l'hash del log può essere di un testo redatto.
 export const autore = (k, legacy) => (k.eventi.some(e => e.outcome === 'injected' && k.blocchi.some(b => b.chars === e.chars)) ? 'mod' : legacy && k.blocchi.length ? 'legacy' : 'nessuno')
+
+const INIETTA = ['startup', 'clear', 'compact']
+const LENTA_MS = 5000
+export const ORE = 48
+export const SESSIONI = 10
+
+// Cosa non va in un avvio vero con la mod in live e il legacy spento; [] se va bene. `attese`: il progetto ha pagine sue.
+export function anomalie(k, attese) {
+  const perche = []
+  if (k.blocchi.length > 1) perche.push('due blocchi')
+  if (k.errori) perche.push('errore di un hook')
+  if (!INIETTA.includes(k.source)) {
+    if (k.blocchi.length || k.eventi.length) perche.push('pagine con resume o fork')
+    return perche
+  }
+  const e = k.eventi.at(-1)
+  if (k.eventi.length !== 1) perche.push(`${k.eventi.length} eventi della mod`)
+  if (k.blocchi.length === 0 && !(e?.outcome === 'empty' && !attese)) perche.push('nessun blocco')
+  if (k.blocchi.length > 0 && autore(k, false) !== 'mod') perche.push('blocco non dato dalla mod')
+  if (e?.wait_ms > LENTA_MS) perche.push(`attesa ${e.wait_ms} ms`)
+  return perche
+}
+
+// Il criterio dell'osservazione: FAIL con un'anomalia, IN CORSO finché mancano ore o sessioni, poi PASS.
+export const verdetto = ({ anomalie: n, sessioni, ore }) => (n > 0 ? 'FAIL' : ore < ORE || sessioni < SESSIONI ? 'IN CORSO' : 'PASS')

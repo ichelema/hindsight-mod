@@ -1,7 +1,7 @@
 // bun test spike/ich-505
 import { expect, test } from 'bun:test'
 import { HEADER, cp } from '../ich-499/comune.mjs'
-import { autore, avvii, conEventi } from './avvii.mjs'
+import { anomalie, autore, avvii, conEventi, verdetto } from './avvii.mjs'
 
 const T0 = Date.parse('2026-12-24T10:00:00Z')
 const TESTO = `${HEADER}\n\n### Pagina\n\ntesto`
@@ -47,4 +47,27 @@ test('autore: la mod solo con un evento injected lungo come il blocco', () => {
   expect(autore(con(evento(0, 'startup', { mode: 'shadow', outcome: 'would_inject' })), true)).toBe('legacy')
   expect(autore(con(evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })), true)).toBe('legacy')
   expect(autore(con(), false)).toBe('nessuno')
+})
+
+test('anomalie: solo un blocco della mod va bene dove servono le pagine', () => {
+  const di = (rows, ev, attese = true) => anomalie(conEventi(avvii(rows), ev)[0], attese)
+  const uno = [hook(0, 'startup'), blocco(0)]
+  expect(di(uno, [evento(0, 'startup')])).toEqual([])
+  expect(di(uno, [evento(0, 'startup', { mode: 'shadow', outcome: 'would_inject' })])).toEqual(['blocco non dato dalla mod'])
+  expect(di(uno, [evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })])).toEqual(['blocco non dato dalla mod'])
+  expect(di(uno, [])).toEqual(['0 eventi della mod', 'blocco non dato dalla mod'])
+  const vuoto = evento(0, 'startup', { outcome: 'empty', chars: 0, text: '' })
+  expect(di([hook(0, 'startup')], [vuoto], true)).toEqual(['nessun blocco'])
+  expect(di([hook(0, 'startup')], [vuoto], false)).toEqual([])
+  expect(di([hook(0, 'startup')], [evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })], false)).toEqual(['nessun blocco'])
+  expect(di([hook(0, 'resume')], [])).toEqual([])
+  expect(di([hook(0, 'resume'), blocco(0)], [])).toEqual(['pagine con resume o fork'])
+  expect(di([riga(0, 'hook_non_blocking_error', 'SessionStart:startup', ''), blocco(0)], [evento(0, 'startup')])).toEqual(['errore di un hook'])
+})
+
+test('verdetto: PASS solo con 48 ore e 10 sessioni senza anomalie', () => {
+  expect(verdetto({ anomalie: 0, sessioni: 10, ore: 48 })).toBe('PASS')
+  expect(verdetto({ anomalie: 0, sessioni: 9, ore: 60 })).toBe('IN CORSO')
+  expect(verdetto({ anomalie: 0, sessioni: 30, ore: 47.9 })).toBe('IN CORSO')
+  expect(verdetto({ anomalie: 1, sessioni: 30, ore: 60 })).toBe('FAIL')
 })
