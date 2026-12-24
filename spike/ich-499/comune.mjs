@@ -19,9 +19,12 @@ export const QUI = resolve(import.meta.dirname, '../..')
 export const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)'
 const PAGINE = [['trinity-project', 'user-profile'], ['trinity-project', 'project-conventions']]
 
-for (const d of [DIR, LOGS, CWD.fuori]) {
-  mkdirSync(d, { recursive: true, mode: 0o700 })
-  chmodSync(d, 0o700)
+// Le cartelle delle prove: le crea chi lancia sessioni o il proxy, non chi legge soltanto.
+export function prepara() {
+  for (const d of [DIR, LOGS, CWD.fuori]) {
+    mkdirSync(d, { recursive: true, mode: 0o700 })
+    chmodSync(d, 0o700)
+  }
 }
 
 export const sha = s => createHash('sha256').update(s).digest('hex').slice(0, 16)
@@ -96,6 +99,7 @@ export const pulisciSettings = () => rmSync(SETTINGS, { force: true })
 // trinity: false esclude Trinity (settings dell'utente non letti), quindi nessun hook lento sotto la mod.
 // vera: true lascia alla mod le opzioni di /config (ICH-505).
 export function comando({ session, api = SERVER, trinity = true, vera = false, args = [] }) {
+  prepara()
   return {
     argv: ['claude', ...(trinity ? [] : ['--setting-sources', 'project,local']), '--strict-mcp-config', ...(vera ? [] : ['--settings', settings(api)]),
       '--model', 'haiku', '--tools', '', ...(session ? ['--session-id', session] : []), ...args],
