@@ -1,6 +1,12 @@
 // Spike ICH-505: lettura degli avvii di sessione da un transcript e degli eventi della mod. Funzioni pure, provate in
 // avvii.test.mjs.
+import { randomUUID } from 'node:crypto'
 import { HEADER, cp, sha } from '../ich-499/comune.mjs'
+
+// Le sessioni di prova si riconoscono dall'ultimo gruppo dell'id, e osserva le salta. Non dal primo: i suoi 8 caratteri
+// danno il nome al log della mod, e due prove dello stesso giorno finirebbero nello stesso file.
+export const PROVA = '5a5a05050505'
+export const idProva = () => randomUUID().slice(0, 24) + PROVA
 
 const VICINI_MS = 60_000 // il massimo di ensure-up con il server fermo
 

@@ -1,7 +1,7 @@
 // bun test spike/ich-505
 import { expect, test } from 'bun:test'
 import { HEADER, cp } from '../ich-499/comune.mjs'
-import { anomalie, autore, avvii, conEventi, verdetto } from './avvii.mjs'
+import { anomalie, autore, avvii, conEventi, idProva, verdetto } from './avvii.mjs'
 
 const T0 = Date.parse('2026-12-24T10:00:00Z')
 const TESTO = `${HEADER}\n\n### Pagina\n\ntesto`
@@ -70,4 +70,10 @@ test('verdetto: PASS solo con 48 ore e 10 sessioni senza anomalie', () => {
   expect(verdetto({ anomalie: 0, sessioni: 9, ore: 60 })).toBe('IN CORSO')
   expect(verdetto({ anomalie: 0, sessioni: 30, ore: 47.9 })).toBe('IN CORSO')
   expect(verdetto({ anomalie: 1, sessioni: 30, ore: 60 })).toBe('FAIL')
+})
+
+test('due prove hanno log diversi (primi 8 caratteri) e restano riconoscibili', () => {
+  const [a, b] = [idProva(), idProva()]
+  expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-5a5a05050505$/)
+  expect(a.slice(0, 8)).not.toBe(b.slice(0, 8))
 })

@@ -4,21 +4,18 @@
 //   nuova <mod|legacy> <trinity|qui|fuori|cartella> [n]   n sessioni claude -p nuove; PASS se ognuna ha un solo blocco,
 //                                         dato da chi è atteso
 //   ripresa <cartella>                    startup, resume e fork: nessun blocco nuovo negli ultimi due
-//   repl <cartella> <session>             sessione interattiva (da tmux); l'id comincia con 5a5a0505, come ogni prova
+//   repl <cartella> <session>             sessione interattiva (da tmux); l'id finisce con 5a5a05050505, come ogni prova
 //   esamina <session> [ISO]               avvii di una sessione, con i blocchi di ognuno
 //   osserva <ISO>                         sessioni vere dopo quel momento: FAIL (exit 1) con un'anomalia, IN CORSO (exit 3)
 //                                         prima di 48 ore e 10 sessioni nuove, poi PASS
 // I testi delle pagine non si stampano mai: solo numero, lunghezza e hash.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { CWD, HOME, ROOT, TRINITY, comando, eventi, jsonl, log, sessione, transcript } from '../ich-499/comune.mjs'
-import { ORE, SESSIONI, anomalie, autore, avvii, conEventi, verdetto } from './avvii.mjs'
+import { ORE, PROVA, SESSIONI, anomalie, autore, avvii, conEventi, idProva, verdetto } from './avvii.mjs'
 
 const PROGETTI = `${HOME}/.claude/projects`
 const LOGS = `${ROOT}/hindsight-mod/logs`
-// Primo gruppo degli id delle sessioni di prova: osserva le salta.
-const PROVA = '5a5a0505'
 const dove = x => ({ ...CWD, qui: ROOT })[x] ?? x
 
 const leggi = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -36,7 +33,7 @@ const descrivi = k => `${new Date(k.t).toISOString().slice(11, 19)} ${k.source ?
 
 // Una sessione claude -p con le opzioni di /config: righe, avvii ed eventi nati dopo il suo lancio.
 async function prova(cwd, args = []) {
-  const r = await sessione({ cwd, args, vera: true, session: `${PROVA}${randomUUID().slice(8)}` })
+  const r = await sessione({ cwd, args, vera: true, session: idProva() })
   const dopo = ts => Date.parse(ts) >= r.inizio
   const kp = pagineLog(r.session).filter(e => dopo(e.ts))
   const rows = transcript(r.session)
@@ -75,7 +72,7 @@ if (cosa === 'stato') {
   const zero = r => r.exit === 0 && r.mod === 1 && r.letta && r.kp.length === 0 && r.nuovi.every(k => k.blocchi.length === 0 && k.errori === 0)
   esito(prima.nuovi[0]?.blocchi.length === 1 && resume.session === prima.session && zero(resume) && fork.session !== prima.session && zero(fork), 'ripresa: nessun blocco nuovo con resume e fork')
 } else if (cosa === 'repl') {
-  if (!a[1]?.startsWith(PROVA)) throw new Error(`repl: l'id deve cominciare con ${PROVA}`)
+  if (!a[1]?.endsWith(PROVA)) throw new Error(`repl: l'id deve finire con ${PROVA}`)
   const { argv, env } = comando({ session: a[1], vera: true })
   process.exit(await Bun.spawn(argv, { cwd: dove(a[0]), env, stdio: ['inherit', 'inherit', 'inherit'] }).exited)
 } else if (cosa === 'esamina') {
@@ -91,7 +88,7 @@ if (cosa === 'stato') {
   for (const d of readdirSync(PROGETTI)) {
     // Le prove in cartelle temporanee e quelle con l'id di prova non sono uso normale.
     if (/claude-tmp/.test(d)) continue
-    for (const f of readdirSync(`${PROGETTI}/${d}`).filter(x => x.endsWith('.jsonl') && !x.startsWith(PROVA))) {
+    for (const f of readdirSync(`${PROGETTI}/${d}`).filter(x => x.endsWith('.jsonl') && !x.endsWith(`${PROVA}.jsonl`))) {
       const path = `${PROGETTI}/${d}/${f}`
       if (statSync(path).mtimeMs < da) continue
       const session = f.slice(0, -6)
