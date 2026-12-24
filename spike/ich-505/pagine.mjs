@@ -9,7 +9,8 @@
 //   osserva <ISO>                         sessioni vere dopo quel momento: PASS se nessuna anomalia
 // I testi delle pagine non si stampano mai: solo numero, lunghezza e hash.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { CWD, HEADER, HOME, ROOT, TRINITY, comando, cp, eventi, jsonl, log, sessione, sha, transcript } from '../ich-499/comune.mjs'
+import { CWD, HOME, ROOT, TRINITY, comando, eventi, jsonl, log, sessione, transcript } from '../ich-499/comune.mjs'
+import { autore, avvii, conEventi } from './avvii.mjs'
 
 const PROGETTI = `${HOME}/.claude/projects`
 const LOGS = `${ROOT}/hindsight-mod/logs`
@@ -27,46 +28,16 @@ function stato() {
   }
 }
 
-// Gli avvii di un transcript: l'origine viene da hookName (SessionStart:<source>), i blocchi dagli allegati fino all'avvio
-// dopo. Un fork copia le righe della sessione madre: `da` (ms) tiene solo gli avvii nuovi, gli altri sono ereditati.
-function avvii(rows, da = 0) {
-  const out = []
-  for (const r of rows) {
-    const a = r.attachment
-    if (r.type !== 'attachment' || a?.hookEvent !== 'SessionStart') continue
-    const t = Date.parse(r.timestamp)
-    const source = /^SessionStart:(\w+)/.exec(a.hookName ?? '')?.[1]
-    const ultimo = out.at(-1)
-    // Righe dello stesso avvio: stessa origine (o senza origine) entro 60 s, il massimo di ensure-up con il server fermo.
-    if (!ultimo || (source && ultimo.source && source !== ultimo.source) || t - ultimo.t > 60_000) out.push({ t, source, blocchi: [], errori: 0 })
-    const k = out.at(-1)
-    k.source ??= source
-    if (/error|cancel/i.test(a.type)) k.errori++
-    for (const testo of [a.content ?? ''].flat().map(String)) {
-      const n = testo.split(HEADER).length - 1
-      for (let i = 0; i < n; i++) k.blocchi.push({ chars: cp(testo), hash: sha(testo) })
-    }
-  }
-  return out.filter(k => k.t >= da)
-}
-
-// Un avvio con l'evento della mod che lo riguarda: stessa origine, entro 60 s.
-const conEvento = (session, lista) => {
-  const ev = eventi(session, LOGS).filter(e => e.event === 'knowledge_page')
-  return lista.map(k => {
-    const suoi = ev.filter(e => e.source === k.source && Math.abs(Date.parse(e.ts) - k.t) < 60_000)
-    return { ...k, eventi: suoi.map(({ text, ...e }) => ({ ...e, hash: text ? sha(text) : null })) }
-  })
-}
+const pagineLog = session => eventi(session, LOGS).filter(e => e.event === 'knowledge_page')
 const descrivi = k => `${new Date(k.t).toISOString().slice(11, 19)} ${k.source ?? '?'} blocchi=${k.blocchi.length} ${k.blocchi.map(b => `${b.chars}/${b.hash}`).join(',') || '-'} errori=${k.errori} mod=${k.eventi.map(e => `${e.mode}:${e.outcome}${e.reason ? `/${e.reason}` : ''}:${e.wait_ms}ms:${e.hash ?? '-'}`).join(',') || 'nessun evento'}`
 
-// Chi ha dato il blocco: i due testi sono uguali, quindi decidono l'evento injected della mod e l'interruttore del legacy.
-const autore = (k, legacy) => (k.eventi.some(e => e.outcome === 'injected' && k.blocchi.some(b => b.hash === e.hash)) ? 'mod' : legacy && k.blocchi.length ? 'legacy' : 'nessuno')
-
-// Una sessione claude -p con le opzioni di /config, e i suoi avvii nuovi.
+// Una sessione claude -p con le opzioni di /config: righe, avvii ed eventi nati dopo il suo lancio.
 async function prova(cwd, args = []) {
   const r = await sessione({ cwd, args, vera: true })
-  return { ...r, nuovi: conEvento(r.session, avvii(transcript(r.session), r.inizio)) }
+  const dopo = ts => Date.parse(ts) >= r.inizio
+  const kp = pagineLog(r.session).filter(e => dopo(e.ts))
+  const rows = transcript(r.session)
+  return { ...r, letta: rows.some(x => dopo(x.timestamp)), kp, nuovi: conEventi(avvii(rows, { da: r.inizio }), kp) }
 }
 
 const [cosa, ...a] = process.argv.slice(2)
@@ -97,15 +68,16 @@ if (cosa === 'stato') {
   const resume = await prova(cwd, ['--resume', prima.session])
   const fork = await prova(cwd, ['--resume', prima.session, '--fork-session'])
   for (const [nome, r] of Object.entries({ prima, resume, fork })) log(`${nome} ${r.session} mod=${r.mod} exit=${r.exit} ${r.nuovi.map(descrivi).join(' | ') || 'nessun avvio nel transcript'}`)
-  const zero = r => r.exit === 0 && r.mod === 1 && r.nuovi.every(k => k.blocchi.length === 0 && k.eventi.length === 0)
-  esito(prima.nuovi[0]?.blocchi.length === 1 && zero(resume) && zero(fork) && fork.session !== prima.session, 'ripresa: nessun blocco nuovo con resume e fork')
+  // letta: senza righe nuove nel transcript «nessun blocco» non proverebbe niente.
+  const zero = r => r.exit === 0 && r.mod === 1 && r.letta && r.kp.length === 0 && r.nuovi.every(k => k.blocchi.length === 0 && k.errori === 0)
+  esito(prima.nuovi[0]?.blocchi.length === 1 && resume.session === prima.session && zero(resume) && fork.session !== prima.session && zero(fork), 'ripresa: nessun blocco nuovo con resume e fork')
 } else if (cosa === 'repl') {
   const { argv, env } = comando({ session: a[1], vera: true })
   process.exit(await Bun.spawn(argv, { cwd: dove(a[0]), env, stdio: ['inherit', 'inherit', 'inherit'] }).exited)
 } else if (cosa === 'esamina') {
   const rows = transcript(a[0])
   if (rows.length === 0) throw new Error(`nessun transcript per ${a[0]}`)
-  for (const k of conEvento(a[0], avvii(rows, a[1] ? Date.parse(a[1]) : 0))) console.log(descrivi(k))
+  for (const k of conEventi(avvii(rows, { da: a[1] ? Date.parse(a[1]) : 0 }), pagineLog(a[0]))) console.log(descrivi(k))
 } else if (cosa === 'osserva') {
   const da = Date.parse(a[0])
   if (Number.isNaN(da)) throw new Error('osserva: serve un momento ISO')
@@ -122,7 +94,7 @@ if (cosa === 'stato') {
       const rows = jsonl(path)
       // --setting-sources project,local toglie Trinity e le opzioni dell'utente: niente inject-core-behavior.sh, non conta.
       if (!rows.some(r => r.attachment?.command?.includes('inject-core-behavior.sh'))) continue
-      const lista = conEvento(session, avvii(rows, da))
+      const lista = conEventi(avvii(rows, { da }), pagineLog(session))
       if (lista.some(k => k.source === 'startup')) conta.sessioni++
       for (const k of lista) {
         conta.avvii++
