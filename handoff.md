@@ -16,22 +16,24 @@ Ultimo aggiornamento: 2026-12-24 · Sessione: interattiva-20261224-ich-546 · Mi
    ```
 
 3. Dal 26 dicembre alle 00:24 chiudi l'osservazione (le 10 sessioni ci sono, mancano le 48 ore). Vuole `PASS` e, nella riga
-   `AVVIO`, `"legacy":false`. Scrivi l'esito nella issue; con la review a posto l'utente unisce la PR #78. Con `FAIL` segui il
-   ritorno indietro di `doc/passaggio-knowledge-page-ich505.md` §5, nel worktree `improvments+ICH-505`:
+   `AVVIO`, `"legacy":false`. Con `FAIL` guarda prima se l'anomalia è nel log: dalle 19:46 del 24 dicembre la mod installata ha
+   il log nuovo di ICH-546. Se riguarda le pagine, segui il ritorno indietro di
+   `doc/passaggio-knowledge-page-ich505.md` §5, nel worktree `improvments+ICH-505`:
 
    ```bash
    bun .claude/worktrees/improvments+ICH-505/spike/ich-505/pagine.mjs osserva 2026-12-23T23:24:53Z
    ```
 
-4. **ICH-546, PR #79 pronta: si unisce solo dopo la #78** (decisione dell'utente del 2026-12-24). Dopo il merge della #78
-   unisci `master` in `bug/ICH-546`: c'è un conflitto in `memory/project_decisioni-prese.md`, tieni tutte e due le voci. Poi
-   `mise run test-mod`, push, merge dell'utente e `/trinity:workflow:5_remove-worktree bug+ICH-546`.
-5. Fino al merge della #78: checkout principale su `master` senza codice nuovo della mod (la mod installata è un link a quella
-   cartella e cambia con un pull), niente `git checkout` di commit vecchi in Trinity.
+4. Prima del merge della #78, nel suo branch: unisci `master` (conflitto in `memory/project_decisioni-prese.md`: tieni tutte e
+   due le voci); scrivi nel rapporto §4 il cambio del log a metà osservazione e nel §6 il pull con sessioni aperte, che era
+   UNVERIFIED (24 dicembre, 3 sessioni: `config` e `bank` riscritti da 25 s dopo, nessun `session_start` né
+   `knowledge_page` nuovo; i transcript non sono stati controllati). Poi `mise run test-mod`, esito nella issue e merge dell'utente.
+5. Fino al merge della #78: checkout principale su `master` senza altro codice nuovo della mod (la mod installata è un link a
+   quella cartella e si ricarica con un pull), niente `git checkout` di commit vecchi in Trinity.
 6. Dopo: ICH-500 (failcheck in shadow, VPS), poi ICH-506. Altre libere: ICH-502, ICH-504, ICH-265, ICH-266, ICH-572;
    bug ICH-545, ICH-547.
 7. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663 su un bank usa-e-getta, e le domande
-   perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677). Le corse vere vogliono il consenso dell'utente.
+   perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677); ICH-546 con un log vicino a 3 MiB. Le corse vere vogliono il consenso dell'utente.
 8. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
