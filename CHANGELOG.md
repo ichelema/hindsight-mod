@@ -8,6 +8,8 @@ Tutti i cambi rilevanti di hindsight-mod. Il formato segue
 
 ### Fixed
 
+- Nel log di debug un evento grande non si perde più quando porta il file oltre 4 MiB: va nel file dopo (`-2`, `-3`, …).
+  Un evento che da solo supera 4 MiB lascia una riga breve con ora, nome e dimensione (`too_large`). ICH-546
 - A inizio sessione ogni progetto riceve le knowledge page del suo bank, non più quelle del core, che descrivono
   Trinity. Quali pagine lo dice `hindsight-mod.json` del progetto: `mental_models_inject_ids`, oppure tutte quelle
   definite in `mental_models`. Il default di `mental_model_inject_banks` è `auto`. ICH-798

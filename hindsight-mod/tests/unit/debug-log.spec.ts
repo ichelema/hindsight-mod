@@ -4,6 +4,13 @@ import type { ClockPort, FsPort } from '../../src/ports/ports'
 
 const START = Date.UTC(2026, 10, 16, 23, 59, 59, 5)
 const FILE = '/logs/hindsight-mod-2026-11-16-abcdef12.jsonl'
+const SECOND = FILE.replace('.jsonl', '-2.jsonl')
+const MIB = 1024 * 1024
+// Come $.fs: una lettura o una scrittura oltre 4 MiB rifiuta.
+const limited = (text: string) => {
+  if (Buffer.byteLength(text) > 4 * MIB) throw new Error('over 4 MiB')
+  return text
+}
 
 function fakes(files = new Map<string, string>()) {
   const calls: string[] = []
@@ -11,8 +18,8 @@ function fakes(files = new Map<string, string>()) {
   const delays: number[] = []
   let now = START
   const fs: FsPort = {
-    read: async p => (calls.push(`read ${p}`), files.get(p) ?? ''),
-    write: async (p, t) => void (calls.push(`write ${p}`), files.set(p, t)),
+    read: async p => (calls.push(`read ${p}`), limited(files.get(p) ?? '')),
+    write: async (p, t) => void (calls.push(`write ${p}`), files.set(p, limited(t))),
     stat: async p => (calls.push(`stat ${p}`), { size: Buffer.byteLength(files.get(p) ?? ''), mtimeMs: 0 }),
     exists: async p => (calls.push(`exists ${p}`), files.has(p)),
   }
@@ -95,10 +102,9 @@ describe('log di debug', () => {
     const log = make(f)
     await log.event('a')
     await log.flush()
-    const second = FILE.replace('.jsonl', '-2.jsonl')
     expect(f.files.get(FILE)).toBe(big)
-    expect(f.files.get(second)).toContain('"event":"a"')
-    f.files.set(second, big)
+    expect(f.files.get(SECOND)).toContain('"event":"a"')
+    f.files.set(SECOND, big)
     await log.event('b')
     await log.flush()
     expect(f.files.get(FILE.replace('.jsonl', '-3.jsonl'))).toContain('"event":"b"')
@@ -166,9 +172,97 @@ describe('log di debug', () => {
   })
 })
 
+describe('un evento grande passa al file dopo (ICH-546)', () => {
+  const rows = (text = '') => text.split('\n').filter(Boolean).map(l => JSON.parse(l))
+  const names = (text?: string) => rows(text).map(e => e.event)
+  // I byte della riga dell'evento senza il testo: con testo ASCII di n caratteri la riga è di EMPTY + n byte.
+  const EMPTY = Buffer.byteLength('{"ts":"2026-11-16T23:59:59.005Z","event":"grande","text":""}\n')
+
+  test('file vicino a 3 MiB e una riga grande: il file resta com era e -2 ha la riga completa', async () => {
+    const old = 'x'.repeat(3 * MIB - 10)
+    const f = fakes(new Map([[FILE, old]]))
+    const log = make(f)
+    const text = 'y'.repeat(1.5 * MIB)
+    await log.event('grande', { text })
+    await log.flush()
+    expect(f.files.get(FILE) === old).toBe(true)
+    expect(rows(f.files.get(SECOND))[0].text === text).toBe(true)
+  })
+
+  test('un totale di 4 MiB esatti resta nel file, un byte in più passa al file dopo', async () => {
+    for (const [extra, files] of [[0, [FILE]], [1, [FILE, SECOND]]] as const) {
+      const f = fakes(new Map([[FILE, 'x'.repeat(2 * MIB)]]))
+      const log = make(f)
+      await log.event('grande', { text: 'y'.repeat(2 * MIB - EMPTY + extra) })
+      await log.flush()
+      expect([...f.files.keys()]).toEqual([...files])
+    }
+  })
+
+  test('il conto è in byte UTF-8, non in caratteri', async () => {
+    const f = fakes(new Map([[FILE, 'x'.repeat(2 * MIB)]]))
+    const log = make(f)
+    await log.event('grande', { text: '漢'.repeat(900_000) })
+    await log.flush()
+    expect(f.files.get(FILE)?.length).toBe(2 * MIB)
+    expect(names(f.files.get(SECOND))).toEqual(['grande'])
+  })
+
+  test('le righe dello stesso buffer passano insieme al file dopo', async () => {
+    const old = 'x'.repeat(3 * MIB - 1000)
+    const f = fakes(new Map([[FILE, old]]))
+    const log = make(f)
+    await log.event('prima')
+    await log.event('grande', { text: 'y'.repeat(1.5 * MIB) })
+    await log.flush()
+    expect(f.files.get(FILE) === old).toBe(true)
+    expect(names(f.files.get(SECOND))).toEqual(['prima', 'grande'])
+  })
+
+  test('un buffer che da solo supera 4 MiB si scrive una riga alla volta, nell ordine degli eventi', async () => {
+    const f = fakes()
+    const log = make(f)
+    await log.event('a', { text: 'y'.repeat(2.5 * MIB) })
+    await log.event('b', { text: 'y'.repeat(2.5 * MIB) })
+    await log.event('c')
+    await log.flush()
+    expect(names(f.files.get(FILE))).toEqual(['a'])
+    expect(names(f.files.get(SECOND))).toEqual(['b', 'c'])
+  })
+
+  test('un evento che da solo supera 4 MiB lascia una riga breve con la sua dimensione, e i vicini restano', async () => {
+    const f = fakes()
+    const log = make(f)
+    await log.event('prima')
+    await log.event('grande', { text: 'y'.repeat(4 * MIB - EMPTY + 1) })
+    await log.event('dopo')
+    await log.flush()
+    expect([...f.files.keys()]).toEqual([FILE])
+    expect(names(f.files.get(FILE))).toEqual(['prima', 'grande', 'dopo'])
+    expect(rows(f.files.get(FILE))[1]).toEqual({ ts: '2026-11-16T23:59:59.005Z', event: 'grande', too_large: 4 * MIB + 1 })
+  })
+
+  test('una riga di 4 MiB esatti si scrive intera', async () => {
+    const f = fakes()
+    const log = make(f)
+    await log.event('grande', { text: 'y'.repeat(4 * MIB - EMPTY) })
+    await log.flush()
+    expect(rows(f.files.get(FILE))[0].text?.length).toBe(4 * MIB - EMPTY)
+  })
+
+  test('dopo un reload, con -2 già presente, il file 1 non riceve righe anche se ha spazio', async () => {
+    const line = '{"ts":"t","event":"vecchia"}\n'
+    const f = fakes(new Map([[FILE, line], [SECOND, line]]))
+    const log = make(f)
+    await log.event('nuova')
+    await log.flush()
+    expect(f.files.get(FILE)).toBe(line)
+    expect(names(f.files.get(SECOND))).toEqual(['vecchia', 'nuova'])
+  })
+})
+
 describe('eventi dell ultimo file (lastEvents, ICH-587)', () => {
   const line = (event: string) => `{"ts":"t","event":"${event}"}\n`
-  const SECOND = FILE.replace('.jsonl', '-2.jsonl')
   const names = async (log: ReturnType<typeof make>) => (await log.lastEvents())?.map(e => e.event)
 
   test('senza file: undefined, con una sola exists', async () => {
@@ -197,6 +291,10 @@ describe('eventi dell ultimo file (lastEvents, ICH-587)', () => {
     await log.flush()
     expect(f.files.get(FILE)).toBe(full)
     expect(f.files.get(SECOND)).toContain('"event":"a"')
+  })
+
+  test('con una continuazione conta quella, anche se il file 1 ha spazio (ICH-546)', async () => {
+    expect(await names(make(fakes(new Map([[FILE, line('config')], [SECOND, line('bank')]]))))).toEqual(['bank'])
   })
 
   test('una riga in mezzo che non è un evento si salta', async () => {
