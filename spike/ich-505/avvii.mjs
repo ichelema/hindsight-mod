@@ -66,7 +66,9 @@ export function anomalie(k, attese) {
   }
   const e = k.eventi.at(-1)
   if (k.eventi.length !== 1) perche.push(`${k.eventi.length} eventi della mod`)
-  if (k.blocchi.length === 0 && !(e?.outcome === 'empty' && !attese)) perche.push('nessun blocco')
+  // no_target: l'elenco delle pagine è vuoto, cioè il progetto ha scelto «nessuna pagina» (ADR 0040).
+  const voluto = e?.outcome === 'no_target' || (e?.outcome === 'empty' && !attese)
+  if (k.blocchi.length === 0 && !voluto) perche.push('nessun blocco')
   if (k.blocchi.length > 0 && autore(k, false) !== 'mod') perche.push('blocco non dato dalla mod')
   if (e?.wait_ms > LENTA_MS) perche.push(`attesa ${e.wait_ms} ms`)
   return perche

@@ -60,6 +60,7 @@ test('anomalie: solo un blocco della mod va bene dove servono le pagine', () => 
   expect(di([hook(0, 'startup')], [vuoto], true)).toEqual(['nessun blocco'])
   expect(di([hook(0, 'startup')], [vuoto], false)).toEqual([])
   expect(di([hook(0, 'startup')], [evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })], false)).toEqual(['nessun blocco'])
+  expect(di([hook(0, 'startup')], [evento(0, 'startup', { outcome: 'no_target', chars: 0, text: '' })], true)).toEqual([])
   expect(di([hook(0, 'resume')], [])).toEqual([])
   expect(di([hook(0, 'resume'), blocco(0)], [])).toEqual(['pagine con resume o fork'])
   expect(di([riga(0, 'hook_non_blocking_error', 'SessionStart:startup', ''), blocco(0)], [evento(0, 'startup')])).toEqual(['errore di un hook'])
