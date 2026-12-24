@@ -219,7 +219,7 @@ describe('un evento grande passa al file dopo (ICH-546)', () => {
     expect(names(f.files.get(SECOND))).toEqual(['prima', 'grande'])
   })
 
-  test('un buffer che da solo supera 4 MiB si scrive una riga alla volta, nell ordine degli eventi', async () => {
+  test('un buffer che da solo supera 4 MiB si scrive a gruppi, nell ordine degli eventi', async () => {
     const f = fakes()
     const log = make(f)
     await log.event('a', { text: 'y'.repeat(2.5 * MIB) })
@@ -228,6 +228,26 @@ describe('un evento grande passa al file dopo (ICH-546)', () => {
     await log.flush()
     expect(names(f.files.get(FILE))).toEqual(['a'])
     expect(names(f.files.get(SECOND))).toEqual(['b', 'c'])
+  })
+
+  test('molte righe piccole oltre 4 MiB: una scrittura per gruppo, senza perdere righe', async () => {
+    const f = fakes()
+    const log = make(f)
+    for (let n = 0; n < 5000; n++) await log.event('piccola', { n, text: 'y'.repeat(1000) })
+    await log.flush()
+    expect(f.calls.filter(c => c.startsWith('write'))).toEqual([`write ${FILE}`, `write ${SECOND}`])
+    expect([FILE, SECOND].flatMap(p => rows(f.files.get(p))).map(e => e.n)).toEqual(Array.from({ length: 5000 }, (_, n) => n))
+  })
+
+  test('una scrittura rifiutata perde solo il suo gruppo', async () => {
+    const f = fakes()
+    const write = f.fs.write
+    let n = 0
+    f.fs.write = async (p, t) => (++n === 2 ? Promise.reject(new Error('EIO')) : write(p, t))
+    const log = make(f)
+    for (const name of ['a', 'b', 'c']) await log.event(name, { text: 'y'.repeat(2.5 * MIB) })
+    await log.flush()
+    expect([FILE, SECOND].map(p => names(f.files.get(p)))).toEqual([['a'], ['c']])
   })
 
   test('un evento che da solo supera 4 MiB lascia una riga breve con la sua dimensione, e i vicini restano', async () => {

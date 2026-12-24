@@ -41,7 +41,8 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
   const base = `${cfg.dir}/hindsight-mod-${new Date(startedAtMs).toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`
   const pathOf = (n: number) => (n === 1 ? `${base}.jsonl` : `${base}-${n}.jsonl`)
   let part = 1
-  let lines: string[] = []
+  // Le righe in attesa, a gruppi consecutivi: un gruppo sta in una scrittura di $.fs e va tutto nello stesso file.
+  let groups: { text: string; bytes: number }[] = []
   let timer: Timer | undefined
   let chain: Promise<void> = Promise.resolve()
 
@@ -57,15 +58,8 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     }
   }
 
-  // $.fs non ha append: legge il file, aggiunge le righe e lo riscrive. Le righe vanno insieme nello stesso file; solo
-  // se insieme superano il limite di $.fs si scrivono una alla volta.
-  const append = async (rows: string[]): Promise<void> => {
-    const text = rows.join('')
-    const bytes = bytesOf(text)
-    if (bytes > FS_MAX_BYTES && rows.length > 1) {
-      for (const row of rows) await append([row])
-      return
-    }
+  // $.fs non ha append: legge il file, aggiunge le righe e lo riscrive.
+  const append = async ({ text, bytes }: { text: string; bytes: number }) => {
     const { path, exists } = await target(bytes)
     return fs.write(path, (exists ? await fs.read(path) : '') + text)
   }
@@ -91,10 +85,9 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
   const flush = (): Promise<void> => {
     timer?.cancel()
     timer = undefined
-    if (lines.length === 0) return chain
-    const rows = lines
-    lines = []
-    chain = chain.then(() => append(rows)).catch(() => undefined)
+    // Ogni gruppo ignora il suo errore: una scrittura rifiutata non ferma i gruppi dopo.
+    for (const group of groups) chain = chain.then(() => append(group)).catch(() => undefined)
+    groups = []
     return chain
   }
 
@@ -102,10 +95,18 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     if (!cfg.enabled) return
     try {
       const head = { ts: new Date(await clock.now()).toISOString(), event: name }
-      const row = rowOf({ ...head, ...fields })
+      let text = rowOf({ ...head, ...fields })
+      let bytes = bytesOf(text)
       // Una riga che da sola supera il limite di $.fs non entra in nessun file: al suo posto una breve con i suoi byte.
-      const bytes = bytesOf(row)
-      lines.push(bytes > FS_MAX_BYTES ? rowOf({ ...head, too_large: bytes }) : row)
+      if (bytes > FS_MAX_BYTES) {
+        text = rowOf({ ...head, too_large: bytes })
+        bytes = bytesOf(text)
+      }
+      const last = groups.at(-1)
+      if (last && last.bytes + bytes <= FS_MAX_BYTES) {
+        last.text += text
+        last.bytes += bytes
+      } else groups.push({ text, bytes })
       timer ??= clock.after(FLUSH_MS, () => void flush())
     } catch {
       // il log non rompe mai un hook

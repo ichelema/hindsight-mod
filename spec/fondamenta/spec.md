@@ -542,7 +542,8 @@ Stessi contenuti di oggi, nel log della mod e mai nel contesto (ADR 0009), già 
   - oltre 3 MiB il file continua in `…-2.jsonl`, `…-3.jsonl`, sotto il limite di lettura;
   - prima di scrivere la mod somma i byte UTF-8 del file e delle righe nuove: oltre 4 MiB, il limite di `$.fs`, le
     righe vanno nel file dopo e quello corrente resta com'è. Le righe del buffer restano insieme; solo se insieme
-    superano 4 MiB la mod le scrive una alla volta (ICH-546);
+    superano 4 MiB la mod le scrive a gruppi di righe consecutive, ognuno entro il limite, e un errore di scrittura perde
+    solo il suo gruppo (ICH-546);
   - quando c'è una continuazione, i file prima non ricevono più righe, nemmeno dopo un reload;
   - una riga che da sola supera 4 MiB non entra in nessun file: al suo posto la mod scrive
     `{"ts","event","too_large"}`, con i byte della riga intera (decisione dell'utente del 2026-12-24);

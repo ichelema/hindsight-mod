@@ -947,5 +947,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   che da solo supera 4 MiB lascia una riga breve** `{"ts","event","too_large"}`; scartata la perdita senza traccia, che nel
   log sembra un evento mai avvenuto. (2) **Limite di 4 MiB sul totale**, accanto alla regola dei 3 MiB già scritti;
   scartati i 3 MiB sul totale, che cambierebbero il caso «3 MiB esatti». (3) **Con una continuazione presente i file
-  prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**, una alla volta solo se insieme
-  superano 4 MiB.
+  prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**; se insieme superano 4 MiB, a
+  gruppi consecutivi entro il limite (deciso dopo la review: scartata la scrittura una riga alla volta del piano, che
+  riscriveva il file intero a ogni riga; un errore di scrittura perde tutto il gruppo).
