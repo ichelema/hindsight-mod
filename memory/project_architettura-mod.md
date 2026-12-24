@@ -112,6 +112,12 @@ file.
   `openWithoutCard`, negli eventi dal più recente, trova un `store_error` `set` sulla scheda prima
   di incontrare `session_start` o `session_end`, anche senza `session_start` nel file (decisioni
   dell'utente, spec §9).
+- Da ICH-546 il log sceglie il file dal totale (`target` in `src/core/debug-log.ts`, byte UTF-8): file dopo oltre 3 MiB
+  già scritti, con un totale oltre 4 MiB, o con una continuazione già presente. Così dopo un reload le righe vanno
+  nell'ultimo file, lo stesso che legge `lastEvents`. Un evento oltre 4 MiB lascia `{"ts","event","too_large"}`. Limiti
+  accettati dall'utente: un reload durante la scrittura di una riga grande può mettere una riga più recente nel file 1;
+  una scrittura fallita a metà può lasciare un `-2` vuoto, che chiude il file 1 e dopo un reload può dare un secondo
+  `session_start`.
 - Limite noto (ICH-572): un reload senza superfici non legge la scheda e oggi scrive anche un secondo
   `session_start`.
 

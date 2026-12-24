@@ -104,7 +104,7 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   dopo circa 8 s di pause. Claude Code aspetta la fine di `SessionStart` prima del primo prompt, anche in `claude -p`.
   Con `claude plugin test` nessuno risponde a `clock.sleep`: senza un fake rifiuta subito, e la gara di `fetchWithin`
   finisce in timeout; il runtime dei test ha `setTimeout`, i tipi della mod no (`declare const setTimeout`).
-  `$.fs.write` rifiuta oltre 4 MiB (tipi 2.1.328): il logger lo tratta in ICH-546.
+  `$.fs.write` rifiuta oltre 4 MiB (tipi 2.1.328, 2.1.358): il log passa prima al file dopo (ICH-546, provato solo nei test).
 - Provato dal vivo il 2026-11-20 con Claude Code 2.1.329 (ICH-240, PR #23, prima dei fix della review; `claude -p` e
   REPL in tmux con `.claude/skills/verify/`): in REPL `$.session.surfaces()` non è vuoto già a `classic.SessionStart`,
   quindi la scheda `s:<id>:meta` nasce all'avvio; in `claude -p` le superfici sono vuote e la mod non crea il file
