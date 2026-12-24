@@ -19,6 +19,10 @@ const redactJson = (_key: string, v: unknown): unknown => {
   if (Object.keys(v).every(k => redact(k) === k)) return v
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [redact(k), x]))
 }
+
+// Redazione centrale (§10): ogni stringa di una riga, anche annidata e anche nei nomi dei campi, passa da redact.
+const rowOf = (event: Record<string, unknown>) => `${JSON.stringify(event, redactJson)}\n`
+
 export type DebugLog = ReturnType<typeof createDebugLog>
 
 // Una riga del log come evento: un oggetto JSON con event stringa; altrimenti undefined.
@@ -98,11 +102,10 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
     if (!cfg.enabled) return
     try {
       const head = { ts: new Date(await clock.now()).toISOString(), event: name }
-      // Redazione centrale (§10): ogni stringa dell'evento, anche annidata e anche nei nomi dei campi, passa da redact prima del buffer.
-      const row = `${JSON.stringify({ ...head, ...fields }, redactJson)}\n`
+      const row = rowOf({ ...head, ...fields })
       // Una riga che da sola supera il limite di $.fs non entra in nessun file: al suo posto una breve con i suoi byte.
       const bytes = bytesOf(row)
-      lines.push(bytes > FS_MAX_BYTES ? `${JSON.stringify({ ...head, too_large: bytes })}\n` : row)
+      lines.push(bytes > FS_MAX_BYTES ? rowOf({ ...head, too_large: bytes }) : row)
       timer ??= clock.after(FLUSH_MS, () => void flush())
     } catch {
       // il log non rompe mai un hook

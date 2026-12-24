@@ -242,6 +242,14 @@ describe('un evento grande passa al file dopo (ICH-546)', () => {
     expect(rows(f.files.get(FILE))[1]).toEqual({ ts: '2026-11-16T23:59:59.005Z', event: 'grande', too_large: 4 * MIB + 1 })
   })
 
+  test('anche la riga breve esce redatta', async () => {
+    const f = fakes()
+    const log = make(f)
+    await log.event(`x password=${'finto'.repeat(3)}`, { text: 'y'.repeat(4 * MIB) })
+    await log.flush()
+    expect(rows(f.files.get(FILE))[0]).toMatchObject({ event: 'x [REDACTED]', too_large: expect.any(Number) })
+  })
+
   test('una riga di 4 MiB esatti si scrive intera', async () => {
     const f = fakes()
     const log = make(f)
