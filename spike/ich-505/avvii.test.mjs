@@ -1,0 +1,80 @@
+// bun test spike/ich-505
+import { expect, test } from 'bun:test'
+import { HEADER, cp } from '../ich-499/comune.mjs'
+import { anomalie, autore, avvii, conEventi, idProva, verdetto } from './avvii.mjs'
+
+const T0 = Date.parse('2026-12-24T10:00:00Z')
+const TESTO = `${HEADER}\n\n### Pagina\n\ntesto`
+const ora = s => new Date(T0 + s * 1000).toISOString()
+let n = 0
+const riga = (s, type, hookName, content) => ({ type: 'attachment', uuid: `u${n++}`, timestamp: ora(s), attachment: { hookEvent: 'SessionStart', type, hookName, content } })
+const hook = (s, source) => riga(s, 'hook_success', `SessionStart:${source}`, 'regole')
+const blocco = s => riga(s, 'hook_additional_context', 'SessionStart', [TESTO])
+const evento = (s, source, altro = {}) => ({ ts: ora(s), event: 'knowledge_page', mode: 'live', source, outcome: 'injected', wait_ms: 6, ms: 9, chars: cp(TESTO), text: TESTO, ...altro })
+const sintesi = l => l.map(k => [k.source, k.blocchi.length, k.eventi.length])
+
+test('un avvio: righe degli hook e blocco insieme', () => {
+  expect(sintesi(conEventi(avvii([hook(0, 'startup'), hook(0, 'startup'), blocco(0)]), [evento(0, 'startup')]))).toEqual([['startup', 1, 1]])
+})
+
+test('un blocco arrivato 3 s dopo, al resume, è un avvio nuovo', () => {
+  const rows = [hook(0, 'startup'), blocco(0), blocco(3)]
+  expect(avvii(rows).map(k => k.blocchi.length)).toEqual([1, 1])
+  expect(avvii(rows, { da: T0 + 2000 }).map(k => k.blocchi.length)).toEqual([1])
+})
+
+test('le righe ereditate da un fork non contano', () => {
+  const madre = [hook(0, 'startup'), blocco(0)]
+  const ereditate = new Set(madre.map(r => r.uuid))
+  expect(avvii(madre, { ereditate })).toEqual([])
+  expect(sintesi(avvii([...madre, blocco(2)], { ereditate }))).toEqual([[undefined, 1, 0]])
+})
+
+test('due compattazioni a 30 s restano due avvii, ognuno con il suo evento', () => {
+  const lista = avvii([hook(0, 'compact'), blocco(0), hook(30, 'compact'), blocco(30)])
+  expect(sintesi(conEventi(lista, [evento(0, 'compact'), evento(29, 'compact')]))).toEqual([['compact', 1, 1], ['compact', 1, 1]])
+})
+
+test('due blocchi nello stesso contesto si vedono', () => {
+  const [k] = avvii([hook(0, 'startup'), riga(0, 'hook_additional_context', 'SessionStart', [TESTO, TESTO])])
+  expect(k.blocchi.length).toBe(2)
+})
+
+test('autore: la mod solo con un evento injected lungo come il blocco', () => {
+  const con = (...ev) => conEventi(avvii([hook(0, 'startup'), blocco(0)]), ev)[0]
+  expect(autore(con(evento(0, 'startup')), false)).toBe('mod')
+  expect(autore(con(evento(0, 'startup', { text: '[REDACTED]' })), false)).toBe('mod')
+  expect(autore(con(evento(0, 'startup', { mode: 'shadow', outcome: 'would_inject' })), true)).toBe('legacy')
+  expect(autore(con(evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })), true)).toBe('legacy')
+  expect(autore(con(), false)).toBe('nessuno')
+})
+
+test('anomalie: solo un blocco della mod va bene dove servono le pagine', () => {
+  const di = (rows, ev, attese = true) => anomalie(conEventi(avvii(rows), ev)[0], attese)
+  const uno = [hook(0, 'startup'), blocco(0)]
+  expect(di(uno, [evento(0, 'startup')])).toEqual([])
+  expect(di(uno, [evento(0, 'startup', { mode: 'shadow', outcome: 'would_inject' })])).toEqual(['blocco non dato dalla mod'])
+  expect(di(uno, [evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })])).toEqual(['blocco non dato dalla mod'])
+  expect(di(uno, [])).toEqual(['0 eventi della mod', 'blocco non dato dalla mod'])
+  const vuoto = evento(0, 'startup', { outcome: 'empty', chars: 0, text: '' })
+  expect(di([hook(0, 'startup')], [vuoto], true)).toEqual(['nessun blocco'])
+  expect(di([hook(0, 'startup')], [vuoto], false)).toEqual([])
+  expect(di([hook(0, 'startup')], [evento(0, 'startup', { outcome: 'not_ready', chars: 0, text: '' })], false)).toEqual(['nessun blocco'])
+  expect(di([hook(0, 'startup')], [evento(0, 'startup', { outcome: 'no_target', chars: 0, text: '' })], true)).toEqual([])
+  expect(di([hook(0, 'resume')], [])).toEqual([])
+  expect(di([hook(0, 'resume'), blocco(0)], [])).toEqual(['pagine con resume o fork'])
+  expect(di([riga(0, 'hook_non_blocking_error', 'SessionStart:startup', ''), blocco(0)], [evento(0, 'startup')])).toEqual(['errore di un hook'])
+})
+
+test('verdetto: PASS solo con 48 ore e 10 sessioni senza anomalie', () => {
+  expect(verdetto({ anomalie: 0, sessioni: 10, ore: 48 })).toBe('PASS')
+  expect(verdetto({ anomalie: 0, sessioni: 9, ore: 60 })).toBe('IN CORSO')
+  expect(verdetto({ anomalie: 0, sessioni: 30, ore: 47.9 })).toBe('IN CORSO')
+  expect(verdetto({ anomalie: 1, sessioni: 30, ore: 60 })).toBe('FAIL')
+})
+
+test('due prove hanno log diversi (primi 8 caratteri) e restano riconoscibili', () => {
+  const [a, b] = [idProva(), idProva()]
+  expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-5a5a05050505$/)
+  expect(a.slice(0, 8)).not.toBe(b.slice(0, 8))
+})

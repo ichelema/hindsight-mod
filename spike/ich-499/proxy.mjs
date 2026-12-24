@@ -3,8 +3,9 @@
 // Inoltra a 127.0.0.1:8888 solo GET /v1/default/banks/trinity-project/mental-models/<id>; il resto riceve 403. Ogni
 // richiesta ricevuta va nel registro, anche quelle rifiutate.
 import { appendFileSync } from 'node:fs'
-import { DIR, SERVER } from './comune.mjs'
+import { DIR, SERVER, prepara } from './comune.mjs'
 
+prepara()
 Bun.serve({
   hostname: '127.0.0.1',
   port: 18899,

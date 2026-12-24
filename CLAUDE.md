@@ -122,7 +122,7 @@ Un rilascio non fa parte del ciclo di una issue: parte solo quando l'utente lo c
 La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più. Usa i tool `mcp__hindsight__*` come dice la skill `trinity:hindsight`; il bank lo risolve lo shim MCP. Tag sempre e solo `["claude-code", "repo:hindsight-mod"]`.
 
 - **Recall** (`budget: "high"`, `max_tokens: 2500`, `tags_match: "any"`): dopo aver letto `handoff.md` (se la sessione apre un lavoro, non nel turno che propone solo `1_create-worktree`), dopo `/clear` o una compattazione, all'avvio di `2_work-issue` (query sul tema della issue), prima di una decisione architetturale, prima di una domanda all'utente e davanti a un fallimento inatteso (regole in «Workflow delle issue»). Ogni fatto mutabile richiamato si controlla nel repo.
-- **Pagine:** all'avvio l'hook mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con `mcp__hindsight__get_page` e il loro id:
+- **Pagine:** all'avvio la mod (sulla VPS, dal 2026-12-24, ICH-505; altrove nessuna pagina finché la macchina non si migra) mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con `mcp__hindsight__get_page` e il loro id:
 
   <!-- prettier-ignore -->
   | Pagina | `page_id` |

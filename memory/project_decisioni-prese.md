@@ -943,3 +943,13 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `/config`. (6) **Prefisso `bug`** senza chiedere: issue nata da un finding, come ICH-633 e ICH-774.
   (7) **Id `.` o `..` in una voce di `mental_models`** (dalla review, 2026-12-22): si salta solo quella voce. Scartato:
   ignorare tutte le definizioni, come per l'elenco esplicito (ADR 0029): un errore toglierebbe tutte le pagine.
+- **2026-12-23 (ICH-505, knowledge page a `live`, piano approvato dall'utente, commento su ICH-505,
+  `doc/passaggio-knowledge-page-ich505.md`).** (1) **`hindsight-mod.json` dei progetti fuori da git**
+  (`.git/info/exclude`): la mod lo legge dal checkout principale sul branch aperto, e un file versionato sparisce su un
+  branch nato prima. Scartato: versionarlo nei 5 repo che hanno già `hindsight.config.json`. (2) **Fuori dalla VPS nessuna
+  pagina finché la macchina non si migra.** Scartati: legacy acceso lì con una variabile d'ambiente; migrare tutto subito.
+  (3) **Osservazione: 2 giorni e almeno 10 sessioni nuove senza anomalie, poi il merge.** Scartati: merge subito con
+  l'esito dopo; una settimana. (4) **Criteri della issue senza il PC**, per `PLAYBOOK.md` §1. (5) **Assunzioni approvate:**
+  `live` anche nel template chezmoi, solo per la VPS; link della mod al checkout principale; `avvia.sh` carica solo la mod
+  in prova; una fase in `shadow` da `/config` per provare i ricaricamenti prima di `live`. (6) **Prefisso `improvments`**
+  senza chiedere, come ICH-499.

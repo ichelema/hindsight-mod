@@ -16,12 +16,15 @@ export const PROXY = 'http://127.0.0.1:18899'
 export const CWD = { trinity: TRINITY, fuori: `${DIR}/fuori` }
 // Il checkout dello spike, anche un worktree: lì sta hindsight-mod.json prima del merge.
 export const QUI = resolve(import.meta.dirname, '../..')
-const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)'
+export const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)'
 const PAGINE = [['trinity-project', 'user-profile'], ['trinity-project', 'project-conventions']]
 
-for (const d of [DIR, LOGS, CWD.fuori]) {
-  mkdirSync(d, { recursive: true, mode: 0o700 })
-  chmodSync(d, 0o700)
+// Le cartelle delle prove: le crea chi lancia sessioni o il proxy, non chi legge soltanto.
+export function prepara() {
+  for (const d of [DIR, LOGS, CWD.fuori]) {
+    mkdirSync(d, { recursive: true, mode: 0o700 })
+    chmodSync(d, 0o700)
+  }
 }
 
 export const sha = s => createHash('sha256').update(s).digest('hex').slice(0, 16)
@@ -36,7 +39,7 @@ const json = testo => testo.split('\n').flatMap(l => {
     return []
   }
 })
-const jsonl = path => (existsSync(path) ? json(readFileSync(path, 'utf8')) : [])
+export const jsonl = path => (existsSync(path) ? json(readFileSync(path, 'utf8')) : [])
 
 // Copia di prova di un progetto (ICH-798): cartella git con lo stesso remote, il hindsight.config.json del legacy e il
 // hindsight-mod.json della mod, quello del progetto se c'è, altrimenti con le chiavi delle pagine del file del legacy
@@ -94,9 +97,11 @@ const settings = api => {
 export const pulisciSettings = () => rmSync(SETTINGS, { force: true })
 
 // trinity: false esclude Trinity (settings dell'utente non letti), quindi nessun hook lento sotto la mod.
-export function comando({ session, api = SERVER, trinity = true, args = [] }) {
+// vera: true lascia alla mod le opzioni di /config (ICH-505).
+export function comando({ session, api = SERVER, trinity = true, vera = false, args = [] }) {
+  prepara()
   return {
-    argv: ['claude', ...(trinity ? [] : ['--setting-sources', 'project,local']), '--strict-mcp-config', '--settings', settings(api),
+    argv: ['claude', ...(trinity ? [] : ['--setting-sources', 'project,local']), '--strict-mcp-config', ...(vera ? [] : ['--settings', settings(api)]),
       '--model', 'haiku', '--tools', '', ...(session ? ['--session-id', session] : []), ...args],
     // CLAUDE_CODE_PLUGIN_DIRS sta nei settings dell'utente: senza, con trinity: false, la mod installata non si carica.
     env: { ...process.env, CLAUDE_CODE_PLUGIN_DIRS: `${HOME}/.claude/mods`, HS_CFG_FAILCHECK_ENABLED: 'false' },
@@ -104,7 +109,7 @@ export function comando({ session, api = SERVER, trinity = true, args = [] }) {
 }
 
 // Una sessione claude -p con una risposta di una parola. Restituisce init, risposta e tempi.
-async function sessione({ cwd, session = randomUUID(), args = [], ...resto }) {
+export async function sessione({ cwd, session = randomUUID(), args = [], ...resto }) {
   memoria()
   const { argv, env } = comando({ session: args.includes('--resume') ? undefined : session, args: ['-p', '--output-format', 'stream-json', '--verbose',
     '--append-system-prompt', 'Reply with the single word "ok" and nothing else.', ...args], ...resto })
@@ -126,7 +131,7 @@ async function sessione({ cwd, session = randomUUID(), args = [], ...resto }) {
   }
 }
 
-export const eventi = session => readdirSync(LOGS).filter(f => f.includes(session.slice(0, 8))).sort().flatMap(f => jsonl(`${LOGS}/${f}`))
+export const eventi = (session, logs = LOGS) => readdirSync(logs).filter(f => f.includes(session.slice(0, 8))).sort().flatMap(f => jsonl(`${logs}/${f}`))
 
 export function transcript(session) {
   const base = `${HOME}/.claude/projects`

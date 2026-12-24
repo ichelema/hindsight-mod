@@ -13,7 +13,8 @@ the local Linux machine, never on the Windows PC.
 - Start Claude Code only through `.claude/skills/verify/avvia.sh` (below). Never run
   `claude --plugin-dir` by hand: a plain session also loads Trinity, whose legacy Hindsight hooks
   retain into the real bank.
-- Never run `mise run install-memory-mod` and never write under `~/.claude/mods/`.
+- Never write under `~/.claude/mods/`. Since ICH-505 the mod is installed there, as a link to the main
+  checkout: it runs in the user's real sessions, so never remove the link or touch the user's options.
 - Never point the mod at `127.0.0.1:8888` (the real server). `avvia.sh` refuses it.
 - Never use `--safe-mode`: it removes Trinity but also turns off the mod's hooks.
 - Every file you create goes in one temporary folder under `~/.claude/tmp/`. Nothing goes in the
@@ -29,6 +30,7 @@ the local Linux machine, never on the Windows PC.
 | No `mcp__hindsight__*` tools | `--strict-mcp-config` with no `--mcp-config` |
 | Legacy off even if it loaded | `HS_CFG_RECALL_ENABLED`, `HS_CFG_RETAIN_ENABLED`, `HS_CFG_FAILCHECK_ENABLED`, `HS_CFG_MENTAL_MODELS_INJECT_ON_START` = `false`; `HINDSIGHT_API_URL` on closed port 9 |
 | Mod options without `/config` | `--settings` with `pluginConfigs["hindsight-mod@inline"].options`: `debug_log_dir` = `<tmp-dir>/logs`, `api_base` = `HSV_API_BASE` (default the mute server on 18896) |
+| Only the mod under test | `CLAUDE_CODE_PLUGIN_DIRS` is empty: `~/.claude/mods` holds the installed copy of the mod, and `--plugin-dir` would load a second one. `HSV_PLUGIN_DIRS=<folder>` adds other mods |
 | Low cost | `--model haiku` |
 
 More mod options: `HSV_OPZIONI='"recall_mode":"shadow","failcheck_mode":"shadow"'` (JSON pairs,
@@ -101,9 +103,9 @@ tmux -L hsverify send-keys -t v Enter
   the user's `"tui": "fullscreen"`, so every panel sits above the prompt, at the height Claude Code keeps in `~/.claude.json`
   (`pluginPanes.inlineRows`). For the fullscreen layout, where a panel docks on the right from 110
   columns, write `{"tui":"fullscreen"}` to `$R/.claude/settings.json` before the start.
-- Other mods: `avvia.sh` loads every mod in `CLAUDE_CODE_PLUGIN_DIRS` (from the environment). Put
-  `env CLAUDE_CODE_PLUGIN_DIRS= ` before `bash` in the tmux command for none, or point it at a
-  folder of links to the mods you want.
+- Other mods: `avvia.sh` loads none. To test the layout next to other mods, put
+  `env HSV_PLUGIN_DIRS=<folder>` before `bash` in the tmux command, with a folder of links to the mods
+  you want, without `hindsight-mod`.
 - Focus: the bottom line loses `(shift+tab to cycle)` when the band or a panel takes the keys; an
   arrow key that scrolls the panel tells it is the panel. Ctrl+X Tab (`send-keys -t v C-x Tab`)
   visits the band first, if it has rows, then the panel.

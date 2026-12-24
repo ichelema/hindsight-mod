@@ -121,6 +121,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   la issue passa da Todo a In Progress. La PR #74 (ICH-503) ha `Refs ICH-507`: ICH-507 è passata a In Progress il
   2026-12-18, 6 s dopo l'apertura, e ci è rimasta dopo il merge fino al 2026-12-21 (causa dedotta dagli orari). Dopo il
   merge controlla anche le issue citate con `Refs` e riportale in Todo con `issueUpdate`.
+- **Sulla VPS la mod installata è il checkout principale** (2026-12-23, ICH-505): un merge su `master`, un revert o un branch
+  aperto lì valgono per tutte le sessioni nuove dell'utente, e un errore toglie le knowledge page senza avviso. Tieni il
+  checkout principale su `master`; dopo un merge che tocca `hindsight-mod/` lancia
+  `bun spike/ich-505/pagine.mjs nuova mod trinity`.
+- **`/config` e chezmoi** (2026-12-23, ICH-505): `chezmoi apply` toglie da `~/.claude/settings.json` ciò che `/config` ha
+  scritto, tranne `model`, `modelSettings` e `fastMode`. Un'opzione della mod che deve durare va anche nel template dei
+  dotfile, `.chezmoitemplates/claude-settings.json`, sezione `pluginConfigs`.
 - **PR unita per errore:** GitHub non riapre una PR unita, e il merge cancella il branch remoto e porta la issue in
   Done. Ricetta usata per ICH-255 (2026-12-01, PR #46 → #47), su scelta dell'utente: `git revert -m 1 <merge>` su
   `master` e push (controlla che l'albero sia uguale al commit prima del merge); sul branch del worktree merge

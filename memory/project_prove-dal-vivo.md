@@ -15,7 +15,6 @@ scrivi l'esito nel file giusto (`reference_api-mod-verificate.md` per Claude Cod
 
 | Area o issue | Cosa provare |
 |---|---|
-| `/config` | il reload di `/config` che rilancia `classic.SessionStart` (blocco due volte?) |
 | Bank (ADR 0029) | il parser URL di `$.http.fetch` con `.` e `..` (non provato) |
 | ICH-240 | i percorsi cambiati dalla review, dopo il merge: `session.end` per id, nascita tardiva, riallineamento del log |
 | ICH-241 | il reload e `claude --resume` con lo stesso id |
@@ -55,5 +54,6 @@ scrivi l'esito nel file giusto (`reference_api-mod-verificate.md` per Claude Cod
 | ICH-663 | provato solo nei test (ripristino REST nella riga del ritiro, ADR 0038), insieme a ICH-661 sullo stesso bank usa-e-getta: la riga «memoria ritirata» con un testo lungo mostra intero e copiabile l'URL `PATCH <bankUrl>/memories/<id>` in fondo; la PATCH suggerita, rifatta a mano con `{"state":"valid"}`, ripristina la memoria (`state` `valid`, il recall la ritrova), e cosa risponde il server senza l'header `Content-Type: application/json`, che la riga non nomina |
 | ICH-253 | quante memorie torna il recall senza `limit` su un bank con molte memorie; la scadenza comune con un orologio vero. Recall senza `limit` e forma di `/memories/list` provati il 2026-12-01 (server 1.3.0) |
 | ICH-587 | la scheda rifiutata alla nascita (store vicino ai 4 MiB, riempito prima dell'avvio con `--session-id`), poi un reload: nel log nessun secondo `session_start` |
-| ICH-499 | knowledge page: `knowledge_page_mode` scritto da `/config` (non da `--settings`) e il reload che ne segue, con ICH-505; il taglio oltre `mental_models_inject_max_chars` con pagine vere; `not_ready` con motivo `budget` dove `next.budget.ms` è 10 s; la causa di `session_start` assente nel log di una REPL appena aperta |
+| ICH-499 | knowledge page: il taglio oltre `mental_models_inject_max_chars` con pagine vere; `not_ready` con motivo `budget` dove `next.budget.ms` è 10 s; la causa di `session_start` assente nel log di una REPL appena aperta |
 | ICH-798 | knowledge page: ordine delle pagine con più bank confrontato con il legacy (`HS_CFG_MENTAL_MODEL_INJECT_BANKS` per il legacy, `mental_model_inject_banks` per la mod); un id che il primo bank non dà per un timeout e arriva dal secondo; `$.session.repo()` che rifiuta in un progetto (il resto è provato: `doc/verifica-knowledge-page-ich499.md` §10) |
+| ICH-505 | knowledge page in `live`: la compattazione automatica; un pull che cambia davvero i file della mod installata con sessioni aperte (un `touch` non ricarica); le macchine diverse dalla VPS |
