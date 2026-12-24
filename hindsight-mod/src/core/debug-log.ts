@@ -1,8 +1,11 @@
 import type { ClockPort, FsPort, Timer } from '../ports/ports'
 import { redact } from './redact'
 
-// spec/fondamenta/spec.md §10: oltre 3 MiB il file continua nel successivo, sotto i 4 MiB di $.fs.read.
+// spec/fondamenta/spec.md §10: oltre 3 MiB il file continua nel successivo, e nessuna scrittura lo porta oltre i 4 MiB
+// di $.fs.read e $.fs.write (ICH-546).
 const MAX_BYTES = 3 * 1024 * 1024
+const FS_MAX_BYTES = 4 * 1024 * 1024
+const bytesOf = (text: string) => new TextEncoder().encode(text).length
 const FLUSH_MS = 1000
 
 export type DebugLogConfig = { enabled: boolean; dir: string }
@@ -16,6 +19,10 @@ const redactJson = (_key: string, v: unknown): unknown => {
   if (Object.keys(v).every(k => redact(k) === k)) return v
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [redact(k), x]))
 }
+
+// Redazione centrale (§10): ogni stringa di una riga, anche annidata e anche nei nomi dei campi, passa da redact.
+const rowOf = (event: Record<string, unknown>) => `${JSON.stringify(event, redactJson)}\n`
+
 export type DebugLog = ReturnType<typeof createDebugLog>
 
 // Una riga del log come evento: un oggetto JSON con event stringa; altrimenti undefined.
@@ -34,26 +41,26 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
   const base = `${cfg.dir}/hindsight-mod-${new Date(startedAtMs).toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`
   const pathOf = (n: number) => (n === 1 ? `${base}.jsonl` : `${base}-${n}.jsonl`)
   let part = 1
-  let lines: string[] = []
+  // Le righe in attesa, a gruppi consecutivi: un gruppo sta in una scrittura di $.fs e va tutto nello stesso file.
+  let groups: { text: string; bytes: number }[] = []
   let timer: Timer | undefined
   let chain: Promise<void> = Promise.resolve()
 
-  // Il file della prossima scrittura, e se c'è già: oltre 3 MiB il log continua nel successivo.
-  const target = async () => {
-    for (;;) {
+  // Il file della prossima scrittura, e se c'è già. Con una continuazione già presente (part riparte da 1 a ogni reload)
+  // il file non riceve più righe, anche se ha spazio: l'ordine dei file resta quello degli eventi.
+  const target = async (bytes: number) => {
+    for (;; part++) {
       const path = pathOf(part)
-      const exists = await fs.exists(path)
-      if (exists && (await fs.stat(path)).size > MAX_BYTES) {
-        part++
-        continue
-      }
-      return { path, exists }
+      if (!(await fs.exists(path))) return { path, exists: false }
+      if (await fs.exists(pathOf(part + 1))) continue
+      const { size } = await fs.stat(path)
+      if (size <= MAX_BYTES && size + bytes <= FS_MAX_BYTES) return { path, exists: true }
     }
   }
 
   // $.fs non ha append: legge il file, aggiunge le righe e lo riscrive.
-  const append = async (text: string) => {
-    const { path, exists } = await target()
+  const append = async ({ text, bytes }: { text: string; bytes: number }) => {
+    const { path, exists } = await target(bytes)
     return fs.write(path, (exists ? await fs.read(path) : '') + text)
   }
 
@@ -63,7 +70,7 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
   const lastEvents = async (): Promise<Record<string, unknown>[] | undefined> => {
     if (!cfg.enabled) return undefined
     try {
-      const { path, exists } = await target()
+      const { path, exists } = await target(0)
       if (!exists && part === 1) return undefined
       // Un file pieno senza il successivo è l'ultimo.
       const events = (await fs.read(exists ? path : pathOf(part - 1))).trimEnd().split('\n').reverse().map(parseEvent)
@@ -78,19 +85,28 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
   const flush = (): Promise<void> => {
     timer?.cancel()
     timer = undefined
-    if (lines.length === 0) return chain
-    const text = lines.join('')
-    lines = []
-    chain = chain.then(() => append(text)).catch(() => undefined)
+    // Ogni gruppo ignora il suo errore: una scrittura rifiutata non ferma i gruppi dopo.
+    for (const group of groups) chain = chain.then(() => append(group)).catch(() => undefined)
+    groups = []
     return chain
   }
 
   const event = async (name: string, fields: Record<string, unknown> = {}): Promise<void> => {
     if (!cfg.enabled) return
     try {
-      const ts = new Date(await clock.now()).toISOString()
-      // Redazione centrale (§10): ogni stringa dell'evento, anche annidata e anche nei nomi dei campi, passa da redact prima del buffer.
-      lines.push(`${JSON.stringify({ ts, event: name, ...fields }, redactJson)}\n`)
+      const head = { ts: new Date(await clock.now()).toISOString(), event: name }
+      let text = rowOf({ ...head, ...fields })
+      let bytes = bytesOf(text)
+      // Una riga che da sola supera il limite di $.fs non entra in nessun file: al suo posto una breve con i suoi byte.
+      if (bytes > FS_MAX_BYTES) {
+        text = rowOf({ ...head, too_large: bytes })
+        bytes = bytesOf(text)
+      }
+      const last = groups.at(-1)
+      if (last && last.bytes + bytes <= FS_MAX_BYTES) {
+        last.text += text
+        last.bytes += bytes
+      } else groups.push({ text, bytes })
       timer ??= clock.after(FLUSH_MS, () => void flush())
     } catch {
       // il log non rompe mai un hook

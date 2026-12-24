@@ -540,6 +540,13 @@ Stessi contenuti di oggi, nel log della mod e mai nel contesto (ADR 0009), già 
   - la mod tiene gli eventi in un buffer e scrive al più tardi dopo 1 s (`$.clock.after`) e a
     `session.end`; una scrittura legge il file, aggiunge le righe e lo riscrive;
   - oltre 3 MiB il file continua in `…-2.jsonl`, `…-3.jsonl`, sotto il limite di lettura;
+  - prima di scrivere la mod somma i byte UTF-8 del file e delle righe nuove: oltre 4 MiB, il limite di `$.fs`, le
+    righe vanno nel file dopo e quello corrente resta com'è. Le righe del buffer restano insieme; solo se insieme
+    superano 4 MiB la mod le scrive a gruppi di righe consecutive, ognuno entro il limite, e un errore di scrittura perde
+    solo il suo gruppo (ICH-546);
+  - quando c'è una continuazione, i file prima non ricevono più righe, nemmeno dopo un reload;
+  - una riga che da sola supera 4 MiB non entra in nessun file: al suo posto la mod scrive
+    `{"ts","event","too_large"}`, con i byte della riga intera (decisione dell'utente del 2026-12-24);
   - due sessioni non scrivono mai lo stesso file, quindi non si perdono righe;
   - la mod non cancella i file vecchi, perché `$.fs` non ha delete;
   - un reload o un crash perdono al massimo l'ultimo secondo di eventi.
@@ -634,8 +641,8 @@ non calcola.
     timeout vinto dallo sleep;
   - redazione: per ogni pattern un caso che redige e uno che passa; un PEM intero; idempotenza;
   - log di debug: forma della riga, redazione dei campi, chiavi `sensitive` come `set` e `unset`,
-    buffer e scrittura dopo 1 s, cambio di file oltre 3 MiB, errore di `write` ignorato, log spento
-    senza chiamate a `$.fs`;
+    buffer e scrittura dopo 1 s, cambio di file oltre 3 MiB o con un totale oltre 4 MiB, riga breve
+    al posto di una oltre 4 MiB, errore di `write` ignorato, log spento senza chiamate a `$.fs`;
   - stato di sessione: prefisso, scheda scritta per prima, scritture in serie sulla stessa chiave,
     nascita dopo `/clear`, pulizia a `session.end`, sessione morta dopo la soglia, chiavi orfane,
     nessuna scrittura senza interfaccia.

@@ -943,3 +943,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `/config`. (6) **Prefisso `bug`** senza chiedere: issue nata da un finding, come ICH-633 e ICH-774.
   (7) **Id `.` o `..` in una voce di `mental_models`** (dalla review, 2026-12-22): si salta solo quella voce. Scartato:
   ignorare tutte le definizioni, come per l'elenco esplicito (ADR 0029): un errore toglierebbe tutte le pagine.
+- **2026-12-24 (ICH-546, log di debug oltre 4 MiB, piano approvato dall'utente, commento su ICH-546).** (1) **Un evento
+  che da solo supera 4 MiB lascia una riga breve** `{"ts","event","too_large"}`; scartata la perdita senza traccia, che nel
+  log sembra un evento mai avvenuto. (2) **Limite di 4 MiB sul totale**, accanto alla regola dei 3 MiB già scritti;
+  scartati i 3 MiB sul totale, che cambierebbero il caso «3 MiB esatti». (3) **Con una continuazione presente i file
+  prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**; se insieme superano 4 MiB, a
+  gruppi consecutivi entro il limite (deciso dopo la review: scartata la scrittura una riga alla volta del piano, che
+  riscriveva il file intero a ogni riga; un errore di scrittura perde tutto il gruppo).
