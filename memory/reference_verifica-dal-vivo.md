@@ -101,7 +101,8 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   sessione `claude -p` in circa 3 s. Insidie:
   - `/compact` in una conversazione corta lo rifiuta la mod `vcc-compact`: usa `/compact keep:0`;
   - la mod installata parte anche nelle sessioni aperte dell'utente e scrive in `hindsight-mod/logs/` del checkout
-    principale; a fine prove si toglie il link;
+    principale. **Il link resta**: dal 2026-12-24 (ICH-505) le pagine di inizio sessione vengono da lì, e senza il link
+    ogni sessione della VPS resta senza pagine, senza avviso;
   - il legacy si carica dal working tree di Trinity: controlla commit e `git status` prima e dopo;
   - prima di fermare o riavviare `hindsight.service`: niente backup in corso o previsto entro 30 minuti (parte alle 00:20 circa), nessuna operazione
     `pending` o `processing`, memoria libera. Con il server fermo una sessione con Trinity ci mette circa 43 s ad aprirsi.

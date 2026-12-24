@@ -11,7 +11,7 @@ Dal 2026-12-24 alle 00:24, sulla VPS `ov-beb073`, le knowledge page di inizio se
 | Mod installata | `~/.claude/mods/hindsight-mod` | link a `hindsight-mod/` del checkout principale |
 | Opzione della mod | `/config` (`~/.claude/settings.json`) | `knowledge_page_mode: live` |
 | La stessa opzione, durevole | dotfile, `.chezmoitemplates/claude-settings.json` | `live`, solo con `vps` |
-| Legacy | Trinity, `hindsight.config.json` | `mental_models_inject_on_start: false` (PR Trinity #109) |
+| Legacy | Trinity, `hindsight.config.json` | `mental_models_inject_on_start: false`: PR Trinity #109 e, fino al suo merge, una modifica non committata nella cartella di Trinity sulla VPS (§5) |
 | Pagine dei progetti | `hindsight-mod.json` alla radice di 7 progetti | solo `mental_models_inject_ids`, fuori da git |
 
 - **chezmoi:** lo script `modify_settings.json` conserva solo `model`, `modelSettings` e `fastMode`. Un'opzione scritta solo
@@ -25,7 +25,7 @@ Dal 2026-12-24 alle 00:24, sulla VPS `ov-beb073`, le knowledge page di inizio se
 | Prova | Esito |
 |---|---|
 | `mise run test-mod` | verde (2027 test di `bun`, 308 del kit) |
-| Backup | dump del 2026-12-23 00:02 per il primo passaggio (24 h e 12 min al momento di `live`), del 2026-12-24 00:21 per quello definitivo |
+| Backup | primo passaggio: dump del 2026-12-23 00:02, di 24 h e 12 min, **oltre le 24 ore approvate**; durato 9 minuti. Passaggio definitivo: dump del 2026-12-24 00:21, di 3 minuti |
 | Shadow contro legacy sulla 2.1.357, con i file nuovi dei progetti | 20 sessioni su 20 uguali: Trinity 2, fuori da git 2, 8 progetti × 2 (copie) |
 | Ricaricamenti con sessioni aperte | §3: nessuna pagina ricalcolata |
 | `live`, `startup` con `claude -p`: Trinity, questo repo, fuori da git | 6 su 6: un blocco, dalla mod, attesa 6–12 ms |
@@ -60,10 +60,30 @@ dell'utente). Controllo, in sola lettura:
 bun spike/ich-505/pagine.mjs osserva 2026-12-23T23:24:53Z
 ```
 
-Segnala: due blocchi, nessun blocco, nessun evento della mod, errori di un hook, attese oltre 5 s. Un progetto senza pagine
-nel suo bank compare come «atteso». Esito: da scrivere nella issue.
+- **Esito:** FAIL (exit 1) con un'anomalia; IN CORSO (exit 3) prima di 48 ore e 10 sessioni nuove; poi PASS (exit 0).
+- **Anomalie:** due blocchi, nessun blocco dove il progetto ha pagine sue, un blocco non dato dalla mod, zero o più eventi
+  della mod, errori di un hook, pagine con `resume` o `fork`, oltre 5 s di attesa del server.
+- **Contano per le 10 sessioni** solo quelle interattive nuove: non le prove (id che comincia con `5a5a0505`), non
+  `claude -p`, non i fork. Le sessioni `claude -p` si controllano lo stesso.
+- Esito finale: da scrivere nella issue.
 
 ## 5. Procedure
+
+**Allineare Trinity sulla VPS dopo il merge della PR #109.** La cartella ha già la modifica, non committata. `git pull` si
+rifiuta (`pull.rebase` è attivo), e `git stash` o `git checkout` del file riaccenderebbero il legacy con la mod in `live`.
+Così il file resta sempre a `false` (provato in un repo finto):
+
+```bash
+git -C /Dati/AI/Claude/Trinity fetch origin
+git -C /Dati/AI/Claude/Trinity add hindsight.config.json
+git -C /Dati/AI/Claude/Trinity merge --ff-only origin/master
+```
+
+Poi `git status --short` è vuoto e `bun spike/ich-505/pagine.mjs stato` dà `"legacy":false`. Fino ad allora non annullare
+la modifica e non cambiare branch in Trinity. La PR di Trinity va unita prima di quella di questo repo.
+
+**Prima di ogni passaggio a `live`:** controlla subito prima l'età dell'ultimo file in `~/backups/hindsight`; con 24 ore o
+più lancia prima un dump.
 
 **Tornare indietro** (mai tutti e due accesi):
 
