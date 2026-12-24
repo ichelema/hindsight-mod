@@ -3,34 +3,36 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-24 · Sessione: interattiva-20261224-ich-505 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-24 · Sessione: interattiva-20261224-ich-546 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17).
-2. **ICH-505 è in corso, PR #78 aperta: non unirla ancora.** La knowledge page è a `live` sulla VPS dal 2026-12-24 alle
-   00:24 e il legacy è spento (Trinity #109 unita). Rapporto nel worktree `improvments+ICH-505`:
-   `doc/passaggio-knowledge-page-ich505.md`. Dal 25 dicembre alle 14:00, quando si azzera il limite d'uso di Fable, manca la
-   sua review sull'ultimo commit (`6e54351`):
+2. **ICH-505, PR #78 aperta: non unirla ancora.** Manca la review di Fable su `6e54351`. Il limite d'uso di Fable non è più
+   attivo (due review fatte il 24 dicembre), quindi si può avviare subito:
 
    ```text
    /trinity:workflow:3_independent-review ICH-505 model=fable-high verify=deepseek
    ```
 
-3. Dal 26 dicembre alle 00:24 chiudi l'osservazione (48 ore e 10 sessioni interattive nuove). Vuole `PASS` e, nella riga
-   `AVVIO`, `"legacy":false`. Scrivi l'esito nella issue; con la review a posto l'utente unisce la PR #78:
+3. Dal 26 dicembre alle 00:24 chiudi l'osservazione (le 10 sessioni ci sono, mancano le 48 ore). Vuole `PASS` e, nella riga
+   `AVVIO`, `"legacy":false`. Scrivi l'esito nella issue; con la review a posto l'utente unisce la PR #78. Con `FAIL` segui il
+   ritorno indietro di `doc/passaggio-knowledge-page-ich505.md` §5, nel worktree `improvments+ICH-505`:
 
    ```bash
    bun .claude/worktrees/improvments+ICH-505/spike/ich-505/pagine.mjs osserva 2026-12-23T23:24:53Z
    ```
 
-4. Fino al merge della #78: checkout principale su `master` (la mod installata è un link a quella cartella), niente
-   `git checkout` di commit vecchi in Trinity. Con `FAIL` segui il ritorno indietro del rapporto §5.
-5. Dopo ICH-505: ICH-500 (failcheck in shadow, VPS), poi ICH-506. Altre libere: ICH-502, ICH-504, ICH-265, ICH-266, ICH-572;
-   bug ICH-545, ICH-546, ICH-547.
-6. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663 su un bank usa-e-getta, e le domande
+4. **ICH-546, PR #79 pronta: si unisce solo dopo la #78** (decisione dell'utente del 2026-12-24). Dopo il merge della #78
+   unisci `master` in `bug/ICH-546`: c'è un conflitto in `memory/project_decisioni-prese.md`, tieni tutte e due le voci. Poi
+   `mise run test-mod`, push, merge dell'utente e `/trinity:workflow:5_remove-worktree bug+ICH-546`.
+5. Fino al merge della #78: checkout principale su `master` senza codice nuovo della mod (la mod installata è un link a quella
+   cartella e cambia con un pull), niente `git checkout` di commit vecchi in Trinity.
+6. Dopo: ICH-500 (failcheck in shadow, VPS), poi ICH-506. Altre libere: ICH-502, ICH-504, ICH-265, ICH-266, ICH-572;
+   bug ICH-545, ICH-547.
+7. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663 su un bank usa-e-getta, e le domande
    perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677). Le corse vere vogliono il consenso dell'utente.
-7. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+8. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
