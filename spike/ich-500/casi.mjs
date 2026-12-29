@@ -1,0 +1,63 @@
+// Spike ICH-500: i casi delle prove e le cartelle. Ogni caso ha cartella, log della mod e cache del legacy suoi: i «già
+// mostrati» del legacy partono vuoti e quelli veri dell'utente non cambiano.
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+
+export const HOME = process.env.HOME
+export const DIR = `${HOME}/.claude/tmp/ich500`
+export const VERO = 'http://127.0.0.1:8888/v1/default'
+export const PORTA = 18898
+const finto = scenario => `http://127.0.0.1:${PORTA}/${scenario}/v1/default`
+const CHIUSA = 'http://127.0.0.1:9/v1/default'
+const CORE = 'trinity-project'
+
+const P = '/mnt/data/Sviluppo/Progetti'
+const RADICI = {
+  'hindsight-mod': '/mnt/data/AI/Claude/hindsight-mod',
+  ratacharm: `${P}/Personali/20260827_ratacharm`,
+  wt: `${P}/Personali/20261212_wt`,
+  notcursesruby: `${P}/Personali/20261027_notcursesruby`,
+  termway: `${P}/Fork/20261207_termway`,
+  'zj-radar': `${P}/Fork/20261104_zj_radar`,
+  Ethereal: `${P}/Personali/20261120_ethereal`,
+  Trinity: realpathSync(`${HOME}/.claude/skills/trinity`),
+}
+
+// progetto: il repo da copiare (stesso remote); senza radice il remote è inventato e il bank non esiste.
+// ore: la finestra della mod e del legacy. api / apiLegacy: il server di ciascuno. opzioni: options della mod in più.
+const vero = (progetto, ore = 720) => ({ progetto, ore, api: VERO, apiLegacy: VERO, confronto: true })
+export const CASI = {
+  // A. record veri, finestra di 720 ore
+  ...Object.fromEntries(Object.keys(RADICI).map(p => [`a-${p}`, vero(p)])),
+  // B. la finestra cade fra i record del 18 e quelli del 23 dicembre
+  'b-notcursesruby': vero('notcursesruby', 192),
+  // C. server finto, uguale per la mod e per il legacy
+  'c-misto': { ...vero('prova-500', 24), api: finto('misto'), apiLegacy: finto('misto') },
+  // adr0018: i record senza una data leggibile, che solo il legacy mostra
+  'c-senzadata': {
+    ...vero('prova-500', 24), api: finto('senzadata'), apiLegacy: finto('senzadata'),
+    adr0018: { righe: ['- retain [bank: prova-500, ] — senza created_at', '- batch_retain [bank: prova-500, ieri] — created_at illeggibile'], coppie: ['prova-500|', 'prova-500|ieri'] },
+  },
+  // D. quando parte: finestra normale, l'unico tool è Agent
+  'd-repl': { ...vero('hindsight-mod', 24), tools: 'Agent' },
+  'd-p': vero('hindsight-mod'),
+  // E. resilienza, solo della mod: il legacy legge il server vero. errori: il tipo di errore atteso di ogni bank; lento: la
+  // risposta del modello deve arrivare prima della fine del controllo
+  'e-inesistente': { ...vero('notcursesruby'), confronto: false, errori: { 'non-esiste-500': 'status' }, opzioni: { recall_banks: 'non-esiste-500,auto,core' } },
+  'e-muto': { ...vero('notcursesruby'), confronto: false, lento: true, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core', failcheck_timeout: 20 } },
+  'e-muto3': { ...vero('notcursesruby'), confronto: false, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core' } },
+  'e-chiusa': { ...vero('notcursesruby'), confronto: false, errori: { notcursesruby: 'network', [CORE]: 'network' }, api: CHIUSA },
+}
+
+export function caso(nome) {
+  const c = CASI[nome]
+  if (!c) throw new Error(`caso sconosciuto «${nome}»: ${Object.keys(CASI).join(' ')}`)
+  const dir = `${DIR}/casi/${nome}`
+  return {
+    ...c, nome, dir, radice: RADICI[c.progetto], cwd: `${DIR}/progetti/${c.progetto}`,
+    logs: `${dir}/logs`, cache: `${dir}/cache`, seen: `${dir}/cache/trinity/hs-failcheck-seen.json`,
+    // Nel repo di Trinity il bank del progetto è il core.
+    bank: c.progetto === 'Trinity' ? [CORE] : [c.progetto, CORE],
+  }
+}
+
+export const leggiJson = f => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null)
