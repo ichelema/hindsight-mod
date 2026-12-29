@@ -154,6 +154,11 @@ prova. Due sessioni che la mostrano nello stesso istante (§10 della spec) danno
 
 - Trinity invariata: stesso commit e stesso `git status` prima e dopo le prove. Il file dei «già mostrati» dell'utente ha
   lo stesso hash. Nessun bank di prova sul server.
+- **File del legacy non usati dalla mod:** nel codice (`hindsight-mod/src`, `hindsight-mod/hooks` e manifest) non c'è
+  nessuno dei quattro nomi del §12 della spec (`hs-failcheck-seen.json`, `hs-retain-failed.log`,
+  `hs-reranker-degraded.log`, `hs-reranker-notified.ts`), né `XDG_CACHE_HOME` o un percorso in `.cache`. Le sole letture e
+  scritture di `$.fs` sono `hindsight-mod.json` del progetto (`config.ts`) e il log di debug (`debug-log.ts`). È una prova
+  sul codice: le letture di file dal vivo non sono state tracciate.
 - `shadow` resta acceso fino a ICH-506. Il valore non è nel template di chezmoi: un `chezmoi apply` lo toglie.
 - Log, esami e schermate stanno in `~/.claude/tmp/ich500/`. I transcript di prova hanno l'id che finisce con
   `5a5a05050505`.
