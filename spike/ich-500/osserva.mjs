@@ -3,10 +3,12 @@
 // sessioni e non scrive niente. Il confronto è per bank e per tutta la macchina: il legacy mostra un'anomalia una volta
 // sola, nella prima sessione che capita, anche in claude -p.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { percentile } from '../ich-194/analisi.ts'
+import { HOME } from '../ich-499/comune.mjs'
 import { jsonl } from '../ich-499/testo.mjs'
 import { PROVA } from '../ich-505/avvii.mjs'
-import { DIR, HOME, VERO, leggiJson } from './casi.mjs'
-import { attese, avvisiLegacy, percentile } from './testo.mjs'
+import { DIR, VERO, coppieLegacy, falliti } from './casi.mjs'
+import { attese, avvisiLegacy } from './testo.mjs'
 
 const [da, a] = process.argv.slice(2).map(Date.parse)
 if (!Number.isFinite(da) || (a !== undefined && !Number.isFinite(a))) {
@@ -33,17 +35,8 @@ const eventi = conEventi.flatMap(s => s.eventi)
 const nuove = conEventi.filter(s => s.prima >= da).length
 
 // I record falliti di ogni bank del server.
-const record = {}
-const banche = await fetch(`${VERO}/banks`).then(r => r.json())
-for (const { bank_id } of banche.banks) {
-  record[bank_id] = []
-  for (;;) {
-    const j = await fetch(`${VERO}/banks/${bank_id}/operations?status=failed&limit=100&offset=${record[bank_id].length}`).then(r => r.json())
-    if (!j.operations?.length) break
-    record[bank_id].push(...j.operations)
-    if (record[bank_id].length >= j.total) break
-  }
-}
+const { banks } = await fetch(`${VERO}/banks`).then(r => r.json())
+const record = Object.fromEntries(await Promise.all(banks.map(async b => [b.bank_id, await falliti(VERO, b.bank_id)])))
 
 // Ogni evento contro il server com'era in quel momento: contano i record già falliti (updated_at) all'inizio del controllo.
 const diversi = eventi.filter(e => {
@@ -60,10 +53,9 @@ const avvisi = readdirSync(base).flatMap(d => {
   return readdirSync(`${base}/${d}`).filter(f => f.endsWith('.jsonl') && !f.endsWith(`${PROVA}.jsonl`) && statSync(`${base}/${d}/${f}`).mtimeMs >= da)
     .flatMap(f => avvisiLegacy(jsonl(`${base}/${d}/${f}`), x => readFileSync(x, 'utf8')).filter(x => dentro(x.t)))
 })
-const coppie = f => (leggiJson(f) ?? []).map(([b, t]) => `${b}|${t}`)
-const prima = new Set(coppie(`${DIR}/seen.prima.json`))
-const legacy = coppie(`${HOME}/.cache/trinity/hs-failcheck-seen.json`).filter(k => !prima.has(k)).sort()
-const falliti = attese(Object.fromEntries(Object.entries(record).map(([b, r]) => [b, r.filter(o => dentro(Date.parse(o.updated_at ?? o.created_at)))])), da - ORE * 3_600_000).coppie
+const prima = new Set(coppieLegacy(`${DIR}/seen.prima.json`))
+const legacy = coppieLegacy(`${HOME}/.cache/trinity/hs-failcheck-seen.json`).filter(k => !prima.has(k))
+const nelPeriodo = attese(Object.fromEntries(Object.entries(record).map(([b, r]) => [b, r.filter(o => dentro(Date.parse(o.updated_at ?? o.created_at)))])), da - ORE * 3_600_000).coppie
 
 console.log(`periodo ${new Date(da).toISOString()} – ${new Date(fine).toISOString()} (${((fine - da) / 3_600_000).toFixed(1)} ore)`)
 console.log(`sessioni con eventi ${conEventi.length}, di cui nuove ${nuove}; controlli ${eventi.length}; modi ${[...new Set(eventi.map(e => e.mode))]}`)
@@ -76,9 +68,9 @@ const sani = eventi.filter(e => e.banks.every(b => !b.error))
 for (const [k, v] of Object.entries(Object.groupBy(sani, e => e.banks[0].bank))) riga(k, v.map(e => e.ms))
 if (sani.length) riga('tutti', sani.map(e => e.ms))
 console.log(`eventi con un conteggio diverso dal server: ${diversi.length}${diversi.map(e => `\n  ${e.ts} fresh=${e.fresh} ${e.banks.map(b => b.bank)}`).join('')}`)
-console.log(`coppie fallite sul server nel periodo: ${falliti.length} ${falliti.join(' ')}`)
+console.log(`coppie fallite sul server nel periodo: ${nelPeriodo.length} ${nelPeriodo.join(' ')}`)
 console.log(`legacy: avvisi nei transcript ${avvisi.length}, coppie nuove segnate ${legacy.length} ${legacy.join(' ')}`)
-if (!falliti.length) console.log('UNVERIFIED: nessuna operazione fallita nel periodo, il confronto delle anomalie non vale come parità')
+if (!nelPeriodo.length) console.log('UNVERIFIED: nessuna operazione fallita nel periodo, il confronto delle anomalie non vale come parità')
 if (!existsSync(`${DIR}/seen.prima.json`)) console.log('ATTENZIONE: manca seen.prima.json, le coppie del legacy comprendono quelle di prima')
 const giorni = (fine - da) / 86_400_000
 console.log(`soglia (2 giorni e 10 sessioni nuove): ${giorni >= 2 && nuove >= 10 ? 'raggiunta' : 'non ancora'}`)

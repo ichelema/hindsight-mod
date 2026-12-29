@@ -1,8 +1,8 @@
 // Spike ICH-500: i casi delle prove e le cartelle. Ogni caso ha cartella, log della mod e cache del legacy suoi: i «già
 // mostrati» del legacy partono vuoti e quelli veri dell'utente non cambiano.
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { HOME, ROOT, TRINITY } from '../ich-499/comune.mjs'
 
-export const HOME = process.env.HOME
 export const DIR = `${HOME}/.claude/tmp/ich500`
 export const VERO = 'http://127.0.0.1:8888/v1/default'
 export const PORTA = 18898
@@ -12,14 +12,14 @@ const CORE = 'trinity-project'
 
 const P = '/mnt/data/Sviluppo/Progetti'
 const RADICI = {
-  'hindsight-mod': '/mnt/data/AI/Claude/hindsight-mod',
+  'hindsight-mod': ROOT,
   ratacharm: `${P}/Personali/20260827_ratacharm`,
   wt: `${P}/Personali/20261212_wt`,
   notcursesruby: `${P}/Personali/20261027_notcursesruby`,
   termway: `${P}/Fork/20261207_termway`,
   'zj-radar': `${P}/Fork/20261104_zj_radar`,
   Ethereal: `${P}/Personali/20261120_ethereal`,
-  Trinity: realpathSync(`${HOME}/.claude/skills/trinity`),
+  Trinity: TRINITY,
 }
 
 // progetto: il repo da copiare (stesso remote); senza radice il remote è inventato e il bank non esiste.
@@ -61,3 +61,18 @@ export function caso(nome) {
 }
 
 export const leggiJson = f => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null)
+
+// Le coppie bank|created di un file dei «già mostrati» del legacy.
+export const coppieLegacy = f => (leggiJson(f) ?? []).map(([b, t]) => `${b}|${t}`).sort()
+
+// Tutti i record falliti di un bank; un bank che non risponde 200 non ne ha.
+export async function falliti(api, bank) {
+  const out = []
+  for (;;) {
+    const r = await fetch(`${api}/banks/${bank}/operations?status=failed&limit=100&offset=${out.length}`)
+    const j = r.ok ? await r.json() : {}
+    if (!j.operations?.length) return out
+    out.push(...j.operations)
+    if (out.length >= j.total) return out
+  }
+}

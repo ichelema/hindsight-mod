@@ -2,15 +2,15 @@
 //   REPL, da tmux:  bun spike/ich-500/sessione.mjs <caso> ["primo prompt"]
 //   claude -p:      bun spike/ich-500/sessione.mjs <caso> -p
 // L'id finisce con PROVA: osserva.mjs salta queste sessioni.
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { idProva } from '../ich-505/avvii.mjs'
-import { HOME, VERO, caso, leggiJson } from './casi.mjs'
+import { HOME, TRINITY, memoria } from '../ich-499/comune.mjs'
+import { VERO, caso, leggiJson } from './casi.mjs'
 
 const [nome, primo] = process.argv.slice(2)
 const c = caso(nome)
-const libera = Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024
-if (libera < 2048) throw new Error(`memoria libera ${Math.round(libera)} MB, sotto 2048: mi fermo`)
+memoria()
 
 // Copia di prova del progetto: stesso remote e stesso file di config del legacy. Il repo vero non si tocca.
 if (!existsSync(`${c.cwd}/.git`)) {
@@ -36,7 +36,7 @@ writeFileSync(`${c.dir}/settings.json`, JSON.stringify({ pluginConfigs: { 'hinds
 // della sua config con il solo api_base cambiato. HS_CONFIG_FILE sostituisce anche il file del progetto.
 let configLegacy = {}
 if (c.apiLegacy !== VERO) {
-  const cfg = leggiJson(realpathSync(`${HOME}/.claude/skills/trinity/hindsight.config.json`))
+  const cfg = leggiJson(`${TRINITY}/hindsight.config.json`)
   writeFileSync(`${c.dir}/legacy.config.json`, JSON.stringify({ ...cfg, bank: { ...cfg.bank, api_base: c.apiLegacy } }), { mode: 0o600 })
   configLegacy = { HS_CONFIG_FILE: `${c.dir}/legacy.config.json` }
 }

@@ -2,8 +2,9 @@
 // Va lanciato con la REPL ancora aperta: a fine sessione la chiave s:<id>:fc:open sparirebbe comunque. La schermata di
 // tmux, se c'è, sta in <caso>/schermo.txt. Il testo degli avvisi non si stampa: solo conteggi, hash e righe diverse.
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { eventi, jsonl, sha } from '../ich-499/testo.mjs'
-import { DIR, HOME, PORTA, VERO, caso, leggiJson } from './casi.mjs'
+import { HOME, transcript } from '../ich-499/comune.mjs'
+import { eventi, sha } from '../ich-499/testo.mjs'
+import { DIR, VERO, caso, coppieLegacy, falliti, leggiJson } from './casi.mjs'
 import { attese, avvisiLegacy, differenze } from './testo.mjs'
 
 const [nome, n = '2'] = process.argv.slice(2)
@@ -14,28 +15,16 @@ const controlla = (cosa, ok, dettaglio = '') => controlli.push({ cosa, ok: Boole
 
 const ev = eventi(session, c.logs)
 const fc = ev.filter(e => e.event === 'failcheck')
-const base = `${HOME}/.claude/projects`
-const cartella = readdirSync(base).find(d => existsSync(`${base}/${d}/${session}.jsonl`))
-const righe = cartella ? jsonl(`${base}/${cartella}/${session}.jsonl`) : []
+const righe = transcript(session)
 const legacy = avvisiLegacy(righe, f => readFileSync(f, 'utf8'))
-const visti = (leggiJson(c.seen) ?? []).map(([b, t]) => `${b}|${t}`).sort()
+const visti = coppieLegacy(c.seen)
 
 controlla('mod attiva in shadow', ev.some(e => e.event === 'config' && e.flags?.failcheck_mode === 'shadow'))
 controlla(`eventi failcheck: ${p ? 0 : n}`, fc.length === (p ? 0 : Number(n)), `${fc.length}`)
 
 // Le coppie attese, dal server che ha risposto, con il limite preso al primo controllo.
-const record = async (api, bank) => {
-  const out = []
-  for (;;) {
-    const r = await fetch(`${api}/banks/${bank}/operations?status=failed&limit=100&offset=${out.length}`)
-    const j = r.ok ? await r.json() : {}
-    if (!j.operations?.length) return out
-    out.push(...j.operations)
-    if (out.length >= j.total) return out
-  }
-}
 const api = c.confronto ? c.api : VERO
-const perBank = Object.fromEntries(await Promise.all(c.bank.map(async b => [b, await record(api, b)])))
+const perBank = Object.fromEntries(await Promise.all(c.bank.map(async b => [b, await falliti(api, b)])))
 const att = attese(perBank, (fc[0] ? Date.parse(fc[0].ts) : inizio) - c.ore * 3_600_000)
 
 if (c.confronto && fc.length) {

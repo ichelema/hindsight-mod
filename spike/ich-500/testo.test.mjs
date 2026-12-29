@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { TITOLO, attese, avvisiLegacy, differenze, percentile } from './testo.mjs'
+import { TITOLO, attese, avvisiLegacy, differenze } from './testo.mjs'
 
 const riga = (hookName, content, type = 'hook_additional_context') => ({ type: 'attachment', timestamp: '2026-12-29T10:00:00Z', attachment: { type, hookName, content } })
 const niente = () => {
@@ -34,13 +34,6 @@ test('attese: finestra, coppie, gravità, record senza data', () => {
     coppie: ['core|2026-12-22T10:00:00.123456+00:00', 'p|2026-12-21T10:00:00', 'p|2026-12-22T10:00:00.123456+00:00'],
     gravi: 2, manutenzione: 1, senzaData: 1,
   })
-})
-
-test('percentile nearest-rank', () => {
-  expect(percentile([], 50)).toBeNull()
-  expect(percentile([7], 95)).toBe(7)
-  expect(percentile([4, 1, 3, 2], 50)).toBe(2)
-  expect(percentile([4, 1, 3, 2], 95)).toBe(4)
 })
 
 test('differenze conta le righe ripetute', () => {

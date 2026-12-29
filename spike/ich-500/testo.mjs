@@ -39,12 +39,6 @@ export function attese(perBank, limite) {
   return { coppie: [...out.keys()].sort(), gravi, manutenzione: out.size - gravi, senzaData }
 }
 
-// Percentile nearest-rank.
-export function percentile(valori, q) {
-  const v = [...valori].sort((a, b) => a - b)
-  return v.length ? v[Math.max(0, Math.ceil((q / 100) * v.length) - 1)] : null
-}
-
 // Le righe che stanno in un testo solo, contate: due righe uguali contro una sono una differenza.
 export function differenze(mod, legacy) {
   const conta = t => t.split('\n').reduce((m, r) => m.set(r, (m.get(r) ?? 0) + 1), new Map())
