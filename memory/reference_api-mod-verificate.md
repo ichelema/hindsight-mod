@@ -344,3 +344,6 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     (`subagents/agent-*.jsonl`; 3 casi, 2026-12-24).
   - Il transcript segna l'origine di ogni avvio in `attachment.hookName` (`SessionStart:startup`, `:clear`, `:compact`) sulle
     righe `hook_success`; la riga `hook_additional_context` ha solo `SessionStart`.
+  - Il transcript segna da dove nasce una sessione nella riga `type: derived-from`, in `sessions[]` con `id` e `via`: `fork`,
+    `clear`, `subprocess` e `launch` puntano a un'altra sessione, `compact` e `resume` alla sessione stessa (letto nei
+    transcript della VPS il 2026-12-29). Alcune sessioni nate da `/clear` non hanno la riga (10 su 27).
