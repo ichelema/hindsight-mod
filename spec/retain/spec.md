@@ -7,7 +7,7 @@ ADR: 0001, 0002, 0003, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 001
 Fonti: `PLAYBOOK.md` A.1–A.5, A.8, A.9; `spec/00-macro.md` §4; `spec/fondamenta/spec.md`;
 `spec/knowledge-page-failcheck/spec.md` (§9, `recordRetainNotArrived`); `spec/recall/spec.md` (§13, trailer del blocco);
 `doc/inventario-legacy.md` (W, G, LCK, lato retain di REC, chiavi `retain_*` e `consent_*`);
-`doc/api/hindsight-api-1.3.1.d.ts` (`RetainRequest`, `MemoryItem`, `RecallRequest`, `ListMemoryUnitsResponse`,
+`doc/api/hindsight-api-1.4.1.d.ts` (`RetainRequest`, `MemoryItem`, `RecallRequest`, `ListMemoryUnitsResponse`,
 `UpdateMemoryRequest`, `MemoryUnitResponse`); `docs/adr/0014` e `0015`; vettori di contratto in
 `fixtures/retain/vettori-legacy.json`, generati dal tag con `fixtures/retain/estrai-vettori.py`; le 200 finestre di
 `fixtures/jev2/windows.jsonl`; legacy al tag
@@ -648,7 +648,7 @@ Stato dell'ADR 0011 e fila dell'ADR 0007. Il pannello e la fascia li disegna la 
   5. **Lettura fallita**, che vale come una PATCH fallita: un altro stato non 2xx (`http <stato>`), `timeout`,
      `network`, `invalid`; un corpo 2xx non JSON (`json`), senza `text` stringa (`format: text`, anche un corpo che non
      è un oggetto) o con `state` diverso da `valid` e `invalidated` (`format: state`, ADR 0018). Anche `state` assente
-     vale `format: state`, benché il contratto 1.3.1 gli dia il default `valid`: senza lo stato la mod non ritira
+     vale `format: state`, benché il contratto 1.4.1 gli dia il default `valid`: senza lo stato la mod non ritira
      (review di ICH-661, #3, decisione dell'utente del 2026-12-10).
   - nessun errore → una riga del §14 per memoria, ritirata o saltata, nell'ordine; evento `invalidate_consent` con
     `action: invalidated`, anche se tutte le memorie sono saltate (`ids` vuoto);

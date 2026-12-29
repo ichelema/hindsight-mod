@@ -4,11 +4,34 @@
 
 | File | Contenuto |
 |---|---|
-| `openapi-1.3.1.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.3.1, verificato il 2026-12-10), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
-| `hindsight-api-1.3.1.d.ts` | Tipi TypeScript generati da `openapi-1.3.1.local.json` con `openapi-typescript` 7.13.0, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
-| `hindsight-mcp-tools-1.3.1.json` | Risposta di `tools/list` dell'endpoint MCP `/mcp/trinity-project/` del server sulla VPS (1.3.1, 2026-12-10): i 18 tool dell'allowlist del server, con nome, descrizione e `inputSchema`. **Fonte di verità dei tool MCP della mod** (`spec/tool-mcp/spec.md`). |
+| `openapi-1.4.1.local.json` | Contratto OpenAPI 3.1 del server sulla VPS (`hindsight-api-slim` 1.4.1, verificato il 2026-12-29), scaricato da `http://127.0.0.1:8888/openapi.json`. **Fonte di verità per il codice.** |
+| `hindsight-api-1.4.1.d.ts` | Tipi TypeScript generati da `openapi-1.4.1.local.json` con `openapi-typescript` 7.13.0, per la mod (`$.http.fetch`). **Usare questi.** Passano `tsc --noEmit --strict`. |
+| `hindsight-mcp-tools-1.4.1.json` | Risposta di `tools/list` dell'endpoint MCP `/mcp/trinity-project/` del server sulla VPS (1.4.1, 2026-12-29): i 18 tool dell'allowlist del server, con nome, descrizione e `inputSchema`. **Fonte di verità dei tool MCP della mod** (`spec/tool-mcp/spec.md`). |
 
 ### Differenze fra le versioni
+
+- **1.3.1 → 1.4.1 (2026-12-29, su decisione dell'utente, senza issue):** da 104 a 114 percorsi, da 133 a 146
+  operazioni, da 241 a 285 schemi; nessuna operazione e nessuno schema tolti. Nuove: le 8 operazioni `sessions`,
+  `POST /memories/get` e `POST /memories/invalidate` (più memorie in una chiamata), `GET /mental-models/search`,
+  `POST /documents/delete` e `GET /llm-requests/{request_id}`. **Negli endpoint che la mod usa, con i `$ref` risolti,
+  non cambia nulla**, nemmeno le descrizioni: `POST /memories/recall`, `POST` e `DELETE /memories`,
+  `GET /memories/list`, `GET` e `PATCH /memories/{memory_id}`, `GET /mental-models/{mental_model_id}`,
+  `GET /operations`.
+
+  Fuori dagli endpoint della mod:
+  - `GET /pages/search` e `knowledge-base/search`: il campo `score` dei risultati **non c'è più**, al suo posto
+    `scores` (`final`, `semantic`, `keyword`), obbligatorio; nuovo parametro `min_scores`. È l'unico cambio non
+    compatibile;
+  - `GET /documents`: nuovi filtri (`tag_groups`, date) e `cursor` con `next_cursor`, alternativo a `offset`, che
+    resta;
+  - `POST /reflect`: `abstain` nella richiesta e `abstained` nella risposta, facoltativi;
+  - `GET /export` e `POST /import` (template del bank): `retain_chunking` e le opzioni `session_*`; `sessions` fra le
+    funzioni di `/version`; `transfer`, `clone` e `pages` (tranne la ricerca) invariati.
+
+  **Tool MCP:** gli stessi 18, nello stesso ordine; `retain` e `sync_retain` hanno il parametro nuovo
+  `observation_scopes`, `search_pages` ha `min_scores`. Nel testo di `recall` il `context` di ogni risultato è ora
+  `context_ref`, con i testi in `contexts` in coda (dalla 1.3.2, ADR 0033); la risposta REST tiene `context`. I file
+  1.3.1 restano nella storia git.
 
 - **1.3.0 → 1.3.1 (2026-12-10, su decisione dell'utente, senza issue):** da 103 a 104 percorsi, da 132 a 133
   operazioni, da 235 a 241 schemi; nessuna operazione e nessuno schema tolti. Nuova: `GET banks/{bank_id}/stats/summary`
@@ -81,7 +104,7 @@ bunx openapi-typescript@7 openapi-<versione>.local.json --default-non-nullable f
 Uso nella mod:
 
 ```ts
-import type { paths, components } from './hindsight-api-1.3.1'
+import type { paths, components } from './hindsight-api-1.4.1'
 type RecallBody = paths['/v1/default/banks/{bank_id}/memories/recall']['post']['requestBody']['content']['application/json']
 type RetainBody = paths['/v1/default/banks/{bank_id}/memories']['post']['requestBody']['content']['application/json']
 ```
@@ -152,7 +175,7 @@ in ogni file, nessun modulo client condiviso.
 | `GET /banks/{bank_id}/llm-requests` | debug delle chiamate LLM del server | |
 | `GET /banks/{bank_id}/stats` | attesa di estrazione e consolidamento (`pending_operations`) | |
 
-## Fatti noti sull'API (contratto 1.3.1, ricontrollati il 2026-12-10)
+## Fatti noti sull'API (contratto 1.4.1, ricontrollati il 2026-12-29)
 
 - `POST /memories/recall` ignora `limit` (non è nello schema `RecallRequest`): il tetto dei
   candidati è lato client. Con i tipi generati, `limit` è un errore di compilazione.

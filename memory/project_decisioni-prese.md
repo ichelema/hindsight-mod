@@ -797,7 +797,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   approvare il piano, con un commit su `master` senza issue, come il 2026-12-01. Negli endpoint della mod cambiano
   solo campi nuovi e facoltativi (`MemoryUnitResponse` per `GET`/`PATCH /memories/{memory_id}`, `proof_count`,
   `detail=basic`, `started_at` e `completed_at`); i tool MCP perdono `title`, che la mod non passa. Differenze in
-  `doc/api/endpoints.md`.
+  `doc/api/endpoints.md`. **2026-12-29:** stessa scelta per la 1.4.1, subito dopo l'aggiornamento del server: negli
+  endpoint della mod non cambia nulla.
 - **2026-12-10 (ICH-661, ADR 0037, piano approvato dall'utente, commento su ICH-661): rilettura prima del ritiro.**
   Due decisioni dell'utente oltre «rileggi e salta» del 2026-12-06. (1) **Lettura fallita → ferma e riprova**: un
   errore del GET (stato non 2xx diverso da 404, `timeout`, `network`, `invalid`, corpo non JSON, senza `text` o con
