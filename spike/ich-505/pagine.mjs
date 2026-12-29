@@ -35,6 +35,11 @@ function subagenti(session) {
   return d ? readdirSync(dir, { recursive: true }).filter(f => /(^|\/)agent-[^/]*\.jsonl$/.test(f)).map(f => jsonl(`${dir}/${f}`)) : []
 }
 
+// Una prova lascia anche sessioni senza il suo id: il fork di ripresa e quelle dopo /clear in repl. Si risale la catena.
+const madri = (rows, ...via) => rows.filter(r => r.type === 'derived-from').flatMap(r => r.sessions).filter(x => via.includes(x.via)).map(x => x.id)
+const nataDaProva = (rows, viste = new Set()) => madri(rows, 'fork', 'clear').some(id =>
+  id.endsWith(PROVA) || (!viste.has(id) && nataDaProva(transcript(id), viste.add(id))))
+
 const pagineLog = session => eventi(session, LOGS).filter(e => e.event === 'knowledge_page')
 const descrivi = k => `${new Date(k.t).toISOString().slice(11, 19)} ${k.source ?? '?'} blocchi=${k.blocchi.length} ${k.blocchi.map(b => `${b.chars}/${b.hash}`).join(',') || '-'} errori=${k.errori} mod=${k.eventi.map(e => `${e.mode}:${e.outcome}${e.reason ? `/${e.reason}` : ''}:${e.wait_ms}ms:${e.hash ?? '-'}`).join(',') || 'nessun evento'}`
 
@@ -102,9 +107,9 @@ if (cosa === 'stato') {
       const rows = jsonl(path)
       // --setting-sources project,local toglie Trinity e le opzioni dell'utente: niente inject-core-behavior.sh, non conta.
       if (!rows.some(r => r.attachment?.command?.includes('inject-core-behavior.sh'))) continue
+      if (nataDaProva(rows)) continue
       // Un fork copia le righe della madre con lo stesso uuid; gli eventi stanno nel log della madre, che si guarda da sé.
-      const madri = rows.filter(r => r.type === 'derived-from').flatMap(r => r.sessions).filter(x => x.via === 'fork').map(x => x.id)
-      const ereditate = new Set(madri.flatMap(id => transcript(id).map(r => r.uuid)))
+      const ereditate = new Set(madri(rows, 'fork').flatMap(id => transcript(id).map(r => r.uuid)))
       const suoLog = eventi(session, LOGS)
       const lista = avviiSessione(rows, subagenti(session), suoLog.filter(e => e.event === 'knowledge_page'), { da, ereditate })
       // claude -p non è uso normale: si guarda ma non conta per il minimo di sessioni.

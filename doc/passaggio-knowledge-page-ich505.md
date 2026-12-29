@@ -69,8 +69,9 @@ bun spike/ich-505/pagine.mjs osserva 2026-12-23T23:24:53Z
 - **Anomalie:** due blocchi, nessun blocco dove il progetto ha pagine sue (un elenco vuoto in
   `hindsight-mod.json` vuol dire «nessuna pagina» e va bene), un blocco non dato dalla mod, zero o più eventi
   della mod, errori di un hook, pagine con `resume` o `fork`, oltre 5 s di attesa del server.
-- **Contano per le 10 sessioni** solo quelle interattive nuove: non le prove (id che finisce con `5a5a05050505`), non
-  `claude -p`, non i fork. Le sessioni `claude -p` si controllano lo stesso.
+- **Contano per le 10 sessioni** solo quelle interattive nuove: non le prove (id che finisce con `5a5a05050505`, e le
+  sessioni nate da una prova con un fork o con `/clear`), non `claude -p`, non i fork. Le sessioni `claude -p` si
+  controllano lo stesso.
 
 **Esito finale: PASS** (2026-12-29 01:20, exit 0): 36 sessioni nuove, 120,9 ore, 48 avvii, 0 anomalie, legacy `false`.
 
