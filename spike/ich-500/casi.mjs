@@ -37,13 +37,13 @@ export const CASI = {
     ...vero('prova-500', 24), api: finto('senzadata'),
     adr0018: { righe: ['- retain [bank: prova-500, ] — senza created_at', '- batch_retain [bank: prova-500, ieri] — created_at illeggibile'], coppie: ['prova-500|', 'prova-500|ieri'] },
   },
-  // D. quando parte: finestra normale, l'unico tool è Agent
-  'd-repl': { ...vero('hindsight-mod', 24), tools: 'Agent' },
+  // D. quando parte: finestra normale, l'unico tool è Agent. eventi: i controlli attesi, se non 2
+  'd-repl': { ...vero('hindsight-mod', 24), tools: 'Agent', eventi: 3 },
   'd-p': vero('hindsight-mod'),
   // E. resilienza, solo della mod: il legacy legge il server vero. errori: il tipo di errore atteso di ogni bank; lento: la
   // risposta del modello deve arrivare prima della fine del controllo
   'e-inesistente': { ...vero('notcursesruby'), errori: { 'non-esiste-500': 'status' }, opzioni: { recall_banks: 'non-esiste-500,auto,core' } },
-  'e-muto': { ...vero('notcursesruby'), lento: true, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core', failcheck_timeout: 20 } },
+  'e-muto': { ...vero('notcursesruby'), lento: true, eventi: 1, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core', failcheck_timeout: 20 } },
   'e-muto3': { ...vero('notcursesruby'), errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core' } },
   'e-chiusa': { ...vero('notcursesruby'), errori: { notcursesruby: 'network', [CORE]: 'network' }, api: CHIUSA },
 }

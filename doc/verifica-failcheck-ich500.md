@@ -45,7 +45,8 @@ la finestra è di 720 ore, per la mod (option `failcheck_window_hours`) e per il
 - **Avviso lungo:** Claude Code scrive un avviso di 22,4 KB in un file e nel transcript lascia un'anteprima
   (`<persisted-output>`). Lo script legge il file.
 - **Assenze:** «non parte» e «nessuna traccia» valgono solo con un evento `config` in `shadow` e almeno una chiave della
-  sessione nello store.
+  sessione nello store; «nessun avviso» del legacy vale solo se il suo hook è partito senza errori (file del suo stderr
+  presente e vuoto nella cache del caso). Dove non ci sono anomalie, «uguale» vuol dire che nessuno dei due ha segnalato.
 
 Per ripetere (le sessioni REPL si aprono in tmux, `memory/reference_verifica-dal-vivo.md`):
 
@@ -53,11 +54,17 @@ Per ripetere (le sessioni REPL si aprono in tmux, `memory/reference_verifica-dal
 bun test ./spike/ich-500
 bun spike/ich-500/server.mjs                              # server finto, in background: casi c-misto, c-senzadata, e-muto, e-muto3
 bun spike/ich-500/sessione.mjs a-wt 'Reply only: ok'      # in tmux; casi in casi.mjs
+tmux -L hsverify send-keys -t v "Reply only: ok, again" Enter
+tmux -L hsverify capture-pane -p -t v > ~/.claude/tmp/ich500/casi/a-wt/schermo.txt
 bun spike/ich-500/esamina.mjs a-wt                        # con la REPL ancora aperta
 # uso vero, sola lettura; con un limite di memoria, perché legge i transcript del periodo
 systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 nice -n 19 ionice -c3 \
   bun spike/ich-500/osserva.mjs 2026-12-29T03:16:11Z
 ```
+
+Senza `schermo.txt` l'esame di una REPL dà `FAIL`. Due casi hanno prompt propri: `d-repl` ne vuole tre (il secondo chiede un
+subagente in background, il terzo si scrive dopo il suo ritorno); in `e-muto` il secondo si scrive entro 20 s dal primo.
+`d-p` si lancia con `-p` al posto del prompt, senza tmux.
 
 I record hanno una scadenza: a 720 ore l'unico gruppo di `zj-radar` esce il 2027-01-05, quelli del 18 dicembre il 17
 gennaio.

@@ -1,13 +1,14 @@
-// Spike ICH-500: esame di un caso. Uso: bun spike/ich-500/esamina.mjs <caso> [prompt attesi]
+// Spike ICH-500: esame di un caso. Uso: bun spike/ich-500/esamina.mjs <caso>
 // Va lanciato con la REPL ancora aperta: a fine sessione la chiave s:<id>:fc:open sparirebbe comunque. La schermata di
-// tmux, se c'è, sta in <caso>/schermo.txt. Il testo degli avvisi non si stampa: solo conteggi, hash e righe diverse.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+// tmux di una REPL si salva prima in <caso>/schermo.txt: senza, l'esame dà FAIL. Il testo degli avvisi non si stampa: solo
+// conteggi, hash e righe diverse.
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { HOME, transcript } from '../ich-499/comune.mjs'
 import { eventi, sha } from '../ich-499/testo.mjs'
 import { caso, coppieLegacy, falliti, leggiJson } from './casi.mjs'
 import { attese, avvisiLegacy, differenze } from './testo.mjs'
 
-const [nome, n = '2'] = process.argv.slice(2)
+const nome = process.argv[2]
 const c = caso(nome)
 const { session, inizio, p } = leggiJson(`${c.dir}/sessione.json`)
 const controlli = []
@@ -20,7 +21,11 @@ const legacy = avvisiLegacy(righe, f => readFileSync(f, 'utf8'))
 const visti = coppieLegacy(c.seen)
 
 controlla('mod attiva in shadow', ev.some(e => e.event === 'config' && e.flags?.failcheck_mode === 'shadow'))
-controlla(`eventi failcheck: ${p ? 0 : n}`, fc.length === (p ? 0 : Number(n)), `${fc.length}`)
+const n = p ? 0 : c.eventi ?? 2
+controlla(`eventi failcheck: ${n}`, fc.length === n, `${fc.length}`)
+// L'hook del legacy crea il file del suo stderr a ogni lancio: senza, «nessun avviso» non direbbe niente.
+const stderr = `${c.cache}/trinity/hs-failcheck-stderr.log`
+controlla('hook del legacy partito, senza errori', existsSync(stderr) && statSync(stderr).size === 0)
 
 // Le coppie attese, dal server del legacy, con il limite preso al primo controllo.
 const perBank = Object.fromEntries(await Promise.all(c.bank.map(async b => [b, await falliti(c.apiLegacy, b)])))
@@ -53,7 +58,8 @@ const store = readdirSync(`${HOME}/.claude/plugins/store`).filter(f => f.startsW
 const mie = store.filter(k => k.startsWith(`s:${session}:`))
 if (!p) controlla('chiavi della sessione nello store, nessuna del failcheck', mie.length > 0 && !store.some(k => k.startsWith('fc:') || k.endsWith(':fc:open')), `${mie.length} chiavi`)
 const schermo = `${c.dir}/schermo.txt`
-if (existsSync(schermo)) controlla('nessun avviso sullo schermo', !readFileSync(schermo, 'utf8').includes('anomalie rilevate'))
+const vista = existsSync(schermo)
+if (!p) controlla('nessun avviso sullo schermo', vista && !readFileSync(schermo, 'utf8').includes('anomalie rilevate'), vista ? '' : 'manca schermo.txt')
 
 // Tempi di ogni prompt: la risposta del modello contro la fine del controllo.
 const persona = righe.filter(r => r.type === 'user' && !r.isMeta && !r.isSidechain && !r.toolUseResult && !r.sourceToolAssistantUUID)
