@@ -5,7 +5,7 @@ import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFil
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { basename, resolve } from 'node:path'
-import { HEADER, cp, sha } from './testo.mjs'
+import { HEADER, cp, eventi, json, jsonl, sha } from './testo.mjs'
 
 export const HOME = process.env.HOME
 export const DIR = `${HOME}/.claude/tmp/ich499`
@@ -28,16 +28,6 @@ export function prepara() {
 }
 
 export const log = s => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`)
-
-// Le righe JSON di un testo; le altre si saltano.
-const json = testo => testo.split('\n').flatMap(l => {
-  try {
-    return [JSON.parse(l)]
-  } catch {
-    return []
-  }
-})
-export const jsonl = path => (existsSync(path) ? json(readFileSync(path, 'utf8')) : [])
 
 // Copia di prova di un progetto (ICH-798): cartella git con lo stesso remote, il hindsight.config.json del legacy e il
 // hindsight-mod.json della mod, quello del progetto se c'è, altrimenti con le chiavi delle pagine del file del legacy
@@ -129,10 +119,6 @@ export async function sessione({ cwd, session = randomUUID(), args = [], ...rest
   }
 }
 
-// Gli eventi di una sessione in ordine di tempo: i nomi dei file non lo danno (`-2.jsonl` viene prima di `.jsonl`).
-export const eventi = (session, logs = LOGS) => (existsSync(logs) ? readdirSync(logs) : []).filter(f => f.includes(session.slice(0, 8)))
-  .flatMap(f => jsonl(`${logs}/${f}`)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
-
 export function transcript(session) {
   const base = `${HOME}/.claude/projects`
   const d = readdirSync(base).find(x => existsSync(`${base}/${x}/${session}.jsonl`))
@@ -157,7 +143,7 @@ export function confronta(mod, legacy) {
 
 // Esame di una sessione: l'ultimo evento knowledge_page dopo `dopo` (ms) contro il blocco del legacy.
 export function esamina(session, dopo = 0) {
-  const ev = eventi(session).filter(e => Date.parse(e.ts) >= dopo)
+  const ev = eventi(session, LOGS).filter(e => Date.parse(e.ts) >= dopo)
   const kp = ev.filter(e => e.event === 'knowledge_page')
   const e = kp.at(-1)
   const ctx = contesto(session)

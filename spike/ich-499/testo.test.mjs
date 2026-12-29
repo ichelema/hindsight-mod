@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { eventi } from './comune.mjs'
+import { eventi } from './testo.mjs'
 
 const LOGS = mkdtempSync(`${tmpdir()}/ich499-`)
 afterAll(() => rmSync(LOGS, { recursive: true, force: true }))

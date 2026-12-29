@@ -13,7 +13,8 @@
 // I testi delle pagine non si stampano mai: solo numero, lunghezza e hash.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { CWD, HOME, ROOT, TRINITY, comando, eventi, jsonl, log, sessione, transcript } from '../ich-499/comune.mjs'
+import { CWD, HOME, ROOT, TRINITY, comando, log, sessione, transcript } from '../ich-499/comune.mjs'
+import { eventi, jsonl } from '../ich-499/testo.mjs'
 import { ORE, PROVA, SESSIONI, anomalie, autore, avvii, avviiSessione, conEventi, idProva, verdetto } from './avvii.mjs'
 
 const PROGETTI = `${HOME}/.claude/projects`
