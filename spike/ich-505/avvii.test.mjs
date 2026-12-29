@@ -44,6 +44,16 @@ test('un subagente compattato 40 s dopo la sessione tiene il suo evento', () => 
   expect(avviiSessione(sessione, [subagente], [suo, suo, altro]).map(k => anomalie(k, true))).toEqual([['2 eventi della mod'], []])
 })
 
+test('due avvii a 100 ms tengono un evento ciascuno, un evento doppio si vede ancora', () => {
+  const compatta = s => [hook(s, 'compact'), blocco(s)]
+  // L'evento arriva circa 57 ms prima della riga dell'avvio: il secondo è più vicino al primo avvio.
+  const eventi = s => evento(s - 0.057, 'compact')
+  expect(sintesi(avviiSessione([], [compatta(1), compatta(1.1)], [eventi(1), eventi(1.1)]))).toEqual([['compact', 1, 1], ['compact', 1, 1]])
+  expect(sintesi(avviiSessione(compatta(1), [compatta(1.1), compatta(1.2)], [eventi(1), eventi(1.1), eventi(1.2)])).map(x => x[2])).toEqual([1, 1, 1])
+  expect(sintesi(avviiSessione(compatta(1), [compatta(3)], [eventi(3), eventi(3)])).map(x => x[2])).toEqual([0, 2])
+  expect(sintesi(avviiSessione(compatta(1), [compatta(1.1)], [eventi(1), eventi(1.1), eventi(1.1)])).map(x => x[2]).sort()).toEqual([1, 2])
+})
+
 test('due blocchi nello stesso contesto si vedono', () => {
   const [k] = avvii([hook(0, 'startup'), riga(0, 'hook_additional_context', 'SessionStart', [TESTO, TESTO])])
   expect(k.blocchi.length).toBe(2)

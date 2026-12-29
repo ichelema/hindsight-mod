@@ -9,6 +9,7 @@ export const PROVA = '5a5a05050505'
 export const idProva = () => randomUUID().slice(0, 24) + PROVA
 
 const VICINI_MS = 60_000 // il massimo di ensure-up con il server fermo
+const INSIEME_MS = 1000 // tra un evento e il suo avvio passano al massimo circa 300 ms (55 eventi veri)
 
 // Gli avvii di un transcript. L'origine viene da hookName (SessionStart:<source>) delle righe hook_success; il contesto
 // aggiunto arriva dopo, in una riga hook_additional_context senza origine, che chiude l'avvio. Le righe prima di `da` (ms)
@@ -36,11 +37,13 @@ export function avvii(rows, { da = 0, ereditate = new Set() } = {}) {
   return out
 }
 
-// Ogni evento knowledge_page va a un solo avvio: il più vicino con la stessa origine.
+// Ogni evento knowledge_page va a un solo avvio: il più vicino con la stessa origine. Se quell'avvio ha già il suo, va a un
+// altro ancora senza evento, ma solo entro INSIEME_MS: più lontano è un evento doppio, e si deve vedere.
 export function conEventi(lista, eventi) {
   for (const { text, ...e } of eventi) {
     const distanza = k => Math.abs(Date.parse(e.ts) - k.t)
-    const [k] = lista.filter(k => k.source === e.source && distanza(k) < VICINI_MS).sort((a, b) => distanza(a) - distanza(b))
+    const vicini = lista.filter(k => k.source === e.source && distanza(k) < VICINI_MS).sort((a, b) => distanza(a) - distanza(b))
+    const k = vicini.find((k, i) => k.eventi.length === 0 && (i === 0 || distanza(k) < INSIEME_MS)) ?? vicini[0]
     k?.eventi.push({ ...e, hash: text ? sha(text) : null })
   }
   return lista
