@@ -3,21 +3,34 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-29 · Sessione: interattiva-20261229-ich-505 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-29 · Sessione: interattiva-20261229-ich-500 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17).
-2. **ICH-500, failcheck in shadow sulla VPS** (M5, senza blocchi; sblocca ICH-506):
+2. **ICH-500, PR #80 aperta: non unirla prima della fine dell'osservazione** (non prima del 2026-12-31 03:16 UTC e con
+   almeno 10 sessioni nuove; confermato dall'utente). Fino ad allora non unire PR che cambiano `hindsight-mod/`. Dal
+   worktree `improvments+ICH-500`:
 
-   ```text
-   /trinity:workflow:1_create-worktree master ICH-500
+   ```bash
+   systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 nice -n 19 ionice -c3 \
+     bun spike/ich-500/osserva.mjs 2026-12-29T03:16:11Z
    ```
 
+   Alla soglia: controlla che `failcheck_mode` sia ancora `shadow` in `~/.claude/settings.json`, completa §1 e §7 di
+   `doc/verifica-failcheck-ich500.md` (exit 3 = UNVERIFIED, non vale come parità), aggiorna il corpo della PR, poi la review
+   mirata, che copre anche gli ultimi fix:
+
+   ```text
+   /trinity:workflow:3_independent-review ICH-500 model=fable-high verify=opus-high since=405f1feff3d725094d6e10b618a97b8102695e57
+   ```
+
+   Nel prompt del reviewer copia le regole di risorse di `memory/feedback_insidie-ambiente.md` del branch («VPS bloccata da
+   una scansione dei transcript»). Dopo il merge: transcript di prova (id che finisce con `5a5a05050505`, cartelle di
+   `~/.claude/tmp/ich500/progetti`) da cancellare per id, con la conferma dell'utente.
 3. Dopo: ICH-506 (failcheck in `live`). Altre libere: ICH-502, ICH-504, ICH-265, ICH-266, ICH-572; bug ICH-545, ICH-547.
-4. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663 su un bank usa-e-getta, e le domande
-   perse (ICH-264, ICH-650, ICH-653, ICH-676, ICH-677); ICH-546 con un log vicino a 3 MiB. Le corse vere vogliono il
-   consenso dell'utente.
+4. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663, le domande perse (ICH-264, ICH-650,
+   ICH-653, ICH-676, ICH-677), ICH-546 con un log vicino a 3 MiB. Le corse vere vogliono il consenso dell'utente.
 5. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
