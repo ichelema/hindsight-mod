@@ -1,0 +1,146 @@
+# Verifica del failcheck della mod in shadow (ICH-500)
+
+Rapporto della verifica del failcheck prima del passaggio a `live` (ICH-506): confronto con gli avvisi del legacy, quando
+parte il controllo, durata, bank irraggiungibile, uso vero. Prove controllate del 2026-12-29 sulla VPS `ov-beb073`;
+l'osservazione dell'uso vero è aperta (§7). Un comportamento senza prova è UNVERIFIED.
+
+| Ambiente | Valore |
+|---|---|
+| Macchina | VPS `ov-beb073` (Arch Linux), server Hindsight su `127.0.0.1:8888`, `api_version` 1.4.1 |
+| Claude Code | 2.1.358 |
+| Mod | codice di `master` `a46075e` (il branch non cambia la mod), installata in `~/.claude/mods` |
+| Legacy | Trinity `c6a1c4b`, `failcheck_enabled` acceso |
+| Strumenti | `spike/ich-500/` |
+
+## 1. Esito per criterio
+
+| Criterio della issue | Esito | Prova |
+|---|---|---|
+| Mod collegata, `failcheck_mode: shadow` in `/config`, legacy invariato | PASS | §2, §7 |
+| In shadow nessun avviso nella fascia, nessuna scrittura del failcheck nello store | PASS in 16 REPL, 12 con anomalie da mostrare | §3 |
+| Stesse anomalie del legacy, sessioni di prova | PASS: testo identico in 10 casi su 11 (due senza anomalie), l'undicesimo diverso solo per l'ADR 0018 | §3 |
+| Stesse anomalie del legacy, uso vero | **in corso** | §7 |
+| Il controllo parte solo per i prompt della persona | PASS | §4 |
+| Il prompt non aspetta; p50 e p95 di `ms` | PASS; 22 e 58 ms nelle prove | §5, §6 |
+| Bank irraggiungibile: errore per quel bank, gli altri continuano | PASS | §6 |
+| Nessuna modifica a Trinity, file del legacy non usati | PASS | §8 |
+
+**Nessun finding sulla mod.**
+
+## 2. Metodo
+
+Nelle ultime 24 ore nessun bank aveva operazioni fallite (l'ultima è del 2026-12-23), quindi l'osservazione da sola non
+prova la parità. Il server ha però 130 record falliti degli ultimi 30 giorni in 6 progetti: nelle sole sessioni di prova
+la finestra è di 720 ore, per la mod (option `failcheck_window_hours`) e per il legacy
+(`HS_CFG_FAILCHECK_WINDOW_HOURS`).
+
+- **Sessione:** una REPL in tmux con Trinity acceso, la mod installata e haiku, in una copia di prova del progetto (stesso
+  remote). Le options arrivano da `--settings`. Due prompt per sessione, salvo dove è scritto.
+- **Cache del legacy separata** (`XDG_CACHE_HOME`) in ogni caso: i «già mostrati» partono vuoti e gli avvisi destinati
+  all'utente non si consumano.
+- **Senza tool e senza MCP:** l'avviso chiede di «ri-sottomettere» i retain, e il modello scriverebbe nel bank vero.
+- **Tre confronti, non uno:** il testo dell'evento contro l'avviso del legacy; i conteggi `fresh`, `crit` e `maint` contro
+  le coppie `(bank, created)` ricalcolate dal server; le coppie segnate dal legacy contro le stesse coppie. Il testo da
+  solo non basta: le 108 righe di `ratacharm` hanno solo 18 testi diversi, perché la riga porta l'ora e non la data.
+- **Avviso lungo:** Claude Code scrive un avviso di 22,4 KB in un file e nel transcript lascia un'anteprima
+  (`<persisted-output>`). Lo script legge il file.
+- **Assenze:** «non parte» e «nessuna traccia» valgono solo con un evento `config` in `shadow` e almeno una chiave della
+  sessione nello store.
+
+Per ripetere (le sessioni REPL si aprono in tmux, `memory/reference_verifica-dal-vivo.md`):
+
+```bash
+bun test ./spike/ich-500
+bun spike/ich-500/server.mjs                              # server finto, in background: casi c-misto, c-senzadata, e-muto, e-muto3
+bun spike/ich-500/sessione.mjs a-wt 'Reply only: ok'      # in tmux; casi in casi.mjs
+bun spike/ich-500/esamina.mjs a-wt                        # con la REPL ancora aperta
+bun spike/ich-500/osserva.mjs 2026-12-29T03:16:11Z        # uso vero, sola lettura
+```
+
+I record hanno una scadenza: a 720 ore l'unico gruppo di `zj-radar` esce il 2027-01-05, quelli del 18 dicembre il 17
+gennaio.
+
+## 3. Confronto con il legacy
+
+`raw` e `malformed` contano i record, `fresh` le anomalie, `crit` i retain, `maint` la manutenzione. I conteggi sono uguali
+al primo e al secondo prompt; il legacy avvisa solo al primo.
+
+| Caso | Finestra | `raw` | `malformed` | `fresh` | `crit` | `maint` | Avviso | Esito |
+|---|---|---|---|---|---|---|---|---|
+| `hindsight-mod` | 720 h | 4 | 0 | 2 | 2 | 0 | 623 caratteri | uguale |
+| `ratacharm` (2 pagine) | 720 h | 108 | 0 | 108 | 0 | 108 | 22.921 | uguale |
+| `wt` | 720 h | 2 | 0 | 1 | 1 | 0 | 405 | uguale |
+| `notcursesruby` | 720 h | 10 | 0 | 5 | 5 | 0 | 1244 | uguale |
+| `termway` | 720 h | 4 | 0 | 2 | 2 | 0 | 611 | uguale |
+| `zj-radar` | 720 h | 2 | 0 | 1 | 1 | 0 | 411 | uguale |
+| `Ethereal` | 720 h | 0 | 0 | 0 | 0 | 0 | nessuno | uguale |
+| Trinity (solo il core) | 720 h | 0 | 0 | 0 | 0 | 0 | nessuno | uguale |
+| `notcursesruby`, finestra fra i record | 192 h | 8 | 0 | 4 | 4 | 0 | 1037 | uguale |
+| Server finto, record misti | 24 h | 11 | 0 | 8 | 4 | 4 | 1012 | uguale |
+| Server finto, record senza data | 24 h | 4 | 2 | 2 | 1 | 1 | diverso | ADR 0018 |
+
+- **Record misti:** retain e manutenzione nello stesso avviso, record nel core, due bank con lo stesso `created_at`, errore
+  con emoji oltre 160 code point, con spazi intorno, su due righe e nullo.
+- **Nato prima della finestra e aggiornato dopo** (ICH-564): anche il legacy lo lascia fuori. Prima non era provato.
+- **Record senza una data leggibile:** il legacy li mostra (`[bank: prova-500, ]` e `[bank: prova-500, ieri]`), la mod li
+  salta e li conta in `malformed`. È l'unica differenza trovata, ed è quella dell'ADR 0018.
+- **Senza tracce:** nessuna chiave `fc:` e nessuna `s:<id>:fc:open` nello store, nessun avviso sulla schermata.
+
+## 4. Quando parte
+
+| Turno | Controlli | Prova |
+|---|---|---|
+| Prompt scritto dalla persona (`human` nel transcript) | uno per prompt | tutte le REPL |
+| Prompt durante un controllo ancora in corso | nessuno (§6 della spec) | `e-muto`: 2 prompt, 1 evento |
+| Ritorno di un subagente in background (`peer`) e sua notifica (`task-notification`) | nessuno | `d-repl`: 3 prompt scritti, 3 eventi |
+| `claude -p` | nessuno, con la mod attiva in `shadow` | `d-p` |
+
+In `claude -p` il legacy ha mostrato il suo avviso (623 caratteri): lo scostamento è quello dell'ADR 0016.
+
+## 5. Durata
+
+`ms` dell'evento, server vero, bank tutti raggiungibili o con un 404: 23 controlli in 11 sessioni.
+
+| Controlli | n | p50 | p95 | Massimo |
+|---|---|---|---|---|
+| Tutti | 23 | 22 ms | 58 ms | 104 ms (`ratacharm`, primo prompt, 2 pagine) |
+
+Il primo controllo di una sessione è di solito più lento (14–104 ms contro 8–26). I numeri per progetto dell'uso vero sono
+nel §7. Il log del legacy non dà la durata del suo hook, e il transcript nemmeno: il confronto delle durate manca.
+
+## 6. Bank irraggiungibile
+
+Progetto `notcursesruby`, 5 anomalie attese dai bank sani.
+
+| Caso | Errore nell'evento | Bank sani | `ms` | Risposta del modello |
+|---|---|---|---|---|
+| Bank di lettura che non esiste | `status` 404, solo su quel bank; il bank non nasce | 5 anomalie | 22, 19 | 1293, 867 ms |
+| Bank che non risponde, attesa normale (3 s) | `timeout`, solo su quel bank | 5 anomalie | 3006, 3005 | 1337, 940 ms |
+| Bank che non risponde, attesa di 20 s | `timeout`, solo su quel bank | 5 anomalie | 20 006 | **1207 ms** |
+| Porta chiusa al posto del server | `network` su tutti i bank | — | 5, 3 | 1388, 855 ms |
+
+- **Il prompt non aspetta:** con il controllo fermo per 20 s il modello ha risposto dopo 1,2 s.
+- L'evento esce quando finisce il bank più lento: con un bank muto l'avviso di `live` arriverà fino a 3 s dopo il prompt.
+- **«Server fermo» è simulato** con la porta chiusa, decisione dell'utente: `hindsight.service` è rimasto acceso.
+
+## 7. Uso vero
+
+`failcheck_mode: shadow` in `~/.claude/settings.json` (il file di `/config`) dal 2026-12-29 03:16:11 UTC. Le sessioni già
+aperte l'hanno preso senza riavvio. Soglia decisa dall'utente: 2 giorni e almeno 10 sessioni nuove.
+
+**In corso:** esito, conteggi e durate per progetto si scrivono qui alla fine, prima del merge.
+
+Se nel periodo nessuna operazione fallisce, il confronto delle anomalie dell'uso vero resta **UNVERIFIED** e non vale come
+parità.
+
+## 8. Stato finale e UNVERIFIED
+
+- Trinity invariata: stesso commit e stesso `git status` prima e dopo le prove. Il file dei «già mostrati» dell'utente ha
+  lo stesso hash. Nessun bank di prova sul server.
+- `shadow` resta acceso fino a ICH-506. Il valore non è nel template di chezmoi: un `chezmoi apply` lo toglie.
+- Log, righe e schermate stanno in `~/.claude/tmp/ich500/`. I transcript di prova hanno l'id che finisce con
+  `5a5a05050505`.
+
+**UNVERIFIED:** lo spegnimento vero di `hindsight.service` durante un controllo; i retain non arrivati e il reranker
+degradato in uso vero (ICH-507, ICH-508); il desktop, non ripetuto qui (visto il 2026-11-23); la durata dell'hook del
+legacy.
