@@ -389,6 +389,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   nelle recall della sessione di notcursesruby del lotto ICH-611 i metadati erano il 57–67% della risposta, e il
   modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
   fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).
+  Dal 2026-12-29 (decisione dell'utente, server 1.4.1) si toglie anche `contexts`, che il server manda dalla 1.3.2 in
+  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511.
 - **2026-12-01 (ICH-255, Jev ed errori del gate):** l'utente ha approvato il piano con i casi che la issue e `spec/retain`
   §9, §14 e §16 non scrivono. 1: errori di Jev con i tipi del §8 al posto delle eccezioni Python: corpo non JSON o non
   oggetto → `jev: json`, `answers` non oggetto → `jev: format: answers`, prima chiave non valida nell'ordine di

@@ -238,8 +238,10 @@ Chiave nuova nel catalogo della fondamenta (§5):
 - **`recall` riuscito** (ADR 0033): prima di rispondere, la mod riduce il testo. Se il testo è un oggetto JSON con l'array
   `results`, ogni risultato diventa un oggetto con le chiavi, in quest'ordine: `id`, `fact_type`, `date` (i primi 10
   caratteri di `occurred_start`, altrimenti di `mentioned_at`; la chiave manca se mancano tutti e due), `text`, e
-  `source_fact_ids` solo se non è `null`. Le altre chiavi dell'oggetto restano, nel loro ordine, solo se non sono `null`.
-  Il risultato si serializza senza spazi (`JSON.stringify`). Un testo che non è JSON, o senza `results`, passa com'è.
+  `source_fact_ids` solo se non è `null`. Le altre chiavi dell'oggetto restano, nel loro ordine, solo se non sono `null`,
+  tranne `contexts`, che si toglie sempre: dal server 1.3.2 arriva in ogni risposta, e i risultati ridotti non hanno più
+  il `context_ref` che dice a quale voce si riferiscono. Il risultato si serializza senza spazi (`JSON.stringify`). Un
+  testo che non è JSON, o senza `results`, passa com'è.
   Esempio: `{"results":[{"id":"a1","fact_type":"world","date":"2026-11-28","text":"…"}]}`.
 - **Errore del tool** (`isError` vero): risposta di errore con lo stesso testo.
 - **Errore JSON-RPC** (`error` al posto di `result`): risposta di errore `Hindsight MCP error <code>: <message>`.
@@ -349,8 +351,8 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
     `isError` falso passato com'è;
   - **`recall` ridotto:** risultato completo → quattro chiavi nell'ordine giusto; `date` da `occurred_start`, da
     `mentioned_at` quando `occurred_start` è `null`, assente senza nessuno dei due; `source_fact_ids` tenuto se non è
-    `null`; chiavi in coda `null` tolte e `chunks` non `null` tenuto; testo non JSON e `isError` vero invariati; risposta
-    di `get_memory` invariata;
+    `null`; chiavi in coda `null` tolte e `chunks` non `null` tenuto; `contexts` e `context_ref` tolti;
+    testo non JSON e `isError` vero invariati; risposta di `get_memory` invariata;
   - **trasporto:** `network`; `timeout` di `recall` e di `sync_retain` (testo con il consiglio di controllare); `http 500`
     con corpo lungo tagliato a 300 caratteri;
   - **redazione:** `content` con `password=…` e con un blocco PEM, `context`, valore di `metadata`, `text` di

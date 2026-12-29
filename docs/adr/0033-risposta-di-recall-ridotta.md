@@ -45,3 +45,9 @@ lo shim cambia prima del passaggio, e la mod lo segue per non perdere il risparm
 
 **Perché:** ogni recall entra nel contesto della sessione principale e ci resta. A parità di fatti, la risposta ridotta
 pesa circa la metà.
+
+**Aggiornamento del 2026-12-29 (decisione dell'utente, server 1.4.1):** anche la chiave `contexts` si toglie, sempre. Dal
+server 1.3.2 il `context` di ogni risultato è diventato `context_ref`, e i testi stanno una volta sola in `contexts`, in
+coda alla risposta. La regola «le altre chiavi restano se non sono `null`» la teneva, ma senza `context_ref` il modello
+non può collegarla ai risultati. Lo shim di Trinity la toglie dal commit `c6a1c4b`; la mod fa lo stesso
+(`spec/tool-mcp/spec.md` §5).
