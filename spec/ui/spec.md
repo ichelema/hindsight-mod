@@ -178,6 +178,10 @@ che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo:
 
   Senza superfici la risposta è `nessuna interfaccia in questa sessione.` e nessun pannello si apre.
 
+  `/hindsight-debug` non prende il focus (§12): se l'Inspector è già aperto dietro un'altra scheda, il comando risponde ma
+  non lo porta davanti, e serve un clic sulla scheda. Se `$.ui.open` rifiuta non risponde `debug aperto.`: scrive
+  `ui_error` con `where: open` e passa l'evento (assunzioni approvate con il piano di ICH-265).
+
   La risposta porta `isTextDisplayOnly: true`: è per la persona e resta fuori dalle richieste al modello (ADR 0006,
   review di ICH-260). Lettura delle domande e apertura del pannello stanno nella stessa coda delle riletture del §4:
   la chiusura per un'ultima risposta arrivata insieme al comando viene dopo l'apertura. Se lo store rifiuta una lettura
@@ -702,15 +706,31 @@ anche da solo. Scartata l'apertura solo dal comando.
     ripiego nella fascia;
   - con `auto`, la mod non apre da sola il pannello mentre è aperto `hindsight-domande`, così non copre una domanda, e
     non lo riapre da sola nella sessione dopo una chiusura della persona (`ui.close` con origine `person`, chiave
-    `s:<sessionId>:ui:debug-closed`). Il comando lo apre sempre.
+    `s:<sessionId>:ui:debug-closed`). Il comando lo apre sempre;
+  - se un controllo ferma l'apertura da sola (`hindsight-domande` aperto, anche non collocato; nessuna superficie; un
+    errore), la mod riprova all'evento di area dopo;
+  - l'apertura da sola aspetta la fine dei `prompt.submit` in corso. Finché ce n'è uno, Claude Code conta ogni
+    `$.ui.open` come chiesto dalla persona, anche da un timer o dal `$` di un altro gestore (provato dal vivo il
+    2026-12-29, 2.1.358): il pannello comparirebbe a ogni larghezza e la soglia scenderebbe a 110 colonne. Lì vive anche
+    la domanda del recall, che così l'Inspector non copre;
+  - gli eventi del retain comprendono `invalidate_*`.
+- **Chiusura non salvata:** se lo store rifiuta `ui:debug-closed`, la mod ricorda la chiusura in memoria e scrive
+  `ui_error` con `where: close`; dopo un reload il pannello può tornare da solo. Queste regole sono assunzioni approvate
+  con il piano di ICH-265 (commento sulla issue).
 - **Dati:** gli eventi del log di debug della sessione corrente, ricevuti dall'ascoltatore (§1), già redatti e senza
   chiavi `sensitive` (fondamenta §10). Ultimi 100 eventi, in memoria del modulo; un reload o un id di sessione nuovo
   svuotano la lista. Il file JSONL resta la copia completa.
 - **Disegno:** dal più recente al più vecchio; per ogni evento una riga in grassetto `<hh:mm:ss> <event>` (ora UTC del
-  `ts`) e, sotto, un `Code` con `lang` `json` con gli altri campi dell'evento, indentati di 2 spazi. Senza eventi:
-  `Nessun evento in questa sessione.`
+  `ts`) e, sotto, un `Code` con `language` `json` con gli altri campi dell'evento, indentati di 2 spazi. Senza eventi:
+  `Nessun evento in questa sessione.` I caratteri di controllo da `\x7f` a `\x9f` compaiono come `\u007f`…`\u009f`: uno
+  solo farebbe rifiutare a Claude Code tutto il disegno. Il disegno confronta l'id di Claude Code con quello della
+  sessione aperta nella mod: dopo `/clear` non mostra mai gli eventi della sessione lasciata.
+- **Limite:** Claude Code disegna al massimo 100.000 caratteri per pannello; oltre, mancano gli eventi più vecchi.
 - **Aggiornamento:** a ogni evento nuovo, con il pannello aperto, la mod chiama `$.ui.invalidate("ui.render")`; Claude
-  Code unisce i ridisegni troppo vicini.
+  Code unisce i ridisegni troppo vicini. Il ridisegno riguarda anche la fascia e gli altri pannelli della mod, quindi gli
+  errori scritti da un disegno (`ui_error` con `where: render`, `retain_error` con `where: questions`) entrano nella
+  lista ma non lo chiedono: con lo store che rifiuta, eventi e disegni girerebbero all'infinito. Un pannello aperto ma non
+  collocato non chiede ridisegni.
 - Contiene gli eventi di tutte le aree e di tutti i modi, `shadow` compreso: in M5 il confronto con il legacy si legge
   anche qui.
 - **ICH-165** chiedeva un popup quando `retain_debug_in_context` è acceso: la chiave non esiste più (ADR 0009) e il
@@ -824,6 +844,8 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
   la fascia mostra il resto (`next(e)` e gli avvisi) senza la domanda. Alla pressione di «Apri il pannello» un errore
   della lettura va in `ui_error` con `where: press` (ICH-262, assunzioni approvate con il piano).
 - Un rifiuto di `$.ui.focus` dopo Invio nel campo finisce in `ui_error` con `where: focus`; la bozza resta (§6).
+- Inspector (§12): `where` è `render` per il disegno, `open` per l'apertura (dal comando o da sola, con i suoi
+  controlli), `close` per la chiusura non salvata, `command` per il resto del comando.
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
   §11. Per le domande perse `where` è `lost` ed `error` dice operazione e chiave (`set ui:lost:<sessionId>:<seenAt>: …`): vale
   per il conteggio a `session.end` (anche per il segno della scheda, `set s:<sessionId>:meta`, ICH-653), per
@@ -903,7 +925,8 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
     le regole di validità della config, chiavi `sensitive` mai in chiaro, valore del progetto diverso, riga bloccata;
   - apertura da sola dell'Inspector: tipi di evento che la fanno partire, pannello delle domande aperto, chiusura della
     persona;
-  - lista dell'Inspector: ordine, tetto di 100, svuotata a un id nuovo;
+  - lista dell'Inspector: ordine, tetto di 100 (lo svuotamento a un id nuovo si prova nella mod: la lista sta nei dati
+    della sessione aperta, ICH-265);
 - **Mai** rete, server Hindsight, store, log o `/config` veri nei test.
 - **Esempi già nel repo:** `spike/ich-191/tests/spike.test.ts` (`claude plugin test` con `$` finto); `spike/ich-194/test/`
   (`bun test` sul core); le decisioni sui test della fondamenta, del failcheck, del recall e del retain. `$.ui.mount` non

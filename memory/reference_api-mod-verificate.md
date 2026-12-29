@@ -347,3 +347,22 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - Il transcript segna da dove nasce una sessione nella riga `type: derived-from`, in `sessions[]` con `id` e `via`: `fork`,
     `clear`, `subprocess` e `launch` puntano a un'altra sessione, `compact` e `resume` alla sessione stessa (letto nei
     transcript della VPS il 2026-12-29). Alcune sessioni nate da `/clear` non hanno la riga (10 su 27).
+- **Pannelli dal vivo (2026-12-29, ICH-265, Claude Code 2.1.358, VPS, REPL in tmux, con una mod usa-e-getta e poi con la
+  mod vera):**
+  - **Quando un `$.ui.open` conta come chiesto dalla persona:** finché un `prompt.submit` è in corso, ogni apertura della
+    mod lo è (`isPlaced: true` a 120 colonne e id scritto in `pluginPanes.asked`), anche da `$.clock.after(0)` e anche con
+    il `$` di un gestore precedente già tornato. Dopo la fine del gestore, da lavoro staccato o da un timer, no:
+    `isPlaced: false` con `unasked below 144 columns (120 now)`.
+  - Un pannello nuovo va davanti anche senza `focus`. Un `$.ui.open` su un id già aperto dietro un'altra scheda non lo
+    porta davanti. Allargando il terminale compaiono i pannelli in attesa, con l'ultimo aperto davanti.
+  - **Ricarica della mod** (file cambiato con `--plugin-dir`): i pannelli e le schede restano, il modulo riparte da zero
+    (una variabile di modulo che `register` non tocca torna al valore iniziale) e il pannello si ridisegna. Dopo `/clear` il pannello resta.
+  - **Ctrl+X X** chiude il pannello solo se ha il focus (prima Ctrl+X Tab); dà `ui.close` con origine `person` e toglie l'id
+    da `pluginPanes.asked`.
+  - Il testo scritto in un `Input` resta anche se arriva un `$.ui.invalidate` mentre la persona scrive.
+- **Kit e tipi 2.1.358 (2026-12-29, ICH-265):** `Code` vuole `source` e `language`; `lang` si perde senza errore. Oltre
+  100.000 caratteri in un disegno Claude Code disegna solo i primi. Un carattere di controllo (`\x1b`, da `\x7f` a `\x9f`) in
+  `Code` o `Text` fa rifiutare tutto l'albero, fuori dal `try` del gestore: nel kit resta il disegno di sotto, dal vivo un
+  pannello vuoto con la riga `ui.render hook skipped`. `JSON.stringify` protegge solo da quelli sotto `\x20`. Il `$` del test
+  non ha ancora `ui.close`. Il ridisegno chiesto con `$.ui.invalidate` arriva alla lettura dopo (`ui.drawn()`): per provare
+  un giro infinito leggi il pannello più volte.
