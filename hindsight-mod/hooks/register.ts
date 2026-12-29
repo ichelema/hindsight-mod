@@ -974,9 +974,9 @@ function prompted<T>(work: () => Promise<T>): Promise<T> {
   return done
 }
 
-// Senza focus e senza closeOnEscape (§12). async: una chiamata che lancia prima di dare la promessa torna come rifiuto.
-async function openDebug($: EngineInterface) {
-  await $.ui.open({ id: DEBUG_PANE, title: DEBUG_TITLE })
+// Senza focus e senza closeOnEscape (§12).
+function openDebug($: EngineInterface) {
+  return $.ui.open({ id: DEBUG_PANE, title: DEBUG_TITLE })
 }
 
 // L'ascoltatore del log (§1): ogni evento della sessione aperta entra nella lista. Non lancia mai e non si aspetta.
@@ -994,11 +994,11 @@ function inspect($: EngineInterface, cur: Current, row: LogRow) {
 // del recall vive lì dentro, quindi l'Inspector non la copre. I controlli e l'apertura stanno nella coda delle aperture di
 // hindsight-domande, così un pannello delle domande in arrivo si vede. Non lancia mai.
 async function openDebugAlone($: EngineInterface, cur: Current) {
-  if (inspecting || cur.debugDone) return
+  const wanted = () => current === cur && !inspecting && !cur.debugDone
+  if (!wanted()) return
   const seen = prompting
   await seen
   await painted(async () => {
-    const wanted = () => current === cur && !inspecting && !cur.debugDone
     if (!wanted() || (await $.session.surfaces()).length === 0) return
     // La chiusura della persona prima di un reload: la mod nuova la sa solo dallo store.
     if ((await ports($).store.get(debugClosedKey(cur.id))) === true) cur.debugDone = true
