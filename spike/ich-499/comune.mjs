@@ -2,9 +2,10 @@
 // di ciò che lasciano: evento knowledge_page nel log della mod, blocco del legacy nel transcript.
 // I testi delle pagine non finiscono mai in righe.jsonl: solo lunghezze, posizioni e hash.
 import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { basename, resolve } from 'node:path'
+import { HEADER, cp, sha } from './testo.mjs'
 
 export const HOME = process.env.HOME
 export const DIR = `${HOME}/.claude/tmp/ich499`
@@ -16,7 +17,6 @@ export const PROXY = 'http://127.0.0.1:18899'
 export const CWD = { trinity: TRINITY, fuori: `${DIR}/fuori` }
 // Il checkout dello spike, anche un worktree: lì sta hindsight-mod.json prima del merge.
 export const QUI = resolve(import.meta.dirname, '../..')
-export const HEADER = '## Hindsight knowledge pages (advisory, auto-maintained)'
 const PAGINE = [['trinity-project', 'user-profile'], ['trinity-project', 'project-conventions']]
 
 // Le cartelle delle prove: le crea chi lancia sessioni o il proxy, non chi legge soltanto.
@@ -27,8 +27,6 @@ export function prepara() {
   }
 }
 
-export const sha = s => createHash('sha256').update(s).digest('hex').slice(0, 16)
-export const cp = s => Array.from(s).length
 export const log = s => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`)
 
 // Le righe JSON di un testo; le altre si saltano.

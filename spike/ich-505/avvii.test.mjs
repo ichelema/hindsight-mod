@@ -1,6 +1,6 @@
 // bun test spike/ich-505
 import { expect, test } from 'bun:test'
-import { HEADER, cp } from '../ich-499/comune.mjs'
+import { HEADER, cp } from '../ich-499/testo.mjs'
 import { anomalie, autore, avvii, conEventi, idProva, verdetto } from './avvii.mjs'
 
 const T0 = Date.parse('2026-12-24T10:00:00Z')
