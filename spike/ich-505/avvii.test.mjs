@@ -54,6 +54,23 @@ test('due avvii a 100 ms tengono un evento ciascuno, un evento doppio si vede an
   expect(sintesi(avviiSessione(compatta(1), [compatta(1.1)], [eventi(1), eventi(1.1), eventi(1.1)])).map(x => x[2]).sort()).toEqual([1, 2])
 })
 
+test('avvii insieme: conta la distanza tra gli avvii, e ogni evento va al blocco lungo uguale', () => {
+  const compatta = (s, testo = TESTO) => [hook(s, 'compact'), riga(s, 'hook_additional_context', 'SessionStart', [testo])]
+  const eventi = (s, testo = TESTO) => evento(s, 'compact', { text: testo, chars: cp(testo) })
+  const quanti = (a, b, ...ev) => avviiSessione(a, [b], ev).map(k => k.eventi.length)
+  const problemi = (a, b, ...ev) => avviiSessione(a, [b], ev).flatMap(k => anomalie(k, true))
+  // Eventi 1,5 s prima dei loro avvii.
+  expect(quanti(compatta(1.5), compatta(1.6), eventi(0), eventi(0.1))).toEqual([1, 1])
+  // Blocchi diversi ed eventi in ordine inverso; poi un avvio senza pagine accanto a uno con il blocco.
+  const lungo = `${TESTO} più lungo`
+  expect(problemi(compatta(1), compatta(1.1, lungo), eventi(0.9, lungo), eventi(0.95))).toEqual([])
+  const vuoto = evento(0.9, 'compact', { outcome: 'no_target', chars: 0, text: '' })
+  expect(problemi(compatta(1), [hook(1.1, 'compact')], vuoto, eventi(0.95))).toEqual([])
+  // Un evento doppio accanto a un avvio che ha perso il suo: passa sotto 1 s tra i due avvii, da 1 s in poi si vede.
+  expect(quanti(compatta(1), compatta(1.999), eventi(1), eventi(1))).toEqual([1, 1])
+  expect(quanti(compatta(1), compatta(2), eventi(1), eventi(1))).toEqual([2, 0])
+})
+
 test('due blocchi nello stesso contesto si vedono', () => {
   const [k] = avvii([hook(0, 'startup'), riga(0, 'hook_additional_context', 'SessionStart', [TESTO, TESTO])])
   expect(k.blocchi.length).toBe(2)
