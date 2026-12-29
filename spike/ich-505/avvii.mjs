@@ -46,6 +46,10 @@ export function conEventi(lista, eventi) {
   return lista
 }
 
+// Gli avvii di una sessione e dei suoi subagenti, con i loro eventi. Un subagente che si compatta scrive l'evento nel log
+// della sessione e l'avvio nel suo transcript: senza i suoi avvii, l'evento finirebbe a un avvio della sessione.
+export const avviiSessione = (rows, subagenti, eventi, opzioni) => conEventi([rows, ...subagenti].flatMap(r => avvii(r, opzioni)), eventi)
+
 // Chi ha dato il blocco: i due testi sono uguali, quindi decidono l'evento injected della mod e l'interruttore del
 // legacy. Si confronta la lunghezza, calcolata prima della redazione del log: l'hash del log può essere di un testo redatto.
 export const autore = (k, legacy) => (k.eventi.some(e => e.outcome === 'injected' && k.blocchi.some(b => b.chars === e.chars)) ? 'mod' : legacy && k.blocchi.length ? 'legacy' : 'nessuno')

@@ -5,14 +5,14 @@
 //                                         dato da chi è atteso
 //   ripresa <cartella>                    startup, resume e fork: nessun blocco nuovo negli ultimi due
 //   repl <cartella> <session>             sessione interattiva (da tmux); l'id finisce con 5a5a05050505, come ogni prova
-//   esamina <session> [ISO]               avvii di una sessione, con i blocchi di ognuno
+//   esamina <session> [ISO]               avvii di una sessione e dei suoi subagenti, con i blocchi di ognuno
 //   osserva <ISO>                         sessioni vere dopo quel momento: FAIL (exit 1) con un'anomalia, IN CORSO (exit 3)
 //                                         prima di 48 ore e 10 sessioni nuove, poi PASS
 // I testi delle pagine non si stampano mai: solo numero, lunghezza e hash.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { CWD, HOME, ROOT, TRINITY, comando, eventi, jsonl, log, sessione, transcript } from '../ich-499/comune.mjs'
-import { ORE, PROVA, SESSIONI, anomalie, autore, avvii, conEventi, idProva, verdetto } from './avvii.mjs'
+import { ORE, PROVA, SESSIONI, anomalie, autore, avvii, avviiSessione, conEventi, idProva, verdetto } from './avvii.mjs'
 
 const PROGETTI = `${HOME}/.claude/projects`
 const LOGS = `${ROOT}/hindsight-mod/logs`
@@ -26,6 +26,13 @@ function stato() {
     knowledge_page_mode: leggi(`${HOME}/.claude/settings.json`).pluginConfigs?.['hindsight-mod@inline']?.options?.knowledge_page_mode ?? 'off',
     legacy: leggi(`${TRINITY}/hindsight.config.json`).mental_models_inject_on_start,
   }
+}
+
+// I transcript dei subagenti di una sessione.
+function subagenti(session) {
+  const d = readdirSync(PROGETTI).find(x => existsSync(`${PROGETTI}/${x}/${session}/subagents`))
+  const dir = `${PROGETTI}/${d}/${session}/subagents`
+  return d ? readdirSync(dir, { recursive: true }).filter(f => /(^|\/)agent-[^/]*\.jsonl$/.test(f)).map(f => jsonl(`${dir}/${f}`)) : []
 }
 
 const pagineLog = session => eventi(session, LOGS).filter(e => e.event === 'knowledge_page')
@@ -78,7 +85,7 @@ if (cosa === 'stato') {
 } else if (cosa === 'esamina') {
   const rows = transcript(a[0])
   if (rows.length === 0) throw new Error(`nessun transcript per ${a[0]}`)
-  for (const k of conEventi(avvii(rows, { da: a[1] ? Date.parse(a[1]) : 0 }), pagineLog(a[0]))) console.log(descrivi(k))
+  for (const k of avviiSessione(rows, subagenti(a[0]), pagineLog(a[0]), { da: a[1] ? Date.parse(a[1]) : 0 })) console.log(descrivi(k))
 } else if (cosa === 'osserva') {
   const da = Date.parse(a[0])
   if (Number.isNaN(da)) throw new Error('osserva: serve un momento ISO')
@@ -99,7 +106,7 @@ if (cosa === 'stato') {
       const madri = rows.filter(r => r.type === 'derived-from').flatMap(r => r.sessions).filter(x => x.via === 'fork').map(x => x.id)
       const ereditate = new Set(madri.flatMap(id => transcript(id).map(r => r.uuid)))
       const suoLog = eventi(session, LOGS)
-      const lista = conEventi(avvii(rows, { da, ereditate }), suoLog.filter(e => e.event === 'knowledge_page'))
+      const lista = avviiSessione(rows, subagenti(session), suoLog.filter(e => e.event === 'knowledge_page'), { da, ereditate })
       // claude -p non è uso normale: si guarda ma non conta per il minimo di sessioni.
       if (lista.some(k => k.source === 'startup') && rows.find(r => r.entrypoint)?.entrypoint !== 'sdk-cli') sessioni++
       // Il progetto ha pagine sue se ha uno dei due file; in Trinity e fuori da git valgono quelle del core.

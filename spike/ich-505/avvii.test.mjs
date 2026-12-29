@@ -1,7 +1,7 @@
 // bun test spike/ich-505
 import { expect, test } from 'bun:test'
 import { HEADER, cp } from '../ich-499/testo.mjs'
-import { anomalie, autore, avvii, conEventi, idProva, verdetto } from './avvii.mjs'
+import { anomalie, autore, avvii, avviiSessione, conEventi, idProva, verdetto } from './avvii.mjs'
 
 const T0 = Date.parse('2026-12-24T10:00:00Z')
 const TESTO = `${HEADER}\n\n### Pagina\n\ntesto`
@@ -33,6 +33,15 @@ test('le righe ereditate da un fork non contano', () => {
 test('due compattazioni a 30 s restano due avvii, ognuno con il suo evento', () => {
   const lista = avvii([hook(0, 'compact'), blocco(0), hook(30, 'compact'), blocco(30)])
   expect(sintesi(conEventi(lista, [evento(0, 'compact'), evento(29, 'compact')]))).toEqual([['compact', 1, 1], ['compact', 1, 1]])
+})
+
+test('un subagente compattato 40 s dopo la sessione tiene il suo evento', () => {
+  const [sessione, subagente] = [[hook(0, 'compact'), blocco(0)], [hook(40, 'compact'), blocco(40)]]
+  const [suo, altro] = [evento(0, 'compact'), evento(40, 'compact')]
+  expect(sintesi(avviiSessione(sessione, [subagente], [suo, altro]))).toEqual([['compact', 1, 1], ['compact', 1, 1]])
+  // L'evento mancante della sessione non è coperto da quello del subagente, e due eventi veri si vedono ancora.
+  expect(avviiSessione(sessione, [subagente], [altro]).map(k => anomalie(k, true))).toEqual([['0 eventi della mod', 'blocco non dato dalla mod'], []])
+  expect(avviiSessione(sessione, [subagente], [suo, suo, altro]).map(k => anomalie(k, true))).toEqual([['2 eventi della mod'], []])
 })
 
 test('due blocchi nello stesso contesto si vedono', () => {

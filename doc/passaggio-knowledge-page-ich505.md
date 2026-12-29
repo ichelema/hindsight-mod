@@ -88,9 +88,10 @@ Con il server 1.4.1 c'è un solo avvio osservato (2026-12-29 01:20, un blocco, a
 **Compattazione automatica:** 3 casi veri (2026-12-24 19:45 e 21:21, 2026-12-26 22:47; `trigger: auto` nel transcript). Un
 solo evento della mod per ognuno; un blocco nei primi due, nessuno nel terzo, dove la mod ha dato `empty` senza anomalie.
 
-**Subagenti:** `osserva` legge solo i transcript delle sessioni, non quelli dei subagenti (`subagents/agent-*.jsonl`). Un
-subagente che si compatta riceve le pagine come una sessione. Controllati a parte 152 transcript di subagenti dello stesso
-periodo: 3 avvii, tutti di compattazioni automatiche del 2026-12-24, un blocco e un evento ciascuno, nessun errore.
+**Subagenti:** un subagente che si compatta riceve le pagine come una sessione. Il suo evento sta nel log della sessione, il
+suo avvio in un transcript a parte (`subagents/agent-*.jsonl`), che `osserva` ed `esamina` leggono dalla review del
+2026-12-29. Rieseguito con quella lettura (2026-12-29 01:59): PASS, 38 sessioni nuove, 121,6 ore, 53 avvii, 0 anomalie. Tre
+avvii sono di subagenti, tutti di compattazioni automatiche del 2026-12-24, con un blocco e un evento ciascuno.
 
 ## 5. Procedure
 
