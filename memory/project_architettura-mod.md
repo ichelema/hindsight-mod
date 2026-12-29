@@ -860,8 +860,9 @@ Spec: `spec/ui/spec.md` §12. Tutto in `hooks/register.ts`, con le regole senza 
   aperto dietro un'altra scheda; una domanda nuova con `hindsight-domande` già aperto dietro l'Inspector non passa davanti
   (spec §7, lo dice la riga di stato); con `pluginPanes.inlineRows: 5` si vedono tre righe alla volta.
 - Test: `debug-log.spec.ts` (ascoltatore), `ui.spec.ts` (lista, vista, regole), `hooks.test.ts` in fondo. Otto regole
-  tolte una alla volta fanno fallire ognuna almeno un test. Senza test: `ui.close` della persona (il `$` del kit 2.1.358
-  non ha `ui.close`), provata dal vivo.
+  tolte una alla volta fanno fallire ognuna almeno un test. `ui.close` della persona sta in `inspector.spec.ts`: il `$` del
+  kit 2.1.358 non ha `ui.close`, quindi i gestori di `register` girano in `bun test` con un `$` finto (sei regole tolte, sei
+  test falliti).
 
 ## Evento `config`
 
@@ -985,7 +986,8 @@ in `project_decisioni-prese.md` (2026-12-15).
 
 ## Test della mod
 
-- `mise run test-mod` ha quattro fasi: `bun test tests/unit` (core, file `*.spec.ts`),
+- `mise run test-mod` ha quattro fasi: `bun test tests/unit` (core, file `*.spec.ts`; solo
+  `inspector.spec.ts` esegue `register`),
   `claude plugin test .` (gestori con il `$` finto, file `*.test.ts` in `tests/mod/`), `tsc` (anche
   `tests/typecheck/`) e `claude plugin validate`. Comandi e insidie: `reference_comandi.md`.
 - Aiuti di `tests/mod/hooks.test.ts`: `holdingStore` trattiene una `set` in volo; `fakeFs` ha
