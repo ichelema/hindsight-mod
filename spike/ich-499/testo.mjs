@@ -17,5 +17,8 @@ export const json = testo => testo.split('\n').flatMap(l => {
 export const jsonl = path => (existsSync(path) ? json(readFileSync(path, 'utf8')) : [])
 
 // Gli eventi di una sessione in ordine di tempo: i nomi dei file non lo danno (`-2.jsonl` viene prima di `.jsonl`).
-export const eventi = (session, logs) => (existsSync(logs) ? readdirSync(logs) : []).filter(f => f.includes(session.slice(0, 8)))
-  .flatMap(f => jsonl(`${logs}/${f}`)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
+export function eventi(session, logs) {
+  if (!logs) throw new Error('eventi: serve la cartella dei log')
+  return (existsSync(logs) ? readdirSync(logs) : []).filter(f => f.includes(session.slice(0, 8)))
+    .flatMap(f => jsonl(`${logs}/${f}`)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
+}

@@ -18,3 +18,7 @@ test('eventi: in ordine di tempo anche con un log diviso in più file', () => {
 test('eventi: senza la cartella dei log non c’è nessun evento', () => {
   expect(eventi('aaaaaaaa-0000', `${LOGS}/manca`)).toEqual([])
 })
+
+test('eventi: la cartella dimenticata è un errore, non un elenco vuoto', () => {
+  expect(() => eventi('aaaaaaaa-0000')).toThrow('cartella dei log')
+})
