@@ -965,3 +965,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**; se insieme superano 4 MiB, a
   gruppi consecutivi entro il limite (deciso dopo la review: scartata la scrittura una riga alla volta del piano, che
   riscriveva il file intero a ogni riga; un errore di scrittura perde tutto il gruppo).
+- **2026-12-29 (ICH-504, regole manuali di Trinity e flag della mod, piano approvato dall'utente, commento su ICH-504, PR
+  ichelema/Trinity#110).** (1) **Lo script legge direttamente `~/.claude/settings.json` e `hindsight-mod.json`.** Scartato: un
+  file di stato scritto dalla mod, che avrebbe cambiato la mod durante l'osservazione di ICH-500. (2) **Mod non installata:
+  decide solo il flag del legacy.** «Installata» basta, anche se la mod si rompe al caricamento; scartato un segnale di vita
+  scritto dalla mod. (3) **In `claude -p` con `retain_mode: live` niente regola manuale**, anche se lì la mod non salva.
+  Scartato: tenere la regola in `-p`, che può salvare cose non volute. (4) **Lettura come testo, senza processi in più;**
+  scartata la lettura JSON vera, 200-450 ms sul PC. (5) **`CLAUDE_CONFIG_DIR` vale al posto di `~/.claude`.** (6) **Nessuna
+  ADR:** cambia dove si legge il flag, non la logica (ADR 0001). (7) **Prefisso `improvments`** senza chiedere, come ICH-652.
