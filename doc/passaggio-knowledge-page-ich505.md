@@ -116,7 +116,8 @@ più lancia prima un dump.
 
 1. `/config` → Knowledge page `off`, e la stessa riga nel template chezmoi.
 2. Trinity: `mental_models_inject_on_start: true` in `hindsight.config.json`, con un commit.
-3. `bun spike/ich-505/pagine.mjs nuova legacy trinity`.
+3. `bun spike/ich-505/pagine.mjs nuova legacy trinity`: apre una sessione vera, quindi un agente chiede prima il consenso
+   dell'utente.
 
 **Migrare un'altra macchina:**
 
