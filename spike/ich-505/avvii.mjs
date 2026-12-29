@@ -38,13 +38,15 @@ export function avvii(rows, { da = 0, ereditate = new Set() } = {}) {
 }
 
 // Ogni evento knowledge_page va a un solo avvio: il più vicino con la stessa origine. Se altri avvii sono a meno di
-// INSIEME_MS da quello, va a uno ancora senza evento, meglio se con il blocco lungo uguale. Un evento in più resta al più
-// vicino, e si vede come doppio.
+// INSIEME_MS da quello o dall'evento, va a uno ancora senza evento, meglio se con il blocco lungo uguale. Un evento in più
+// resta al più vicino, e si vede come doppio.
+// Limiti accettati (provati nei test): con avvii a INSIEME_MS o più ed eventi in anticipo di altrettanto un avvio ne ha due e
+// l'altro nessuno, un FAIL falso; tra avvii vicini, anche in catena, un evento doppio copre un evento perso.
 export function conEventi(lista, eventi) {
   for (const { text, ...e } of eventi) {
     const distanza = k => Math.abs(Date.parse(e.ts) - k.t)
     const vicini = lista.filter(k => k.source === e.source && distanza(k) < VICINI_MS).sort((a, b) => distanza(a) - distanza(b))
-    const liberi = vicini.filter(k => k.eventi.length === 0 && Math.abs(k.t - vicini[0].t) < INSIEME_MS)
+    const liberi = vicini.filter(k => k.eventi.length === 0 && Math.min(Math.abs(k.t - vicini[0].t), distanza(k)) < INSIEME_MS)
     const k = liberi.find(k => (k.blocchi[0]?.chars ?? 0) === e.chars) ?? liberi[0] ?? vicini[0]
     k?.eventi.push({ ...e, hash: text ? sha(text) : null })
   }

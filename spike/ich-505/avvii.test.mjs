@@ -69,6 +69,19 @@ test('avvii insieme: conta la distanza tra gli avvii, e ogni evento va al blocco
   // Un evento doppio accanto a un avvio che ha perso il suo: passa sotto 1 s tra i due avvii, da 1 s in poi si vede.
   expect(quanti(compatta(1), compatta(1.999), eventi(1), eventi(1))).toEqual([1, 1])
   expect(quanti(compatta(1), compatta(2), eventi(1), eventi(1))).toEqual([2, 0])
+  // Avvii a più di 1 s: l'avvio libero vale anche se è a meno di 1 s dall'evento.
+  expect(quanti(compatta(0), compatta(1.2), eventi(-0.65), eventi(0.55))).toEqual([1, 1])
+  // Un avvio libero va bene anche se il suo blocco non è lungo come l'evento.
+  expect(quanti(compatta(1), [hook(1.1, 'compact')], eventi(0.943), eventi(1.043))).toEqual([1, 1])
+})
+
+test('limiti accettati di conEventi', () => {
+  const compatta = s => [hook(s, 'compact'), blocco(s)]
+  const quanti = (avvii, ...ev) => avviiSessione([], avvii.map(compatta), ev.map(s => evento(s, 'compact'))).map(k => k.eventi.length)
+  // Eventi in anticipo di 1,5 s e avvii a 1,2 s: un FAIL falso.
+  expect(quanti([0, 1.2], -1.5, -0.3)).toEqual([2, 0])
+  // Avvii in catena: il doppio del primo copre l'evento perso dal terzo.
+  expect(quanti([0, 0.9, 1.8], -0.05, -0.05, 0.85)).toEqual([1, 1, 1])
 })
 
 test('due blocchi nello stesso contesto si vedono', () => {
