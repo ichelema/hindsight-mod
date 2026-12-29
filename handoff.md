@@ -3,7 +3,7 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-29 · Sessione: interattiva-20261229-ich-500 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-29 · Sessione: interattiva-20261229-ich-265 · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
@@ -28,10 +28,16 @@ Ultimo aggiornamento: 2026-12-29 · Sessione: interattiva-20261229-ich-500 · Mi
    Nel prompt del reviewer copia le regole di risorse di `memory/feedback_insidie-ambiente.md` del branch («VPS bloccata da
    una scansione dei transcript»). Dopo il merge: transcript di prova (id che finisce con `5a5a05050505`, cartelle di
    `~/.claude/tmp/ich500/progetti`) da cancellare per id, con la conferma dell'utente.
-3. Dopo: ICH-506 (failcheck in `live`). Altre libere: ICH-502, ICH-504, ICH-265, ICH-266, ICH-572; bug ICH-545, ICH-547.
-4. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663, le domande perse (ICH-264, ICH-650,
+3. **ICH-265, PR #81 pronta: review fatta, nessun finding aperto, l'utente non vuole altre review.** Il merge viene dopo quello
+   della PR #80: unisci `master` nel branch (tutte e due toccano `memory/`), `mise run test-mod` verde dal worktree, poi il
+   merge dell'utente e `/trinity:workflow:5_remove-worktree improvments+ICH-265`.
+4. **Durante l'attesa:** ICH-504, in una sessione aperta nel repo di Trinity. Cambia solo Trinity, quindi il merge non aspetta
+   ICH-500; prima l'utente sceglie come lo script legge lo stato della mod.
+5. Dopo i due merge: ICH-506 (failcheck in `live`) e ICH-266 (pannello `/hindsight`, sullo stesso codice di ICH-265: gli
+   errori dei suoi disegni vanno in `redrawsDebug`). Altre libere: ICH-502, ICH-572; bug ICH-545, ICH-547.
+6. Prove dal vivo aperte in `memory/project_prove-dal-vivo.md`: ICH-661 con ICH-663, le domande perse (ICH-264, ICH-650,
    ICH-653, ICH-676, ICH-677), ICH-546 con un log vicino a 3 MiB. Le corse vere vogliono il consenso dell'utente.
-5. Quando l'utente finisce il lavoro interattivo: `loop-start`.
+7. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
 ## In attesa dell'utente
 
