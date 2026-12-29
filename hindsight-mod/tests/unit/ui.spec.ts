@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { LogRow } from '../../src/core/debug-log'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
 import { DEAD_MS, type StoreResult } from '../../src/core/session-state'
-import { addDebug, bandView, collectLost, CONTEXT_LABEL, DEBUG_CLOSED, DEBUG_EMPTY, DEBUG_OPENED, DEBUG_TITLE, debugClosedKey, debugView, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, opensDebug, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, redrawsDebug, restoreLost, statusLine } from '../../src/core/ui'
+import { addDebug, bandView, collectLost, CONTEXT_LABEL, DEBUG_EMPTY, DEBUG_OPENED, DEBUG_TITLE, debugClosedKey, debugView, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, opensDebug, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, redrawsDebug, restoreLost, statusLine } from '../../src/core/ui'
 import type { StorePort } from '../../src/ports/ports'
 import { versions } from './versions'
 
@@ -872,7 +872,6 @@ describe('Inspector (§12)', () => {
   test('testi fissi e chiave della chiusura', () => {
     expect([DEBUG_TITLE, DEBUG_OPENED, DEBUG_EMPTY]).toEqual(['Hindsight · debug', 'debug aperto.', 'Nessun evento in questa sessione.'])
     expect(debugClosedKey('abc')).toBe('s:abc:ui:debug-closed')
-    expect(DEBUG_CLOSED).toBe('ui:debug-closed')
   })
 
   test('la lista va dal più recente e tiene gli ultimi 100 eventi', () => {

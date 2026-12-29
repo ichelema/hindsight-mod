@@ -5549,7 +5549,11 @@ const drawnOf = async (ui: Ui) => ((await ui.drawn()) as Exclude<Drawn, string>)
 const debugRows = async (ui: Ui) => (await drawnOf(ui)).map(el => (typeof el !== 'string' && el.type === 'Code' ? String(el.props?.source) : shown(el)))
 // I soli nomi degli eventi, dal più recente.
 const debugNames = async (ui: Ui) => (await debugRows(ui)).slice(1).filter(r => /^\d\d:\d\d:\d\d /.test(r)).map(r => r.slice(9))
-const debugOpens = (opened: unknown[]) => opened.filter(e => (e as { id: string }).id === DEBUG_PANE)
+// questionsWorld senza domande e senza pannelli aperti: niente ferma l'apertura da sola.
+function debugWorld(on: On, o: Parameters<typeof questionsWorld>[2] = {}) {
+  fakePanes(on, () => undefined)
+  return questionsWorld(on, {}, o)
+}
 // Un prompt sotto recall_min_prompt_chars: l'evento recall_skip, senza rete.
 const SHORT = { recall_mode: 'shadow', recall_banks: 'core' }
 const LONG_PROMPT = { ...composer, text: 'come funziona il recall? password: abcdefgh \x7f\x9b fine' }
@@ -5611,8 +5615,7 @@ test('Inspector dopo /clear: vuoto appena cambia l id, poi solo gli eventi della
 })
 
 test('/hindsight-debug senza superfici: nessun pannello; con debug_panel auto la mod non apre e non scrive nello store', { options: { ...SHORT, debug_panel: 'auto' } }, async ($, on) => {
-  const w = questionsWorld(on, {}, { surfaces: [] })
-  fakePanes(on, () => undefined)
+  const w = debugWorld(on, { surfaces: [] })
   expect(await runDebug($)).toEqual({ text: 'nessuna interfaccia in questa sessione.', isTextDisplayOnly: true })
   await $.prompt.submit(composer as never)
   await until(() => recallLog(w.files).length > 0)
@@ -5679,8 +5682,7 @@ for (const [name, options, act] of [
   ['failcheck', { debug_panel: 'auto', failcheck_mode: 'shadow' }, ($: Engine) => $.prompt.submit(composer as never)],
 ] as const)
   test(`debug_panel auto: il primo evento di ${name} apre l Inspector una volta, senza focus; session_start, config e bank no`, { options }, async ($, on) => {
-    const w = questionsWorld(on)
-    fakePanes(on, () => undefined)
+    const w = debugWorld(on)
     await $.session.start(startTerminal as never)
     await wait(30)
     expect(events(w.files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
@@ -5690,13 +5692,12 @@ for (const [name, options, act] of [
     expect(w.opened).toEqual([DEBUG_OPEN])
     await act($)
     await wait(50)
-    expect(debugOpens(w.opened)).toEqual([DEBUG_OPEN])
+    expect(w.opened).toEqual([DEBUG_OPEN])
     expect(uiErrors(w.files)).toEqual([])
   })
 
 test('debug_panel auto dal file del progetto; con command (default) la mod non apre l Inspector da sola', { options: SHORT }, async ($, on) => {
-  const w = questionsWorld(on)
-  fakePanes(on, () => undefined)
+  const w = debugWorld(on)
   await $.prompt.submit(composer as never)
   await until(() => recallLog(w.files).length > 0)
   await wait(30)
@@ -5729,8 +5730,7 @@ test('debug_panel auto con hindsight-domande aperto, anche non collocato: l Insp
 // La chiusura della persona scrive la chiave: il $ del kit non ha ui.close, quindi qui la chiave c'è già, come dopo un
 // reload. La scrittura si prova dal vivo.
 test('debug_panel auto dopo una chiusura della persona: la mod non apre l Inspector, il comando sì, e a fine sessione la chiave sparisce', { options: AUTO }, async ($, on) => {
-  const w = questionsWorld(on)
-  fakePanes(on, () => undefined)
+  const w = debugWorld(on)
   w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
   w.store.set(DEBUG_CLOSED_KEY, true)
   await $.prompt.submit(composer as never)
@@ -5745,8 +5745,7 @@ test('debug_panel auto dopo una chiusura della persona: la mod non apre l Inspec
 })
 
 test('debug_panel auto con l Inspector già disegnato (aperto dal comando, o rimasto dopo un reload): la mod non lo apre di nuovo', { options: AUTO }, async ($, on) => {
-  const w = questionsWorld(on)
-  fakePanes(on, () => undefined)
+  const w = debugWorld(on)
   const ui = await $.ui.mount(debugPane())
   await $.prompt.submit(composer as never)
   await until(() => recallLog(w.files).length > 0)
@@ -5756,8 +5755,7 @@ test('debug_panel auto con l Inspector già disegnato (aperto dal comando, o rim
 })
 
 test('debug_panel auto con ui.open che rifiuta: ui_error con where open, e l evento dopo riprova', { options: AUTO }, async ($, on) => {
-  const w = questionsWorld(on, {}, { refuseOpen: true })
-  fakePanes(on, () => undefined)
+  const w = debugWorld(on, { refuseOpen: true })
   await $.prompt.submit(composer as never)
   await until(() => uiErrors(w.files).length > 0)
   expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
@@ -5783,7 +5781,7 @@ test('debug_panel auto con la domanda del recall: l Inspector si apre solo dopo 
   await ui.press({ key: 'recall-yes' })
   await submitted
   await ui.unmount()
-  await until(() => debugOpens(w.opened).length > 0)
+  await until(() => w.opened.length > 1)
   expect(w.opened.slice(1)).toEqual([DEBUG_OPEN])
   expect(passed).toEqual([0, 1])
   expect(w.seen).toEqual([{ ...recallPrompt, context: ['preesistente', RECALL_BLOCK] }])
