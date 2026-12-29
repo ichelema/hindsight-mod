@@ -12,7 +12,9 @@ the local Linux machine, never on the Windows PC.
 
 - Start Claude Code only through `.claude/skills/verify/avvia.sh` (below). Never run
   `claude --plugin-dir` by hand: a plain session also loads Trinity, whose legacy Hindsight hooks
-  retain into the real bank.
+  retain into the real bank. Only exception, with the user's consent for that run:
+  `spike/ich-505/pagine.mjs` (`nuova`, `ripresa`, `repl`), which checks the installed mod with the real
+  configuration.
 - Never write under `~/.claude/mods/`. Since ICH-505 the mod is installed there, as a link to the main
   checkout: it runs in the user's real sessions, so never remove the link or touch the user's options.
 - Never point the mod at `127.0.0.1:8888` (the real server). `avvia.sh` refuses it.

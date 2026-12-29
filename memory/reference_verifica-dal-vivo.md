@@ -117,4 +117,5 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
     processo (`--session-id`). Le righe «new in mods/; restart to apply» compaiono anche se la mod è attiva.
 - **Chi dà le knowledge page, con la configurazione vera (2026-12-23, ICH-505):** `bun spike/ich-505/pagine.mjs` conta i
   blocchi di ogni avvio (`nuova`, `ripresa`, `repl`, `esamina`) e controlla le sessioni vere dopo un momento dato
-  (`osserva <ISO>`). `spike/ich-499/corsa.mjs` resta per il confronto in shadow, che vuole il legacy acceso.
+  (`osserva <ISO>`). `nuova`, `ripresa` e `repl` aprono sessioni vere, con Trinity e il server vero: chiedi prima il
+  consenso dell'utente. `spike/ich-499/corsa.mjs` resta per il confronto in shadow, che vuole il legacy acceso.

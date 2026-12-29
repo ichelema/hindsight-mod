@@ -955,7 +955,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   l'esito dopo; una settimana. (4) **Criteri della issue senza il PC**, per `PLAYBOOK.md` §1. (5) **Assunzioni approvate:**
   `live` anche nel template chezmoi, solo per la VPS; link della mod al checkout principale; `avvia.sh` carica solo la mod
   in prova; una fase in `shadow` da `/config` per provare i ricaricamenti prima di `live`. (6) **Prefisso `improvments`**
-  senza chiedere, come ICH-499.
+  senza chiedere, come ICH-499. (7) **Controllo delle pagine dopo un merge che cambia la mod** (dalla review, 2026-12-29):
+  sta in «Chiusura dopo il merge» di `CLAUDE.md` e Claude chiede il consenso ogni volta, perché apre una sessione vera.
+  Scartati: lanciarlo senza chiedere; lasciarlo all'utente.
 - **2026-12-24 (ICH-546, log di debug oltre 4 MiB, piano approvato dall'utente, commento su ICH-546).** (1) **Un evento
   che da solo supera 4 MiB lascia una riga breve** `{"ts","event","too_large"}`; scartata la perdita senza traccia, che nel
   log sembra un evento mai avvenuto. (2) **Limite di 4 MiB sul totale**, accanto alla regola dei 3 MiB già scritti;

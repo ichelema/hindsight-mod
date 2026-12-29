@@ -1,5 +1,7 @@
-// Spike ICH-505: chi dà le knowledge page, e quante volte, con la configurazione vera (/config e Trinity). Sola lettura:
-// nessuna opzione della mod da --settings. Uso: bun spike/ich-505/pagine.mjs <comando>
+// Spike ICH-505: chi dà le knowledge page, e quante volte, con la configurazione vera (/config e Trinity): nessuna opzione
+// della mod da --settings. Uso: bun spike/ich-505/pagine.mjs <comando>
+// stato, esamina e osserva leggono soltanto. nuova, ripresa e repl aprono sessioni claude vere, con Trinity e il server
+// vero: un agente chiede prima il consenso dell'utente.
 //   stato                                 link della mod, opzione in settings.json, interruttore del legacy
 //   nuova <mod|legacy> <trinity|qui|fuori|cartella> [n]   n sessioni claude -p nuove; PASS se ognuna ha un solo blocco,
 //                                         dato da chi è atteso
