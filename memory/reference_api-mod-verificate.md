@@ -349,10 +349,17 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     transcript della VPS il 2026-12-29). Alcune sessioni nate da `/clear` non hanno la riga (10 su 27).
 - **Pannelli dal vivo (2026-12-29, ICH-265, Claude Code 2.1.358, VPS, REPL in tmux, con una mod usa-e-getta e poi con la
   mod vera):**
-  - **Quando un `$.ui.open` conta come chiesto dalla persona:** finché un `prompt.submit` è in corso, ogni apertura della
-    mod lo è (`isPlaced: true` a 120 colonne e id scritto in `pluginPanes.asked`), anche da `$.clock.after(0)` e anche con
-    il `$` di un gestore precedente già tornato. Dopo la fine del gestore, da lavoro staccato o da un timer, no:
-    `isPlaced: false` con `unasked below 144 columns (120 now)`.
+  - **Quando un `$.ui.open` conta come chiesto dalla persona:** quando la chiamata nasce in un gestore `prompt.submit` o
+    `command.run` della mod **ancora in corso** (`isPlaced: true` a 120 colonne e id scritto in `pluginPanes.asked`). Vale
+    anche da un timer avviato lì e con il `$` di un gestore precedente già tornato: conta da dove parte la chiamata, non
+    quale `$` usa. Dopo la fine del gestore no: `isPlaced: false` con `unasked below 144 columns (120 now)`.
+  - **Non contano come chieste**, nemmeno mentre un comando è in corso: un'apertura da un timer avviato in un gestore già
+    finito (provato durante `/compact` e durante un comando della mod), una da `turn.complete`, una da `session.end` e una
+    da `classic.SessionStart` di `/clear` e `/compact`. Con la mod vera un evento del recall arrivato durante `/compact` ha
+    lasciato l'Inspector in attesa a 120 colonne. **Un `command.run` senza filtro non serve, e fa contare come chieste le
+    aperture che partono da lì**: una sonda che lo registrava ha fatto sembrare chieste aperture che nella mod vera non lo
+    sono.
+  - Un comando che apre un id già aperto e in attesa sotto la soglia lo colloca e lo porta davanti (`isPlaced: true`).
   - Un pannello nuovo va davanti anche senza `focus`. Un `$.ui.open` su un id già aperto dietro un'altra scheda non lo
     porta davanti. Allargando il terminale compaiono i pannelli in attesa, con l'ultimo aperto davanti.
   - **Ricarica della mod** (file cambiato con `--plugin-dir`): i pannelli e le schede restano, il modulo riparte da zero

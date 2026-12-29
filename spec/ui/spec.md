@@ -709,10 +709,12 @@ anche da solo. Scartata l'apertura solo dal comando.
     `s:<sessionId>:ui:debug-closed`). Il comando lo apre sempre;
   - se un controllo ferma l'apertura da sola (`hindsight-domande` aperto, anche non collocato; nessuna superficie; un
     errore), la mod riprova all'evento di area dopo;
-  - l'apertura da sola aspetta la fine dei `prompt.submit` in corso. Finché ce n'è uno, Claude Code conta ogni
-    `$.ui.open` come chiesto dalla persona, anche da un timer o dal `$` di un altro gestore (provato dal vivo il
-    2026-12-29, 2.1.358): il pannello comparirebbe a ogni larghezza e la soglia scenderebbe a 110 colonne. Lì vive anche
-    la domanda del recall, che così l'Inspector non copre;
+  - l'apertura da sola aspetta la fine dei `prompt.submit` in corso. Claude Code conta come chiesto dalla persona ogni
+    `$.ui.open` nato in un `prompt.submit` ancora in corso, anche da un timer avviato lì o dal `$` di un altro gestore
+    (provato dal vivo il 2026-12-29, 2.1.358): il pannello comparirebbe a ogni larghezza e la soglia scenderebbe a 110
+    colonne. Lì vive anche la domanda del recall, che così l'Inspector non copre. I comandi in corso non si aspettano: un
+    evento nato prima, o in `classic.SessionStart` di `/clear` e `/compact`, non conta come chiesto (stessa prova; review
+    di ICH-265, #1);
   - gli eventi del retain comprendono `invalidate_*`.
 - **Chiusura non salvata:** se lo store rifiuta `ui:debug-closed`, la mod ricorda la chiusura in memoria e scrive
   `ui_error` con `where: close`; dopo un reload il pannello può tornare da solo. Queste regole sono assunzioni approvate
@@ -969,7 +971,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
     quando il terminale si allarga;
   - `$.ui.open` chiamato dal lavoro staccato del retain, dopo il ritorno del gestore di `turn.complete`;
   - `$.ui.open` con `focus: true` su un id già aperto e in attesa, dalla pressione di «Apri il pannello»: se non lo
-    colloca, la mod lo chiude e lo riapre;
+    colloca, la mod lo chiude e lo riapre (da un comando, senza `focus`, lo colloca: provato il 2026-12-29, 2.1.358);
   - la fascia accanto a blast-radius con domanda e avvisi insieme;
   - `$.ui.focus` dentro `onSubmit` del campo; `Input` nel pannello sul desktop;
   - `$.config.set` sulle righe della mod: ricarica la mod? Il pannello resta aperto (§13)?;

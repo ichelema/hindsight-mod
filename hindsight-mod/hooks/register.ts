@@ -990,10 +990,12 @@ function inspect($: EngineInterface, cur: Current, row: LogRow) {
 
 // L'apertura da sola (§12, debug_panel auto), una per sessione. Se un controllo la ferma (hindsight-domande aperto, nessuna
 // superficie, un prompt nuovo, un errore) riprova l'evento di area dopo. Aspetta prima i prompt in corso: un $.ui.open
-// durante un prompt.submit vale come chiesto dalla persona, anche da un timer o dal $ di un altro gestore (provato dal
-// vivo, 2.1.358), quindi si collocherebbe a ogni larghezza e porterebbe la soglia a 110 colonne (ADR 0008); e la domanda
-// del recall vive lì dentro, quindi l'Inspector non la copre. I controlli e l'apertura stanno nella coda delle aperture di
-// hindsight-domande, così un pannello delle domande in arrivo si vede. Non lancia mai.
+// nato in un prompt.submit ancora in corso vale come chiesto dalla persona, anche da un timer avviato lì o dal $ di un
+// altro gestore (provato dal vivo, 2.1.358), quindi si collocherebbe a ogni larghezza e porterebbe la soglia a 110 colonne
+// (ADR 0008); e la domanda del recall vive lì dentro, quindi l'Inspector non la copre. I comandi non serve aspettarli: un
+// evento nato prima, o in classic.SessionStart di /clear e /compact, non conta come chiesto (provato dal vivo). I controlli
+// e l'apertura stanno nella coda delle aperture di hindsight-domande, così un pannello delle domande in arrivo si vede.
+// Non lancia mai.
 async function openDebugAlone($: EngineInterface, cur: Current) {
   const wanted = () => current === cur && !inspecting && !cur.debugDone
   if (!wanted()) return
