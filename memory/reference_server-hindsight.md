@@ -1,22 +1,31 @@
 ---
 name: server-hindsight
-description: server Hindsight sulla VPS, 1.3.1 dal 2026-12-02 (contratto e tipi riallineati il 2026-12-10; differenze dalla 1.3.0 e dalla 1.2.1 sugli endpoint della mod e sui tool MCP; forma del GET di una memoria; PATCH e refresh di pagine e mental model, provati il 2026-12-19) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
+description: server Hindsight sulla VPS, 1.4.1 dal 2026-12-29 (contratto e tipi riallineati lo stesso giorno; decision model Jev; differenze dalla 1.3.1, dalla 1.3.0 e dalla 1.2.1 sugli endpoint della mod e sui tool MCP; forma del GET di una memoria; PATCH e refresh di pagine e mental model, provati il 2026-12-19) e misure della 1.2.1 del 2026-11-15 (durata del reflect, mission e mental model per bank, documenti, retain_params)
 metadata:
   type: reference
 ---
 
-# Server Hindsight sulla VPS: versione 1.3.1 (2026-12-10)
+# Server Hindsight sulla VPS: versione 1.4.1 (2026-12-29)
 
-- **Versione:** sulla VPS (host `ov-beb073`) gira `hindsight-api-slim` 1.3.1, processo `hindsight-local-mcp` su
-  `127.0.0.1:8888`. Il pacchetto 1.3.1 è installato il 2026-12-02 alle 19:39 e il servizio `hindsight.service` è
+- **Versione:** sulla VPS (host `ov-beb073`) gira `hindsight-api-slim` 1.4.1, processo `hindsight-local-mcp` su
+  `127.0.0.1:8888`, dal 2026-12-29 alle 00:26 (journal: `Version: v1.4.1`). Il contratto, i tipi e l'elenco dei tool MCP
+  in `doc/api/` sono della 1.4.1 dallo stesso giorno (commit su `master` senza issue, su decisione dell'utente).
+- **Differenze per la mod dalla 1.3.1** (confronto dei due `/openapi.json` con i `$ref` risolti, 2026-12-29): negli
+  endpoint che la mod usa nessuna, nemmeno nelle descrizioni. 104 → 114 percorsi, 133 → 146 operazioni, nessuna tolta.
+  L'unico cambio non compatibile è in `GET /pages/search`, che la mod non chiama: `score` è diventato `scores`. Tool
+  MCP: gli stessi 18, con `observation_scopes` in `retain` e `sync_retain` e `min_scores` in `search_pages`. Elenco
+  completo in `doc/api/endpoints.md`.
+- **Comportamenti nuovi con lo stesso contratto:** dalla 1.3.2 il prompt di estrazione chiede che ogni fatto dica chi
+  parla, quindi un fatto può iniziare con «Claude Code riferisce che…». Dal 2026-12-29 il server usa il decision model
+  TypeSafe Jev per consolidation, reflect e refresh `delta` delle pagine; il recall resta su Voyage e i refresh `full`,
+  come quelli di questo bank, restano senza Jev (`mise.toml` di Trinity, commit `4bdf919`).
+- **Versione precedente:** il pacchetto 1.3.1 è installato il 2026-12-02 alle 19:39 e il servizio `hindsight.service` è
   ripartito subito dopo: nel journal ogni avvio dal 2026-12-02 19:39 stampa `Version: v1.3.1`, quelli dal 2026-11-28
   al 2026-12-02 16:38 `v1.3.0` (controllato il 2026-12-10, anche con `/version` e `info.version` di `/openapi.json`).
   Le prove dal vivo dal 2026-12-02 sera, compresa ICH-501 del 2026-12-05, hanno quindi usato la 1.3.1. La memoria e
   `doc/api/` sono rimasti a 1.3.0 fino al 2026-12-10: un aggiornamento del pacchetto non avvisa nessuno, quindi prima
-  di fidarsi della versione scritta qui conviene leggere `/version`. Il contratto, i
-  tipi e l'elenco dei tool MCP in `doc/api/` sono della 1.3.1 dal 2026-12-10 (commit su `master` senza issue, su
-  decisione dell'utente); elenco completo delle differenze in `doc/api/endpoints.md`.
-- **Differenze per la mod dalla 1.3.0** (confronto dei due `/openapi.json` con i `$ref` risolti, 2026-12-10): 103 → 104
+  di fidarsi della versione scritta qui conviene leggere `/version`.
+- **Differenze per la mod dalla 1.3.0 alla 1.3.1** (confronto dei due `/openapi.json` con i `$ref` risolti, 2026-12-10): 103 → 104
   percorsi, 132 → 133 operazioni, nessuna tolta. `GET` e `PATCH /memories/{memory_id}` hanno ora lo schema
   `MemoryUnitResponse` (prima la risposta 200 era senza schema); `RecallResult` ha il campo nuovo `proof_count`;
   `detail` del mental model accetta anche `basic`; le operazioni hanno `started_at` e `completed_at`. Tool MCP: gli

@@ -5,7 +5,7 @@ ADR: 0001, 0002, 0003, 0004, 0005, 0009, 0013, 0022, 0023, 0033
 
 Fonti: `docs/adr/0004` (perimetro), `0022` (redazione nei tool), `0033` (risposta di `recall` ridotta);
 `spec/fondamenta/spec.md` (§5 catalogo, §6 flag, §7
-bank, §8 porta HTTP, §10 log, §11 redazione); `doc/api/hindsight-mcp-tools-1.3.1.json` (i 18 tool del server) e
+bank, §8 porta HTTP, §10 log, §11 redazione); `doc/api/hindsight-mcp-tools-1.4.1.json` (i 18 tool del server) e
 `doc/api/endpoints.md`; `doc/inventario-legacy.md` (riga dello shim, `resolve_bank`); `PLAYBOOK.md` B.I (`$.tool.register`);
 tipi di Claude Code 2.1.325 (`ToolSpec`, `ToolCallResult`, `session.start`); legacy al tag `legacy-baseline` (Trinity
 `2e58aaf`): `hooks/hindsight/mcp/hindsight-mcp-shim.sh`, `lib/hindsight_config.py` (`load_config`, `resolve_bank`),
@@ -110,7 +110,7 @@ registrazione `hindsight` a scope user e le istruzioni di Trinity passano ai nom
   `redact` (§11), log di debug (§10).
 - **Modulo di hook:** registra i tool a `session.start` (§2), risponde a `tool.call` su ogni
   `mcp__hindsight-mod__<nome>`, chiude le sessioni a `session.end`. È l'unico punto che conosce `$`.
-- **Schemi dei tool:** la mod porta con sé una copia di `doc/api/hindsight-mcp-tools-1.3.1.json`, uguale byte per byte,
+- **Schemi dei tool:** la mod porta con sé una copia di `doc/api/hindsight-mcp-tools-1.4.1.json`, uguale byte per byte,
   come per i tipi della fondamenta (§8). Si rigenera con il comando di `doc/api/endpoints.md`; un cambio degli schemi è
   una issue a sé.
 
@@ -238,8 +238,10 @@ Chiave nuova nel catalogo della fondamenta (§5):
 - **`recall` riuscito** (ADR 0033): prima di rispondere, la mod riduce il testo. Se il testo è un oggetto JSON con l'array
   `results`, ogni risultato diventa un oggetto con le chiavi, in quest'ordine: `id`, `fact_type`, `date` (i primi 10
   caratteri di `occurred_start`, altrimenti di `mentioned_at`; la chiave manca se mancano tutti e due), `text`, e
-  `source_fact_ids` solo se non è `null`. Le altre chiavi dell'oggetto restano, nel loro ordine, solo se non sono `null`.
-  Il risultato si serializza senza spazi (`JSON.stringify`). Un testo che non è JSON, o senza `results`, passa com'è.
+  `source_fact_ids` solo se non è `null`. Le altre chiavi dell'oggetto restano, nel loro ordine, solo se non sono `null`,
+  tranne `contexts`, che si toglie sempre: dal server 1.3.2 arriva in ogni risposta, e i risultati ridotti non hanno più
+  il `context_ref` che dice a quale voce si riferiscono. Il risultato si serializza senza spazi (`JSON.stringify`). Un
+  testo che non è JSON, o senza `results`, passa com'è.
   Esempio: `{"results":[{"id":"a1","fact_type":"world","date":"2026-11-28","text":"…"}]}`.
 - **Errore del tool** (`isError` vero): risposta di errore con lo stesso testo.
 - **Errore JSON-RPC** (`error` al posto di `result`): risposta di errore `Hindsight MCP error <code>: <message>`.
@@ -349,8 +351,8 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
     `isError` falso passato com'è;
   - **`recall` ridotto:** risultato completo → quattro chiavi nell'ordine giusto; `date` da `occurred_start`, da
     `mentioned_at` quando `occurred_start` è `null`, assente senza nessuno dei due; `source_fact_ids` tenuto se non è
-    `null`; chiavi in coda `null` tolte e `chunks` non `null` tenuto; testo non JSON e `isError` vero invariati; risposta
-    di `get_memory` invariata;
+    `null`; chiavi in coda `null` tolte e `chunks` non `null` tenuto; `contexts` e `context_ref` tolti;
+    testo non JSON e `isError` vero invariati; risposta di `get_memory` invariata;
   - **trasporto:** `network`; `timeout` di `recall` e di `sync_retain` (testo con il consiglio di controllare); `http 500`
     con corpo lungo tagliato a 300 caratteri;
   - **redazione:** `content` con `password=…` e con un blocco PEM, `context`, valore di `metadata`, `text` di
@@ -374,7 +376,7 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
   - un `tool.call` su `mcp__hindsight-mod__delete_document` con `tool.check` finto (`ask`) e `ui.ask` finto che risponde
     «Rifiuta» non produce nessun `http.fetch`;
   - `session.end` manda la `DELETE`.
-- **Contratto degli schemi:** la copia nella mod è uguale byte per byte a `doc/api/hindsight-mcp-tools-1.3.1.json`; i nomi
+- **Contratto degli schemi:** la copia nella mod è uguale byte per byte a `doc/api/hindsight-mcp-tools-1.4.1.json`; i nomi
   sono i 18 della tabella del §2.
 - **Mai** rete, server Hindsight o bank veri nei test.
 - **Esempi già nel repo:** `spike/ich-191/tests/spike.test.ts` (`claude plugin test` con `$` finto); le decisioni sui test
@@ -401,9 +403,12 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
      redazione; 3, config; 4, bank; 5, porta HTTP; e da 43 per l'ordine degli strumenti);
   2. **passaggio a `live` dei tool**, interattivo, con la PR su Trinity e il template chezmoi (bloccato dal ticket 1 dei
      tool). Come i ticket 34–45, cambia Trinity e le macchine: la label la decide l'utente insieme a quella di 34–45.
-- **Server 1.3.1:** gli schemi dei tool vengono dal server 1.3.1, la stessa versione del contratto e dei tipi in
-  `doc/api/` (riallineati il 2026-12-10; 1.3.0 il 2026-12-01, 1.2.1 con ICH-468). Rispetto alla 1.2.1 il server ha due
-  tool nuovi in sola lettura, `search_pages` e `get_page`, e `list_operations` non ha più `maximum: 100` su `limit`.
+- **Server 1.4.1:** gli schemi dei tool vengono dal server 1.4.1, la stessa versione del contratto e dei tipi in
+  `doc/api/` (riallineati il 2026-12-29; 1.3.1 il 2026-12-10, 1.3.0 il 2026-12-01, 1.2.1 con ICH-468). Rispetto alla
+  1.3.1 `retain` e `sync_retain` hanno `observation_scopes` (una parola chiave o elenchi di tag: passa senza redazione,
+  §6) e `search_pages` ha `min_scores`; nel testo di `recall` ci sono `context_ref` e `contexts`, che la mod toglie
+  (§5). Rispetto alla 1.2.1 ci sono due tool nuovi in sola lettura, `search_pages` e `get_page`, e `list_operations` non
+  ha più `maximum: 100` su `limit`.
   Rispetto alla 1.3.0 nessun tool porta più `title`, che la registrazione comunque non passa.
 - **Fatti provati sul server il 2026-11-14:** `initialize` con `protocolVersion` `2025-06-18` accettato e restituito;
   risposta in `text/event-stream` con `event: message` e una riga `data:`; `notifications/initialized` → 202;

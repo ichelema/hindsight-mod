@@ -389,6 +389,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   nelle recall della sessione di notcursesruby del lotto ICH-611 i metadati erano il 57–67% della risposta, e il
   modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
   fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).
+  Dal 2026-12-29 (decisione dell'utente, server 1.4.1) si toglie anche `contexts`, che il server manda dalla 1.3.2 in
+  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511.
 - **2026-12-01 (ICH-255, Jev ed errori del gate):** l'utente ha approvato il piano con i casi che la issue e `spec/retain`
   §9, §14 e §16 non scrivono. 1: errori di Jev con i tipi del §8 al posto delle eccezioni Python: corpo non JSON o non
   oggetto → `jev: json`, `answers` non oggetto → `jev: format: answers`, prima chiave non valida nell'ordine di
@@ -795,7 +797,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   approvare il piano, con un commit su `master` senza issue, come il 2026-12-01. Negli endpoint della mod cambiano
   solo campi nuovi e facoltativi (`MemoryUnitResponse` per `GET`/`PATCH /memories/{memory_id}`, `proof_count`,
   `detail=basic`, `started_at` e `completed_at`); i tool MCP perdono `title`, che la mod non passa. Differenze in
-  `doc/api/endpoints.md`.
+  `doc/api/endpoints.md`. **2026-12-29:** stessa scelta per la 1.4.1, subito dopo l'aggiornamento del server: negli
+  endpoint della mod non cambia nulla.
 - **2026-12-10 (ICH-661, ADR 0037, piano approvato dall'utente, commento su ICH-661): rilettura prima del ritiro.**
   Due decisioni dell'utente oltre «rileggi e salta» del 2026-12-06. (1) **Lettura fallita → ferma e riprova**: un
   errore del GET (stato non 2xx diverso da 404, `timeout`, `network`, `invalid`, corpo non JSON, senza `text` o con
@@ -953,3 +956,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `live` anche nel template chezmoi, solo per la VPS; link della mod al checkout principale; `avvia.sh` carica solo la mod
   in prova; una fase in `shadow` da `/config` per provare i ricaricamenti prima di `live`. (6) **Prefisso `improvments`**
   senza chiedere, come ICH-499.
+- **2026-12-24 (ICH-546, log di debug oltre 4 MiB, piano approvato dall'utente, commento su ICH-546).** (1) **Un evento
+  che da solo supera 4 MiB lascia una riga breve** `{"ts","event","too_large"}`; scartata la perdita senza traccia, che nel
+  log sembra un evento mai avvenuto. (2) **Limite di 4 MiB sul totale**, accanto alla regola dei 3 MiB già scritti;
+  scartati i 3 MiB sul totale, che cambierebbero il caso «3 MiB esatti». (3) **Con una continuazione presente i file
+  prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**; se insieme superano 4 MiB, a
+  gruppi consecutivi entro il limite (deciso dopo la review: scartata la scrittura una riga alla volta del piano, che
+  riscriveva il file intero a ogni riga; un errore di scrittura perde tutto il gruppo).

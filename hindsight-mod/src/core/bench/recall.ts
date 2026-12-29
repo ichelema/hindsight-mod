@@ -1,6 +1,6 @@
 import type { ClockPort, HttpPort } from '../../ports/ports'
 import { type Config, dotSegment } from '../config'
-import type { operations } from '../hindsight-api-1.3.1'
+import type { operations } from '../hindsight-api-1.4.1'
 import { fetchWithin } from '../http'
 import { strip } from '../knowledge-page'
 import { type MergeEvent, multiRecall } from '../multibank'

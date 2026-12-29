@@ -71,7 +71,7 @@ riscriverli.
 22. Come utente, voglio che ogni chiamata a Hindsight finisca entro il suo tempo di oggi, così un server lento non blocca il prompt oltre il limite.
 23. Come area recall o retain, voglio sapere se una chiamata è fallita per timeout, rete, stato HTTP o JSON non valido, così applico il ripiego di oggi.
 24. Come area recall o retain, voglio che il client non lanci eccezioni, così un errore remoto non fa saltare l'hook.
-25. Come sviluppatore, voglio i tipi Hindsight generati dal contratto 1.3.1, così un campo inesistente come `limit` nel recall è un errore di compilazione.
+25. Come sviluppatore, voglio i tipi Hindsight generati dal contratto 1.4.1, così un campo inesistente come `limit` nel recall è un errore di compilazione.
 26. Come utente, voglio che i prompt e il dialogo vengano redatti con l'insieme stretto prima di uscire dalla macchina (ADR 0013).
 27. Come utente, voglio che una chiave privata PEM incollata in un prompt sparisca tutta, non solo la riga `BEGIN`.
 28. Tolta dall'ADR 0031: il retain non calcola gli esiti dei comandi, quindi l'insieme largo non serve.
@@ -340,7 +340,7 @@ C:488-577); meccanismo nuovo per leggere il repo.
 
 ### 8. Client Hindsight e porta HTTP
 
-- **Tipi:** solo quelli generati dal contratto 1.3.1 (`doc/api/hindsight-api-1.3.1.d.ts`), copiati
+- **Tipi:** solo quelli generati dal contratto 1.4.1 (`doc/api/hindsight-api-1.4.1.d.ts`), copiati
   uguali nella mod. I body si ricavano da `paths[...]['requestBody']`. Mai tipi scritti a mano.
 - **Porta HTTP con scadenza:** ogni chiamata corre in gara con `$.clock.sleep` del suo timeout,
   perché `$.http.fetch` non ha né timeout né `signal` (ADR 0010). La richiesta che perde resta in
@@ -540,6 +540,13 @@ Stessi contenuti di oggi, nel log della mod e mai nel contesto (ADR 0009), già 
   - la mod tiene gli eventi in un buffer e scrive al più tardi dopo 1 s (`$.clock.after`) e a
     `session.end`; una scrittura legge il file, aggiunge le righe e lo riscrive;
   - oltre 3 MiB il file continua in `…-2.jsonl`, `…-3.jsonl`, sotto il limite di lettura;
+  - prima di scrivere la mod somma i byte UTF-8 del file e delle righe nuove: oltre 4 MiB, il limite di `$.fs`, le
+    righe vanno nel file dopo e quello corrente resta com'è. Le righe del buffer restano insieme; solo se insieme
+    superano 4 MiB la mod le scrive a gruppi di righe consecutive, ognuno entro il limite, e un errore di scrittura perde
+    solo il suo gruppo (ICH-546);
+  - quando c'è una continuazione, i file prima non ricevono più righe, nemmeno dopo un reload;
+  - una riga che da sola supera 4 MiB non entra in nessun file: al suo posto la mod scrive
+    `{"ts","event","too_large"}`, con i byte della riga intera (decisione dell'utente del 2026-12-24);
   - due sessioni non scrivono mai lo stesso file, quindi non si perdono righe;
   - la mod non cancella i file vecchi, perché `$.fs` non ha delete;
   - un reload o un crash perdono al massimo l'ultimo secondo di eventi.
@@ -634,8 +641,8 @@ non calcola.
     timeout vinto dallo sleep;
   - redazione: per ogni pattern un caso che redige e uno che passa; un PEM intero; idempotenza;
   - log di debug: forma della riga, redazione dei campi, chiavi `sensitive` come `set` e `unset`,
-    buffer e scrittura dopo 1 s, cambio di file oltre 3 MiB, errore di `write` ignorato, log spento
-    senza chiamate a `$.fs`;
+    buffer e scrittura dopo 1 s, cambio di file oltre 3 MiB o con un totale oltre 4 MiB, riga breve
+    al posto di una oltre 4 MiB, errore di `write` ignorato, log spento senza chiamate a `$.fs`;
   - stato di sessione: prefisso, scheda scritta per prima, scritture in serie sulla stessa chiave,
     nascita dopo `/clear`, pulizia a `session.end`, sessione morta dopo la soglia, chiavi orfane,
     nessuna scrittura senza interfaccia.

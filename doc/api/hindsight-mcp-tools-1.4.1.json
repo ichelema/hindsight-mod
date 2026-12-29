@@ -87,6 +87,32 @@
                 }
               ],
               "default": null
+            },
+            "observation_scopes": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "per_tag",
+                    "combined",
+                    "all_combinations",
+                    "shared"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           },
           "required": [
@@ -189,6 +215,33 @@
               ],
               "default": null,
               "description": "Optional named retain strategy (e.g., 'exact' for verbatim storage). Strategies are defined in the bank config."
+            },
+            "observation_scopes": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "per_tag",
+                    "combined",
+                    "all_combinations",
+                    "shared"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "How this memory's observations are grouped during consolidation:\n'per_tag', 'combined', 'all_combinations', 'shared', or a list of tag lists (e.g.\n[['project:alpha']] to consolidate by project while keeping per-session tags on the\nfacts). Default: the bank's default_observation_scopes."
             }
           },
           "required": [
@@ -1082,6 +1135,19 @@
               "default": 10,
               "type": "integer",
               "description": "Maximum pages to return (1-50, default: 10)"
+            },
+            "min_scores": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Optional score floors as an object with \"semantic\" (minimum vector similarity,\n0-1) and/or \"keyword\" (minimum BM25 score), e.g. {\"semantic\": 0.5}. Each prunes only its\nown search arm. Omit for no filtering; \"reranker\"/\"final\" are not supported here."
             }
           },
           "required": [
