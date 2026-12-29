@@ -23,18 +23,18 @@ const RADICI = {
 }
 
 // progetto: il repo da copiare (stesso remote); senza radice il remote è inventato e il bank non esiste.
-// ore: la finestra della mod e del legacy. api / apiLegacy: il server di ciascuno. opzioni: options della mod in più.
-const vero = (progetto, ore = 720) => ({ progetto, ore, api: VERO, apiLegacy: VERO, confronto: true })
+// ore: la finestra della mod e del legacy. api: il server della mod. opzioni: options della mod in più.
+const vero = (progetto, ore = 720) => ({ progetto, ore, api: VERO })
 export const CASI = {
   // A. record veri, finestra di 720 ore
   ...Object.fromEntries(Object.keys(RADICI).map(p => [`a-${p}`, vero(p)])),
   // B. la finestra cade fra i record del 18 e quelli del 23 dicembre
   'b-notcursesruby': vero('notcursesruby', 192),
   // C. server finto, uguale per la mod e per il legacy
-  'c-misto': { ...vero('prova-500', 24), api: finto('misto'), apiLegacy: finto('misto') },
+  'c-misto': { ...vero('prova-500', 24), api: finto('misto') },
   // adr0018: i record senza una data leggibile, che solo il legacy mostra
   'c-senzadata': {
-    ...vero('prova-500', 24), api: finto('senzadata'), apiLegacy: finto('senzadata'),
+    ...vero('prova-500', 24), api: finto('senzadata'),
     adr0018: { righe: ['- retain [bank: prova-500, ] — senza created_at', '- batch_retain [bank: prova-500, ieri] — created_at illeggibile'], coppie: ['prova-500|', 'prova-500|ieri'] },
   },
   // D. quando parte: finestra normale, l'unico tool è Agent
@@ -42,10 +42,10 @@ export const CASI = {
   'd-p': vero('hindsight-mod'),
   // E. resilienza, solo della mod: il legacy legge il server vero. errori: il tipo di errore atteso di ogni bank; lento: la
   // risposta del modello deve arrivare prima della fine del controllo
-  'e-inesistente': { ...vero('notcursesruby'), confronto: false, errori: { 'non-esiste-500': 'status' }, opzioni: { recall_banks: 'non-esiste-500,auto,core' } },
-  'e-muto': { ...vero('notcursesruby'), confronto: false, lento: true, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core', failcheck_timeout: 20 } },
-  'e-muto3': { ...vero('notcursesruby'), confronto: false, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core' } },
-  'e-chiusa': { ...vero('notcursesruby'), confronto: false, errori: { notcursesruby: 'network', [CORE]: 'network' }, api: CHIUSA },
+  'e-inesistente': { ...vero('notcursesruby'), errori: { 'non-esiste-500': 'status' }, opzioni: { recall_banks: 'non-esiste-500,auto,core' } },
+  'e-muto': { ...vero('notcursesruby'), lento: true, errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core', failcheck_timeout: 20 } },
+  'e-muto3': { ...vero('notcursesruby'), errori: { 'muto-500': 'timeout' }, api: finto('inoltra'), opzioni: { recall_banks: 'muto-500,auto,core' } },
+  'e-chiusa': { ...vero('notcursesruby'), errori: { notcursesruby: 'network', [CORE]: 'network' }, api: CHIUSA },
 }
 
 export function caso(nome) {
@@ -53,7 +53,8 @@ export function caso(nome) {
   if (!c) throw new Error(`caso sconosciuto «${nome}»: ${Object.keys(CASI).join(' ')}`)
   const dir = `${DIR}/casi/${nome}`
   return {
-    ...c, nome, dir, radice: RADICI[c.progetto], cwd: `${DIR}/progetti/${c.progetto}`,
+    // Con errori attesi non c'è confronto, e il legacy legge il server vero; altrimenti lo stesso della mod.
+    ...c, dir, apiLegacy: c.errori ? VERO : c.api, radice: RADICI[c.progetto], cwd: `${DIR}/progetti/${c.progetto}`,
     logs: `${dir}/logs`, cache: `${dir}/cache`, seen: `${dir}/cache/trinity/hs-failcheck-seen.json`,
     // Nel repo di Trinity il bank del progetto è il core.
     bank: c.progetto === 'Trinity' ? [CORE] : [c.progetto, CORE],

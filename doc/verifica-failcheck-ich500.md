@@ -138,7 +138,7 @@ parità.
 - Trinity invariata: stesso commit e stesso `git status` prima e dopo le prove. Il file dei «già mostrati» dell'utente ha
   lo stesso hash. Nessun bank di prova sul server.
 - `shadow` resta acceso fino a ICH-506. Il valore non è nel template di chezmoi: un `chezmoi apply` lo toglie.
-- Log, righe e schermate stanno in `~/.claude/tmp/ich500/`. I transcript di prova hanno l'id che finisce con
+- Log, esami e schermate stanno in `~/.claude/tmp/ich500/`. I transcript di prova hanno l'id che finisce con
   `5a5a05050505`.
 
 **UNVERIFIED:** lo spegnimento vero di `hindsight.service` durante un controllo; i retain non arrivati e il reranker

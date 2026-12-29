@@ -1,10 +1,10 @@
 // Spike ICH-500: esame di un caso. Uso: bun spike/ich-500/esamina.mjs <caso> [prompt attesi]
 // Va lanciato con la REPL ancora aperta: a fine sessione la chiave s:<id>:fc:open sparirebbe comunque. La schermata di
 // tmux, se c'è, sta in <caso>/schermo.txt. Il testo degli avvisi non si stampa: solo conteggi, hash e righe diverse.
-import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { HOME, transcript } from '../ich-499/comune.mjs'
 import { eventi, sha } from '../ich-499/testo.mjs'
-import { DIR, VERO, caso, coppieLegacy, falliti, leggiJson } from './casi.mjs'
+import { caso, coppieLegacy, falliti, leggiJson } from './casi.mjs'
 import { attese, avvisiLegacy, differenze } from './testo.mjs'
 
 const [nome, n = '2'] = process.argv.slice(2)
@@ -22,12 +22,11 @@ const visti = coppieLegacy(c.seen)
 controlla('mod attiva in shadow', ev.some(e => e.event === 'config' && e.flags?.failcheck_mode === 'shadow'))
 controlla(`eventi failcheck: ${p ? 0 : n}`, fc.length === (p ? 0 : Number(n)), `${fc.length}`)
 
-// Le coppie attese, dal server che ha risposto, con il limite preso al primo controllo.
-const api = c.confronto ? c.api : VERO
-const perBank = Object.fromEntries(await Promise.all(c.bank.map(async b => [b, await falliti(api, b)])))
+// Le coppie attese, dal server del legacy, con il limite preso al primo controllo.
+const perBank = Object.fromEntries(await Promise.all(c.bank.map(async b => [b, await falliti(c.apiLegacy, b)])))
 const att = attese(perBank, (fc[0] ? Date.parse(fc[0].ts) : inizio) - c.ore * 3_600_000)
 
-if (c.confronto && fc.length) {
+if (!c.errori && fc.length) {
   const testo = fc[0].text ?? ''
   const suo = legacy[0]?.testo ?? ''
   const d = differenze(testo, suo)
@@ -40,7 +39,7 @@ if (c.confronto && fc.length) {
   controlla('coppie segnate dal legacy uguali a quelle attese', JSON.stringify(visti) === JSON.stringify(suoi), `${visti.length} contro ${suoi.length}`)
   controlla('il legacy avvisa al massimo una volta, la mod a ogni prompt', legacy.length === (att.coppie.length ? 1 : 0) && fc.every(e => e.text === fc[0].text && e.fresh === fc[0].fresh), `avvisi legacy ${legacy.length}`)
 }
-if (!c.confronto) {
+if (c.errori) {
   // Un bank con un errore non dà record: le coppie attese vengono dagli altri.
   const sane = att.coppie.filter(k => !c.errori[k.split('|')[0]])
   controlla('i bank sani danno le coppie attese', fc.every(e => e.fresh === sane.length), `attese ${sane.length}`)
@@ -75,7 +74,6 @@ const riga = {
   controlli, tempi, legacy: legacy.map(l => ({ intero_nel_transcript: l.intero, caratteri: l.testo.length })), senza_data: att.senzaData,
   eventi: fc.map(({ text, ...e }) => ({ ...e, caratteri: text?.length ?? 0 })),
 }
-appendFileSync(`${DIR}/righe.jsonl`, `${JSON.stringify(riga)}\n`, { mode: 0o600 })
 writeFileSync(`${c.dir}/esame.json`, JSON.stringify(riga, null, 1))
 for (const x of controlli) console.log(`${x.ok ? 'ok  ' : 'NO  '} ${x.cosa}${x.dettaglio ? ` — ${x.dettaglio}` : ''}`)
 for (const e of riga.eventi) console.log(`     ms=${e.ms} raw=${e.raw} malformed=${e.malformed} fresh=${e.fresh} crit=${e.crit} maint=${e.maint} banks=${e.banks.map(b => `${b.bank}:${b.pages}p/${b.ops}${b.error ? `/${b.error}${b.status ?? ''}` : ''}`).join(',')}`)
