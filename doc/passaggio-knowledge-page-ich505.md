@@ -11,7 +11,7 @@ Dal 2026-12-24 alle 00:24, sulla VPS `ov-beb073`, le knowledge page di inizio se
 | Mod installata | `~/.claude/mods/hindsight-mod` | link a `hindsight-mod/` del checkout principale |
 | Opzione della mod | `/config` (`~/.claude/settings.json`) | `knowledge_page_mode: live` |
 | La stessa opzione, durevole | dotfile, `.chezmoitemplates/claude-settings.json` | `live`, solo con `vps` |
-| Legacy | Trinity, `hindsight.config.json` | `mental_models_inject_on_start: false`: PR Trinity #109 e, fino al suo merge, una modifica non committata nella cartella di Trinity sulla VPS (§5) |
+| Legacy | Trinity, `hindsight.config.json` | `mental_models_inject_on_start: false`: PR Trinity #109, unita il 2026-12-24 e presente nella cartella di Trinity sulla VPS |
 | Pagine dei progetti | `hindsight-mod.json` alla radice di 7 progetti | solo `mental_models_inject_ids`, fuori da git |
 
 - **chezmoi:** lo script `modify_settings.json` conserva solo `model`, `modelSettings` e `fastMode`. Un'opzione scritta solo
@@ -48,6 +48,11 @@ Con la mod in `shadow` e 4 sessioni già aperte:
 | salvataggio in `/config` | tutte e 4, entro 1 s | no |
 | `/reload-plugins` | solo quella che lo esegue | no |
 | `touch` di `hooks/register.ts` | nessuna, in 75 s | – |
+| pull su `master` che cambia i file della mod (2026-12-24 19:46, merge di ICH-546, mod in `live`) | 5 sessioni aperte su 6 da 26 a 150 s dopo; la sesta dopo 44 minuti | no |
+
+Per il pull la prova sono i log e i transcript delle 6 sessioni: `config` e `bank` riscritti, nessun avvio nuovo. I blocchi
+arrivati dopo, in due delle 6, sono solo quelli di una compattazione. Che il ricaricamento della sesta venga dal pull non è
+provato.
 
 Anche il passaggio da `shadow` a `live` non ha aggiunto blocchi alle sessioni aperte.
 
@@ -66,13 +71,32 @@ bun spike/ich-505/pagine.mjs osserva 2026-12-23T23:24:53Z
   della mod, errori di un hook, pagine con `resume` o `fork`, oltre 5 s di attesa del server.
 - **Contano per le 10 sessioni** solo quelle interattive nuove: non le prove (id che finisce con `5a5a05050505`), non
   `claude -p`, non i fork. Le sessioni `claude -p` si controllano lo stesso.
-- Esito finale: da scrivere nella issue.
+
+**Esito finale: PASS** (2026-12-29 01:20, exit 0): 36 sessioni nuove, 120,9 ore, 48 avvii, 0 anomalie, legacy `false`.
+
+Durante l'osservazione l'ambiente è cambiato, quindi l'esito non vale per una sola versione:
+
+| Cosa | Da | A | Quando |
+|---|---|---|---|
+| Claude Code | 2.1.357 | 2.1.358 | installato il 2026-12-24 alle 16:05 |
+| Mod, log di debug (ICH-546, PR #79) | `6af6b61` | `b5bf6d3` | 2026-12-24 19:46; le knowledge page non cambiano |
+| Server Hindsight | 1.3.1 | 1.4.1 | 2026-12-29 00:26 |
+| Mod, tipi dell'API 1.4.1 | `91ecb65` | `2a95bfb` | 2026-12-29 01:18 |
+
+Con il server 1.4.1 c'è un solo avvio osservato (2026-12-29 01:20, un blocco, attesa 51 ms).
+
+**Compattazione automatica:** 3 casi veri (2026-12-24 19:45 e 21:21, 2026-12-26 22:47; `trigger: auto` nel transcript). Un
+solo evento della mod per ognuno; un blocco nei primi due, nessuno nel terzo, dove la mod ha dato `empty` senza anomalie.
+
+**Subagenti:** `osserva` legge solo i transcript delle sessioni, non quelli dei subagenti (`subagents/agent-*.jsonl`). Un
+subagente che si compatta riceve le pagine come una sessione. Controllati a parte 152 transcript di subagenti dello stesso
+periodo: 3 avvii, tutti di compattazioni automatiche del 2026-12-24, un blocco e un evento ciascuno, nessun errore.
 
 ## 5. Procedure
 
-**Allineare Trinity sulla VPS dopo il merge della PR #109.** La cartella ha già la modifica, non committata. `git pull` si
-rifiuta (`pull.rebase` è attivo), e `git stash` o `git checkout` del file riaccenderebbero il legacy con la mod in `live`.
-Così il file resta sempre a `false` (provato in un repo finto):
+**Allineare Trinity sulla VPS dopo il merge della PR #109** (fatto: controllato il 2026-12-29). La cartella aveva già la
+modifica, non committata. `git pull` si rifiutava (`pull.rebase` è attivo), e `git stash` o `git checkout` del file
+avrebbero riacceso il legacy con la mod in `live`. Così il file resta sempre a `false` (provato in un repo finto):
 
 ```bash
 git -C /Dati/AI/Claude/Trinity fetch origin
@@ -106,5 +130,4 @@ più lancia prima un dump.
 - Se la cartella di Trinity torna a un commit con l'interruttore a `true`, i blocchi diventano due.
 - Un progetto nuovo con pagine sue vuole il suo `hindsight-mod.json` (guida di setup di Trinity).
 
-**UNVERIFIED:** la compattazione automatica con la mod in `live`; un cambio vero dei file della mod (un pull) con sessioni
-aperte; le altre macchine; i test e `hindsight-check.sh` del legacy dopo il cambio, che lancia l'utente.
+**UNVERIFIED:** le altre macchine; i test e `hindsight-check.sh` del legacy dopo il cambio, che lancia l'utente.

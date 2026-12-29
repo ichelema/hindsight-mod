@@ -122,7 +122,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   2026-12-18, 6 s dopo l'apertura, e ci è rimasta dopo il merge fino al 2026-12-21 (causa dedotta dagli orari). Dopo il
   merge controlla anche le issue citate con `Refs` e riportale in Todo con `issueUpdate`.
 - **Sulla VPS la mod installata è il checkout principale** (2026-12-23, ICH-505): un merge su `master`, un revert o un branch
-  aperto lì valgono per tutte le sessioni nuove dell'utente, e un errore toglie le knowledge page senza avviso. Tieni il
+  aperto lì valgono per tutte le sessioni nuove dell'utente e, con un pull, anche per quelle aperte (la mod si ricarica,
+  di solito entro 3 minuti); un errore toglie le knowledge page senza avviso. Tieni il
   checkout principale su `master`; dopo un merge che tocca `hindsight-mod/` lancia
   `bun spike/ich-505/pagine.mjs nuova mod trinity`.
 - **`/config` e chezmoi** (2026-12-23, ICH-505): `chezmoi apply` toglie da `~/.claude/settings.json` ciò che `/config` ha

@@ -337,5 +337,10 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     `/reload-plugins`. La knowledge page non arriva una seconda volta.
   - Un salvataggio in `/config` ricarica la mod in **tutte** le sessioni aperte entro 1 s; `/reload-plugins` solo in quella
     che lo esegue; un `touch` di `hooks/register.ts` in nessuna, in 75 s.
+  - Un pull che cambia i file della mod la ricarica nelle sessioni aperte, senza rilanciare `classic.SessionStart` (6
+    sessioni il 2026-12-24: 5 da 26 a 150 s dopo il pull, una dopo 44 minuti; log e transcript controllati il 2026-12-29).
+  - La compattazione automatica dà `source: compact` alla mod, come `/compact` (3 casi, 2026-12-24 e 2026-12-26). Vale
+    anche per un subagente che si compatta: l'evento va nel log della sessione madre, l'avvio nel transcript del subagente
+    (`subagents/agent-*.jsonl`; 3 casi, 2026-12-24).
   - Il transcript segna l'origine di ogni avvio in `attachment.hookName` (`SessionStart:startup`, `:clear`, `:compact`) sulle
     righe `hook_success`; la riga `hook_additional_context` ha solo `SessionStart`.
