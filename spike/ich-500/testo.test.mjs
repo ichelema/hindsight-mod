@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test'
-import { TITOLO, attese, avvisiLegacy, differenze } from './testo.mjs'
+import { describe, expect, test } from 'bun:test'
+import { TITOLO, attese, avvisiLegacy, differenze, minuti, parita, righeAvvisi, somma } from './testo.mjs'
 
 const riga = (hookName, content, type = 'hook_additional_context') => ({ type: 'attachment', timestamp: '2026-12-29T10:00:00Z', attachment: { type, hookName, content } })
 const niente = () => {
@@ -8,7 +8,48 @@ const niente = () => {
 
 test('avvisiLegacy prende solo l\'hook del legacy', () => {
   const righe = [riga('prompt.submit', [`cita ${TITOLO}`]), riga('UserPromptSubmit', ['altro contesto']), riga('UserPromptSubmit', [`${TITOLO}\n\n- x`]), { type: 'user' }]
-  expect(avvisiLegacy(righe, niente)).toEqual([{ t: Date.parse('2026-12-29T10:00:00Z'), intero: true, testo: `${TITOLO}\n\n- x` }])
+  expect(avvisiLegacy(righe, niente)).toEqual([{ uuid: undefined, t: Date.parse('2026-12-29T10:00:00Z'), intero: true, testo: `${TITOLO}\n\n- x` }])
+})
+
+test('avvisiLegacy non legge il file di un avviso fuori periodo', () => {
+  const lungo = riga('UserPromptSubmit', [`<persisted-output>\nOutput too large. Full output saved to: /sparito.txt\n\n${TITOLO}\n`])
+  expect(avvisiLegacy([lungo], niente, t => t > Date.parse('2026-12-29T10:00:01Z'))).toEqual([])
+  expect(avvisiLegacy([lungo], () => null)).toMatchObject([{ intero: false, testo: null }])
+})
+
+test('righeAvvisi interpreta solo le righe con un avviso', () => {
+  const buona = JSON.stringify(riga('UserPromptSubmit', [`${TITOLO}\n\n- x`]))
+  expect(righeAvvisi(`{"type":"user"}\nrotta\n${buona}\n`)).toEqual([JSON.parse(buona)])
+})
+
+test('minuti: bank e minuto di nascita, con il giorno preso dall\'ora dell\'avviso', () => {
+  const testo = `${TITOLO}\n\n- retain [bank: p, 23:50] — x\n- consolidation [bank: p, 00:10] — y\n- retain [bank: p, 00:10] — z\n- retain [locale, 00:05] — w`
+  expect(minuti(testo, Date.parse('2026-12-30T00:20:00Z'))).toEqual(new Map([['p|2026-12-29T23:50', 1], ['p|2026-12-30T00:10', 2]]))
+  expect(minuti(null, 0)).toEqual(new Map())
+})
+
+test('somma unisce le mappe', () => {
+  expect(somma([new Map([['a', 1]]), new Map([['a', 2], ['b', 1]])])).toEqual(new Map([['a', 3], ['b', 1]]))
+})
+
+describe('parita', () => {
+  const m = (...c) => new Map(c)
+  test('PASS solo con un\'anomalia vista da tutti e due', () => {
+    expect(parita([{ k: 'p|1', controllata: true }], m(['p|1', 1]), m(['p|1', 1]))).toEqual({ esito: 'PASS', confrontate: 1, mai: 0, diverse: [] })
+  })
+  test('UNVERIFIED senza anomalie, o se nessun controllo della mod le poteva vedere', () => {
+    expect(parita([], m(), m()).esito).toBe('UNVERIFIED')
+    expect(parita([{ k: 'p|1', controllata: false }], m(), m())).toEqual({ esito: 'UNVERIFIED', confrontate: 0, mai: 1, diverse: [] })
+    // Mostrata dal legacy in una sessione che la mod non controlla (claude -p): non è una differenza.
+    expect(parita([{ k: 'p|1', controllata: false }], m(), m(['p|1', 1])).esito).toBe('UNVERIFIED')
+  })
+  test('FAIL se manca alla mod, al legacy, o non sta sul server', () => {
+    const server = [{ k: 'p|1', controllata: true }, { k: 'p|1', controllata: true }]
+    expect(parita(server, m(['p|1', 1]), m(['p|1', 2])).diverse).toEqual([{ k: 'p|1', server: 2, controllate: 2, mod: 1, legacy: 2 }])
+    expect(parita(server, m(['p|1', 2]), m()).esito).toBe('FAIL')
+    expect(parita([], m(), m(['p|1', 1])).esito).toBe('FAIL')
+    expect(parita([], m(['p|1', 1]), m()).esito).toBe('FAIL')
+  })
 })
 
 test('avvisiLegacy legge il file di un avviso lungo', () => {

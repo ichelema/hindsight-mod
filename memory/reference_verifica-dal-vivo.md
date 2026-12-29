@@ -122,7 +122,8 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   (`osserva <ISO>`). `nuova`, `ripresa` e `repl` aprono sessioni vere, con Trinity e il server vero: chiedi prima il
   consenso dell'utente. `spike/ich-499/corsa.mjs` resta per il confronto in shadow, che vuole il legacy acceso.
 - **Failcheck accanto al legacy (2026-12-29, ICH-500, Claude Code 2.1.358, VPS):** `spike/ich-500/sessione.mjs <caso>`
-  apre una REPL con Trinity acceso, `esamina.mjs` la controlla mentre è aperta, `osserva.mjs <ISO>` legge l'uso vero. Il
+  apre una REPL con Trinity acceso, `esamina.mjs` la controlla mentre è aperta, `osserva.mjs <ISO>` legge l'uso vero (exit 0 PASS, 1 FAIL,
+  3 UNVERIFIED; da lanciare con il limite di memoria di `feedback_insidie-ambiente.md`). Il
   failcheck non gira in `claude -p`: servono REPL in tmux. Insidie:
   - `XDG_CACHE_HOME` per sessione tiene separati i «già mostrati» del legacy; il server finto per il legacy si dà con
     `HS_CONFIG_FILE` (una copia di `hindsight.config.json` con un altro `bank.api_base`). `HS_CFG_API_BASE` non fa niente:

@@ -54,7 +54,9 @@ bun test ./spike/ich-500
 bun spike/ich-500/server.mjs                              # server finto, in background: casi c-misto, c-senzadata, e-muto, e-muto3
 bun spike/ich-500/sessione.mjs a-wt 'Reply only: ok'      # in tmux; casi in casi.mjs
 bun spike/ich-500/esamina.mjs a-wt                        # con la REPL ancora aperta
-bun spike/ich-500/osserva.mjs 2026-12-29T03:16:11Z        # uso vero, sola lettura
+# uso vero, sola lettura; con un limite di memoria, perché legge i transcript del periodo
+systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 nice -n 19 ionice -c3 \
+  bun spike/ich-500/osserva.mjs 2026-12-29T03:16:11Z
 ```
 
 I record hanno una scadenza: a 720 ore l'unico gruppo di `zj-radar` esce il 2027-01-05, quelli del 18 dicembre il 17
@@ -130,8 +132,16 @@ aperte l'hanno preso senza riavvio. Soglia decisa dall'utente: 2 giorni e almeno
 
 **In corso:** esito, conteggi e durate per progetto si scrivono qui alla fine, prima del merge.
 
-Se nel periodo nessuna operazione fallisce, il confronto delle anomalie dell'uso vero resta **UNVERIFIED** e non vale come
-parità.
+`osserva.mjs` confronta server, mod e legacy per bank e minuto di nascita dell'anomalia:
+
+| Esito | Exit | Quando |
+|---|---|---|
+| `PASS` | 0 | almeno un'anomalia vista da mod e legacy, nessuna differenza |
+| `FAIL` | 1 | un'anomalia che un controllo della mod poteva vedere manca alla mod o al legacy, una delle due ne mostra una che il server non ha, o un conteggio diverso dal server |
+| `UNVERIFIED` | 3 | nessuna anomalia vista da tutti e due: nessuna operazione fallita, o fallite senza un controllo della mod nella finestra |
+
+**`UNVERIFIED` non vale come parità.** Un'anomalia mostrata dal legacy solo in `claude -p` non è una differenza e non è una
+prova. Due sessioni che la mostrano nello stesso istante (§10 della spec) danno un `FAIL` da leggere a mano.
 
 ## 8. Stato finale e UNVERIFIED
 

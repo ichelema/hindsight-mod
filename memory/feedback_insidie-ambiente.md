@@ -205,6 +205,13 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   sulla VPS giravano `bun test` su due file; l'utente lo lega alla mancanza di risorse. Da allora i test si lanciano un
   file alla volta, con `free -m` prima, `nice -n 19 ionice -c3 bun test tests/unit/<file>` dalla cartella
   `hindsight-mod/` e `nice -n 19 ionice -c3 mise run test-mod` in background (`reference_comandi.md`).
+- **VPS bloccata da una scansione dei transcript** (2026-12-29, ICH-500): dalle 05:10 la VPS si è bloccata, fino al
+  riavvio delle 05:32. Il verify di una review aveva lanciato un `bun -e` che leggeva tutto `~/.claude/projects` (2,9 GB
+  al primo livello) e teneva in una `Map` un pezzo di ogni riga: in Bun una sottostringa può tenere in memoria il testo
+  intero (causa dedotta, non riprodotta). Il prefisso `systemd-run --user --scope -q -p MemoryMax=1500M
+  -p MemorySwapMax=0 nice -n 19 ionice -c3 <comando>` uccide solo il processo che supera il limite (exit 137, provato).
+  **I subagenti non leggono questo file:** copia il prefisso e «niente scansioni di tutto `~/.claude/projects`, un comando
+  pesante alla volta» nel prompt di ogni reviewer e verify.
 
 ## Solo PC (Windows, MSYS2)
 

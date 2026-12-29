@@ -1,20 +1,62 @@
 // Spike ICH-500: funzioni pure, provate in testo.test.mjs.
+import { json } from '../ich-499/testo.mjs'
 
 export const TITOLO = '## ⚠️ Hindsight — anomalie rilevate'
 const GRAVI = new Set(['retain', 'batch_retain'])
 
 // Gli avvisi del failcheck del legacy in un transcript. hookName distingue l'hook del legacy dal contesto delle mod
 // (prompt.submit), che può citare la stessa frase. Un avviso lungo sta in un file, e nel transcript resta l'anteprima:
-// leggi(percorso) dà il testo intero.
-export function avvisiLegacy(righe, leggi) {
+// leggi(percorso) dà il testo intero, o null se il file non c'è più. Un avviso fuori periodo non si legge.
+export function avvisiLegacy(righe, leggi, dentro = () => true) {
   return righe.flatMap(r => {
     const a = r.attachment
-    if (r.type !== 'attachment' || a?.type !== 'hook_additional_context' || a.hookName !== 'UserPromptSubmit') return []
+    if (r.type !== 'attachment' || a?.type !== 'hook_additional_context' || a.hookName !== 'UserPromptSubmit' || !dentro(Date.parse(r.timestamp))) return []
     return [a.content ?? []].flat().map(String).filter(t => t.includes(TITOLO)).map(t => {
       const file = /^<persisted-output>[\s\S]*?saved to: (.+)$/m.exec(t)?.[1]
-      return { t: Date.parse(r.timestamp), intero: !file, testo: file ? leggi(file.trim()) : t }
+      return { uuid: r.uuid, t: Date.parse(r.timestamp), intero: !file, testo: file ? leggi(file.trim()) : t }
     })
   })
+}
+
+// Le sole righe di un transcript che possono portare un avviso: le altre non si interpretano, un transcript arriva a 48 MB.
+export const righeAvvisi = testo => json(testo.split('\n').filter(l => l.includes('anomalie rilevate')).join('\n'))
+
+// Le anomalie di un avviso per bank e minuto di nascita (UTC): la riga porta solo hh:mm, il giorno è l'ultimo prima di t.
+// La finestra di 24 ore lo rende unico.
+export function minuti(testo, t) {
+  const out = new Map()
+  for (const [, bank, ora] of (testo ?? '').matchAll(/^- \S+ \[bank: ([^,\]]+), (\d{2}:\d{2})\]/gm)) {
+    const oggi = `${new Date(t).toISOString().slice(0, 11)}${ora}`
+    const giorno = Date.parse(`${oggi}Z`) <= t ? oggi : `${new Date(t - 86_400_000).toISOString().slice(0, 11)}${ora}`
+    const k = `${bank}|${giorno}`
+    out.set(k, (out.get(k) ?? 0) + 1)
+  }
+  return out
+}
+const unisci = f => mappe => mappe.reduce((m, x) => (x.forEach((n, k) => m.set(k, f(m.get(k) ?? 0, n))), m), new Map())
+export const somma = unisci((a, b) => a + b)
+export const massimo = unisci(Math.max)
+
+// Il confronto dell'uso vero, per bank e minuto. server: una voce per coppia fallita, controllata se almeno un controllo
+// della mod la poteva vedere; a quel prompt gira anche il legacy, quindi devono averla mostrata tutti e due. Una coppia mai
+// controllata non è una differenza (il legacy avvisa anche in claude -p), ma non prova niente: PASS vuole almeno
+// un'anomalia vista da tutti e due.
+export function parita(server, mod, legacy) {
+  const per = new Map()
+  for (const { k, controllata } of server) {
+    const x = per.get(k) ?? { tot: 0, si: 0 }
+    per.set(k, { tot: x.tot + 1, si: x.si + (controllata ? 1 : 0) })
+  }
+  const diverse = []
+  let [confrontate, mai] = [0, 0]
+  for (const k of new Set([...per.keys(), ...mod.keys(), ...legacy.keys()])) {
+    const { tot, si } = per.get(k) ?? { tot: 0, si: 0 }
+    const [m, l] = [mod.get(k) ?? 0, legacy.get(k) ?? 0]
+    if ([m, l].some(n => n < si || n > tot)) diverse.push({ k, server: tot, controllate: si, mod: m, legacy: l })
+    confrontate += Math.min(si, m, l)
+    mai += tot - si
+  }
+  return { esito: diverse.length ? 'FAIL' : confrontate ? 'PASS' : 'UNVERIFIED', confrontate, mai, diverse }
 }
 
 const ms = v => (typeof v === 'string' ? Date.parse(/(Z|[+-]\d{2}:\d{2})$/.test(v) ? v : `${v}Z`) : NaN)
