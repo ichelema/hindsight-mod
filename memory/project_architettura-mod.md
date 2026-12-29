@@ -846,7 +846,9 @@ Spec: `spec/ui/spec.md` §12. Tutto in `hooks/register.ts`, con le regole senza 
 - **`inspecting`** (memoria del modulo): vero da ogni disegno del pannello, falso a `ui.close`. Solo con `inspecting` un
   evento chiede `redraw`, che ridisegna anche fascia e domande. `redrawsDebug` esclude gli errori scritti da un disegno:
   **chi aggiunge un evento scritto da un disegno (per esempio il pannello delle impostazioni, ICH-266) lo aggiunge lì**,
-  altrimenti con l'Inspector aperto evento e disegno girano all'infinito.
+  altrimenti con l'Inspector aperto evento e disegno girano all'infinito. Il `retain_error` di una risposta ha lo stesso
+  nome di quello di un disegno: per questo `answerOn` mette il suo ultimo `redraw` nella coda `serial`, dietro le righe
+  della risposta.
 - **Apertura da sola** (`openDebugAlone`, `debug_panel: auto`): una promessa `prompting` copre i `prompt.submit` in corso
   (`prompted` avvolge il gestore); l'apertura la aspetta fuori da `painted`, così una domanda del recall di 60 s non ferma
   `/hindsight-domande` né `/exit`. Poi, in `painted`: superfici, chiave `ui:debug-closed`, `$.ui.panes()` senza

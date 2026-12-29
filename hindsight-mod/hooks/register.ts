@@ -910,7 +910,8 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   } catch (e) {
     uiError(cur ?? current, 'press', e)
   } finally {
-    if (accepted) redraw($)
+    // In coda, dietro le righe della risposta (retainLog): così l'Inspector le ha già nella lista (§12).
+    if (accepted) void serial(async () => redraw($))
   }
 }
 

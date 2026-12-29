@@ -729,8 +729,9 @@ anche da solo. Scartata l'apertura solo dal comando.
 - **Aggiornamento:** a ogni evento nuovo, con il pannello aperto, la mod chiama `$.ui.invalidate("ui.render")`; Claude
   Code unisce i ridisegni troppo vicini. Il ridisegno riguarda anche la fascia e gli altri pannelli della mod, quindi gli
   errori scritti da un disegno (`ui_error` con `where: render`, `retain_error` con `where: questions`) entrano nella
-  lista ma non lo chiedono: con lo store che rifiuta, eventi e disegni girerebbero all'infinito. Un pannello aperto ma non
-  collocato non chiede ridisegni.
+  lista ma non lo chiedono: con lo store che rifiuta, eventi e disegni girerebbero all'infinito. Una risposta a una domanda
+  chiede il suo ultimo ridisegno dietro le proprie righe, quindi un suo `retain_error` compare subito (review di ICH-265,
+  #3). Un pannello aperto ma non collocato non chiede ridisegni.
 - Contiene gli eventi di tutte le aree e di tutti i modi, `shadow` compreso: in M5 il confronto con il legacy si legge
   anche qui.
 - **ICH-165** chiedeva un popup quando `retain_debug_in_context` è acceso: la chiave non esiste più (ADR 0009) e il

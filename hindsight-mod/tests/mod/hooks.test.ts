@@ -5809,3 +5809,46 @@ test('debug_panel auto con un prompt nuovo che parte durante i controlli: l Insp
   await until(() => w.opened.length > 0)
   expect(w.opened).toEqual([DEBUG_OPEN])
 })
+
+// La riga dell'errore passa dalla coda degli eventi, qui ferma su un prompt che aspetta l'id della sessione, quindi arriva
+// dopo la fine della risposta. Il kit fa il ridisegno chiesto alla lettura dopo: quella prima di line.release consuma i
+// ridisegni già chiesti.
+test('Inspector aperto e store che rifiuta la risposta: il suo errore compare senza aspettare un altro evento', async ($, on) => {
+  // take: la lettura con cui la risposta toglie la domanda; line: la lettura dell'id del prompt. Solo la prima, da armed.
+  const held = () => ({ ...gate(), armed: false, held: false })
+  const take = held()
+  const line = held()
+  const stop = (g: ReturnType<typeof held>) => {
+    if (!g.armed || g.held) return
+    g.held = true
+    return g.p
+  }
+  const w = questionsWorld(on, { a: saveQuestion() }, {
+    reading: key => (key === qKey('a') ? stop(take) : undefined),
+    id: async () => (await stop(line), RETAIN_ID),
+    deleting: () => {
+      throw new Error('delete rifiutata')
+    },
+  })
+  fakePanes(on, () => undefined)
+  await $.session.start(startTerminal as never)
+  const debug = await $.ui.mount(debugPane())
+  const ui = await $.ui.mount(questionsPane())
+  take.armed = true
+  const pressed = ui.press(YES)
+  await until(() => take.held)
+  line.armed = true
+  const submitted = $.prompt.submit(composer as never)
+  await until(() => line.held)
+  take.release()
+  await until(() => w.ops.includes(`delete ${qKey('a')}`))
+  await wait(30)
+  expect(await debugNames(debug)).toEqual(['bank', 'config'])
+  line.release()
+  await Promise.all([pressed, submitted])
+  await until(() => retainEvents(w.files).length > 0)
+  await wait(30)
+  expect(await debugNames(debug)).toEqual(['retain_error', 'bank', 'config'])
+  await ui.unmount()
+  await debug.unmount()
+})
