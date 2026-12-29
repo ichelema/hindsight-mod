@@ -3,6 +3,7 @@
 # Uso: avvia.sh <mod-dir> <cartella-temporanea> [argomenti di claude...]
 # Opzioni della mod in più: HSV_OPZIONI='"recall_mode":"shadow"' (coppie JSON separate da virgola).
 # Server della mod: HSV_API_BASE (default http://127.0.0.1:18896/v1/default, il server muto).
+# Altre mod: HSV_PLUGIN_DIRS=<cartella di link alle mod> (default nessuna).
 set -euo pipefail
 
 mod=$(cd "$1" && pwd)
@@ -24,6 +25,8 @@ opz="\"debug_log_dir\":\"$tmp/logs\",\"api_base\":\"$api\"${HSV_OPZIONI:+,$HSV_O
 # Seconda protezione: se il legacy partisse lo stesso, resterebbe spento e senza server.
 export HS_CFG_RECALL_ENABLED=false HS_CFG_RETAIN_ENABLED=false HS_CFG_FAILCHECK_ENABLED=false
 export HS_CFG_MENTAL_MODELS_INJECT_ON_START=false HINDSIGHT_API_URL=http://127.0.0.1:9
+# ~/.claude/mods contiene la mod installata (ICH-505): con --plugin-dir se ne caricherebbero due copie.
+export CLAUDE_CODE_PLUGIN_DIRS=${HSV_PLUGIN_DIRS:-}
 
 cd "$tmp"
 # --setting-sources project,local: niente impostazioni utente, quindi niente Trinity (~/.claude/skills/trinity).

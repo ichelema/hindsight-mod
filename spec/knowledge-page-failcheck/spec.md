@@ -451,7 +451,8 @@ comuni a tutte le sessioni. La mod non legge quei file.
 
 - **Passaggio (ADR 0002):** `knowledge_page_mode: live` nella mod e `mental_models_inject_on_start: false` in Trinity;
   `failcheck_mode: live` nella mod e `failcheck_enabled: false` in Trinity. Mai tutti e due attivi: il modello
-  riceverebbe due blocchi e l'utente vedrebbe gli avvisi due volte.
+  riceverebbe due blocchi e l'utente vedrebbe gli avvisi due volte. La knowledge page è passata il 2026-12-24 sulla VPS
+  (ICH-505, `doc/passaggio-knowledge-page-ich505.md`).
 - **File del legacy:** la mod non legge e non scrive `hs-failcheck-seen.json`, `hs-retain-failed.log`,
   `hs-reranker-degraded.log` e `hs-reranker-notified.ts`. Oggi recall e retain del legacy sono spenti (CFG:10-11), quindi i
   due file dei marker non ricevono righe nuove.

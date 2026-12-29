@@ -8,7 +8,8 @@
 // è armato per riaccenderlo dopo 15 minuti.
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { CWD, ROOT, SERVER, comando, esamina, eventi, log, memoria, misura, pagine, pulisciSettings, scrivi, transcript, valida } from './comune.mjs'
+import { CWD, LOGS, ROOT, SERVER, comando, esamina, log, memoria, misura, pagine, pulisciSettings, scrivi, transcript, valida } from './comune.mjs'
+import { eventi } from './testo.mjs'
 
 const UNIT = 'hindsight.service'
 const TIMER = 'ich499-riaccende'
@@ -86,7 +87,7 @@ async function interattiva() {
   const inizio = Date.now()
   const aperta = tmux('new-session', '-d', '-s', 'v', '-x', '200', '-y', '50', `bun ${import.meta.dirname}/corsa.mjs repl trinity ${session}`)
   if (aperta.status !== 0) throw new Error(`tmux: ${aperta.stderr.trim()}`)
-  const evento = await finche(() => eventi(session).some(e => e.event === 'knowledge_page'), 90_000)
+  const evento = await finche(() => eventi(session, LOGS).some(e => e.event === 'knowledge_page'), 90_000)
   const turni = []
   for (const [i, parola] of ['uno', 'due'].entries()) {
     tmux('send-keys', '-t', 'v', '-l', `Reply only: ${parola}`)

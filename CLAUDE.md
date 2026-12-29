@@ -81,6 +81,7 @@ Vale nelle sessioni interattive: il loop non fa merge e su `master` committa sol
 Prima di scrivere controlla che il checkout principale sia su `master`, in pari con `origin/master` e con `git status` vuoto. Se una condizione manca o un controllo del passo 1 fallisce, lascia i file come sono e di' all'utente che la chiusura resta da fare.
 
 1. **Controlli.** `mise run test-mod` dal checkout principale: il repo non ha una CI (con la memoria esaurita: `memory/feedback_insidie-ambiente.md`). Su Linear la issue è a Done, messa dall'automazione: se non lo è, dillo all'utente. Dopo una PR parziale riportala in Todo (stesso file, «PR parziale e Linear»). Nella stessa richiesta a Linear chiedi le issue aperte della milestone corrente: servono al paragrafo «Stato del lavoro» del retain del passo 5.
+   Sulla VPS, se la PR ha cambiato `hindsight-mod/`, la mod installata è già quella nuova: chiedi il consenso con `AskUserQuestion` e lancia `bun spike/ich-505/pagine.mjs nuova mod trinity`, che apre una sessione vera e deve dare `PASS`. Se l'utente rifiuta, scrivi nell'esito che il controllo non è stato fatto e prosegui.
 2. **Scrivi ciò che solo il merge rende vero.**
    - `memory/project_stato-e-roadmap.md`: la issue tra le unite, con PR e commit di merge; la data nel titolo e nella `description`; la milestone se cambia.
    - `memory/project_prove-dal-vivo.md`: togli le prove fatte nella issue, dopo aver controllato che l'esito sia nel file indicato in testa; aggiungi i comportamenti della issue provati solo nei test.
@@ -122,7 +123,7 @@ Un rilascio non fa parte del ciclo di una issue: parte solo quando l'utente lo c
 La memoria è consultiva: repo, `memory/`, Linear e `handoff.md` valgono di più. Usa i tool `mcp__hindsight__*` come dice la skill `trinity:hindsight`; il bank lo risolve lo shim MCP. Tag sempre e solo `["claude-code", "repo:hindsight-mod"]`.
 
 - **Recall** (`budget: "high"`, `max_tokens: 2500`, `tags_match: "any"`): dopo aver letto `handoff.md` (se la sessione apre un lavoro, non nel turno che propone solo `1_create-worktree`), dopo `/clear` o una compattazione, all'avvio di `2_work-issue` (query sul tema della issue), prima di una decisione architetturale, prima di una domanda all'utente e davanti a un fallimento inatteso (regole in «Workflow delle issue»). Ogni fatto mutabile richiamato si controlla nel repo.
-- **Pagine:** all'avvio l'hook mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con `mcp__hindsight__get_page` e il loro id:
+- **Pagine:** all'avvio la mod (sulla VPS, dal 2026-12-24, ICH-505; altrove nessuna pagina finché la macchina non si migra) mostra solo il mental model «Apprendimenti ricorrenti e criticità». Le 5 pagine di conoscenza del bank non vengono iniettate all'avvio; si leggono con `mcp__hindsight__get_page` e il loro id:
 
   <!-- prettier-ignore -->
   | Pagina | `page_id` |
