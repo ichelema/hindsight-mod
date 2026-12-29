@@ -53,8 +53,11 @@ Per ripetere (le sessioni REPL si aprono in tmux, `memory/reference_verifica-dal
 ```bash
 bun test ./spike/ich-500
 bun spike/ich-500/server.mjs                              # server finto, in background: casi c-misto, c-senzadata, e-muto, e-muto3
-bun spike/ich-500/sessione.mjs a-wt 'Reply only: ok'      # in tmux; casi in casi.mjs
+# una REPL per caso (casi in casi.mjs); in una cartella nuova conferma la fiducia con: send-keys -t v Down Enter
+tmux -L hsverify new-session -d -s v -x 200 -y 50 "bun $PWD/spike/ich-500/sessione.mjs a-wt 'Reply only: ok'"
+tmux -L hsverify capture-pane -p -t v                     # ripeti finché il primo turno è finito («● ok», casella vuota)
 tmux -L hsverify send-keys -t v "Reply only: ok, again" Enter
+tmux -L hsverify capture-pane -p -t v                     # ripeti finché è finito anche il secondo
 tmux -L hsverify capture-pane -p -t v > ~/.claude/tmp/ich500/casi/a-wt/schermo.txt
 bun spike/ich-500/esamina.mjs a-wt                        # con la REPL ancora aperta
 # uso vero, sola lettura; con un limite di memoria, perché legge i transcript del periodo
@@ -62,7 +65,8 @@ systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 nice -n 19 i
   bun spike/ich-500/osserva.mjs 2026-12-29T03:16:11Z
 ```
 
-Senza `schermo.txt` l'esame di una REPL dà `FAIL`. Due casi hanno prompt propri: `d-repl` ne vuole tre (il secondo chiede un
+Senza `schermo.txt` l'esame di una REPL dà `FAIL`, ma non controlla quando è stata presa: una schermata presa prima della fine
+dell'ultimo turno vale solo per i prompt di prima. Due casi hanno prompt propri: `d-repl` ne vuole tre (il secondo chiede un
 subagente in background, il terzo si scrive dopo il suo ritorno); in `e-muto` il secondo si scrive entro 20 s dal primo.
 `d-p` si lancia con `-p` al posto del prompt, senza tmux.
 
