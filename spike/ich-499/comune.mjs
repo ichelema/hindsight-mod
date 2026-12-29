@@ -129,7 +129,9 @@ export async function sessione({ cwd, session = randomUUID(), args = [], ...rest
   }
 }
 
-export const eventi = (session, logs = LOGS) => readdirSync(logs).filter(f => f.includes(session.slice(0, 8))).sort().flatMap(f => jsonl(`${logs}/${f}`))
+// Gli eventi di una sessione in ordine di tempo: i nomi dei file non lo danno (`-2.jsonl` viene prima di `.jsonl`).
+export const eventi = (session, logs = LOGS) => (existsSync(logs) ? readdirSync(logs) : []).filter(f => f.includes(session.slice(0, 8)))
+  .flatMap(f => jsonl(`${logs}/${f}`)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
 
 export function transcript(session) {
   const base = `${HOME}/.claude/projects`
