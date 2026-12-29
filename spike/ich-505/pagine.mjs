@@ -62,6 +62,10 @@ if (cosa === 'stato') {
   console.log(JSON.stringify(stato()))
 } else if (cosa === 'nuova') {
   const [atteso, cartella, n = '1'] = a
+  if (!Number.isSafeInteger(Number(n)) || Number(n) < 1) {
+    console.error(`nuova: n deve essere un intero maggiore di 0, non «${n}»`)
+    process.exit(2)
+  }
   const s = stato()
   log(`AVVIO nuova atteso=${atteso} ${JSON.stringify(s)}`)
   let buone = 0

@@ -33,6 +33,13 @@ const osserva = sessioni => {
   return lancia('osserva', DA)
 }
 
+test('nuova: n non intero o minore di 1 esce con 2, senza PASS', () => {
+  for (const n of ['0', '-1', '1.5', 'x', '']) {
+    const r = lancia('nuova', 'mod', 'fuori', n)
+    expect([n, r.exit, /PASS/.test(r.out)]).toEqual([n, 2, false])
+  }
+})
+
 test('osserva: una sessione vera con un avvio senza evento dà FAIL', () => {
   const r = osserva({ [randomUUID()]: avvio() })
   expect(r.exit).toBe(1)
