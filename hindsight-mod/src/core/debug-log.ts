@@ -25,6 +25,9 @@ const rowOf = (event: Record<string, unknown>) => `${JSON.stringify(event, redac
 
 export type DebugLog = ReturnType<typeof createDebugLog>
 
+// Un evento come sta nella riga del file, già redatto: quello che riceve l'ascoltatore.
+export type LogRow = { ts: string; event: string } & Record<string, unknown>
+
 // Una riga del log come evento: un oggetto JSON con event stringa; altrimenti undefined.
 const parseEvent = (line: string): Record<string, unknown> | undefined => {
   try {
@@ -37,7 +40,9 @@ const parseEvent = (line: string): Record<string, unknown> | undefined => {
 
 // Log di debug JSONL di una sessione: un file per sessione, buffer scritto al più tardi dopo 1 s.
 // Non lancia mai: ogni errore del log si ignora.
-export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig, sessionId: string, startedAtMs: number) {
+// listen (spec/ui/spec.md §1): riceve ogni evento, anche con il log spento e senza toccare fs, riletto dalla riga del
+// file: così ha la stessa redazione e, per un evento troppo grande, la stessa riga breve.
+export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig, sessionId: string, startedAtMs: number, listen?: (row: LogRow) => void) {
   const base = `${cfg.dir}/hindsight-mod-${new Date(startedAtMs).toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`
   const pathOf = (n: number) => (n === 1 ? `${base}.jsonl` : `${base}-${n}.jsonl`)
   let part = 1
@@ -92,7 +97,8 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
   }
 
   const event = async (name: string, fields: Record<string, unknown> = {}): Promise<void> => {
-    if (!cfg.enabled) return
+    const { enabled } = cfg
+    if (!enabled && !listen) return
     try {
       const head = { ts: new Date(await clock.now()).toISOString(), event: name }
       let text = rowOf({ ...head, ...fields })
@@ -102,12 +108,16 @@ export function createDebugLog(fs: FsPort, clock: ClockPort, cfg: DebugLogConfig
         text = rowOf({ ...head, too_large: bytes })
         bytes = bytesOf(text)
       }
-      const last = groups.at(-1)
-      if (last && last.bytes + bytes <= FS_MAX_BYTES) {
-        last.text += text
-        last.bytes += bytes
-      } else groups.push({ text, bytes })
-      timer ??= clock.after(FLUSH_MS, () => void flush())
+      if (enabled) {
+        const last = groups.at(-1)
+        if (last && last.bytes + bytes <= FS_MAX_BYTES) {
+          last.text += text
+          last.bytes += bytes
+        } else groups.push({ text, bytes })
+        timer ??= clock.after(FLUSH_MS, () => void flush())
+      }
+      // Dopo il buffer: un ascoltatore che lancia non toglie la riga al file.
+      listen?.(JSON.parse(text))
     } catch {
       // il log non rompe mai un hook
     }

@@ -74,6 +74,13 @@
       "description": "Percorso della cartella dei file di log. Vuota: la cartella logs nella radice della mod.",
       "default": ""
     },
+    "debug_panel": {
+      "type": "string",
+      "title": "Pannello di debug",
+      "description": "Il pannello con gli ultimi eventi della mod. command: si apre con /hindsight-debug; auto: si apre anche da solo al primo evento di recall, retain, knowledge page o failcheck.",
+      "options": ["command", "auto"],
+      "default": "command"
+    },
     "mental_models_inject_ids": {
       "type": "string",
       "title": "Knowledge page da iniettare",

@@ -6,6 +6,12 @@ Tutti i cambi rilevanti di hindsight-mod. Il formato segue
 
 ## [Unreleased]
 
+### Added
+
+- `/hindsight-debug` apre un pannello con gli ultimi 100 eventi della mod nella sessione (recall, retain, domande,
+  knowledge page, failcheck), gli stessi del log di debug e già redatti, anche con il log spento. Con la chiave nuova
+  `debug_panel` a `auto` il pannello si apre anche da solo al primo di questi eventi. ICH-265
+
 ### Fixed
 
 - Nel log di debug un evento grande non si perde più quando porta il file oltre 4 MiB: va nel file dopo (`-2`, `-3`, …).

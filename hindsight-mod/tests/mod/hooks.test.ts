@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { type Engine, expect, test } from 'claude-code/testing'
 import { versions } from '../unit/versions'
 
-// $.command.register finto: la registrazione di /hindsight-domande riesce (senza, ogni primo evento lascia un ui_error
+// $.command.register finto: la registrazione dei comandi della mod riesce (senza, ogni primo evento lascia un ui_error
 // nel log). commands riceve ogni richiesta.
 const fakeCommands = (on: On, commands: unknown[] = []) => on('command.register', (_, e) => (commands.push(e), { value: { command: e.name } }) as never)
 
@@ -3191,6 +3191,7 @@ const QUESTIONS_PANE = 'hindsight-domande'
 const QUESTIONS_OPEN = { id: QUESTIONS_PANE, title: 'Hindsight' }
 const QUESTIONS_CLOSE = { id: QUESTIONS_PANE, origin: { kind: 'plugin' } }
 const QUESTIONS_COMMAND = { name: 'hindsight-domande', description: 'Domande aperte della memoria Hindsight' }
+const DEBUG_COMMAND = { name: 'hindsight-debug', description: 'Eventi di debug della memoria Hindsight' }
 const QUESTIONS_FOOTER = 'Le domande senza risposta si scartano a fine sessione.'
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 const questionsPane = (surface: (typeof SURFACES)[number] = 'terminal') => ({ plugin: 'hindsight-mod', surface, component: 'Pane', requestId: QUESTIONS_PANE, props: PANE_PROPS as never }) as const
@@ -3320,15 +3321,15 @@ test('live: un turno che porta a una domanda di salvataggio apre il pannello da 
 })
 
 for (const first of ['session.start', 'prompt.submit'] as const)
-  test(`${first} registra /hindsight-domande con nome e descrizione, una volta sola`, async ($, on) => {
+  test(`${first} registra /hindsight-domande e /hindsight-debug con nome e descrizione, una volta sola`, async ($, on) => {
     const commands: unknown[] = []
     questionsWorld(on, {}, { commands })
     if (first === 'session.start') await $.session.start(startTerminal as never)
     else await $.prompt.submit(composer as never)
-    await until(() => commands.length > 0)
+    await until(() => commands.length > 1)
     await $.prompt.submit(composer as never)
     await wait(20)
-    expect(commands).toEqual([QUESTIONS_COMMAND])
+    expect(commands).toEqual([QUESTIONS_COMMAND, DEBUG_COMMAND])
   })
 
 // Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande. La risposta è solo per la persona
@@ -3658,10 +3659,10 @@ test('command.register che rifiuta: ui_error con where command, e l evento dopo 
   await until(() => uiErrors(w.files).length > 0)
   expect(uiErrors(w.files)).toMatchObject([{ where: 'command' }])
   await $.prompt.submit(composer as never)
-  await until(() => asked.length > 1)
+  await until(() => asked.length > 2)
   await $.prompt.submit(composer as never)
   await wait(20)
-  expect(asked).toEqual([QUESTIONS_COMMAND, QUESTIONS_COMMAND])
+  expect(asked).toEqual([QUESTIONS_COMMAND, QUESTIONS_COMMAND, DEBUG_COMMAND])
   expect(uiErrors(w.files).length).toBe(1)
 })
 
@@ -5532,4 +5533,281 @@ test('fascia: «Chiudi» con la delete di ui:open che rifiuta svuota lo stesso l
   expect(events(w.files).some(e => e.event === 'store_error')).toBe(false)
   expect(await noticeRows(ui)).toEqual([])
   await ui.unmount()
+})
+
+// Inspector (spec/ui/spec.md §12): il pannello hindsight-debug con gli eventi del log della sessione.
+const DEBUG_PANE = 'hindsight-debug'
+// ui.open dell'Inspector: mai focus né closeOnEscape, dal comando e da sola.
+const DEBUG_OPEN = { id: DEBUG_PANE, title: 'Hindsight · debug' }
+const DEBUG_CLOSED_KEY = `s:${RETAIN_ID}:ui:debug-closed`
+const debugPane = (surface: (typeof SURFACES)[number] = 'terminal') => ({ plugin: 'hindsight-mod', surface, component: 'Pane', requestId: DEBUG_PANE, props: PANE_PROPS as never }) as const
+const runDebug = ($: Engine) => runCommand($, 'hindsight-debug')
+const NO_EVENTS = ['Hindsight', 'Nessun evento in questa sessione.']
+type Ui = { drawn: () => Promise<unknown> }
+const drawnOf = async (ui: Ui) => ((await ui.drawn()) as Exclude<Drawn, string>).children ?? []
+// Le righe dall'alto: il testo dei Text, e per un Code il suo source.
+const debugRows = async (ui: Ui) => (await drawnOf(ui)).map(el => (typeof el !== 'string' && el.type === 'Code' ? String(el.props?.source) : shown(el)))
+// I soli nomi degli eventi, dal più recente.
+const debugNames = async (ui: Ui) => (await debugRows(ui)).slice(1).filter(r => /^\d\d:\d\d:\d\d /.test(r)).map(r => r.slice(9))
+const debugOpens = (opened: unknown[]) => opened.filter(e => (e as { id: string }).id === DEBUG_PANE)
+// Un prompt sotto recall_min_prompt_chars: l'evento recall_skip, senza rete.
+const SHORT = { recall_mode: 'shadow', recall_banks: 'core' }
+const LONG_PROMPT = { ...composer, text: 'come funziona il recall? password: abcdefgh \x7f\x9b fine' }
+
+for (const surface of SURFACES)
+  test(`/hindsight-debug su ${surface}: apre il pannello senza focus; un evento shadow nuovo compare in cima, redatto, con i campi in un Code json`, { options: { ...SHORT, ...RETAIN_KEYS, anthropic_api_key: 'sk-ant-prova-segreta' } }, async ($, on) => {
+    const w = questionsWorld(on, {}, { surfaces: [surface] })
+    expect(await runDebug($)).toEqual({ text: 'debug aperto.', isTextDisplayOnly: true })
+    expect(w.opened).toEqual([DEBUG_OPEN])
+    const ui = await $.ui.mount(debugPane(surface))
+    expect(await debugRows(ui)).toEqual(NO_EVENTS)
+
+    await $.prompt.submit(composer as never)
+    await until(() => recallLog(w.files).length > 0)
+    expect(await debugNames(ui)).toEqual(['recall_skip', 'bank', 'config', 'session_start'])
+    expect((await debugRows(ui)).slice(0, 3)).toEqual(['Hindsight', '08:00:00 recall_skip', '{\n  "reason": "prompt_too_short",\n  "prompt_len": 4\n}'])
+    const [title, first, code] = (await drawnOf(ui)) as { type: string; props?: Record<string, unknown> }[]
+    expect([title?.props?.bold, first?.props?.bold, code?.type, code?.props?.language]).toEqual([true, true, 'Code', 'json'])
+
+    // I caratteri di controllo del prompt non fanno rifiutare il disegno.
+    await $.prompt.submit(LONG_PROMPT as never)
+    await until(() => recallLog(w.files).length > 1)
+    const [, name, source] = await debugRows(ui)
+    expect(name).toBe('08:00:00 recall_error')
+    expect(source).toContain('[REDACTED]')
+    expect(source).toContain('\\u007f\\u009b fine')
+    const all = JSON.stringify(await ui.drawn())
+    for (const secret of ['abcdefgh', 'sk-prova', 'ts-prova', 'sk-ant-prova-segreta']) expect(all.includes(secret)).toBe(false)
+    expect((await debugRows(ui)).some(r => r.includes('"openai_api_key": "set"'))).toBe(true)
+    expect(w.opened).toEqual([DEBUG_OPEN])
+    await ui.unmount()
+  })
+
+test('Inspector con debug_log_enabled a false: gli eventi compaiono nel pannello e nessun file del log', { options: { ...SHORT, debug_log_enabled: false } }, async ($, on) => {
+  const w = questionsWorld(on)
+  const ui = await $.ui.mount(debugPane())
+  await $.prompt.submit(composer as never)
+  for (let i = 0; i < 50 && (await debugNames(ui)).length < 4; i++) await wait(10)
+  expect(await debugNames(ui)).toEqual(['recall_skip', 'bank', 'config', 'session_start'])
+  expect([...w.files.keys()]).toEqual([])
+  await ui.unmount()
+})
+
+test('Inspector dopo /clear: vuoto appena cambia l id, poi solo gli eventi della sessione nuova', { options: SHORT }, async ($, on) => {
+  let id = RETAIN_ID
+  const w = questionsWorld(on, {}, { id: () => id })
+  await $.prompt.submit(composer as never)
+  await until(() => recallLog(w.files).length > 0)
+  id = 'bbbbbbbb22222222'
+  const ui = await $.ui.mount(debugPane())
+  expect(await debugRows(ui)).toEqual(NO_EVENTS)
+  await $.prompt.submit(composer as never)
+  await until(() => recallLog(w.files).length > 1)
+  expect(await debugNames(ui)).toEqual(['recall_skip', 'bank', 'config', 'session_start'])
+  expect((await debugRows(ui)).some(r => r.includes(RETAIN_ID))).toBe(false)
+  await $.session.end({ sessionId: id, reason: 'clear' } as never)
+  expect(await debugRows(ui)).toEqual(NO_EVENTS)
+  await ui.unmount()
+})
+
+test('/hindsight-debug senza superfici: nessun pannello; con debug_panel auto la mod non apre e non scrive nello store', { options: { ...SHORT, debug_panel: 'auto' } }, async ($, on) => {
+  const w = questionsWorld(on, {}, { surfaces: [] })
+  fakePanes(on, () => undefined)
+  expect(await runDebug($)).toEqual({ text: 'nessuna interfaccia in questa sessione.', isTextDisplayOnly: true })
+  await $.prompt.submit(composer as never)
+  await until(() => recallLog(w.files).length > 0)
+  await wait(30)
+  expect(w.opened).toEqual([])
+  expect([...w.store.keys()]).toEqual([])
+  expect(uiErrors(w.files)).toEqual([])
+})
+
+test('/hindsight-debug con ui.open che rifiuta: ui_error con where open, e il comando passa sotto', async ($, on) => {
+  const w = questionsWorld(on, {}, { refuseOpen: true })
+  on('command.run', () => ({ text: 'sotto' }) as never)
+  await $.session.start(startTerminal as never)
+  expect(await runDebug($)).toEqual({ text: 'sotto' })
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
+})
+
+test('Inspector con un disegno che fallisce: il disegno di sotto e ui_error con where render', async ($, on) => {
+  let broken = false
+  const w = questionsWorld(on, {}, { id: () => {
+    if (broken) throw new Error('id rifiutato')
+    return RETAIN_ID
+  } })
+  await $.session.start(startTerminal as never)
+  broken = true
+  const ui = await $.ui.mount(debugPane())
+  expect(JSON.stringify(await ui.drawn())).toContain('sotto')
+  await until(() => uiErrors(w.files).length > 0)
+  await wait(50)
+  // Un solo errore: l'evento dell'errore non chiede un altro disegno.
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'render' }])
+  await ui.unmount()
+})
+
+// Con lo store che rifiuta ogni disegno della fascia e delle domande scrive un errore: con l'Inspector aperto l'errore non
+// deve chiedere un altro disegno. Il kit fa il ridisegno chiesto alla lettura dopo, quindi le letture sono i giri.
+test('Inspector aperto e store che rifiuta le domande: gli errori dei disegni non girano all infinito', { options: SHORT }, async ($, on) => {
+  const r = refusing(qKey('a'))
+  const w = questionsWorld(on, { a: saveQuestion() }, { reading: r.reading })
+  fakePanes(on, () => undefined)
+  await $.session.start(startTerminal as never)
+  const mounted = [await $.ui.mount(debugPane()), await $.ui.mount(questionsPane()), await $.ui.mount(questionsBand())]
+  const turns = async () => {
+    for (let i = 0; i < 10; i++) {
+      for (const ui of mounted) await ui.drawn()
+      await wait(5)
+    }
+    return retainEvents(w.files).length
+  }
+  r.broken = true
+  await $.prompt.submit(composer as never)
+  await until(() => recallLog(w.files).length > 0)
+  const errors = await turns()
+  expect(errors).toBeGreaterThan(0)
+  expect(await turns()).toBe(errors)
+  for (const ui of mounted) await ui.unmount()
+})
+
+const AUTO = { ...SHORT, debug_panel: 'auto' }
+for (const [name, options, act] of [
+  ['recall', AUTO, ($: Engine) => $.prompt.submit(composer as never)],
+  ['retain', { debug_panel: 'auto', retain_mode: 'shadow', ...RETAIN_KEYS }, ($: Engine) => $.turn.complete(TURN as never)],
+  ['failcheck', { debug_panel: 'auto', failcheck_mode: 'shadow' }, ($: Engine) => $.prompt.submit(composer as never)],
+] as const)
+  test(`debug_panel auto: il primo evento di ${name} apre l Inspector una volta, senza focus; session_start, config e bank no`, { options }, async ($, on) => {
+    const w = questionsWorld(on)
+    fakePanes(on, () => undefined)
+    await $.session.start(startTerminal as never)
+    await wait(30)
+    expect(events(w.files).map(e => e.event)).toEqual(['session_start', 'config', 'bank'])
+    expect(w.opened).toEqual([])
+    await act($)
+    await until(() => w.opened.length > 0)
+    expect(w.opened).toEqual([DEBUG_OPEN])
+    await act($)
+    await wait(50)
+    expect(debugOpens(w.opened)).toEqual([DEBUG_OPEN])
+    expect(uiErrors(w.files)).toEqual([])
+  })
+
+test('debug_panel auto dal file del progetto; con command (default) la mod non apre l Inspector da sola', { options: SHORT }, async ($, on) => {
+  const w = questionsWorld(on)
+  fakePanes(on, () => undefined)
+  await $.prompt.submit(composer as never)
+  await until(() => recallLog(w.files).length > 0)
+  await wait(30)
+  expect(w.opened).toEqual([])
+  w.files.set('/w/hindsight-mod.json', '{"debug_panel":"auto"}')
+  await $.prompt.submit(composer as never)
+  await until(() => w.opened.length > 0)
+  expect(w.opened).toEqual([DEBUG_OPEN])
+})
+
+test('debug_panel auto con hindsight-domande aperto, anche non collocato: l Inspector non si apre; si apre all evento dopo la sua chiusura; il comando lo apre lo stesso', { options: AUTO }, async ($, on) => {
+  const w = questionsWorld(on)
+  let questions: boolean | undefined = true
+  fakePanes(on, () => questions)
+  for (const placed of [true, false]) {
+    questions = placed
+    await $.prompt.submit(composer as never)
+    await wait(40)
+    expect(w.opened).toEqual([])
+  }
+  expect(await runDebug($)).toEqual({ text: 'debug aperto.', isTextDisplayOnly: true })
+  expect(w.opened).toEqual([DEBUG_OPEN])
+  questions = undefined
+  await $.prompt.submit(composer as never)
+  await until(() => w.opened.length > 1)
+  expect(w.opened).toEqual([DEBUG_OPEN, DEBUG_OPEN])
+  expect(uiErrors(w.files)).toEqual([])
+})
+
+// La chiusura della persona scrive la chiave: il $ del kit non ha ui.close, quindi qui la chiave c'è già, come dopo un
+// reload. La scrittura si prova dal vivo.
+test('debug_panel auto dopo una chiusura della persona: la mod non apre l Inspector, il comando sì, e a fine sessione la chiave sparisce', { options: AUTO }, async ($, on) => {
+  const w = questionsWorld(on)
+  fakePanes(on, () => undefined)
+  w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
+  w.store.set(DEBUG_CLOSED_KEY, true)
+  await $.prompt.submit(composer as never)
+  await until(() => w.ops.includes(`get ${DEBUG_CLOSED_KEY}`))
+  await $.prompt.submit(composer as never)
+  await wait(40)
+  expect(w.opened).toEqual([])
+  expect(await runDebug($)).toEqual({ text: 'debug aperto.', isTextDisplayOnly: true })
+  expect(w.opened).toEqual([DEBUG_OPEN])
+  await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  expect([...w.store.keys()]).toEqual([])
+})
+
+test('debug_panel auto con l Inspector già disegnato (aperto dal comando, o rimasto dopo un reload): la mod non lo apre di nuovo', { options: AUTO }, async ($, on) => {
+  const w = questionsWorld(on)
+  fakePanes(on, () => undefined)
+  const ui = await $.ui.mount(debugPane())
+  await $.prompt.submit(composer as never)
+  await until(() => recallLog(w.files).length > 0)
+  await wait(40)
+  expect(w.opened).toEqual([])
+  await ui.unmount()
+})
+
+test('debug_panel auto con ui.open che rifiuta: ui_error con where open, e l evento dopo riprova', { options: AUTO }, async ($, on) => {
+  const w = questionsWorld(on, {}, { refuseOpen: true })
+  fakePanes(on, () => undefined)
+  await $.prompt.submit(composer as never)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
+  w.refuseOpen = false
+  await $.prompt.submit(composer as never)
+  await until(() => w.opened.length > 1)
+  expect(w.opened).toEqual([DEBUG_OPEN, DEBUG_OPEN])
+  await wait(20)
+  expect(uiErrors(w.files).length).toBe(1)
+})
+
+// Un'apertura durante prompt.submit vale come chiesta dalla persona, e lì vive la domanda del recall.
+test('debug_panel auto con la domanda del recall: l Inspector si apre solo dopo la risposta e la fine del prompt', { options: { ...LIVE_MEDIUM, debug_panel: 'auto' } }, async ($, on) => {
+  // Quanti prompt sono arrivati a next(e), a ogni ui.open.
+  const passed: number[] = []
+  const w: ReturnType<typeof mediumWorld> = mediumWorld(on, { atOpen: () => void passed.push(w.seen.length) })
+  fakePanes(on, () => undefined)
+  const submitted = $.prompt.submit(recallPrompt as never)
+  await until(() => w.opened.length > 0)
+  await wait(60)
+  expect(w.opened.map(e => (e as { id: string }).id)).toEqual([RECALL_PANE])
+  const ui = await $.ui.mount(recallPane)
+  await ui.press({ key: 'recall-yes' })
+  await submitted
+  await ui.unmount()
+  await until(() => debugOpens(w.opened).length > 0)
+  expect(w.opened.slice(1)).toEqual([DEBUG_OPEN])
+  expect(passed).toEqual([0, 1])
+  expect(w.seen).toEqual([{ ...recallPrompt, context: ['preesistente', RECALL_BLOCK] }])
+})
+
+test('debug_panel auto con un prompt nuovo che parte durante i controlli: l Inspector aspetta la fine anche di quello', { options: { recall_mode: 'live', recall_banks: 'core', recall_result_filter_enabled: false, debug_panel: 'auto' } }, async ($, on) => {
+  const panes = gate()
+  const server = gate()
+  const w = questionsWorld(on, {}, { hold: () => server.p })
+  let asked = 0
+  on('ui.panes', async () => {
+    asked++
+    await panes.p
+    return { value: [] } as never
+  })
+  await $.prompt.submit(composer as never)
+  await until(() => asked > 0)
+  const second = $.prompt.submit(LONG_PROMPT as never)
+  await until(() => w.fetched.length > 0)
+  panes.release()
+  await wait(40)
+  expect(w.opened).toEqual([])
+  server.release()
+  await second
+  await until(() => w.opened.length > 0)
+  expect(w.opened).toEqual([DEBUG_OPEN])
 })

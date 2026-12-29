@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createDebugLog } from '../../src/core/debug-log'
+import { createDebugLog, type LogRow } from '../../src/core/debug-log'
 import type { ClockPort, FsPort } from '../../src/ports/ports'
 
 const START = Date.UTC(2026, 10, 16, 23, 59, 59, 5)
@@ -349,5 +349,55 @@ describe('eventi dell ultimo file (lastEvents, ICH-587)', () => {
     const f = fakes(new Map([[FILE, line('bank')]]))
     expect(await make(f, false).lastEvents()).toBeUndefined()
     expect(f.calls).toEqual([])
+  })
+})
+
+// L'ascoltatore dell'Inspector (§10, spec/ui/spec.md §1).
+describe('ascoltatore del log', () => {
+  const heard = (f: ReturnType<typeof fakes>, enabled: boolean) => {
+    const rows: LogRow[] = []
+    return { rows, log: createDebugLog(f.fs, f.clock, { enabled, dir: '/logs' }, 'abcdef1234567890', START, row => rows.push(row)) }
+  }
+  const SECRET = 'password: abcdefgh'
+
+  test('riceve ogni evento come sta nella riga del file, già redatto', async () => {
+    const f = fakes()
+    const { rows, log } = heard(f, true)
+    await log.event('recall', { query: SECRET, to_ask: [{ text: SECRET }], [SECRET]: 1 })
+    await log.event('failcheck', { mode: 'shadow' })
+    await log.flush()
+    expect(rows).toEqual((f.files.get(FILE) ?? '').trimEnd().split('\n').map(l => JSON.parse(l)))
+    expect(rows.map(r => r.event)).toEqual(['recall', 'failcheck'])
+    expect(JSON.stringify(rows)).toContain('[REDACTED]')
+    expect(JSON.stringify(rows)).not.toContain('abcdefgh')
+  })
+
+  test('con il log spento riceve lo stesso gli eventi redatti, senza chiamare fs e senza timer', async () => {
+    const f = fakes()
+    const { rows, log } = heard(f, false)
+    await log.event('recall', { query: SECRET })
+    await log.flush()
+    expect(rows).toEqual([{ ts: new Date(START).toISOString(), event: 'recall', query: '[REDACTED]' }])
+    expect(f.calls).toEqual([])
+    expect(f.timers.length).toBe(0)
+  })
+
+  test('di un evento oltre 4 MiB riceve la riga breve del file', async () => {
+    const f = fakes()
+    const { rows, log } = heard(f, true)
+    await log.event('grande', { text: 'x'.repeat(4 * MIB) })
+    expect(rows).toEqual([{ ts: new Date(START).toISOString(), event: 'grande', too_large: expect.any(Number) }])
+  })
+
+  test('un ascoltatore che lancia non toglie la riga al file e non fa rifiutare event', async () => {
+    const f = fakes()
+    const log = createDebugLog(f.fs, f.clock, { enabled: true, dir: '/logs' }, 'abcdef1234567890', START, () => {
+      throw new Error('ascoltatore rotto')
+    })
+    await log.event('a')
+    await log.event('b')
+    expect(f.timers.length).toBe(1)
+    await log.flush()
+    expect((f.files.get(FILE) ?? '').trimEnd().split('\n').map(l => JSON.parse(l).event)).toEqual(['a', 'b'])
   })
 })
