@@ -143,12 +143,13 @@ aperte l'hanno preso senza riavvio. Soglia decisa dall'utente: 2 giorni e almeno
 
 | Esito | Exit | Quando |
 |---|---|---|
-| `PASS` | 0 | almeno un'anomalia vista da mod e legacy, nessuna differenza |
+| `PASS` | 0 | almeno un'anomalia vista da mod e legacy, nessuna differenza e nessun dubbio |
 | `FAIL` | 1 | un'anomalia che un controllo della mod poteva vedere manca alla mod o al legacy, una delle due ne mostra una che il server non ha, o un conteggio diverso dal server |
-| `UNVERIFIED` | 3 | nessuna anomalia vista da tutti e due: nessuna operazione fallita, o fallite senza un controllo della mod nella finestra |
+| `UNVERIFIED` | 3 | nessuna anomalia vista da tutti e due (nessuna operazione fallita, o fallite senza un controllo della mod nella finestra), oppure un dubbio: un avviso lungo del legacy senza più il suo file, o righe `ambigue` |
 
 **`UNVERIFIED` non vale come parità.** Un'anomalia mostrata dal legacy solo in `claude -p` non è una differenza e non è una
-prova. Due sessioni che la mostrano nello stesso istante (§10 della spec) danno un `FAIL` da leggere a mano.
+prova. `ambigue`: nello stesso bank e minuto c'è un'anomalia che la mod poteva vedere e una che non poteva, e una delle due
+parti non le ha mostrate tutte. La riga di un avviso porta solo l'ora: si leggono a mano le coppie stampate. Due sessioni che la mostrano nello stesso istante (§10 della spec) danno un `FAIL` da leggere a mano.
 
 ## 8. Stato finale e UNVERIFIED
 
