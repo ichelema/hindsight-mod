@@ -1,0 +1,6 @@
+{
+  "name": "ich502-doppio",
+  "version": "0.0.1",
+  "description": "Spike di ICH-502: dà due volte lo stesso turn.complete alle mod sotto",
+  "author": { "name": "Ichelema", "url": "" }
+}
