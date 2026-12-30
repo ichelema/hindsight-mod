@@ -390,7 +390,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
   fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).
   Dal 2026-12-29 (decisione dell'utente, server 1.4.1) si toglie anche `contexts`, che il server manda dalla 1.3.2 in
-  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511.
+  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511. Dal 2026-12-30 (decisione
+  dell'utente) un `recall` senza `max_tokens` parte con `max_tokens: 2500` al posto del default 4096 del server, e un
+  valore indicato dal modello resta com'è: nello shim con il commit `013a19e` di Trinity, nella mod con ICH-511 (spec tool
+  MCP §4). Scartata in Trinity la preferenza per le observation sul server: toglieva fatti fra i più pertinenti.
 - **2026-12-01 (ICH-255, Jev ed errori del gate):** l'utente ha approvato il piano con i casi che la issue e `spec/retain`
   §9, §14 e §16 non scrivono. 1: errori di Jev con i tipi del §8 al posto delle eccezioni Python: corpo non JSON o non
   oggetto → `jev: json`, `answers` non oggetto → `jev: format: answers`, prima chiave non valida nell'ordine di
@@ -975,3 +978,11 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   template di chezmoi. (6) **Criteri 2 e 3 della issue precisati:** il failcheck non scrive nello store (la mod scrive le
   sue chiavi di sessione); nell'uso vero il confronto è per bank su tutta la macchina, perché il legacy mostra
   un'anomalia una volta sola. (7) **Prefisso `improvments`** senza chiedere, come ICH-499 e ICH-503.
+- **2026-12-29 (ICH-504, regole manuali di Trinity e flag della mod, piano approvato dall'utente, commento su ICH-504, PR
+  ichelema/Trinity#110).** (1) **Lo script legge direttamente `~/.claude/settings.json` e `hindsight-mod.json`.** Scartato: un
+  file di stato scritto dalla mod, che avrebbe cambiato la mod durante l'osservazione di ICH-500. (2) **Mod non installata:
+  decide solo il flag del legacy.** «Installata» basta, anche se la mod si rompe al caricamento; scartato un segnale di vita
+  scritto dalla mod. (3) **In `claude -p` con `retain_mode: live` niente regola manuale**, anche se lì la mod non salva.
+  Scartato: tenere la regola in `-p`, che può salvare cose non volute. (4) **Lettura come testo, senza processi in più;**
+  scartata la lettura JSON vera, 200-450 ms sul PC. (5) **`CLAUDE_CONFIG_DIR` vale al posto di `~/.claude`.** (6) **Nessuna
+  ADR:** cambia dove si legge il flag, non la logica (ADR 0001). (7) **Prefisso `improvments`** senza chiedere, come ICH-652.

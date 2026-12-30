@@ -51,3 +51,11 @@ server 1.3.2 il `context` di ogni risultato è diventato `context_ref`, e i test
 coda alla risposta. La regola «le altre chiavi restano se non sono `null`» la teneva, ma senza `context_ref` il modello
 non può collegarla ai risultati. Lo shim di Trinity la toglie dal commit `c6a1c4b`; la mod fa lo stesso
 (`spec/tool-mcp/spec.md` §5).
+
+**Aggiornamento del 2026-12-30 (decisione dell'utente):** a un `recall` senza `max_tokens` la mod aggiunge
+`max_tokens: 2500` prima di mandarlo al server; un `max_tokens` indicato dal modello resta com'è
+(`spec/tool-mcp/spec.md` §4). Lo shim di Trinity lo fa dal commit `013a19e`: il default del tool è 4096 e il server non ha
+una variabile per cambiarlo. Senza la stessa regola nella mod, al passaggio quei `recall` tornerebbero a 4096. Il limite di
+1500 scartato il 2026-11-30 resta scartato. Scartata in Trinity anche `HINDSIGHT_API_RECALL_PREFER_OBSERVATIONS` sul
+server (commit `9e5ac9f`, annullato da `53d84c9`): toglieva fatti fra i più pertinenti. Lo schema del tool resta la copia
+esatta di quello del server, quindi il modello legge ancora il default 4096.

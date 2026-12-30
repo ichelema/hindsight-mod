@@ -24,6 +24,9 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   posto: `recall_mode: "sbagliato"` arriva come `off` (provato il 2026-11-19 con ICH-237). Le chiavi
   senza campo nel manifest arrivano invariate (`retain_jev_threshold: 7`, `anthropic_api_key`): su
   quelle lavora il controllo della mod.
+- **Regole manuali nelle prove di ICH-507 e ICH-508:** con Trinity acceso, `inject-core-behavior.sh` non vede i flag passati
+  con `--settings` e considera non installata una mod caricata solo con `--plugin-dir`. In quelle sessioni le regole
+  manuali RECALL e RETAIN possono essere doppie o mancare: non è un difetto della mod (ICH-504, PR ichelema/Trinity#110).
 - **Log di debug:** di default in `hindsight-mod/logs/` (ignorata da git); la ricetta lo porta in
   `~/.claude/tmp/verify.*/logs`.
 - **Prova in Claude Code Desktop (macchina Linux locale, 2026-11-23):** `avvia.sh` non serve. In

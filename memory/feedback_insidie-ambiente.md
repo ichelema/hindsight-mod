@@ -80,7 +80,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   deciso che i commit fino a `52b1326` sono cambi attesi (`loop/prompt.md` §4 li elenca); gli ultimi
   cinque (`a05058d`, `744d8e7`, `e7d3a1a`, `4ddc216`, `7f9fdc8`) non sono nella lista di
   `loop/prompt.md` §4: il loop li segnerà in `handoff.md` come commit non attesi finché l'utente
-  non li accetta o aggiorna la lista.
+  non li accetta o aggiorna la lista. Dal 2026-12-29 si aggiungono i commit della PR ichelema/Trinity#110 (ICH-504,
+  merge `c1f9ef7`), che in quella cartella cambia solo `test_inject_core_behavior.py`.
 - **Clean room e subagenti:** nella review di ICH-247 (2026-11-24, macchina Linux locale) un subagente
   `trinity:reviewer` ha letto `hooks/hindsight/` di Trinity: i deny di `PLAYBOOK.md` §5 non lo hanno fermato. Nel
   prompt di un reviewer o di un implementer scrivi che il Python del legacy non si legge. Dal 2026-12-01 c'è anche
@@ -219,6 +220,8 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
   documenti storici `E:\msys64\…` era la stessa cartella.
 - Python: lo shim mise `~/.local/share/mise/shims/python` (`~` è `/d/msys64/home/Sphynx`), con
   `PYTHONUTF8=1`.
+- **MSYS2 lento per `db` in `/etc/nsswitch.conf`:** l'utente l'ha corretto sul PC il 2026-12-29, prima di lanciare i test
+  di ICH-504 (fonte: corpo della PR ichelema/Trinity#110). Se bash torna lento, controlla prima quel file.
 
 ## Solo VPS (Arch Linux, verificato il 2026-10-16)
 

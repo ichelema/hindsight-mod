@@ -29,6 +29,17 @@ cambiano solo EU, MM, `hooks/hooks.json`, `inject-core-behavior.sh` e tre test; 
 - **Interruttori:** `recall_enabled` e `retain_enabled` sono `false` dal commit `76c064d` (recall e
   retain si fanno a mano via MCP); torneranno con la mod. Dal 2026-12-24 è spento anche mm-inject (ICH-505: le pagine le dà la mod). Restano attivi ensure-up,
   failcheck e la gestione dei pending ancora validi.
+- **Regole manuali e flag della mod** (ICH-504, PR ichelema/Trinity#110, 2026-12-29): `inject-core-behavior.sh` toglie il
+  blocco manuale RECALL o RETAIN se il flag del legacy è `true` oppure se quello della mod è `live`. Lo stato della mod lo
+  legge da `pluginConfigs["hindsight-mod@inline"].options` in `~/.claude/settings.json` (o in `$CLAUDE_CONFIG_DIR`), poi da
+  `hindsight-mod.json` alla radice git, che può solo abbassarlo. Se la mod non è installata (cartella non trovata tramite
+  `CLAUDE_CODE_PLUGIN_DIRS`, o `"hindsight-mod@inline": false` in `enabledPlugins`) decide solo il legacy. Limiti noti:
+  - una mod installata che si rompe al caricamento, o spenta nei settings di un progetto, con il flag a `live` lascia la
+    sessione senza regole manuali e senza recall o retain, senza avviso;
+  - i file si leggono come testo: un `hindsight-mod.json` malformato lo ignora la mod ma non lo script, e recall o retain
+    possono essere doppi;
+  - `--settings` e `--plugin-dir` non si vedono (`reference_verifica-dal-vivo.md`);
+  - in un worktree con una cartella git che non si chiama `.git`, `hindsight-mod.json` si legge dal worktree.
 - **Produzione 6–9 ottobre 2026** (184 eventi del gate, col flusso di allora basato sullo Stop
   hook): 45 `jev_rejected`, 38 `retain`, 22 `uncertain`, 26 `duplicate`. Evento `retain_gate` in
   `logs/hindsight-debug.log` di Trinity sul PC.
