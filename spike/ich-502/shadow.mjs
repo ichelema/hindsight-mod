@@ -1,9 +1,10 @@
 // Spike ICH-502: il retain in shadow, letto dal log di debug della mod. Solo numeri e id, mai testi.
-// Uso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] [--logs <cartella>] [--senza-server]
+// Uso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] [--logs <cartella>] [--server <url>] [--senza-server]
 // Default: i log della mod installata e il server vero in lettura (nessun documento con l'id di una sessione in shadow).
-// Exit: 0 PASS, 1 FAIL (cadenza sbagliata, un evento di live o un documento), 3 UNVERIFIED (soglia non raggiunta o
-// nessun gate controllato), 2 uso sbagliato.
+// Exit: 0 PASS, 1 FAIL (cadenza sbagliata, un evento di live o un documento), 3 UNVERIFIED (soglia non raggiunta, nessun
+// gate controllato o documenti non cercati), 2 uso sbagliato o dati che non si leggono.
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 import { percentile } from '../ich-194/analisi.ts'
 
 export const N = 3
@@ -54,13 +55,14 @@ export function cadenza(t, n = N) {
 const conta = xs => Object.fromEntries([...Map.groupBy(xs, x => x)].map(([k, v]) => [k, v.length]).sort((a, b) => b[1] - a[1]))
 const tempi = xs => ({ n: xs.length, p50: percentile(xs, 50), p95: percentile(xs, 95) })
 
-// sessioni: [{ id, nuova, eventi }] con gli eventi del periodo in ordine di ts.
+// sessioni: [{ id, nuova, eventi, incompleta? }] con gli eventi del periodo in ordine di ts. incompleta: una riga del log
+// non si legge, quindi la sessione non conta per la soglia né per la cadenza.
 export function riassunto(sessioni) {
   const gate = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_gate'))
   const skip = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_skip'))
-  const pezzi = sessioni.flatMap(s => tratti(s.eventi, s.nuova).map(t => ({ id: s.id, ...t, esito: cadenza(t) })))
+  const pezzi = sessioni.flatMap(s => tratti(s.eventi, s.nuova).map(t => ({ id: s.id, ...t, esito: s.incompleta ? 'unverified' : cadenza(t) })))
   return {
-    valutate: sessioni.filter(s => s.nuova && s.eventi.some(e => e.event === 'retain_gate')).length,
+    valutate: sessioni.filter(s => s.nuova && !s.incompleta && s.eventi.some(e => e.event === 'retain_gate')).length,
     valutazioni: gate.length,
     decisioni: conta(gate.map(g => g.decision)),
     ritiri: conta(gate.flatMap(g => g.invalidate ?? [])),
@@ -76,6 +78,7 @@ export function riassunto(sessioni) {
   }
 }
 
+// documenti: gli id trovati, null se nessuno li ha cercati o letti.
 export function esito(r, { ore, documenti }) {
   const controllati = r.pezzi.filter(p => p.esito === 'ok' || p.esito === 'perso').reduce((s, p) => s + p.gate, 0)
   const falliti = r.pezzi.filter(p => p.esito === 'fail')
@@ -85,31 +88,36 @@ export function esito(r, { ore, documenti }) {
   return { exit: 0, testo: 'PASS', controllati }
 }
 
+const ts = e => Date.parse(e?.ts)
+
 function leggi(logs, da, a) {
   const per = new Map()
   for (const f of readdirSync(logs).filter(f => f.endsWith('.jsonl') && statSync(`${logs}/${f}`).mtimeMs >= da)) {
     const id = /-([0-9a-f]{8})(?:-\d+)?\.jsonl$/.exec(f)?.[1]
     if (!id) continue
-    // L'ultima riga può essere a metà: il log è vivo.
-    const righe = readFileSync(`${logs}/${f}`, 'utf8').split('\n').flatMap(l => {
+    const s = per.get(id) ?? { righe: [], incompleta: false }
+    // Il log è vivo: quello che segue l'ultimo a capo è una riga che la mod sta scrivendo.
+    const testi = readFileSync(`${logs}/${f}`, 'utf8').split('\n').slice(0, -1)
+    for (const l of testi) {
+      let e
       try {
-        return [JSON.parse(l)]
-      } catch {
-        return []
-      }
-    })
-    per.set(id, [...(per.get(id) ?? []), ...righe])
+        e = JSON.parse(l)
+      } catch {}
+      if (typeof e?.event === 'string' && Number.isFinite(ts(e))) s.righe.push(e)
+      else s.incompleta = true
+    }
+    if (testi.length === 0) s.incompleta = true
+    per.set(id, s)
   }
-  return [...per].map(([id, righe]) => {
-    const ts = e => Date.parse(e.ts)
+  return [...per].map(([id, { righe, incompleta }]) => {
     const eventi = righe.toSorted((x, y) => ts(x) - ts(y))
-    return { id, nuova: ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
+    return { id, incompleta, nuova: ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
   })
 }
 
 // Il server non registra le richieste: una POST della mod si riconosce dal document_id, <id della sessione>-<12 hex>.
-async function documentiDi(ids, da) {
-  const base = 'http://127.0.0.1:8888/v1/default/banks'
+async function documentiDi(server, ids, da, a) {
+  const base = `${server}/v1/default/banks`
   const json = async url => {
     const r = await fetch(url, { signal: AbortSignal.timeout(20_000) })
     if (!r.ok) throw new Error(`http ${r.status} da ${url}`)
@@ -119,7 +127,7 @@ async function documentiDi(ids, da) {
   for (const { bank_id } of (await json(base)).banks) {
     let cursor
     do {
-      const q = new URLSearchParams({ time_field: 'created_at', start_date: new Date(da).toISOString(), limit: '1000', ...(cursor ? { cursor } : {}) })
+      const q = new URLSearchParams({ time_field: 'created_at', start_date: new Date(da).toISOString(), end_date: new Date(a + 1).toISOString(), limit: '1000', ...(cursor ? { cursor } : {}) })
       const r = await json(`${base}/${encodeURIComponent(bank_id)}/documents?${q}`)
       for (const d of r.items) if (/^[0-9a-f-]{36}-[0-9a-f]{12}$/.test(d.id) && ids.has(d.id.slice(0, 8))) trovati.push(`${bank_id}/${d.id}`)
       cursor = r.next_cursor
@@ -128,19 +136,28 @@ async function documentiDi(ids, da) {
   return trovati
 }
 
-if (import.meta.main) {
-  const args = process.argv.slice(2)
-  const senzaServer = args.includes('--senza-server')
-  const i = args.indexOf('--logs')
-  const logs = i >= 0 ? args[i + 1] : `${realpathSync(`${process.env.HOME}/.claude/mods/hindsight-mod`)}/logs`
-  const [da, a = Date.now()] = args.filter((x, k) => !x.startsWith('--') && (i < 0 || k !== i + 1)).map(Date.parse)
-  if (!Number.isFinite(da) || !Number.isFinite(a) || !logs) {
-    console.error('uso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] [--logs <cartella>] [--senza-server]')
-    process.exit(2)
-  }
-  const sessioni = leggi(logs, da, a).filter(s => s.eventi.some(e => e.event.startsWith('retain')))
+async function main() {
+  const { values: o, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { logs: { type: 'string' }, server: { type: 'string', default: 'http://127.0.0.1:8888' }, 'senza-server': { type: 'boolean', default: false } },
+  })
+  const ora = Date.now()
+  const [da, a = ora] = positionals.map(Date.parse)
+  if (!(da < a) || a > ora || positionals.length > 2) throw new Error('il periodo vuole un inizio, e una fine dopo l\'inizio e non nel futuro')
+  const logs = o.logs ?? `${realpathSync(`${process.env.HOME}/.claude/mods/hindsight-mod`)}/logs`
+  const lette = leggi(logs, da, a)
+  const incompleti = lette.filter(s => s.incompleta).map(s => s.id)
+  const sessioni = lette.filter(s => s.eventi.some(e => e.event.startsWith('retain')))
   const r = riassunto(sessioni)
-  const documenti = senzaServer ? [] : await documentiDi(new Set(sessioni.map(s => s.id)), da).catch(e => (console.log(`documenti non letti: ${e.message}`), null))
+  let [documenti, cercati] = [null, 'non cercati']
+  if (!o['senza-server'])
+    try {
+      // Anche le sessioni incomplete: la riga che non si legge può essere del retain.
+      documenti = await documentiDi(o.server, new Set([...sessioni.map(s => s.id), ...incompleti]), da, a)
+      cercati = documenti.join(', ') || '0'
+    } catch (e) {
+      cercati = `non letti (${e.message})`
+    }
   const ore = (a - da) / 3_600_000
   const e = esito(r, { ore, documenti })
   console.log(`periodo ${new Date(da).toISOString()} – ${new Date(a).toISOString()} (${ore.toFixed(1)} ore)`)
@@ -149,8 +166,18 @@ if (import.meta.main) {
   console.log(`valutazioni con un duplicato: ${r.duplicati}`)
   console.log(`cadenza, tratti: ${JSON.stringify(conta(r.pezzi.map(p => p.esito)))}; gate nei tratti controllati: ${e.controllati}`)
   for (const p of r.pezzi.filter(p => p.esito === 'fail')) console.log(`  FAIL ${p.id}: throttling ${p.throttling}, gate ${p.gate}, errori ${p.errori}`)
-  console.log(`documenti scritti da sessioni in shadow: ${senzaServer ? 'non cercati' : (documenti?.join(', ') || documenti?.length) ?? 'non letti'}`)
+  console.log(`sessioni con una riga che non si legge, fuori da soglia e cadenza: ${incompleti.join(', ') || '0'}`)
+  console.log(`documenti scritti da sessioni in shadow: ${cercati}`)
   console.log(`soglia (${SOGLIA.ore} ore, ${SOGLIA.sessioni} sessioni nuove con una valutazione, ${SOGLIA.valutazioni} valutazioni): ${ore >= SOGLIA.ore && r.valutate >= SOGLIA.sessioni && r.valutazioni >= SOGLIA.valutazioni ? 'raggiunta' : 'non ancora'}`)
   console.log(e.testo)
-  process.exit(e.exit)
+  return e.exit
 }
+
+if (import.meta.main)
+  process.exit(
+    await main().catch(e => {
+      // Senza dati non c'è un FAIL: un errore di lettura o di uso è 2.
+      console.error(`shadow: ${e.message}\nuso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] [--logs <cartella>] [--server <url>] [--senza-server]`)
+      return 2
+    }),
+  )

@@ -1,5 +1,7 @@
 // bun test spike/ich-502
-import { expect, test } from 'bun:test'
+import { afterAll, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { cadenza, esito, riassunto, tratti } from './shadow.mjs'
 
 const ev = (event, altro = {}) => ({ event, mode: 'shadow', ...altro })
@@ -92,4 +94,72 @@ test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => 
   expect(esito(riassunto(dieci.map(s => ({ ...s, eventi: [start, thr, thr] }))), { ore: 48, documenti: [] }).exit).toBe(3)
   expect(esito(riassunto(dieci), { ore: 48, documenti: ['b/x'] }).exit).toBe(1)
   expect(esito(riassunto([...dieci, { id: 'cccccccc', nuova: true, eventi: [ev('retain_result', { mode: 'live' })] }]), { ore: 48, documenti: [] }).exit).toBe(1)
+})
+
+// La CLI vera, con log finti e un server finto che ha un solo bank. Il campione passa la soglia: 10 sessioni nuove da 3
+// valutazioni, un turno ogni 10 minuti, in un periodo di 49 ore.
+const ORA = 3_600_000
+const iso = ms => new Date(ms).toISOString()
+const DA = Date.now() - 49 * ORA
+const cartelle = []
+afterAll(() => cartelle.forEach(d => rmSync(d, { recursive: true, force: true })))
+const righe = (eventi, inizio) => eventi.map((e, k) => JSON.stringify({ ts: iso(inizio + k * 600_000), ...e })).join('\n') + '\n'
+const id = i => i.toString(16).padStart(8, '0')
+const campione = () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`hindsight-mod-2026-12-31-${id(i)}.jsonl`, righe([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()], DA + (i + 1) * ORA)]))
+async function cli(file, args = [], documenti = []) {
+  const dir = mkdtempSync(`${tmpdir()}/ich502-`)
+  cartelle.push(dir)
+  for (const [nome, testo] of Object.entries(file)) writeFileSync(`${dir}/${nome}`, testo)
+  const server = Bun.serve({
+    port: 0,
+    fetch(req) {
+      const { pathname, searchParams: q } = new URL(req.url)
+      if (documenti === null) return new Response('', { status: 503 })
+      if (pathname === '/v1/default/banks') return Response.json({ banks: [{ bank_id: 'b' }] })
+      const dentro = d => d.created_at >= q.get('start_date') && (!q.has('end_date') || d.created_at < q.get('end_date'))
+      return Response.json({ items: documenti.filter(dentro) })
+    },
+  })
+  const p = Bun.spawn(['bun', `${import.meta.dirname}/shadow.mjs`, iso(DA), ...args, '--logs', dir, '--server', `http://127.0.0.1:${server.port}`], { stdout: 'pipe', stderr: 'pipe' })
+  const [out, err, exit] = [await new Response(p.stdout).text(), await new Response(p.stderr).text(), await p.exited]
+  server.stop(true)
+  return { exit, out, err }
+}
+const documento = (i, quando) => ({ id: `${id(i)}-0000-4000-8000-000000000000-0123456789ab`, created_at: iso(quando) })
+
+test('CLI: documenti cercati e assenti danno PASS, non cercati o non letti UNVERIFIED', async () => {
+  expect((await cli(campione())).exit).toBe(0)
+  expect(await cli(campione(), ['--senza-server'])).toMatchObject({ exit: 3, out: expect.stringContaining('non cercati') })
+  expect(await cli(campione(), [], null)).toMatchObject({ exit: 3, out: expect.stringContaining('non letti') })
+})
+
+test('CLI: una fine nel futuro o prima dell\'inizio è un uso sbagliato', async () => {
+  expect((await cli(campione(), [iso(Date.now() + ORA)])).exit).toBe(2)
+  expect((await cli(campione(), [iso(DA)])).exit).toBe(2)
+})
+
+test('CLI: un documento della sessione conta solo dentro il periodo', async () => {
+  const fine = DA + 48.5 * ORA
+  expect((await cli(campione(), [iso(fine)], [documento(1, fine - ORA)])).exit).toBe(1)
+  expect((await cli(campione(), [iso(fine)], [documento(1, fine)])).exit).toBe(1)
+  expect((await cli(campione(), [iso(fine)], [documento(1, fine + 1000)])).exit).toBe(0)
+})
+
+test('CLI: un log vuoto, a metà o con una riga rotta esclude la sua sessione, non è un FAIL', async () => {
+  const nome = i => `hindsight-mod-2026-12-31-${id(i)}.jsonl`
+  const intera = righe([start, thr, thr, gate(), thr, thr, thr, thr, thr], DA + ORA)
+  for (const testo of ['', '{"ts":"2026-', intera.replace(/\n/, '\n{"ts":\n'), intera.replace(/"ts":"[^"]*"/, '"ts":"ieri"'), intera.replace('"event"', '"evento"')]) {
+    // In più alle dieci sessioni buone: resta il loro PASS. Al posto di una delle dieci: la soglia non c'è più.
+    expect(await cli({ ...campione(), [nome(99)]: testo })).toMatchObject({ exit: 0, out: expect.stringContaining(id(99)) })
+    expect((await cli({ ...campione(), [nome(1)]: testo })).exit).toBe(3)
+    expect((await cli({ ...campione(), [nome(99)]: testo }, [], [documento(99, DA + ORA)])).exit).toBe(1)
+  }
+  // Quello che segue l'ultimo a capo è una riga che la mod sta scrivendo.
+  expect(await cli({ ...campione(), [nome(1)]: `${campione()[nome(1)]}{"ts":"2026-` })).toMatchObject({ exit: 0, out: expect.stringContaining('fuori da soglia e cadenza: 0') })
+})
+
+test('CLI: una cartella che manca o un\'opzione sconosciuta danno 2, mai 1', async () => {
+  expect((await cli(campione(), ['--boh'])).exit).toBe(2)
+  const p = Bun.spawnSync(['bun', `${import.meta.dirname}/shadow.mjs`, iso(DA), '--logs', '/non/esiste', '--senza-server'])
+  expect(p.exitCode).toBe(2)
 })
