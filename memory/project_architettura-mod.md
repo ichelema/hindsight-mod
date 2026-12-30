@@ -513,7 +513,7 @@ file.
 - **Provato dal vivo il 2026-12-30 (ICH-502**, Claude Code 2.1.358, REPL in tmux sulla VPS, server 1.4.1, bank usa-e-getta
   `hsmod-prova-ich502`; rapporto `doc/verifica-retain-ich502.md`): `shadow` con il contatore letto nello store (−1 dopo un
   `http 404` vero, gate al turno dopo), pannello e fascia alle tre larghezze, context cambiato, `/exit`, domande perse,
-  ripresa prima e dopo i 10 minuti, due sessioni sullo stesso store, reload, Esc con il gate in volo, evento ripetuto,
+  ripresa prima e dopo i 10 minuti, due sessioni sullo stesso store (domande e contatori), due gate sovrapposti, reload, Esc con il gate in volo, evento ripetuto,
   `claude -p` e subagenti. Limiti trovati: un fatto con la domanda ancora aperta torna come seconda domanda, perché la
   memoria non è ancora nel bank e il gate non la vede (F1); una finestra con un fatto già salvato e uno nuovo salva di
   nuovo anche il primo (F5); «Apri il pannello» non dà il focus al pannello (F2); dopo Invio il campo del context si vede

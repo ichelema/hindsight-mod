@@ -8,7 +8,7 @@ resilienza. Un comportamento senza prova è UNVERIFIED.
 | Macchina | VPS `ov-beb073` (Arch Linux), server Hindsight 1.4.1 su `127.0.0.1:8888` |
 | Claude Code | 2.1.358, aggiornamento automatico spento |
 | Mod | `hindsight-mod` 0.1.0, codice di `master` `0099c58` (il branch non cambia la mod) |
-| Prove di laboratorio | 2026-12-30, 18:11–18:49 UTC, bank usa-e-getta `hsmod-prova-ich502` |
+| Prove di laboratorio | 2026-12-30, 18:11–18:49 UTC, bank usa-e-getta `hsmod-prova-ich502`; contatori e gate sovrapposti 19:24–19:27 UTC, in `shadow`, dopo la prima review |
 | Uso vero | da fare (§6) |
 | Strumenti | `spike/ich-502/` |
 
@@ -22,7 +22,7 @@ resilienza. Un comportamento senza prova è UNVERIFIED.
 | Prima corsa di `gate` con stima e consenso; file della corsa in `doc/` | fatta: qualità come il riferimento, soglia da confermare | §5 |
 | Consenso: Sì, No, context cambiato, pannello e fascia, riavvio, prompt nuovo, riga di stato, `/exit`, domande perse | PASS, con i finding F2 e F3 | §4 |
 | Doppioni da sovrapposizione e da evento ripetuto | evento ripetuto PASS; sovrapposizione: finding F1 e F5 | §4 |
-| Due sessioni sullo stesso store | PASS | §4 |
+| Due sessioni sullo stesso store: domande e contatori separati | PASS | §4 |
 | Reload con una domanda aperta e con il gate in volo | PASS | §4 |
 | Esc durante il gate | PASS | §4 |
 | `claude -p` e subagenti | PASS | §4 |
@@ -119,8 +119,13 @@ Sessioni con `retain_every_n_turns` 1 e `consent_retain_sure: ask`, salvo dove �
 - **Evento ripetuto:** la mod di prova `doppio/` chiama due volte `next(e)` a `turn.complete`. Due gate, due POST con lo
   stesso `document_id`, un solo documento sul server.
 - **Memorie salvate due volte:** 1 fatto, negli 8 documenti salvati (finding F5).
-- **Due sessioni sullo stesso store:** la stessa smentita dà a ognuna le sue domande, sulle stesse due memorie. Ritirate
-  dalla prima, la seconda fa solo le riletture e scrive «era già ritirata».
+- **Due sessioni sullo stesso store, domande:** la stessa smentita dà a ognuna le sue domande, sulle stesse due memorie.
+  Ritirate dalla prima, la seconda fa solo le riletture e scrive «era già ritirata».
+- **Due sessioni sullo stesso store, contatori** (`shadow`, `retain_every_n_turns` 3, turni alternati; valori letti nello
+  store): dopo A1 1 e —, dopo B1 e A2 2 e 1, dopo A3 e B2 3 e 2, dopo B3 3 e 3. A valuta al suo terzo turno mentre B è a 2,
+  B al suo terzo.
+- **Due gate di turni diversi in volo insieme** (stessa sessione, candidati rallentati di 15 s): il primo dalle 19:26:17 alle
+  19:26:35, il secondo dalle 19:26:25 alle 19:26:43. Ognuno valuta la sua finestra e scrive il suo `retain_gate`.
 - **Reload con una domanda aperta:** domanda, pannello, focus e riga di stato restano; un Sì dopo dà una sola POST. Il
   battito della sessione continua anche senza eventi.
 - **Reload con il gate in volo:** si perde quella finestra, senza eventi né chiavi (limite della spec §3). La
