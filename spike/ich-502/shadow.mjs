@@ -82,9 +82,10 @@ export function riassunto(sessioni, n) {
     errori: conta(gate.flatMap(g => g.error ?? [])),
     duplicati: gate.filter(g => g.duplicates > 0).length,
     salti: conta(skip.map(s => s.reason)),
-    // Come la baseline (doc/baseline-legacy/analizza-log.mjs): il gate senza le chiamate in errore, Jev con tutte.
+    // Come la baseline (doc/baseline-legacy/analizza-log.mjs): il gate senza le chiamate in errore, Jev solo con
+    // un punteggio. Gli errori di tutti e due stanno in errori.
     gate_ms: tempi(gate.filter(g => !g.error && Number.isFinite(g.latency_ms)).map(g => g.latency_ms)),
-    jev_ms: tempi(gate.filter(g => Number.isFinite(g.jev_latency_ms)).map(g => g.jev_latency_ms)),
+    jev_ms: tempi(gate.filter(g => Number.isFinite(g.jev_score) && Number.isFinite(g.jev_latency_ms)).map(g => g.jev_latency_ms)),
     solo_live: conta(sessioni.flatMap(s => s.eventi.filter(e => SOLO_LIVE.includes(e.event) || (e.event.startsWith('retain') && e.mode === 'live')).map(e => e.event))),
     pezzi,
   }

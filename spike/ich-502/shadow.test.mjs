@@ -144,9 +144,16 @@ test('sessione già aperta, n dal file di progetto o retain_error: non si contro
 })
 
 test('riassunto: conteggi e tempi del gate senza le chiamate in errore', () => {
-  const s = { id: 'aaaaaaaa', nuova: true, eventi: [start, thr, thr, gate({ latency_ms: 10, decision: 'save', jev_latency_ms: 5, duplicates: 0, invalidate: 'ask' }), thr, thr, ...errore, gate({ latency_ms: 30, duplicates: 2 })] }
+  const s = { id: 'aaaaaaaa', nuova: true, eventi: [start, thr, thr, gate({ latency_ms: 10, decision: 'save', jev_score: 0.7, jev_latency_ms: 5, duplicates: 0, invalidate: 'ask' }), thr, thr, ...errore, gate({ latency_ms: 30, duplicates: 2 })] }
   const r = riassunto([{ ...s, eventi: orari(s.eventi) }, { id: 'bbbbbbbb', nuova: false, eventi: orari([gate({ latency_ms: 20 })]) }], 3)
   expect(r).toMatchObject({ valutate: 1, valutazioni: 4, decisioni: { skip: 2, save: 1, error: 1 }, ritiri: { ask: 1 }, errori: { 'http 404': 1 }, duplicati: 1, gate_ms: { n: 3, p50: 20, p95: 30 }, jev_ms: { n: 1, p50: 5, p95: 5 }, solo_live: {} })
+})
+
+test('i tempi di Jev usano lo stesso campione della baseline: solo le risposte con un punteggio', () => {
+  const valida = gate({ jev_score: 0.7, jev_latency_ms: 150 })
+  const scaduta = gate({ decision: 'error', error: 'jev: timeout', jev_score: null, jev_latency_ms: 5000 })
+  const r = riassunto([{ id: 'aaaaaaaa', nuova: true, eventi: orari([valida, scaduta]) }], 3)
+  expect(r).toMatchObject({ jev_ms: { n: 1, p50: 150, p95: 150 }, errori: { 'jev: timeout': 1 } })
 })
 
 test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => {
