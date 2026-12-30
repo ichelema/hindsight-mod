@@ -1,8 +1,8 @@
 // bun test spike/ich-502
 import { afterAll, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { cadenza, esito, riassunto, tratti } from './shadow.mjs'
+import { cadenza, esito, riassunto, tratti, volo } from './shadow.mjs'
 
 const ev = (event, altro = {}) => ({ event, mode: 'shadow', ...altro })
 const start = ev('session_start')
@@ -14,7 +14,8 @@ const ORA = 3_600_000
 // Un evento ogni passo secondi, se non ha già il suo ts.
 const T0 = Date.parse('2026-12-31T08:00:00Z')
 const orari = (eventi, passo = 600) => eventi.map((e, k) => ({ ts: new Date(T0 + k * passo * 1000).toISOString(), ...e }))
-const esiti = (eventi, { nuova = true, passo, n = 3 } = {}) => tratti(orari(eventi, passo), nuova).map(t => cadenza(t, n))
+const esiti = (eventi, { nuova = true, passo, n = 3, voloMs } = {}) => tratti(orari(eventi, passo), nuova, voloMs).map(t => cadenza(t, n))
+const a = (secondi, e) => ({ ...e, ts: new Date(T0 + secondi * 1000).toISOString() })
 
 // Il contatore di src/core/retain.ts: il gate finisce da 0 a 2 turni dopo, la mod rotta salta il decremento o usa un
 // altro n. Le righe sono nell'ordine in cui la mod le scrive.
@@ -49,8 +50,10 @@ test('la mod giusta non dà mai fail, con gate in ritardo ed errori', () => {
   for (let i = 0; i < 3000; i++) expect(esiti(simula({ turni: 1 + Math.floor(caso() * 20), caso }))).not.toContain('fail')
 })
 
-// La stessa mod con orari veri: turni ogni 3–120 s, gate da 2 a 95 s, e il log tagliato in un momento qualsiasi.
-function simulaTempo({ turni, caso, errori }) {
+// La stessa mod con orari veri: turni ogni 3–120 s, gate da 2 s al limite voloMs, e il log tagliato in un momento qualsiasi
+// o chiuso con dei gate in volo: dalla fine della sessione, da un reload o da un processo morto e ripreso più tardi.
+const CHIUSURE = [() => [], ora => [[ora, ev('session_end')]], ora => [[ora, config()]], ora => [[ora + ORA, start]], ora => [[ora + ORA, config()]]]
+function simulaTempo({ turni, caso, errori, voloMs = 95_000, chiusura = 0 }) {
   const righe = []
   const gateInVolo = []
   let [ora, count] = [T0, 0]
@@ -66,19 +69,20 @@ function simulaTempo({ turni, caso, errori }) {
   for (let k = 0; k < turni; k++) {
     ora += 3000 + caso() * 117_000
     finisci(ora)
-    if (++count % 3 === 0) gateInVolo.push({ fine: ora + 2000 + caso() * 93_000, errore: caso() < errori })
+    if (++count % 3 === 0) gateInVolo.push({ fine: ora + 2000 + caso() * (voloMs - 2000), errore: caso() < errori })
     else scrivi(ora, [thr])
   }
   finisci(Infinity)
-  const taglio = T0 + caso() * (ora + 100_000 - T0)
-  return righe.filter(e => Date.parse(e.ts) <= taglio)
+  const taglio = Math.floor(T0 + caso() * (ora + voloMs + 5000 - T0))
+  return [...righe.filter(e => Date.parse(e.ts) <= taglio), ...CHIUSURE[chiusura](taglio).map(([quando, e]) => ({ ...e, ts: new Date(quando).toISOString() }))]
 }
 
 test('la mod giusta non dà mai fail, con il log tagliato mentre i gate sono in volo', () => {
   const caso = seme(82)
   const visti = new Set()
-  for (let i = 0; i < 20000; i++) {
-    const e = esiti(simulaTempo({ turni: 1 + Math.floor(caso() * 25), caso, errori: i % 2 ? 0.2 : 0 }))
+  for (let i = 0; i < 30000; i++) {
+    const voloMs = [95_000, 30_000, 300_000][i % 3]
+    const e = esiti(simulaTempo({ turni: 1 + Math.floor(caso() * 25), caso, errori: [0, 0.2, 0.6][i % 7 % 3], voloMs, chiusura: i % 5 }), { voloMs })
     expect(e).not.toContain('fail')
     e.forEach(x => visti.add(x))
   }
@@ -112,6 +116,33 @@ test('gate mancanti: ancora in volo se i turni sono fitti, fail se il gate ha av
   expect(esiti([start, ...Array(60).fill(thr)], { passo: 5 })).toEqual(['fail'])
 })
 
+test('il limite di un gate in volo viene dai timeout di /config', () => {
+  const predefiniti = { recall_banks: ['auto', 'core'], retain_gate_timeout: 20, retain_jev_timeout: 5 }
+  expect(volo(predefiniti)).toBe(95_000)
+  expect(volo({ ...predefiniti, retain_gate_timeout: 60 })).toBe(255_000)
+  expect(volo({ ...predefiniti, retain_jev_timeout: 65 })).toBe(155_000)
+  expect(volo({ ...predefiniti, recall_banks: ['a', 'b', 'c', 'd'] })).toBe(135_000)
+  expect(volo({ ...predefiniti, recall_banks: [] })).toBe(75_000)
+  // Due gate mancanti, partiti nei 50 s iniziali, e la sessione ancora viva a 150 s.
+  const lenti = [a(0, start), ...[10, 15, 25, 30, 45, 50].map(s => a(s, thr)), a(150, ev('failcheck'))]
+  expect(esiti(lenti)).toEqual(['fail'])
+  expect(esiti(lenti, { voloMs: volo({ ...predefiniti, retain_gate_timeout: 60 }) })).toEqual(['unverified'])
+})
+
+test('la fine del tratto è session_end, non la sua ultima riga; un config o un session_start non provano che era vivo', () => {
+  const sei = [a(0, start), ...[5, 10, 15, 20, 25, 30].map(s => a(s, thr))]
+  expect(esiti([...sei, a(600, ev('session_end'))])).toEqual(['fail'])
+  expect(esiti([...sei, a(40, ev('session_end'))])).toEqual(['unverified'])
+  // Un processo morto a 30 s e ripreso a 600: nella maggior parte delle REPL la ripresa comincia con config.
+  for (const e of [config(), start]) expect(esiti([...sei, a(600, e)])).toEqual(['unverified'])
+  expect(esiti(sei)).toEqual(['unverified'])
+})
+
+test('gli errori non coprono i gate mancanti di adesso', () => {
+  const primi = [a(0, start), a(2, thr), a(3, thr), ...[5, 8, 11].flatMap(s => errore.map(e => a(s, e))), a(15, gate())]
+  expect(esiti([...primi, ...Array.from({ length: 16 }, (_, k) => a(600 + 600 * k, thr)), a(10_500, ev('failcheck'))])).toEqual(['fail'])
+})
+
 test('un gate di troppo è sempre un fail, anche con i turni fitti', () => {
   expect(esiti([start, thr, thr, gate(), gate()], { passo: 5 })).toEqual(['fail'])
 })
@@ -139,7 +170,8 @@ test('dopo session_end o session_start il contatore riparte da zero', () => {
 
 test('sessione già aperta, n dal file di progetto o retain_error: non si controlla', () => {
   expect(esiti([thr, gate(), thr, thr, gate()], { nuova: false })).toEqual(['unverified'])
-  expect(esiti([start, config(['retain_every_n_turns']), thr, gate()])).toEqual(['unverified'])
+  for (const k of ['retain_every_n_turns', 'retain_gate_timeout', 'retain_jev_timeout', 'debug_log_enabled']) expect(esiti([start, config([k]), thr, thr, gate()])).toEqual(['unverified'])
+  expect(esiti([start, config(['mental_models_inject_ids']), thr, thr, gate()])).toEqual(['ok'])
   expect(esiti([start, thr, thr, ev('retain_error', { where: 'gate' })])).toEqual(['unverified'])
 })
 
@@ -268,6 +300,26 @@ test('CLI: senza --n la cadenza non è controllata, e l\'esito dice quanti gate 
   expect(await cli(campione())).toMatchObject({ exit: 0, out: expect.stringContaining('gate nei tratti controllati: 30 su 30') })
   expect((await cli(campione(), ['--n', '2'])).exit).toBe(1)
   for (const n of ['0', '2.5', 'tre']) expect((await cli(campione(), ['--n', n])).exit).toBe(2)
+})
+
+test('CLI senza --logs: n e i timeout vengono da /config', async () => {
+  // Una sessione in più, con due gate ancora in volo dopo 100 s.
+  const lenta = [[0, start], ...[10, 15, 25, 30, 45, 50].map(s => [s, thr]), [150, ev('failcheck')]].map(([s, e]) => JSON.stringify({ ts: iso(DA + ORA + s * 1000), ...e })).join('\n') + '\n'
+  const casa = (options, file = { ...campione(), [`hindsight-mod-2026-12-31-${id(99)}.jsonl`]: lenta }) => {
+    const home = mkdtempSync(`${tmpdir()}/ich502-`)
+    cartelle.push(home)
+    mkdirSync(`${home}/.claude/mods/hindsight-mod/logs`, { recursive: true })
+    for (const [nome, testo] of Object.entries(file)) writeFileSync(`${home}/.claude/mods/hindsight-mod/logs/${nome}`, testo)
+    if (options) writeFileSync(`${home}/.claude/settings.json`, JSON.stringify({ pluginConfigs: { 'hindsight-mod@inline': { options } } }))
+    const p = Bun.spawnSync(['bun', `${import.meta.dirname}/shadow.mjs`, iso(DA), '--n', '3', '--senza-server'], { env: { ...process.env, HOME: home } })
+    return { exit: p.exitCode, out: `${p.stdout}${p.stderr}` }
+  }
+  expect(casa({})).toMatchObject({ exit: 1, out: expect.stringContaining('in volo al massimo 95 s') })
+  expect(casa({ retain_gate_timeout: 60 })).toMatchObject({ exit: 3, out: expect.stringContaining('in volo al massimo 255 s') })
+  // Un valore che la mod ignora vale il default, come nella mod.
+  expect(casa({ retain_gate_timeout: -1, retain_every_n_turns: 2.5 })).toMatchObject({ exit: 1, out: expect.stringContaining('in volo al massimo 95 s') })
+  expect(casa({ retain_every_n_turns: 2 })).toMatchObject({ exit: 2, out: expect.stringContaining('vale 2') })
+  expect(casa(null).exit).toBe(2)
 })
 
 test('CLI: PASS con pochi gate controllati, ma il numero è scritto', async () => {

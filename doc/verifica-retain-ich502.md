@@ -171,16 +171,21 @@ cartella → 541 righe da fare, 59 già fatte, uscita 0; `rapporto` in una pipe 
 Da fare dopo il merge delle PR #80 e #81 (decisione dell'utente del 2026-12-30). Soglia: 2 giorni, almeno 10 sessioni
 nuove con almeno una valutazione, almeno 30 valutazioni.
 
-**Precondizione:** `retain_every_n_turns` di `/config` resta 3 per tutto il periodo. Il log porta i nomi delle chiavi, non i
-valori, quindi il valore si dichiara con `--n 3`; lo script si ferma se in quel momento `/config` ne ha un altro.
+**Precondizione:** per tutto il periodo restano uguali in `/config` `retain_every_n_turns` (3), `retain_gate_timeout`,
+`retain_jev_timeout`, `recall_banks` e `debug_log_enabled` (acceso). Il log porta i nomi delle chiavi, non i valori: il primo
+si dichiara con `--n 3`, e lo script si ferma se in quel momento `/config` ne ha un altro; i due timeout e i bank li legge da
+`/config` quando gira.
 
 `shadow.mjs` controlla la cadenza sui totali di ogni tratto fra due ripartenze del contatore, non riga per riga: il turno
 che avvia il gate non scrive niente e `retain_gate` arriva alla fine del lavoro staccato, quindi l'ordine delle righe non
 dice a quale turno appartiene un gate. Limiti:
 
-- un tratto dopo un reload, di una sessione di cui non si vede l'inizio, con un errore del gate, con un
-  `retain_every_n_turns` del progetto o con più gate ancora in volo alla fine vale UNVERIFIED. I gate in volo ammessi sono
-  quelli che possono essere partiti negli ultimi 95 s (spec del retain §15): oltre, la cadenza è sbagliata;
+- un tratto dopo un reload, di una sessione di cui non si vede l'inizio, con un errore del gate, con una di quelle chiavi
+  nel file del progetto o con più gate ancora in volo alla fine vale UNVERIFIED;
+- i gate in volo ammessi sono quelli che possono essere partiti prima della fine del tratto da meno del caso peggiore del
+  §15 della spec del retain, calcolato sui valori di `/config` (95 s con i default): oltre, la cadenza è sbagliata. La fine
+  del tratto è `session_end`, altrimenti la sua ultima riga: un `config` o un `session_start` successivo può venire da un
+  processo nuovo, quindi non prova che quello di prima era vivo;
 - il «contatore − 1» dopo un errore non si vede dai totali: lo prova il §3.
 
 **Scritture.** Il server non registra le richieste, quindi lo script cerca i documenti con l'id di una sessione che ha un log
