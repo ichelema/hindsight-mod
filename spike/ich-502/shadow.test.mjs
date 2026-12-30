@@ -302,6 +302,20 @@ test('CLI: senza --n la cadenza non è controllata, e l\'esito dice quanti gate 
   for (const n of ['0', '2.5', 'tre']) expect((await cli(campione(), ['--n', n])).exit).toBe(2)
 })
 
+test('CLI: una sessione è nuova solo se il log ne mostra l\'inizio prima del retain', async () => {
+  const nome = i => `hindsight-mod-2026-12-31-${id(i)}.jsonl`
+  const pagina = source => ev('knowledge_page', { mode: 'live', source })
+  const turni = [thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]
+  const con = eventi => cli({ ...campione(), [nome(1)]: righe(eventi, DA + 2 * ORA) })
+  // Quasi tutte le REPL vere: session_start manca, la knowledge page no.
+  for (const source of ['startup', 'clear']) expect((await con([config(), pagina(source), ...turni])).exit).toBe(0)
+  // Il log acceso a sessione aperta: senza una prova dell'inizio, o con quella di una compattazione, o arrivata dopo.
+  for (const eventi of [[config(), ...turni], [config(), pagina('compact'), ...turni], [config(), ...turni, pagina('startup')]]) expect((await con(eventi)).exit).toBe(3)
+  // I due throttling prima del gate sono di quando il log era spento.
+  expect((await cli({ ...campione(), [nome(99)]: righe([config(), gate()], DA + ORA) })).exit).toBe(0)
+  expect((await cli({ ...campione(), [nome(99)]: righe([start, gate()], DA + ORA) })).exit).toBe(1)
+})
+
 test('CLI senza --logs: n e i timeout vengono da /config', async () => {
   // Una sessione in più, con due gate ancora in volo dopo 100 s.
   const lenta = [[0, start], ...[10, 15, 25, 30, 45, 50].map(s => [s, thr]), [150, ev('failcheck')]].map(([s, e]) => JSON.stringify({ ts: iso(DA + ORA + s * 1000), ...e })).join('\n') + '\n'
@@ -324,7 +338,7 @@ test('CLI senza --logs: n e i timeout vengono da /config', async () => {
 
 test('CLI: PASS con pochi gate controllati, ma il numero è scritto', async () => {
   // Nove sessioni con il valore di n dal progetto: passano la soglia, non la cadenza.
-  const dubbie = Object.entries(campione()).map(([k, v], i) => [k, i === 0 ? v : v.replace('"event":"session_start"', '"event":"config","applied":{"project":["retain_every_n_turns"]}')])
+  const dubbie = Object.entries(campione()).map(([k, v], i) => [k, i === 0 ? v : v.replace('\n', `\n${JSON.stringify({ ts: iso(DA + (i + 1) * ORA), ...config(['retain_every_n_turns']) })}\n`)])
   expect(await cli(Object.fromEntries(dubbie))).toMatchObject({ exit: 0, out: expect.stringContaining('gate nei tratti controllati: 3 su 30') })
 })
 

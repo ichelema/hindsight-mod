@@ -113,6 +113,11 @@ export function esito(r, { ore, documenti }) {
   return { exit: 0, testo: 'PASS', controllati, soglia }
 }
 
+// Le righe che provano l'inizio di una sessione. session_start manca nella maggior parte delle REPL
+// (doc/verifica-knowledge-page-ich499.md §8); con knowledge_page_mode acceso c'è la knowledge page di un avvio o di /clear,
+// che un reload non ripete.
+const inizia = e => e.event === 'session_start' || (e.event === 'knowledge_page' && ['startup', 'clear'].includes(e.source))
+
 function leggi(logs, da, a) {
   const per = new Map()
   // Tutte le parti di ogni sessione attiva nel periodo: la prima di un log ruotato può essere ferma da prima.
@@ -139,7 +144,9 @@ function leggi(logs, da, a) {
   }
   return [...per].map(([id, { righe, incompleta, inizio }]) => {
     const eventi = righe.toSorted((x, y) => ts(x) - ts(y))
-    return { id, incompleta, nuova: inizio && ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
+    // La prima parte del file non basta: il log si può accendere a sessione aperta, con il contatore già avanti.
+    const primo = eventi.findIndex(e => inizia(e) || e.event.startsWith('retain'))
+    return { id, incompleta, nuova: inizio && primo >= 0 && inizia(eventi[primo]) && ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
   })
 }
 

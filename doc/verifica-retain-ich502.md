@@ -172,9 +172,14 @@ Da fare dopo il merge delle PR #80 e #81 (decisione dell'utente del 2026-12-30).
 nuove con almeno una valutazione, almeno 30 valutazioni.
 
 **Precondizione:** per tutto il periodo restano uguali in `/config` `retain_every_n_turns` (3), `retain_gate_timeout`,
-`retain_jev_timeout`, `recall_banks` e `debug_log_enabled` (acceso). Il log porta i nomi delle chiavi, non i valori: il primo
-si dichiara con `--n 3`, e lo script si ferma se in quel momento `/config` ne ha un altro; i due timeout e i bank li legge da
-`/config` quando gira.
+`retain_jev_timeout`, `recall_banks`, `debug_log_enabled` (acceso) e `knowledge_page_mode` (`live`). Il log porta i nomi delle
+chiavi, non i valori: il primo si dichiara con `--n 3`, e lo script si ferma se in quel momento `/config` ne ha un altro; i
+due timeout e i bank li legge da `/config` quando gira.
+
+**Sessione nuova.** Lo script vuole una prova dell'inizio prima della prima riga del retain: `session_start`, oppure la
+`knowledge_page` di un avvio o di `/clear`. `session_start` da solo non basta: manca in 58 dei 117 log della mod installata
+(2026-12-30), e 56 di quei 58 hanno la `knowledge_page`. Senza prova la sessione non conta come nuova e il suo primo tratto
+vale UNVERIFIED: il log può essere stato acceso a sessione aperta, con il contatore già avanti.
 
 `shadow.mjs` controlla la cadenza sui totali di ogni tratto fra due ripartenze del contatore, non riga per riga: il turno
 che avvia il gate non scrive niente e `retain_gate` arriva alla fine del lavoro staccato, quindi l'ordine delle righe non
