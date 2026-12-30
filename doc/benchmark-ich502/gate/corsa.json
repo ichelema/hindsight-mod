@@ -1,0 +1,1031 @@
+{
+  "sottocomando": "gate",
+  "data": "2026-12-30T18:39:36.638Z",
+  "versione_mod": "0.1.0",
+  "lanci": [
+    {
+      "data": "2026-12-30T18:39:36.638Z",
+      "versione_mod": "0.1.0"
+    },
+    {
+      "data": "2026-12-30T18:40:54.430Z",
+      "versione_mod": "0.1.0"
+    }
+  ],
+  "config": {
+    "retain_gate_model": "gpt-5.6-luna",
+    "retain_gate_timeout": 20,
+    "retain_window_max_chars": 10000,
+    "retain_jev_enabled": true,
+    "retain_jev_threshold": 0.49,
+    "retain_jev_timeout": 5
+  },
+  "dataset": {
+    "windows.jsonl": "14820742584ba11705dd2692eff28c3d5961b898687f5534535eaec960948041",
+    "retain_labels.jsonl": "7dbe78f6ab6560aa2ce5dea6eb9000c5a79d7baf89ebbd68f5d3b0a8a800862b",
+    "split.json": "3b7657d488eedcdb2fe342a29702299ac12a7c7b62c4a4fb273c6e185dbefc12"
+  },
+  "giri": 3,
+  "finestre": [
+    {
+      "id": "b906bb7510a5f249",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "6ae21e6a7bfdcd93",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "1d02984de8a27b8e",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "hb9c83919b848fdb",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h963ca9c2052dcc5",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "506b6f0f1222018d",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "4985ffc61d3de197",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "1ab60070236b8b3e",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "58a9c22f82389ec6",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h660fdcb324a561c",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "316ea325a593a6a6",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "41cd8c512c2a2b64",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "e576765a3cdacf73",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "cac5b28bf112e976",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "3e747b287a7ea4f4",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "d4cbdd55146bb6b8",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h0b31dc65d60410b",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "5dc7f3bb94ef16e3",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "705daec100d79844",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "bb41fc002e59d349",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "7b00f1ab8f193a3b",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "f7c4cf87b11d9034",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "2ba9094c1e0d4070",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "2507f2691b5ba858",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "780aa2251ad3fcbf",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h632d3a498fee7f7",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "hf751ab6c96a6fe7",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "e57cff6902d6dc29",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "9e7478cdbe1f170a",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "b1aa13526e86761e",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "7fa4b04d33b000df",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h7957719bd656207",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "786dec1725b1530a",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "f45add360e7132dc",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "0b8b9cc549b6da2b",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "ha9cff3b34ab28ec",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "21c89b25989edae8",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "144e8c965995da66",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "7fef10a840968de6",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h341e7574876d50c",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h410e95d73a86b3a",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "f4b1dbf332d22aa5",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h6f513b5f92f64b3",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "4599f94cf12c6fdb",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "hd850827349fb8cb",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "44707d06d1aef183",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "bbf081b371feb15e",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "086d4ba15921aada",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "c9c11bb1c159127e",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h887264b183f1781",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "39ddea69a644f8c0",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "933a2f95a23a9146",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "894c3a5a66d5fb3b",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "bd9acc18ff793321",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "9fd4a06a0ec9687b",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "c52ab07e36709623",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "4fce5ac5caff29fc",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "9f38068e7b8ddff0",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "b77e8aa2a0dd4518",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "409d7b86d1d980b7",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hf74d460c4c48f51",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "84a4e5448fac0549",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "398d0a13e23176bf",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h102303f7bd1fb64",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "6cb02d7e6127d0cc",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "f1c4f2c3897f1650",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "8917f48600d070c8",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h100439a4cf48b9f",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "2420655ae4e51622",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "d21c24cda10786c0",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "efffd5b4ac874d80",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "hbe63ae46263c6c3",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "808f368e0ada73b3",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h1bb15f5740bec5d",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h1f5dd336453f78a",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h82921c5a37585b4",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "7f3e4541cfad7f10",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h2ae61c2ce595383",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "hf4fdab980cb212e",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "12d5d2d148b0d274",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hc9ce1c24dfc9eea",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h63ddecb2f9e685a",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "d5f28dd7a6fa6bfc",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "b3aaec66a8fd0325",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "hb5eacda093153f3",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "230597a9edf1d3f8",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "5d4488a1c9c1e6db",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "3a5953fdcf03306d",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "ac24df19fc19f1ae",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "8c8a0b1660bf21f9",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "110b1b0a2c5cbeb5",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "019b3ae08d171f93",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h70cf3fa7df4b0e4",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "88ce54e3a22d43f6",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "61006a8c7f232562",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "30d808fff8685139",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h049b4e55f6995bb",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h0a7b086b0898bd1",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "18404e57baecbaba",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "f90ce67ca79254fa",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "10afac4e142c650e",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "he3054137fb0d5d3",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "1acfd3ff626ac4bb",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "b92f7b87c80fc83d",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "he2eb9f4c4cd739f",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "8e6aad13602edff1",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "f7a085e8bec5076a",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h8731b4b5a5780ee",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "fd73a87e6a6adc7d",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "cd62f6e7f53dce7d",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "14b83b92d0b7fdc4",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "918da0c74f22c9d2",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h22087a5fa0393cf",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "09e2720f386555c1",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "42a8ea043ec17bda",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "b7e97a6eaee6613b",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "34dab8b731e90766",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "2e197ff1a360a78e",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "80a129e9b2eec1fa",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h24cbdecc745a36a",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "hfa47dd1369ae4ce",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "b1d8e11a007c4067",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "hc0b3090b073c331",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h66b7a8d45492b28",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "9d78251a9d1b3981",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "09e620b2c24d8a54",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "41cf3dcce265c078",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "0b4336af5e88e282",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h49dd3d491d81717",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "148587e403a5ad50",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "721baa3ca21fbddc",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "h43b98157a3bc509",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "3ccb4ba0b630096b",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "ea53d5d993d450f8",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "292cbca24aa85123",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "b3f0a9f30d96d455",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "fc8fb5515c934d6f",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "7700004a25b09a81",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "9391c32fa76e0cf0",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "9b2d7b217b5d7e29",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "654c75c5113fbb1a",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "039c4bce4a3adcf5",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "02407ee74986de23",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "79bbc7c19395adf2",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hed9c2a10cdc4cdb",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "72df35970b67d1dd",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "c8a391d24d26332b",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "ha30ddd61e282fb0",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "23192977a67f9c1a",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "2713922656c6b7a4",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h954a80008646caf",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "d63361cf0a6882a6",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "e0ba75848f576bac",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hc3425fe80248de5",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hd2e80aa3a65df6d",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "7c20ea1d82930462",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "hb4f251efe1f9d07",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h706a0341acdcf3c",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "hcd64a07a1c16f43",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "f5b542b47c3301dc",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "a8ea1052bcba56fb",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "9ca11219f52ccf9e",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "hd38d4bace87018e",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "c303cb00fce2d1f0",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hf7a1df189b1e82f",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "h796b826aaa7ae84",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "8dd5c54990c8eea1",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "hf71148f15518a17",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "0e1bba1e4b304cc7",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "ef19e7438217a87e",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "hecdc477770404e5",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "9caf12016e59deba",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "hd0f7ddab9eca504",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "hec1fef04de0860d",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "57185ea8d4de9d7b",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "240bbe61d21aae06",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "b7554f178605b55e",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "5cbb39d6c5a667e3",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "ha4be9caf75f071d",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "5a81474f7ba55622",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h2a85672d2c19940",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "hced4792a5ceff2f",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "b2d45914770a03bf",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "add0025ade1b8fa6",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "6a53fdbadb14f5ee",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "7ea28d13cff884e4",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "12a8ec3ee4531c25",
+      "etichetta": "retain",
+      "meta": "controllo"
+    },
+    {
+      "id": "c5d4b4eacb512221",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "371ec9f03625f926",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "844977975b79003f",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "b127738b12268985",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "d57fc6fac24e1bce",
+      "etichetta": "skip",
+      "meta": "controllo"
+    },
+    {
+      "id": "c95de4faa090dded",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "b865f585f1102b31",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "8c75ce3ccbf74871",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "c34b7b61d143e523",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h668b36b3a63c67e",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "h312c8c1a40cd212",
+      "etichetta": "retain",
+      "meta": "selezione"
+    },
+    {
+      "id": "ha061ecee76d8390",
+      "etichetta": "skip",
+      "meta": "selezione"
+    },
+    {
+      "id": "h013f550f1600277",
+      "etichetta": "retain",
+      "meta": "controllo"
+    }
+  ]
+}

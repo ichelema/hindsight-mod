@@ -93,6 +93,10 @@ acceso; `HINDSIGHT_ANTHROPIC_API_KEY` per `filtro`; `VOYAGE_API_KEY` per `recall
   anche in `corsa.json` (su una corsa `filtro` o `recall` dà exit 2).
 - Exit: 0 tutto completo; 1 righe mancanti o 4xx contati; 2 uso, chiave mancante o rifiutata, dataset o riferimento non
   validi, config diversa dalla corsa, bank assente o server che non risponde (`recall`); 130 Ctrl+C. `mise` passa gli argomenti dopo `--` e l'exit code.
+- Prima corsa vera di `gate` (2026-12-30, ICH-502, VPS): 600 righe in circa 12 minuti con 4 chiamate in volo, 399 a Jev;
+  con Jev a 0,49 precisione 78,3% e copertura 50,7%. I file in `doc/benchmark-ich502/gate/` valgono come `--riferimento`.
+  La stima senza spendere: `unshare -rn bun bench/main.ts gate <cartella usa-e-getta>` con due chiavi finte (senza rete ogni
+  riga è un errore tecnico).
 - Riferimento di default: le righe di luna di `doc/benchmark-modelli/gate.jsonl` per `gate`, le righe `haikuapi` di
   `doc/benchmark-modelli/filtro.jsonl` per `filtro` (ICH-194); nessuno per `recall`.
 
