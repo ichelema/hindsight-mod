@@ -390,7 +390,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
   fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).
   Dal 2026-12-29 (decisione dell'utente, server 1.4.1) si toglie anche `contexts`, che il server manda dalla 1.3.2 in
-  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511.
+  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511. Dal 2026-12-30 (decisione
+  dell'utente) un `recall` senza `max_tokens` parte con `max_tokens: 2500` al posto del default 4096 del server, e un
+  valore indicato dal modello resta com'è: nello shim con il commit `013a19e` di Trinity, nella mod con ICH-511 (spec tool
+  MCP §4). Scartata in Trinity la preferenza per le observation sul server: toglieva fatti fra i più pertinenti.
 - **2026-12-01 (ICH-255, Jev ed errori del gate):** l'utente ha approvato il piano con i casi che la issue e `spec/retain`
   §9, §14 e §16 non scrivono. 1: errori di Jev con i tipi del §8 al posto delle eccezioni Python: corpo non JSON o non
   oggetto → `jev: json`, `answers` non oggetto → `jev: format: answers`, prima chiave non valida nell'ordine di
