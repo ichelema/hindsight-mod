@@ -51,7 +51,7 @@ bun spike/ich-502/prepara.mjs
 bun spike/ich-502/proxy.mjs ~/.claude/tmp/ich502/proxy                    # in background
 ICH502_OPZIONI='"retain_mode":"live","retain_every_n_turns":1,"consent_retain_sure":"ask"' \
   bash spike/ich-502/lancia.sh <nome della prova>                         # dentro tmux -L hsverify
-bun spike/ich-502/shadow.mjs <ISO di inizio> [--logs <cartella>]          # conteggi, tempi e cadenza dello shadow
+bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] --n 3           # conteggi, tempi e cadenza dello shadow
 bun test spike/ich-502/shadow.test.mjs
 ```
 
@@ -166,13 +166,21 @@ cartella → 541 righe da fare, 59 già fatte, uscita 0; `rapporto` in una pipe 
 Da fare dopo il merge delle PR #80 e #81 (decisione dell'utente del 2026-12-30). Soglia: 2 giorni, almeno 10 sessioni
 nuove con almeno una valutazione, almeno 30 valutazioni.
 
+**Precondizione:** `retain_every_n_turns` di `/config` resta 3 per tutto il periodo. Il log porta i nomi delle chiavi, non i
+valori, quindi il valore si dichiara con `--n 3`; lo script si ferma se in quel momento `/config` ne ha un altro.
+
 `shadow.mjs` controlla la cadenza sui totali di ogni tratto fra due ripartenze del contatore, non riga per riga: il turno
 che avvia il gate non scrive niente e `retain_gate` arriva alla fine del lavoro staccato, quindi l'ordine delle righe non
 dice a quale turno appartiene un gate. Limiti:
 
-- un tratto dopo un reload, di una sessione già aperta all'accensione, con un errore del gate o con un
-  `retain_every_n_turns` del progetto vale UNVERIFIED;
+- un tratto dopo un reload, di una sessione di cui non si vede l'inizio, con un errore del gate, con un
+  `retain_every_n_turns` del progetto o con più gate ancora in volo alla fine vale UNVERIFIED. I gate in volo ammessi sono
+  quelli che possono essere partiti negli ultimi 95 s (spec del retain §15): oltre, la cadenza è sbagliata;
 - il «contatore − 1» dopo un errore non si vede dai totali: lo prova il §3.
+
+**Cosa dice un PASS.** La soglia riguarda il campione (ore, sessioni, valutazioni) e la cadenza riguarda i soli tratti
+controllabili: sono due cose diverse. Un PASS può poggiare su pochi gate controllati, quindi lo script scrive sempre
+`gate nei tratti controllati: X su Y`, e il rapporto finale riporta quel numero.
 
 ## 7. Finding
 

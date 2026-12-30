@@ -1,5 +1,8 @@
 // Spike ICH-502: il retain in shadow, letto dal log di debug della mod. Solo numeri e id, mai testi.
-// Uso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] [--logs <cartella>] [--server <url>] [--senza-server]
+// Uso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] --n <retain_every_n_turns> [--logs <cartella>]
+//      [--server <url>] [--senza-server]
+// --n: il valore di /config per tutto il periodo. Il log porta i nomi delle chiavi, non i valori: senza --n la cadenza
+// non si controlla.
 // Default: i log della mod installata e il server vero in lettura (nessun documento con l'id di una sessione in shadow).
 // Exit: 0 PASS, 1 FAIL (cadenza sbagliata, un evento di live o un documento), 3 UNVERIFIED (soglia non raggiunta, nessun
 // gate controllato o documenti non cercati), 2 uso sbagliato o dati che non si leggono.
@@ -7,19 +10,22 @@ import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { percentile } from '../ich-194/analisi.ts'
 
-export const N = 3
+// Quanto può durare il lavoro staccato di un gate nel caso peggiore (spec/retain/spec.md §15).
+const VOLO_MS = 95_000
 export const SOGLIA = { ore: 48, sessioni: 10, valutazioni: 30 }
+const ts = e => Date.parse(e?.ts)
 const SOLO_LIVE = ['retain_result', 'retain_question', 'retain_consent', 'invalidate_question', 'invalidate_consent']
 
 // Il turno che avvia il gate non scrive niente e retain_gate arriva alla fine del lavoro staccato: l'ordine delle righe
 // non dice a quale turno appartiene un gate. La cadenza si controlla quindi sui totali di un tratto, cioè le righe fra
 // due punti in cui il contatore riparte (session_start, session_end) o può aver perso un gate (config: un reload).
-// noto: il contatore all'inizio del tratto vale 0. dubbio: una riga che toglie il significato ai totali.
+// noto: il contatore all'inizio del tratto vale 0. dubbio: una riga che toglie il significato ai totali. recenti: i
+// throttling che possono avere accanto un gate ancora in volo alla fine del tratto.
 export function tratti(eventi, nuova) {
   const out = []
   let t
-  const apri = noto => out.push((t = { noto, dubbio: false, throttling: 0, gate: 0, errori: 0 }))
-  const vuoto = () => t.throttling + t.gate === 0
+  const apri = noto => out.push((t = { noto, dubbio: false, turni: [], gate: 0, errori: 0, ultimo: 0 }))
+  const vuoto = () => t.turni.length + t.gate === 0
   apri(nuova)
   for (const e of eventi) {
     if (e.event === 'session_start' || e.event === 'session_end') {
@@ -30,26 +36,32 @@ export function tratti(eventi, nuova) {
       if (e.applied?.project?.includes('retain_every_n_turns')) t.dubbio = true
     } else if (e.event === 'retain_error') t.dubbio = true
     else if (e.event === 'retain_gate') t.gate++
-    else if (e.event === 'retain_skip' && e.reason === 'throttling') t.throttling++
+    else if (e.event === 'retain_skip' && e.reason === 'throttling') t.turni.push(ts(e))
     else if (e.event === 'retain_skip' && e.reason === 'gate_error') t.errori++
+    t.ultimo = ts(e)
   }
-  return out.filter(x => x.throttling + x.gate > 0)
+  return out.filter(x => x.turni.length + x.gate > 0).map(({ turni, ultimo, ...x }) => ({ ...x, throttling: turni.length, recenti: turni.filter(x => x > ultimo - VOLO_MS).length }))
 }
 
-// ok, perso (torna solo se l'ultimo gate del tratto non ha lasciato la sua riga), fail, unverified.
+// ok, perso (torna se l'ultimo gate del tratto non ha lasciato la sua riga), fail, unverified.
 // Con W finestre ed E errori il contatore finisce a c = W − E, e ogni errore può far toccare di nuovo un multiplo di n:
 // i gate partiti stanno fra floor(c/n) e floor(c/n) + E. In quel margine sta anche una mod che non toglie 1 dopo un errore:
 // un tratto con errori può solo fallire, il «contatore − 1» si prova in laboratorio leggendo lo store.
-export function cadenza(t, n = N) {
-  if (!t.noto || t.dubbio) return 'unverified'
+// I gate si sovrappongono (ADR 0010): alla fine del tratto possono mancarne diversi, non più di quanti ne partono fra i
+// throttling recenti. Con più di uno la cadenza non è provata e non è smentita.
+export function cadenza(t, n) {
+  if (!n || !t.noto || t.dubbio) return 'unverified'
   const torna = persi => {
     const partiti = t.gate + persi
     const minimo = Math.floor((t.throttling + partiti - t.errori) / n)
     return partiti >= minimo && partiti <= minimo + t.errori
   }
-  if (!torna(0) && !torna(1)) return 'fail'
-  if (t.errori > 0) return 'unverified'
-  return torna(0) ? 'ok' : 'perso'
+  const inVolo = n > 1 ? Math.floor(t.recenti / (n - 1)) + 1 + t.errori : 0
+  let persi = 0
+  while (persi <= inVolo && !torna(persi)) persi++
+  if (persi > inVolo) return 'fail'
+  if (t.errori > 0 || persi > 1) return 'unverified'
+  return persi === 0 ? 'ok' : 'perso'
 }
 
 const conta = xs => Object.fromEntries([...Map.groupBy(xs, x => x)].map(([k, v]) => [k, v.length]).sort((a, b) => b[1] - a[1]))
@@ -57,10 +69,10 @@ const tempi = xs => ({ n: xs.length, p50: percentile(xs, 50), p95: percentile(xs
 
 // sessioni: [{ id, nuova, eventi, incompleta? }] con gli eventi del periodo in ordine di ts. incompleta: una riga del log
 // non si legge, quindi la sessione non conta per la soglia né per la cadenza.
-export function riassunto(sessioni) {
+export function riassunto(sessioni, n) {
   const gate = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_gate'))
   const skip = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_skip'))
-  const pezzi = sessioni.flatMap(s => tratti(s.eventi, s.nuova).map(t => ({ id: s.id, ...t, esito: s.incompleta ? 'unverified' : cadenza(t) })))
+  const pezzi = sessioni.flatMap(s => tratti(s.eventi, s.nuova).map(t => ({ id: s.id, ...t, esito: s.incompleta ? 'unverified' : cadenza(t, n) })))
   return {
     valutate: sessioni.filter(s => s.nuova && !s.incompleta && s.eventi.some(e => e.event === 'retain_gate')).length,
     valutazioni: gate.length,
@@ -88,14 +100,17 @@ export function esito(r, { ore, documenti }) {
   return { exit: 0, testo: 'PASS', controllati }
 }
 
-const ts = e => Date.parse(e?.ts)
-
 function leggi(logs, da, a) {
   const per = new Map()
-  for (const f of readdirSync(logs).filter(f => f.endsWith('.jsonl') && statSync(`${logs}/${f}`).mtimeMs >= da)) {
-    const id = /-([0-9a-f]{8})(?:-\d+)?\.jsonl$/.exec(f)?.[1]
-    if (!id) continue
-    const s = per.get(id) ?? { righe: [], incompleta: false }
+  // Tutte le parti di ogni sessione attiva nel periodo: la prima di un log ruotato può essere ferma da prima.
+  const parti = readdirSync(logs).flatMap(f => {
+    const [, id, parte] = /-([0-9a-f]{8})(-\d+)?\.jsonl$/.exec(f) ?? []
+    return id ? [{ f, id, prima: !parte, viva: statSync(`${logs}/${f}`).mtimeMs >= da }] : []
+  })
+  const vive = new Set(parti.filter(p => p.viva).map(p => p.id))
+  for (const { f, id, prima } of parti.filter(p => vive.has(p.id))) {
+    const s = per.get(id) ?? { righe: [], incompleta: false, inizio: false }
+    s.inizio ||= prima
     // Il log è vivo: quello che segue l'ultimo a capo è una riga che la mod sta scrivendo.
     const testi = readFileSync(`${logs}/${f}`, 'utf8').split('\n').slice(0, -1)
     for (const l of testi) {
@@ -109,9 +124,9 @@ function leggi(logs, da, a) {
     if (testi.length === 0) s.incompleta = true
     per.set(id, s)
   }
-  return [...per].map(([id, { righe, incompleta }]) => {
+  return [...per].map(([id, { righe, incompleta, inizio }]) => {
     const eventi = righe.toSorted((x, y) => ts(x) - ts(y))
-    return { id, incompleta, nuova: ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
+    return { id, incompleta, nuova: inizio && ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
   })
 }
 
@@ -139,16 +154,22 @@ async function documentiDi(server, ids, da, a) {
 async function main() {
   const { values: o, positionals } = parseArgs({
     allowPositionals: true,
-    options: { logs: { type: 'string' }, server: { type: 'string', default: 'http://127.0.0.1:8888' }, 'senza-server': { type: 'boolean', default: false } },
+    options: { n: { type: 'string' }, logs: { type: 'string' }, server: { type: 'string', default: 'http://127.0.0.1:8888' }, 'senza-server': { type: 'boolean', default: false } },
   })
   const ora = Date.now()
   const [da, a = ora] = positionals.map(Date.parse)
   if (!(da < a) || a > ora || positionals.length > 2) throw new Error('il periodo vuole un inizio, e una fine dopo l\'inizio e non nel futuro')
+  const n = o.n === undefined ? null : Number(o.n)
+  if (n !== null && !(Number.isInteger(n) && n >= 1)) throw new Error('--n vuole un intero da 1 in su')
+  if (n !== null && o.logs === undefined) {
+    const adesso = JSON.parse(readFileSync(`${process.env.HOME}/.claude/settings.json`, 'utf8')).pluginConfigs?.['hindsight-mod@inline']?.options?.retain_every_n_turns ?? 3
+    if (Number(adesso) !== n) throw new Error(`--n ${n}, ma in /config retain_every_n_turns vale ${adesso}`)
+  }
   const logs = o.logs ?? `${realpathSync(`${process.env.HOME}/.claude/mods/hindsight-mod`)}/logs`
   const lette = leggi(logs, da, a)
   const incompleti = lette.filter(s => s.incompleta).map(s => s.id)
   const sessioni = lette.filter(s => s.eventi.some(e => e.event.startsWith('retain')))
-  const r = riassunto(sessioni)
+  const r = riassunto(sessioni, n)
   let [documenti, cercati] = [null, 'non cercati']
   if (!o['senza-server'])
     try {
@@ -164,7 +185,7 @@ async function main() {
   console.log(`sessioni con eventi del retain ${sessioni.length}, nuove con almeno una valutazione ${r.valutate}; valutazioni ${r.valutazioni}`)
   for (const k of ['decisioni', 'ritiri', 'motivi', 'errori', 'salti', 'gate_ms', 'jev_ms', 'solo_live']) console.log(`${k}: ${JSON.stringify(r[k])}`)
   console.log(`valutazioni con un duplicato: ${r.duplicati}`)
-  console.log(`cadenza, tratti: ${JSON.stringify(conta(r.pezzi.map(p => p.esito)))}; gate nei tratti controllati: ${e.controllati}`)
+  console.log(`cadenza, tratti: ${JSON.stringify(conta(r.pezzi.map(p => p.esito)))}; gate nei tratti controllati: ${e.controllati} su ${r.valutazioni}${n === null ? ' (manca --n)' : ''}`)
   for (const p of r.pezzi.filter(p => p.esito === 'fail')) console.log(`  FAIL ${p.id}: throttling ${p.throttling}, gate ${p.gate}, errori ${p.errori}`)
   console.log(`sessioni con una riga che non si legge, fuori da soglia e cadenza: ${incompleti.join(', ') || '0'}`)
   console.log(`documenti scritti da sessioni in shadow: ${cercati}`)
@@ -177,7 +198,7 @@ if (import.meta.main)
   process.exit(
     await main().catch(e => {
       // Senza dati non c'è un FAIL: un errore di lettura o di uso è 2.
-      console.error(`shadow: ${e.message}\nuso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] [--logs <cartella>] [--server <url>] [--senza-server]`)
+      console.error(`shadow: ${e.message}\nuso: bun spike/ich-502/shadow.mjs <ISO di inizio> [ISO di fine] --n <retain_every_n_turns> [--logs <cartella>] [--server <url>] [--senza-server]`)
       return 2
     }),
   )
