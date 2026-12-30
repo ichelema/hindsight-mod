@@ -183,7 +183,14 @@ dice a quale turno appartiene un gate. Limiti:
   quelli che possono essere partiti negli ultimi 95 s (spec del retain §15): oltre, la cadenza è sbagliata;
 - il «contatore − 1» dopo un errore non si vede dai totali: lo prova il §3.
 
-**Cosa dice un PASS.** La soglia riguarda il campione (ore, sessioni, valutazioni) e la cadenza riguarda i soli tratti
+**Scritture.** Il server non registra le richieste, quindi lo script cerca i documenti con l'id di una sessione che ha un log
+nel periodo, anche se quel log non ha righe del retain. Un documento creato nel periodo è un FAIL. Un documento di prima
+riscritto nel periodo vale UNVERIFIED: `updated_at` si muove anche per un cambio di tag, quindi si controlla a mano. Non si
+vedono un documento già cancellato, una sessione con il log spento e, con una fine nel passato, una riscrittura seguita da
+un'altra dopo la fine.
+
+**Cosa dice un PASS.** La soglia riguarda il campione (ore, sessioni, valutazioni), senza le
+sessioni con una riga che non si legge, e la cadenza riguarda i soli tratti
 controllabili: sono due cose diverse. Un PASS può poggiare su pochi gate controllati, quindi lo script scrive sempre
 `gate nei tratti controllati: X su Y`, e il rapporto finale riporta quel numero.
 

@@ -3,9 +3,9 @@
 //      [--server <url>] [--senza-server]
 // --n: il valore di /config per tutto il periodo. Il log porta i nomi delle chiavi, non i valori: senza --n la cadenza
 // non si controlla.
-// Default: i log della mod installata e il server vero in lettura (nessun documento con l'id di una sessione in shadow).
+// Default: i log della mod installata e il server vero in lettura (nessun documento con l'id di una sessione).
 // Exit: 0 PASS, 1 FAIL (cadenza sbagliata, un evento di live o un documento), 3 UNVERIFIED (soglia non raggiunta, nessun
-// gate controllato o documenti non cercati), 2 uso sbagliato o dati che non si leggono.
+// gate controllato, documenti non cercati o di prima e riscritti), 2 uso sbagliato o dati che non si leggono.
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { percentile } from '../ich-194/analisi.ts'
@@ -94,13 +94,13 @@ export function riassunto(sessioni, n) {
   }
 }
 
-// documenti: gli id trovati, null se nessuno li ha cercati o letti.
+// documenti: gli id scritti e riscritti trovati da documentiDi, null se nessuno li ha cercati o letti.
 export function esito(r, { ore, documenti }) {
   const controllati = r.pezzi.filter(p => p.esito === 'ok' || p.esito === 'perso').reduce((s, p) => s + p.gate, 0)
   const falliti = r.pezzi.filter(p => p.esito === 'fail')
   const soglia = ore >= SOGLIA.ore && r.valutate >= SOGLIA.sessioni && r.valide >= SOGLIA.valutazioni
-  if (falliti.length || Object.keys(r.solo_live).length || documenti?.length) return { exit: 1, testo: 'FAIL', controllati, soglia }
-  if (controllati === 0 || !soglia || documenti === null) return { exit: 3, testo: 'UNVERIFIED', controllati, soglia }
+  if (falliti.length || Object.keys(r.solo_live).length || documenti?.scritti.length) return { exit: 1, testo: 'FAIL', controllati, soglia }
+  if (controllati === 0 || !soglia || !documenti || documenti.riscritti.length) return { exit: 3, testo: 'UNVERIFIED', controllati, soglia }
   return { exit: 0, testo: 'PASS', controllati, soglia }
 }
 
@@ -134,7 +134,9 @@ function leggi(logs, da, a) {
   })
 }
 
-// Il server non registra le richieste: una POST della mod si riconosce dal document_id, <id della sessione>-<12 hex>.
+// Il server non registra le richieste: una POST della mod si riconosce dal document_id, <id della sessione>-<12 hex>. Una
+// POST ripetuta riscrive il documento e sposta solo updated_at, ma lo sposta anche un cambio di tag: un documento di prima
+// riscritto nel periodo non è una prova contro la mod, e toglie solo il PASS.
 async function documentiDi(server, ids, da, a) {
   const base = `${server}/v1/default/banks`
   const json = async url => {
@@ -142,13 +144,17 @@ async function documentiDi(server, ids, da, a) {
     if (!r.ok) throw new Error(`http ${r.status} da ${url}`)
     return r.json()
   }
-  const trovati = []
-  for (const { bank_id } of (await json(base)).banks) {
+  const trovati = { scritti: [], riscritti: [] }
+  for (const { bank_id } of (await json(base)).banks) for (const campo of ['created_at', 'updated_at']) {
     let cursor
     do {
-      const q = new URLSearchParams({ time_field: 'created_at', start_date: new Date(da).toISOString(), end_date: new Date(a + 1).toISOString(), limit: '1000', ...(cursor ? { cursor } : {}) })
+      const q = new URLSearchParams({ time_field: campo, start_date: new Date(da).toISOString(), end_date: new Date(a + 1).toISOString(), limit: '1000', ...(cursor ? { cursor } : {}) })
       const r = await json(`${base}/${encodeURIComponent(bank_id)}/documents?${q}`)
-      for (const d of r.items) if (/^[0-9a-f-]{36}-[0-9a-f]{12}$/.test(d.id) && ids.has(d.id.slice(0, 8))) trovati.push(`${bank_id}/${d.id}`)
+      for (const d of r.items) {
+        if (!/^[0-9a-f-]{36}-[0-9a-f]{12}$/.test(d.id) || !ids.has(d.id.slice(0, 8))) continue
+        if (campo === 'created_at') trovati.scritti.push(`${bank_id}/${d.id}`)
+        else if (!(Date.parse(d.created_at) >= da)) trovati.riscritti.push(`${bank_id}/${d.id}`)
+      }
       cursor = r.next_cursor
     } while (cursor)
   }
@@ -177,9 +183,9 @@ async function main() {
   let [documenti, cercati] = [null, 'non cercati']
   if (!o['senza-server'])
     try {
-      // Anche le sessioni incomplete: la riga che non si legge può essere del retain.
-      documenti = await documentiDi(o.server, new Set([...sessioni.map(s => s.id), ...incompleti]), da, a)
-      cercati = documenti.join(', ') || '0'
+      // Tutte le sessioni con un log, anche senza righe del retain: la riga che manca può essere proprio quella.
+      documenti = await documentiDi(o.server, new Set(lette.map(s => s.id)), da, a)
+      cercati = `${documenti.scritti.join(', ') || '0'}; di prima, riscritti nel periodo: ${documenti.riscritti.join(', ') || '0'}`
     } catch (e) {
       cercati = `non letti (${e.message})`
     }
@@ -192,7 +198,7 @@ async function main() {
   console.log(`cadenza, tratti: ${JSON.stringify(conta(r.pezzi.map(p => p.esito)))}; gate nei tratti controllati: ${e.controllati} su ${r.valutazioni}${n === null ? ' (manca --n)' : ''}`)
   for (const p of r.pezzi.filter(p => p.esito === 'fail')) console.log(`  FAIL ${p.id}: throttling ${p.throttling}, gate ${p.gate}, errori ${p.errori}`)
   console.log(`sessioni con una riga che non si legge, fuori da soglia e cadenza: ${incompleti.join(', ') || '0'}`)
-  console.log(`documenti scritti da sessioni in shadow: ${cercati}`)
+  console.log(`documenti scritti dalle sessioni con un log: ${cercati}`)
   console.log(`soglia (${SOGLIA.ore} ore, ${SOGLIA.sessioni} sessioni nuove con una valutazione, ${SOGLIA.valutazioni} valutazioni): ${e.soglia ? 'raggiunta' : 'non ancora'}`)
   console.log(e.testo)
   return e.exit

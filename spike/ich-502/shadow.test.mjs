@@ -159,13 +159,14 @@ test('i tempi di Jev usano lo stesso campione della baseline: solo le risposte c
 test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => {
   const sessione = i => ({ id: `${i}`.padStart(8, '0'), nuova: true, eventi: orari([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]) })
   const dieci = Array.from({ length: 10 }, (_, i) => sessione(i))
-  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: [] })).toEqual({ exit: 0, testo: 'PASS', controllati: 30, soglia: true })
-  expect(esito(riassunto(dieci, 3), { ore: 47, documenti: [] }).exit).toBe(3)
+  const niente = { scritti: [], riscritti: [] }
+  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: niente })).toEqual({ exit: 0, testo: 'PASS', controllati: 30, soglia: true })
+  expect(esito(riassunto(dieci, 3), { ore: 47, documenti: niente }).exit).toBe(3)
   expect(esito(riassunto(dieci, 3), { ore: 48, documenti: null }).exit).toBe(3)
-  expect(esito(riassunto(dieci.slice(1), 3), { ore: 48, documenti: [] }).exit).toBe(3)
-  expect(esito(riassunto(dieci.map(s => ({ ...s, eventi: orari([start, thr, thr]) })), 3), { ore: 48, documenti: [] }).exit).toBe(3)
-  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: ['b/x'] }).exit).toBe(1)
-  expect(esito(riassunto([...dieci, { id: 'cccccccc', nuova: true, eventi: orari([ev('retain_result', { mode: 'live' })]) }], 3), { ore: 48, documenti: [] }).exit).toBe(1)
+  expect(esito(riassunto(dieci.slice(1), 3), { ore: 48, documenti: niente }).exit).toBe(3)
+  expect(esito(riassunto(dieci.map(s => ({ ...s, eventi: orari([start, thr, thr]) })), 3), { ore: 48, documenti: niente }).exit).toBe(3)
+  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: { scritti: ['b/x'], riscritti: [] } }).exit).toBe(1)
+  expect(esito(riassunto([...dieci, { id: 'cccccccc', nuova: true, eventi: orari([ev('retain_result', { mode: 'live' })]) }], 3), { ore: 48, documenti: niente }).exit).toBe(1)
 })
 
 // La CLI vera, con log finti e un server finto che ha un solo bank. Il campione passa la soglia: 10 sessioni nuove da 3
@@ -188,7 +189,8 @@ async function cli(file, args = ['--n', '3'], documenti = [], vecchi = []) {
       const { pathname, searchParams: q } = new URL(req.url)
       if (documenti === null) return new Response('', { status: 503 })
       if (pathname === '/v1/default/banks') return Response.json({ banks: [{ bank_id: 'b' }] })
-      const dentro = d => d.created_at >= q.get('start_date') && (!q.has('end_date') || d.created_at < q.get('end_date'))
+      const quando = d => d[q.get('time_field') ?? 'updated_at']
+      const dentro = d => quando(d) >= q.get('start_date') && (!q.has('end_date') || quando(d) < q.get('end_date'))
       return Response.json({ items: documenti.filter(dentro) })
     },
   })
@@ -197,7 +199,7 @@ async function cli(file, args = ['--n', '3'], documenti = [], vecchi = []) {
   server.stop(true)
   return { exit, out, err }
 }
-const documento = (i, quando) => ({ id: `${id(i)}-0000-4000-8000-000000000000-0123456789ab`, created_at: iso(quando) })
+const documento = (i, creato, scritto = creato) => ({ id: `${id(i)}-0000-4000-8000-000000000000-0123456789ab`, created_at: iso(creato), updated_at: iso(scritto) })
 
 test('CLI: documenti cercati e assenti danno PASS, non cercati o non letti UNVERIFIED', async () => {
   expect((await cli(campione())).exit).toBe(0)
@@ -215,6 +217,26 @@ test('CLI: un documento della sessione conta solo dentro il periodo', async () =
   expect((await cli(campione(), [iso(fine), '--n', '3'], [documento(1, fine - ORA)])).exit).toBe(1)
   expect((await cli(campione(), [iso(fine), '--n', '3'], [documento(1, fine)])).exit).toBe(1)
   expect((await cli(campione(), [iso(fine), '--n', '3'], [documento(1, fine + 1000)])).exit).toBe(0)
+})
+
+test('CLI: il documento di una sessione senza nessuna riga del retain è un FAIL', async () => {
+  const nome = `hindsight-mod-2026-12-31-${id(99)}.jsonl`
+  const muta = righe([start, config(), ev('session_end')], DA + ORA)
+  expect((await cli({ ...campione(), [nome]: muta })).exit).toBe(0)
+  expect(await cli({ ...campione(), [nome]: muta }, undefined, [documento(99, DA + 2 * ORA)])).toMatchObject({ exit: 1, out: expect.stringContaining(`b/${id(99)}`) })
+})
+
+test('CLI: un documento di prima riscritto nel periodo toglie il PASS, senza essere un FAIL', async () => {
+  const fine = DA + 48.5 * ORA
+  const con = d => cli(campione(), [iso(fine), '--n', '3'], [d])
+  // updated_at si muove anche per un cambio di tag: una riscrittura non prova una POST della mod.
+  expect(await con(documento(1, DA - ORA, DA + ORA))).toMatchObject({ exit: 3, out: expect.stringContaining(`riscritti nel periodo: b/${id(1)}`) })
+  expect((await con(documento(1, DA - 2 * ORA, DA - ORA))).exit).toBe(0)
+  expect((await con(documento(1, DA + ORA, DA + 2 * ORA))).exit).toBe(1)
+  // Creato nel periodo e riscritto dopo: conta come creato.
+  expect((await con(documento(1, DA + ORA, fine + 1000))).exit).toBe(1)
+  // L'id di una sessione senza log non dice niente sulla mod.
+  expect((await con(documento(77, DA + ORA))).exit).toBe(0)
 })
 
 test('CLI: un log vuoto, a metà o con una riga rotta esclude la sua sessione, non è un FAIL', async () => {
