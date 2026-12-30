@@ -746,7 +746,7 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   Sì senza `context`. Un rifiuto nel blocco dà `ui_error` `where: render` e lascia `next(e)` e gli avvisi.
   «Apri il pannello» (`openAsked`) sta in `painted`, rilegge e con la fila vuota non apre niente. `onPress` restituisce
   la sua promessa, così la pressione dura fino all'apertura (review #1: un `$.ui.open` dopo la fine della pressione
-  può valere come non chiesto; da provare dal vivo). Apre con `focus: true`;
+  può valere come non chiesto; provato dal vivo con il tasto `p` in ICH-502: vale come chiesto). Apre con `focus: true`;
   con `isPlaced: false` chiude e riapre una volta. Un rifiuto dà `ui_error` `open` o `close`, un errore della lettura
   `press`. La fascia non guarda `view`.
 - **Disegno** (`ui.render` di `Pane` con `requestId` `hindsight-domande`): legge lo store a ogni disegno con

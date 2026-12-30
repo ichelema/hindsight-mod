@@ -80,6 +80,9 @@ Sessioni con `retain_every_n_turns` 1 e `consent_retain_sure: ask`, salvo dove �
 **Superfici**
 
 - **130 colonne, pannello mai chiesto:** la domanda va nella fascia, con le quattro righe della spec UI §8.
+- **«Apri il pannello» nella fascia vale come apertura chiesta:** a 130 colonne, con il pannello mai chiesto, il tasto `p`
+  sul bottone lo colloca e la mod di prova entra in `pluginPanes.asked` di `~/.claude.json`, prima di ogni
+  `/hindsight-domande`. Il clic del mouse sul bottone non è provato.
 - **Dopo la prima apertura chiesta:** a 130 colonne il pannello si apre da solo, senza focus. A 100 colonne la domanda
   resta nella fascia. A 200 il pannello si apre.
 - **Riga di stato:** `Hindsight: N domande aperte`, aggiornata a ogni domanda e risposta; sparisce a 0. Claude Code la
