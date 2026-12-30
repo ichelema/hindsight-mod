@@ -159,7 +159,7 @@ test('i tempi di Jev usano lo stesso campione della baseline: solo le risposte c
 test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => {
   const sessione = i => ({ id: `${i}`.padStart(8, '0'), nuova: true, eventi: orari([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]) })
   const dieci = Array.from({ length: 10 }, (_, i) => sessione(i))
-  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: [] })).toEqual({ exit: 0, testo: 'PASS', controllati: 30 })
+  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: [] })).toEqual({ exit: 0, testo: 'PASS', controllati: 30, soglia: true })
   expect(esito(riassunto(dieci, 3), { ore: 47, documenti: [] }).exit).toBe(3)
   expect(esito(riassunto(dieci, 3), { ore: 48, documenti: null }).exit).toBe(3)
   expect(esito(riassunto(dieci.slice(1), 3), { ore: 48, documenti: [] }).exit).toBe(3)
@@ -226,6 +226,11 @@ test('CLI: un log vuoto, a metà o con una riga rotta esclude la sua sessione, n
     expect((await cli({ ...campione(), [nome(1)]: testo })).exit).toBe(3)
     expect((await cli({ ...campione(), [nome(99)]: testo }, undefined, [documento(99, DA + ORA)])).exit).toBe(1)
   }
+  // Le valutazioni di una sessione esclusa non fanno raggiungere la soglia: qui le altre dieci ne hanno 10 su 30.
+  const corti = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, thr, thr, gate()], DA + (i + 1) * ORA)]))
+  const venti = righe([start, ...Array(20).fill([thr, thr, gate()]).flat()], DA + ORA)
+  expect(await cli({ ...corti, [nome(99)]: `${venti}{\n` })).toMatchObject({ exit: 3, out: expect.stringContaining('valutazioni 30, per la soglia 10') })
+  expect(await cli({ ...corti, [nome(99)]: venti })).toMatchObject({ exit: 0, out: expect.stringContaining('valutazioni 30, per la soglia 30') })
   // Quello che segue l'ultimo a capo è una riga che la mod sta scrivendo.
   expect(await cli({ ...campione(), [nome(1)]: `${campione()[nome(1)]}{"ts":"2026-` })).toMatchObject({ exit: 0, out: expect.stringContaining('fuori da soglia e cadenza: 0') })
 })

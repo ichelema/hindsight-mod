@@ -70,12 +70,15 @@ const tempi = xs => ({ n: xs.length, p50: percentile(xs, 50), p95: percentile(xs
 // sessioni: [{ id, nuova, eventi, incompleta? }] con gli eventi del periodo in ordine di ts. incompleta: una riga del log
 // non si legge, quindi la sessione non conta per la soglia né per la cadenza.
 export function riassunto(sessioni, n) {
-  const gate = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_gate'))
+  const valutazioni = xs => xs.flatMap(s => s.eventi.filter(e => e.event === 'retain_gate'))
+  const integre = sessioni.filter(s => !s.incompleta)
+  const gate = valutazioni(sessioni)
   const skip = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_skip'))
   const pezzi = sessioni.flatMap(s => tratti(s.eventi, s.nuova).map(t => ({ id: s.id, ...t, esito: s.incompleta ? 'unverified' : cadenza(t, n) })))
   return {
-    valutate: sessioni.filter(s => s.nuova && !s.incompleta && s.eventi.some(e => e.event === 'retain_gate')).length,
+    valutate: integre.filter(s => s.nuova && valutazioni([s]).length > 0).length,
     valutazioni: gate.length,
+    valide: valutazioni(integre).length,
     decisioni: conta(gate.map(g => g.decision)),
     ritiri: conta(gate.flatMap(g => g.invalidate ?? [])),
     motivi: conta(gate.map(g => `${g.action}/${g.reason}`)),
@@ -95,10 +98,10 @@ export function riassunto(sessioni, n) {
 export function esito(r, { ore, documenti }) {
   const controllati = r.pezzi.filter(p => p.esito === 'ok' || p.esito === 'perso').reduce((s, p) => s + p.gate, 0)
   const falliti = r.pezzi.filter(p => p.esito === 'fail')
-  if (falliti.length || Object.keys(r.solo_live).length || documenti?.length) return { exit: 1, testo: 'FAIL', controllati }
-  const soglia = ore >= SOGLIA.ore && r.valutate >= SOGLIA.sessioni && r.valutazioni >= SOGLIA.valutazioni
-  if (controllati === 0 || !soglia || documenti === null) return { exit: 3, testo: 'UNVERIFIED', controllati }
-  return { exit: 0, testo: 'PASS', controllati }
+  const soglia = ore >= SOGLIA.ore && r.valutate >= SOGLIA.sessioni && r.valide >= SOGLIA.valutazioni
+  if (falliti.length || Object.keys(r.solo_live).length || documenti?.length) return { exit: 1, testo: 'FAIL', controllati, soglia }
+  if (controllati === 0 || !soglia || documenti === null) return { exit: 3, testo: 'UNVERIFIED', controllati, soglia }
+  return { exit: 0, testo: 'PASS', controllati, soglia }
 }
 
 function leggi(logs, da, a) {
@@ -183,14 +186,14 @@ async function main() {
   const ore = (a - da) / 3_600_000
   const e = esito(r, { ore, documenti })
   console.log(`periodo ${new Date(da).toISOString()} – ${new Date(a).toISOString()} (${ore.toFixed(1)} ore)`)
-  console.log(`sessioni con eventi del retain ${sessioni.length}, nuove con almeno una valutazione ${r.valutate}; valutazioni ${r.valutazioni}`)
+  console.log(`sessioni con eventi del retain ${sessioni.length}, nuove con almeno una valutazione ${r.valutate}; valutazioni ${r.valutazioni}, per la soglia ${r.valide}`)
   for (const k of ['decisioni', 'ritiri', 'motivi', 'errori', 'salti', 'gate_ms', 'jev_ms', 'solo_live']) console.log(`${k}: ${JSON.stringify(r[k])}`)
   console.log(`valutazioni con un duplicato: ${r.duplicati}`)
   console.log(`cadenza, tratti: ${JSON.stringify(conta(r.pezzi.map(p => p.esito)))}; gate nei tratti controllati: ${e.controllati} su ${r.valutazioni}${n === null ? ' (manca --n)' : ''}`)
   for (const p of r.pezzi.filter(p => p.esito === 'fail')) console.log(`  FAIL ${p.id}: throttling ${p.throttling}, gate ${p.gate}, errori ${p.errori}`)
   console.log(`sessioni con una riga che non si legge, fuori da soglia e cadenza: ${incompleti.join(', ') || '0'}`)
   console.log(`documenti scritti da sessioni in shadow: ${cercati}`)
-  console.log(`soglia (${SOGLIA.ore} ore, ${SOGLIA.sessioni} sessioni nuove con una valutazione, ${SOGLIA.valutazioni} valutazioni): ${ore >= SOGLIA.ore && r.valutate >= SOGLIA.sessioni && r.valutazioni >= SOGLIA.valutazioni ? 'raggiunta' : 'non ancora'}`)
+  console.log(`soglia (${SOGLIA.ore} ore, ${SOGLIA.sessioni} sessioni nuove con una valutazione, ${SOGLIA.valutazioni} valutazioni): ${e.soglia ? 'raggiunta' : 'non ancora'}`)
   console.log(e.testo)
   return e.exit
 }
