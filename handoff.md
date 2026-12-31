@@ -23,8 +23,11 @@ Ultimo aggiornamento: 2026-12-31 · Sessione: interattiva-20261231-ich-502-shado
      qui sotto, unisci `master` (il check `trinity/review` va ripubblicato: `memory/feedback_insidie-ambiente.md`),
      `test-mod` verde, merge dell'utente. Poi, con la sua conferma, cancella `~/.claude/tmp/ich502/` e i transcript di prova
      (`~/.claude/projects/-mnt-data-home-offload-claude-tmp-ich502-*`).
-3. Durante l'osservazione di ICH-502 si può lavorare senza merge a **ICH-506** (failcheck in `live`, senza blocchi: leggi
-   prima il §7 di `doc/verifica-failcheck-ich500.md`), ICH-266, ICH-572, ICH-545, ICH-547. Dopo: ICH-508.
+3. Durante l'osservazione di ICH-502 si può lavorare senza merge a **ICH-266** (chiavi della mod nel pannello `/hindsight`:
+   solo codice, sblocca ICH-267), ICH-572, ICH-545, ICH-547. In ICH-266 il testo `Cambiala in /config.` per le chiavi segrete
+   va corretto con l'utente: `/config` non le mostra (`memory/reference_api-mod-verificate.md`, 2026-12-31).
+   Dopo l'osservazione: **ICH-506** (failcheck in `live`; il cambio in `/config` ricarica la mod in tutte le sessioni e
+   renderebbe ignoto il contatore del retain; leggi prima il §7 di `doc/verifica-failcheck-ich500.md`), poi ICH-507 e ICH-508.
 4. Prove dal vivo aperte: `memory/project_prove-dal-vivo.md`. Le corse vere vogliono il consenso dell'utente.
 5. Quando l'utente finisce il lavoro interattivo: `loop-start`.
 
