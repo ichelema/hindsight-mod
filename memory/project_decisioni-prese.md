@@ -976,3 +976,12 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Scartato: tenere la regola in `-p`, che può salvare cose non volute. (4) **Lettura come testo, senza processi in più;**
   scartata la lettura JSON vera, 200-450 ms sul PC. (5) **`CLAUDE_CONFIG_DIR` vale al posto di `~/.claude`.** (6) **Nessuna
   ADR:** cambia dove si legge il flag, non la logica (ADR 0001). (7) **Prefisso `improvments`** senza chiedere, come ICH-652.
+- **2026-12-30 (ICH-502, verifica di retain e consenso, piano approvato dall'utente, commento su ICH-502,
+  `doc/verifica-retain-ich502.md`).** (1) **Shadow nell'uso vero solo dopo il merge delle PR #80 e #81:** i dati vengono da una
+  sola versione della mod, e fino alla fine dell'osservazione non si uniscono PR che cambiano `hindsight-mod/`. Scartato:
+  accenderlo subito. (2) **Cadenza esatta in laboratorio, sui totali nell'uso vero.** Scartata una riga in più nel log della
+  mod: la verifica cambierebbe ciò che verifica. (3) **Soglia:** 2 giorni, 10 sessioni nuove con almeno una valutazione, 30
+  valutazioni. (4) **Copia della mod con un altro nome** per le prove, così lo store è separato da quello delle sessioni vere.
+  (5) **Errore del gate provocato nella copia** con un modello inesistente, non nel `/config` dell'utente. (6) **Benchmark prima
+  dello shadow nell'uso vero** (stesse chiavi) e secondo dump prima di cancellare il bank di prova. (7) **Riavvio con la domanda
+  aperta:** vale la decisione del 2026-11-21 (ICH-241). (8) **Prefisso `improvments`** senza chiedere, come ICH-499 e ICH-500.

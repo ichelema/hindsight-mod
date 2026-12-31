@@ -347,3 +347,16 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - Il transcript segna da dove nasce una sessione nella riga `type: derived-from`, in `sessions[]` con `id` e `via`: `fork`,
     `clear`, `subprocess` e `launch` puntano a un'altra sessione, `compact` e `resume` alla sessione stessa (letto nei
     transcript della VPS il 2026-12-29). Alcune sessioni nate da `/clear` non hanno la riga (10 su 27).
+- Provato dal vivo il 2026-12-30 con Claude Code 2.1.358 sulla VPS (ICH-502, `doc/verifica-retain-ich502.md`):
+  - **Il file di `$.store` dipende solo dal nome del plugin:** `<nome>_inline-<primi 12 caratteri di
+    sha256("<nome>@inline")>.json`. Una copia della mod con un altro `name` in `plugin.json` ha uno store suo, le sue
+    `pluginConfigs["<nome>@inline"]` e una voce sua in `pluginPanes.asked` (soglia del pannello di nuovo a 144 colonne).
+  - **`/reload-plugins` senza file cambiati non ricarica la mod** («0 hooks», nessun evento `config`). Un file cambiato di una
+    mod caricata con `--plugin-dir` la ricarica da sola in circa 2 s, senza eventi dell'utente: il pannello aperto, il focus e
+    la riga di stato restano.
+  - `next(e)` chiamato due volte da una mod sopra fa girare due volte i gestori sotto con lo stesso evento (`turn.complete`).
+  - `$.ui.open` con `focus: true` da un bottone della fascia, dietro la coda della mod, colloca il pannello ma il focus resta
+    alla fascia o al prompt; da un comando lo dà al pannello. Dopo Invio un `Input` del pannello si vede vuoto finché la mod
+    non chiede un altro disegno (causa dedotta).
+  - La fine di un subagente in background fa partire un turno della sessione principale, con il suo `turn.complete` senza
+    `agentId`.

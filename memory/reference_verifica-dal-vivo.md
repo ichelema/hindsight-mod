@@ -124,3 +124,14 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   blocchi di ogni avvio (`nuova`, `ripresa`, `repl`, `esamina`) e controlla le sessioni vere dopo un momento dato
   (`osserva <ISO>`). `nuova`, `ripresa` e `repl` aprono sessioni vere, con Trinity e il server vero: chiedi prima il
   consenso dell'utente. `spike/ich-499/corsa.mjs` resta per il confronto in shadow, che vuole il legacy acceso.
+- **Prove del retain su un bank usa-e-getta (2026-12-30, ICH-502, Claude Code 2.1.358, VPS):** `spike/ich-502/` ha la copia
+  della mod con un altro nome (`prepara.mjs`), il lanciatore (`lancia.sh`) e il proxy del solo bank di prova (`proxy.mjs`).
+  La copia serve quando la mod è installata: con lo stesso nome le sessioni vere raccolgono gli avvisi `ui:lost:` delle prove.
+  Insidie:
+  - una cartella per sessione aperta: `lancia.sh` cancella all'uscita il file con le chiavi, e due sessioni nella stessa
+    cartella se lo toglierebbero;
+  - per un errore vero del gate, senza toccare `/config`: `{"retain_gate_model":"modello-inesistente"}` in
+    `hindsight-mod.json` del progetto di prova, che la mod rilegge a ogni evento;
+  - Ctrl+C due volte esce solo se i tasti sono ravvicinati: `send-keys C-c C-c` in una chiamata;
+  - per un reload vero cambia un file della copia: `/reload-plugins` da solo non basta;
+  - l'avviso delle domande perse aspetta il primo prompt a più di un minuto dalla ricerca prima.
