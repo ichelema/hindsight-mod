@@ -6,6 +6,7 @@ import { cadenza, esito, riassunto, tratti, volo } from './shadow.mjs'
 
 const ev = (event, altro = {}) => ({ event, mode: 'shadow', ...altro })
 const start = ev('session_start')
+const pagina = (source = 'startup') => ev('knowledge_page', { mode: 'live', source })
 const config = (project = []) => ev('config', { applied: { project } })
 const thr = ev('retain_skip', { reason: 'throttling' })
 const gate = (altro = {}) => ev('retain_gate', { action: 'skip', reason: 'substantive', decision: 'skip', latency_ms: 1000, error: null, ...altro })
@@ -14,7 +15,7 @@ const ORA = 3_600_000
 // Un evento ogni passo secondi, se non ha già il suo ts.
 const T0 = Date.parse('2026-12-31T08:00:00Z')
 const orari = (eventi, passo = 600) => eventi.map((e, k) => ({ ts: new Date(T0 + k * passo * 1000).toISOString(), ...e }))
-const esiti = (eventi, { nuova = true, passo, n = 3, voloMs } = {}) => tratti(orari(eventi, passo), nuova, voloMs).map(t => cadenza(t, n))
+const esiti = (eventi, { passo, n = 3, voloMs } = {}) => tratti(orari(eventi, passo), voloMs).map(t => cadenza(t, n))
 const a = (secondi, e) => ({ ...e, ts: new Date(T0 + secondi * 1000).toISOString() })
 
 // Il contatore di src/core/retain.ts: il gate finisce da 0 a 2 turni dopo, la mod rotta salta il decremento o usa un
@@ -165,11 +166,17 @@ test('un reload chiude il tratto e quello dopo non si controlla', () => {
 
 test('dopo session_end o session_start il contatore riparte da zero', () => {
   expect(esiti([start, thr, thr, gate(), thr, ev('session_end'), start, config(), thr, thr, gate()])).toEqual(['ok', 'ok'])
-  expect(esiti([config(), thr, ev('session_end'), config(), thr, thr, gate()], { nuova: false })).toEqual(['unverified', 'ok'])
+  expect(esiti([config(), thr, ev('session_end'), config(), thr, thr, gate()])).toEqual(['unverified', 'ok'])
+})
+
+test('la pagina di un avvio o di /clear prova il contatore a zero come session_start, se viene prima dei turni', () => {
+  for (const source of ['startup', 'clear']) expect(esiti([config(), pagina(source), thr, thr, gate()])).toEqual(['ok'])
+  expect(esiti([config(), pagina('compact'), thr, thr, gate()])).toEqual(['unverified'])
+  expect(esiti([thr, thr, gate(), pagina()])).toEqual(['unverified'])
 })
 
 test('sessione già aperta, n dal file di progetto o retain_error: non si controlla', () => {
-  expect(esiti([thr, gate(), thr, thr, gate()], { nuova: false })).toEqual(['unverified'])
+  expect(esiti([thr, gate(), thr, thr, gate()])).toEqual(['unverified'])
   for (const k of ['retain_every_n_turns', 'retain_gate_timeout', 'retain_jev_timeout', 'debug_log_enabled']) expect(esiti([start, config([k]), thr, thr, gate()])).toEqual(['unverified'])
   for (const k of ['mental_models_inject_ids', 'knowledge_page_mode']) expect(esiti([start, config([k]), thr, thr, gate()])).toEqual(['ok'])
   expect(esiti([start, thr, thr, ev('retain_error', { where: 'gate' })])).toEqual(['unverified'])
@@ -205,18 +212,18 @@ test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => 
 })
 
 // La CLI vera, con log finti e un server finto che ha i documenti nel bank b. rotta: le ricerche che danno 503. Il campione passa la soglia: 10 sessioni nuove da 3
-// valutazioni, un turno ogni 10 minuti. Il periodo dura da 49 a 73 ore e comincia a mezzanotte UTC, quindi il giorno nel nome
-// dei file basta a dire che una sessione è nata dentro.
+// valutazioni, un turno ogni 10 minuti, in un periodo di 49 ore.
 const iso = ms => new Date(ms).toISOString()
 const GIORNO = 24 * ORA
-const DA = Math.floor((Date.now() - 49 * ORA) / GIORNO) * GIORNO
+const DA = Date.now() - 49 * ORA
 const cartelle = []
 afterAll(() => cartelle.forEach(d => rmSync(d, { recursive: true, force: true })))
 const righe = (eventi, inizio) => eventi.map((e, k) => JSON.stringify({ ts: iso(inizio + k * 600_000), ...e })).join('\n') + '\n'
 const id = i => i.toString(16).padStart(8, '0')
 const nome = (i, nata = DA) => `hindsight-mod-${iso(nata).slice(0, 10)}-${id(i)}.jsonl`
-const campione = () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()], DA + (i + 1) * ORA)]))
-async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { inizio = DA, banche = ['b'], rotta = () => false } = {}) {
+const TURNI = [thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]
+const campione = () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, pagina(), ...TURNI], DA + (i + 1) * ORA)]))
+async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { banche = ['b'], rotta = () => false } = {}) {
   const dir = mkdtempSync(`${tmpdir()}/ich502-`)
   cartelle.push(dir)
   for (const [nome, testo] of Object.entries(file)) writeFileSync(`${dir}/${nome}`, testo)
@@ -236,7 +243,7 @@ async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { ini
       return Response.json({ items: items.slice(k, k + 1), next_cursor: k + 1 < items.length ? `${k + 1}` : null })
     },
   })
-  const p = Bun.spawn(['bun', `${import.meta.dirname}/shadow.mjs`, iso(inizio), ...args, '--logs', dir, '--server', `http://127.0.0.1:${server.port}`], { stdout: 'pipe', stderr: 'pipe' })
+  const p = Bun.spawn(['bun', `${import.meta.dirname}/shadow.mjs`, iso(DA), ...args, '--logs', dir, '--server', `http://127.0.0.1:${server.port}`], { stdout: 'pipe', stderr: 'pipe' })
   const [out, err, exit] = [await new Response(p.stdout).text(), await new Response(p.stderr).text(), await p.exited]
   server.stop(true)
   return { exit, out, err }
@@ -309,7 +316,7 @@ test('CLI: un log vuoto, a metà o con una riga rotta esclude la sua sessione, n
     expect((await cli({ ...campione(), [nome(99)]: testo }, undefined, [documento(99, DA + ORA)])).exit).toBe(1)
   }
   // Le valutazioni di una sessione esclusa non fanno raggiungere la soglia: qui le altre dieci ne hanno 10 su 30.
-  const corti = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, thr, thr, gate()], DA + (i + 1) * ORA)]))
+  const corti = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, pagina(), thr, thr, gate()], DA + (i + 1) * ORA)]))
   const venti = righe([start, ...Array(20).fill([thr, thr, gate()]).flat()], DA + ORA)
   expect(await cli({ ...corti, [nome(99)]: `${venti}{\n` })).toMatchObject({ exit: 3, out: expect.stringContaining('valutazioni 30, per la soglia 10') })
   expect(await cli({ ...corti, [nome(99)]: venti })).toMatchObject({ exit: 0, out: expect.stringContaining('valutazioni 30, per la soglia 30') })
@@ -331,8 +338,7 @@ test('CLI: senza --n la cadenza non è controllata, e l\'esito dice quanti gate 
 })
 
 test('CLI: una sessione è nuova solo se il log ne mostra l\'inizio prima del retain', async () => {
-  const pagina = source => ev('knowledge_page', { mode: 'live', source })
-  const turni = [thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]
+  const turni = TURNI
   const con = eventi => cli({ ...campione(), [nome(1)]: righe(eventi, DA + 2 * ORA) })
   // Quasi tutte le REPL vere: session_start manca, la knowledge page no.
   for (const source of ['startup', 'clear']) expect((await con([config(), pagina(source), ...turni])).exit).toBe(0)
@@ -343,28 +349,32 @@ test('CLI: una sessione è nuova solo se il log ne mostra l\'inizio prima del re
   expect((await cli({ ...campione(), [nome(99)]: righe([start, gate()], DA + ORA) })).exit).toBe(1)
 })
 
-test('CLI: una sessione nata prima del periodo e ripresa non è nuova, ma la sua cadenza si controlla', async () => {
-  const pagina = source => ev('knowledge_page', { mode: 'live', source })
-  const turni = [thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]
+test('CLI: una sessione che può essere nata prima del periodo non è nuova, ma la sua cadenza si controlla', async () => {
   const { [nome(1)]: _, ...nove } = campione()
-  const con = (file, opz) => cli({ ...nove, ...file }, undefined, [], [], opz)
-  const nuove = k => expect.stringContaining(`nuove con almeno una valutazione ${k};`)
-  // Il log era spento quando è nata: la ripresa scrive session_start, ma il nome del file porta il giorno della nascita.
-  const ripresa = righe([start, config(), ...turni], DA + 2 * ORA)
-  const vecchia = { [nome(1, DA - GIORNO)]: ripresa }
-  expect(await con(vecchia)).toMatchObject({ exit: 3, out: nuove(9) })
-  expect(await con(vecchia)).toMatchObject({ out: expect.stringContaining('gate nei tratti controllati: 30 su 30') })
-  expect(await con({ [nome(1)]: ripresa })).toMatchObject({ exit: 0, out: nuove(10) })
-  // Con due file vale il giorno più vecchio, in qualunque ordine la cartella li elenchi (qui dipende da quale nasce prima).
-  for (const altro of [DA - GIORNO, DA + GIORNO]) {
-    const due = [[nome(1, Math.min(DA, altro)), ripresa], [nome(1, Math.max(DA, altro)), righe([ev('session_end')], DA + 5 * ORA)]]
-    for (const file of [due, due.toReversed()]) expect(await con(Object.fromEntries(file))).toMatchObject({ out: nuove(altro < DA ? 9 : 10) })
+  const nuove = async (file, attese) => {
+    const r = await cli({ ...nove, ...file })
+    expect(r.out).toContain(`nuove con almeno una valutazione ${attese};`)
+    expect(r.out).toContain('gate nei tratti controllati: 30 su 30')
+    expect(r.exit).toBe(attese === 10 ? 0 : 3)
   }
-  // Nel giorno in cui comincia il periodo il nome non dice se la sessione è nata prima o dopo: serve la knowledge page.
-  const aGiornoIniziato = { inizio: DA + 60_000 }
-  expect(await con({ [nome(1)]: ripresa }, aGiornoIniziato)).toMatchObject({ exit: 3, out: nuove(0) })
-  for (const source of ['startup', 'clear']) expect(await con({ [nome(1)]: righe([start, pagina(source), ...turni], DA + 2 * ORA) }, aGiornoIniziato)).toMatchObject({ out: nuove(1) })
-  expect(await con({ [nome(1)]: righe([start, pagina('compact'), ...turni, pagina('startup')], DA + 2 * ORA) }, aGiornoIniziato)).toMatchObject({ out: nuove(0) })
+  // Una ripresa scrive session_start. Il nome del file porta il giorno della nascita, o quello della ripresa se la mod non
+  // l'ha potuto leggere: in tutti e due i casi non prova che la sessione è nuova.
+  const ripresa = righe([start, config(), ...TURNI], DA + 2 * ORA)
+  for (const nata of [DA - GIORNO, DA + 2 * ORA]) await nuove({ [nome(1, nata)]: ripresa }, 9)
+  // Nata poco prima dell'inizio del periodo: la pagina arriva dopo la nascita, a periodo iniziato.
+  const daMinuti = (minuti, source) => righe([pagina(source), ...TURNI], DA + minuti * 60_000)
+  for (const source of ['startup', 'clear']) {
+    for (const nata of [DA - GIORNO, DA]) await nuove({ [nome(1, nata)]: daMinuti(0.1, source) }, 9)
+    await nuove({ [nome(1)]: daMinuti(9.9, source) }, 9)
+    await nuove({ [nome(1)]: daMinuti(10, source) }, 10)
+  }
+  // Un giorno di prima esclude la nascita nel periodo, qualunque cosa dica la pagina. Con due file vale il più vecchio, in
+  // qualunque ordine la cartella li elenchi (qui dipende da quale nasce prima).
+  await nuove({ [nome(1, DA - GIORNO)]: daMinuti(120) }, 9)
+  for (const altro of [DA - GIORNO, DA + GIORNO]) {
+    const due = [[nome(1, Math.min(DA, altro)), daMinuti(120)], [nome(1, Math.max(DA, altro)), righe([ev('session_end')], DA + 5 * ORA)]]
+    for (const file of [due, due.toReversed()]) await nuove(Object.fromEntries(file), altro < DA ? 9 : 10)
+  }
 })
 
 test('CLI senza --logs: n e i timeout vengono da /config', async () => {
@@ -403,5 +413,5 @@ test('CLI: una sessione vecchia con il log ruotato non è nuova', async () => {
   // La prima parte non c'è: l'inizio non è provato.
   expect((await cli({ ...altre, [seguito]: resto })).exit).toBe(3)
   // Tutte e due le parti dentro il periodo: è nuova.
-  expect((await cli({ ...altre, [primo]: righe([start], DA + ORA), [seguito]: righe([thr, thr, gate(), thr, thr, gate(), thr, thr, gate()], DA + 2 * ORA) })).exit).toBe(0)
+  expect((await cli({ ...altre, [primo]: righe([start, pagina()], DA + ORA), [seguito]: righe(TURNI, DA + 2 * ORA) })).exit).toBe(0)
 })

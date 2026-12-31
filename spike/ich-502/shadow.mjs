@@ -22,23 +22,28 @@ const SOLO_LIVE = ['retain_result', 'retain_question', 'retain_consent', 'invali
 
 // Il turno che avvia il gate non scrive niente e retain_gate arriva alla fine del lavoro staccato: l'ordine delle righe
 // non dice a quale turno appartiene un gate. La cadenza si controlla quindi sui totali di un tratto, cioè le righe fra
-// due punti in cui il contatore riparte (session_start, session_end) o può aver perso un gate (config: un reload).
+// due punti in cui il contatore riparte (session_start, session_end, la pagina di avvio) o può aver perso un gate (config:
+// un reload).
 // noto: il contatore all'inizio del tratto vale 0. dubbio: una riga che toglie il significato ai totali. recenti: i
 // throttling che possono avere accanto un gate ancora in volo alla fine del tratto. La fine è session_end, se c'è,
 // altrimenti l'ultima riga: un config o un session_start possono venire da un processo nuovo, dopo la morte di quello del
 // tratto.
 const NON_NOTI = ['retain_every_n_turns', 'retain_gate_timeout', 'retain_jev_timeout', 'debug_log_enabled']
-export function tratti(eventi, nuova, voloMs = VOLO_MS) {
+// La knowledge page di un avvio o di /clear: la mod la scrive per un id nuovo, non dopo un reload o --resume.
+const pagina = e => e.event === 'knowledge_page' && ['startup', 'clear'].includes(e.source)
+export function tratti(eventi, voloMs = VOLO_MS) {
   const out = []
   let t
   const apri = noto => out.push((t = { noto, dubbio: false, turni: [], gate: 0, errori: 0, ultimo: 0 }))
   const vuoto = () => t.turni.length + t.gate === 0
-  apri(nuova)
+  apri(false)
   for (const e of eventi) {
     if (e.event === 'session_start' || e.event === 'session_end') {
       if (e.event === 'session_end') t.ultimo = ts(e)
       if (vuoto()) t.noto = true
       else apri(true)
+    } else if (pagina(e)) {
+      if (vuoto()) t.noto = true
     } else if (e.event === 'config') {
       if (!vuoto()) apri(false)
       if (e.applied?.project?.some(k => NON_NOTI.includes(k))) t.dubbio = true
@@ -83,7 +88,7 @@ export function riassunto(sessioni, n, voloMs) {
   const integre = sessioni.filter(s => !s.incompleta)
   const gate = valutazioni(sessioni)
   const skip = sessioni.flatMap(s => s.eventi.filter(e => e.event === 'retain_skip'))
-  const pezzi = sessioni.flatMap(s => tratti(s.eventi, s.nuova, voloMs).map(t => ({ id: s.id, ...t, esito: s.incompleta ? 'unverified' : cadenza(t, n) })))
+  const pezzi = sessioni.flatMap(s => tratti(s.eventi, voloMs).map(t => ({ id: s.id, ...t, esito: s.incompleta ? 'unverified' : cadenza(t, n) })))
   return {
     valutate: integre.filter(s => s.nuova && valutazioni([s]).length > 0).length,
     valutazioni: gate.length,
@@ -114,12 +119,12 @@ export function esito(r, { ore, documenti }) {
   return { exit: 0, testo: 'PASS', controllati, soglia }
 }
 
-// Le righe che provano che una sessione è nata lì. La knowledge page di un avvio o di /clear (con knowledge_page_mode
-// acceso) basta da sola: un reload e --resume non la ripetono. session_start manca nella maggior parte delle REPL
-// (doc/verifica-knowledge-page-ich499.md §8) e lo scrive anche la ripresa di una sessione vecchia: dice che il contatore
-// riparte da 0, non che la sessione è nuova. Vale con il giorno UTC nel nome del file, che è quello del primo avvio.
-const pagina = e => e.event === 'knowledge_page' && ['startup', 'clear'].includes(e.source)
-const avvio = e => e.event === 'session_start'
+// Nuova è una sessione nata nel periodo, e la prova è la pagina di avvio. session_start no: lo scrive anche la ripresa di una
+// sessione vecchia, e il giorno nel nome del file (UTC) può essere quello della ripresa, se $.session.usage() non risponde.
+// Un giorno di prima, invece, esclude la nascita nel periodo. La pagina arriva dopo la nascita, di solito entro pochi secondi:
+// il margine lascia fuori una sessione nata poco prima dell'inizio.
+const MARGINE_MS = 10 * 60_000
+const GIORNO_MS = 24 * 3_600_000
 
 function leggi(logs, da, a) {
   const per = new Map()
@@ -148,11 +153,10 @@ function leggi(logs, da, a) {
   }
   return [...per].map(([id, { righe, incompleta, inizio, giorno }]) => {
     const eventi = righe.toSorted((x, y) => ts(x) - ts(y))
-    // La prima parte del file non basta: il log si può accendere a sessione aperta, con il contatore già avanti.
     const primo = eventi.findIndex(e => e.event.startsWith('retain'))
     const prima = primo < 0 ? eventi : eventi.slice(0, primo)
-    const nata = prima.some(pagina) || (giorno >= da && prima.some(avvio))
-    return { id, incompleta, nuova: inizio && nata && ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
+    const nuova = inizio && prima.some(pagina) && ts(eventi[0]) >= da + MARGINE_MS && giorno + GIORNO_MS > da
+    return { id, incompleta, nuova, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
   })
 }
 

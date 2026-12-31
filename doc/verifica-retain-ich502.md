@@ -179,21 +179,22 @@ nuove con almeno una valutazione, almeno 30 valutazioni.
 chiavi, non i valori: il primo si dichiara con `--n 3`, e lo script si ferma se in quel momento `/config` ne ha un altro; i
 due timeout e i bank li legge da `/config` quando gira.
 
-**Sessione nuova.** Per la soglia conta solo una sessione nata nel periodo. Lo script ne vuole una prova prima della prima
-riga del retain:
+**Sessione nuova.** Per la soglia conta solo una sessione nata nel periodo. La prova è la `knowledge_page` di un avvio o di
+`/clear` prima della prima riga del retain: la mod la scrive per un id nuovo, non dopo `--resume` o un reload. In più:
 
-- la `knowledge_page` di un avvio o di `/clear`, che `--resume` e un reload non ripetono; oppure
-- `session_start`, se il giorno nel nome del file (UTC, quello del primo avvio) non è precedente all'inizio del periodo. Da
-  solo non basta: lo scrive anche la ripresa di una sessione vecchia. Nel giorno in cui il periodo comincia il nome non dice
-  se la sessione è nata prima o dopo, quindi lì vale solo la `knowledge_page`.
+- la prima riga del log arriva almeno 10 minuti dopo l'inizio del periodo. La pagina segue la nascita, di solito di pochi
+  secondi, quindi una sessione nata poco prima dell'inizio resta fuori. Limite: un avvio fermo per più di 10 minuti alla
+  domanda di fiducia nella cartella, proprio a cavallo dell'inizio;
+- il giorno nel nome del file (UTC) non è precedente a quello in cui il periodo comincia.
 
-`session_start` manca in 58 dei 117 log della mod installata (2026-12-30), e 56 di quei 58 hanno la `knowledge_page`. Dal
-2026-12-24, con `knowledge_page_mode` in `live`, la pagina di avvio c'è in 79 sessioni su 82; il log delle altre 3 ha solo le
-righe di apertura e di chiusura.
+`session_start` non prova la nascita: lo scrive anche la ripresa di una sessione vecchia, e il giorno nel nome del file può
+essere quello della ripresa, se `$.session.usage()` non risponde. Dal 2026-12-24, con `knowledge_page_mode` in `live`, la
+pagina di avvio c'è in 79 sessioni su 82, e il log delle altre 3 ha solo le righe di apertura e di chiusura (2026-12-31).
+In un progetto che spegne `knowledge_page_mode` nessuna sessione conta come nuova.
 
-La cadenza è un'altra cosa: le basta che il contatore parta da 0, quindi il primo tratto di una sessione vecchia ripresa si
-controlla dal suo `session_start`. Senza nessuna delle due prove il primo tratto vale UNVERIFIED: il log può essere stato
-acceso a sessione aperta, con il contatore già avanti.
+La cadenza è un'altra cosa: le basta che il contatore parta da 0, e lo provano sia la pagina di avvio sia `session_start`.
+Una sessione che non conta come nuova si controlla lo stesso. Senza nessuna delle due righe il primo tratto vale UNVERIFIED:
+il log può essere stato acceso a sessione aperta, con il contatore già avanti.
 
 `shadow.mjs` controlla la cadenza sui totali di ogni tratto fra due ripartenze del contatore, non riga per riga: il turno
 che avvia il gate non scrive niente e `retain_gate` arriva alla fine del lavoro staccato, quindi l'ordine delle righe non
