@@ -191,17 +191,20 @@ test('i tempi di Jev usano lo stesso campione della baseline: solo le risposte c
 test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => {
   const sessione = i => ({ id: `${i}`.padStart(8, '0'), nuova: true, eventi: orari([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]) })
   const dieci = Array.from({ length: 10 }, (_, i) => sessione(i))
-  const niente = { scritti: [], riscritti: [] }
+  const niente = { scritti: [], riscritti: [], errori: [] }
   expect(esito(riassunto(dieci, 3), { ore: 48, documenti: niente })).toEqual({ exit: 0, testo: 'PASS', controllati: 30, soglia: true })
   expect(esito(riassunto(dieci, 3), { ore: 47, documenti: niente }).exit).toBe(3)
   expect(esito(riassunto(dieci, 3), { ore: 48, documenti: null }).exit).toBe(3)
   expect(esito(riassunto(dieci.slice(1), 3), { ore: 48, documenti: niente }).exit).toBe(3)
   expect(esito(riassunto(dieci.map(s => ({ ...s, eventi: orari([start, thr, thr]) })), 3), { ore: 48, documenti: niente }).exit).toBe(3)
-  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: { scritti: ['b/x'], riscritti: [] } }).exit).toBe(1)
+  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: { ...niente, scritti: ['b/x'] } }).exit).toBe(1)
+  // Una ricerca non riuscita toglie il PASS, non il FAIL.
+  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: { ...niente, errori: ['x'] } }).exit).toBe(3)
+  expect(esito(riassunto(dieci, 3), { ore: 48, documenti: { ...niente, scritti: ['b/x'], errori: ['x'] } }).exit).toBe(1)
   expect(esito(riassunto([...dieci, { id: 'cccccccc', nuova: true, eventi: orari([ev('retain_result', { mode: 'live' })]) }], 3), { ore: 48, documenti: niente }).exit).toBe(1)
 })
 
-// La CLI vera, con log finti e un server finto che ha un solo bank. Il campione passa la soglia: 10 sessioni nuove da 3
+// La CLI vera, con log finti e un server finto che ha i documenti nel bank b. rotta: le ricerche che danno 503. Il campione passa la soglia: 10 sessioni nuove da 3
 // valutazioni, un turno ogni 10 minuti. Il periodo dura da 49 a 73 ore e comincia a mezzanotte UTC, quindi il giorno nel nome
 // dei file basta a dire che una sessione è nata dentro.
 const iso = ms => new Date(ms).toISOString()
@@ -213,7 +216,7 @@ const righe = (eventi, inizio) => eventi.map((e, k) => JSON.stringify({ ts: iso(
 const id = i => i.toString(16).padStart(8, '0')
 const nome = (i, nata = DA) => `hindsight-mod-${iso(nata).slice(0, 10)}-${id(i)}.jsonl`
 const campione = () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()], DA + (i + 1) * ORA)]))
-async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { inizio = DA } = {}) {
+async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { inizio = DA, banche = ['b'], rotta = () => false } = {}) {
   const dir = mkdtempSync(`${tmpdir()}/ich502-`)
   cartelle.push(dir)
   for (const [nome, testo] of Object.entries(file)) writeFileSync(`${dir}/${nome}`, testo)
@@ -223,10 +226,14 @@ async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { ini
     fetch(req) {
       const { pathname, searchParams: q } = new URL(req.url)
       if (documenti === null) return new Response('', { status: 503 })
-      if (pathname === '/v1/default/banks') return Response.json({ banks: [{ bank_id: 'b' }] })
+      if (pathname === '/v1/default/banks') return Response.json({ banks: banche.map(bank_id => ({ bank_id })) })
+      const bank = pathname.split('/').at(-2)
+      if (rotta(bank, q)) return new Response('', { status: 503 })
       const quando = d => d[q.get('time_field') ?? 'updated_at']
       const dentro = d => quando(d) >= q.get('start_date') && (!q.has('end_date') || quando(d) < q.get('end_date'))
-      return Response.json({ items: documenti.filter(dentro) })
+      // Una pagina per documento, come con un limite di 1.
+      const [items, k] = [bank === 'b' ? documenti.filter(dentro) : [], Number(q.get('cursor') ?? 0)]
+      return Response.json({ items: items.slice(k, k + 1), next_cursor: k + 1 < items.length ? `${k + 1}` : null })
     },
   })
   const p = Bun.spawn(['bun', `${import.meta.dirname}/shadow.mjs`, iso(inizio), ...args, '--logs', dir, '--server', `http://127.0.0.1:${server.port}`], { stdout: 'pipe', stderr: 'pipe' })
@@ -271,6 +278,26 @@ test('CLI: un documento di prima riscritto nel periodo toglie il PASS, senza ess
   expect((await con(documento(1, DA + ORA, fine + 1000))).exit).toBe(1)
   // L'id di una sessione senza log non dice niente sulla mod.
   expect((await con(documento(77, DA + ORA))).exit).toBe(0)
+})
+
+test('CLI: una ricerca che fallisce non nasconde un documento già trovato', async () => {
+  const con = (rotta, documenti = [], banche) => cli(campione(), undefined, documenti, [], { rotta, banche })
+  const per = campo => (_, q) => q.get('time_field') === campo
+  const dentro = documento(1, DA + ORA)
+  const trovato = expect.stringContaining(`con un log: b/${id(1)}`)
+  // Il documento è nel periodo per created_at e per updated_at: basta una delle due ricerche.
+  for (const campo of ['created_at', 'updated_at']) {
+    expect(await con(per(campo), [dentro])).toMatchObject({ exit: 1, out: trovato })
+    expect(await con(per(campo), [dentro])).toMatchObject({ out: expect.stringContaining(`non letti: b per ${campo} (http 503`) })
+    expect(await con(per(campo))).toMatchObject({ exit: 3, out: expect.stringContaining('non letti: b per') })
+  }
+  // Una pagina dopo la prima, e un bank diverso da quello del documento.
+  expect(await con((_, q) => q.has('cursor'), [dentro, documento(2, DA + ORA)])).toMatchObject({ exit: 1, out: trovato })
+  for (const banche of [['a', 'b'], ['b', 'a']]) expect(await con(bank => bank === 'a', [dentro], banche)).toMatchObject({ exit: 1, out: trovato })
+  // Un documento di prima e riscritto resta scritto nel rapporto.
+  expect(await con(per('created_at'), [documento(1, DA - ORA, DA + ORA)])).toMatchObject({ exit: 3, out: expect.stringContaining(`riscritti nel periodo: b/${id(1)}`) })
+  // Il documento trovato da tutte e due le ricerche si scrive una volta sola.
+  expect(await con(undefined, [dentro])).toMatchObject({ exit: 1, out: expect.stringMatching(new RegExp(`con un log: b/${dentro.id}; `)) })
 })
 
 test('CLI: un log vuoto, a metà o con una riga rotta esclude la sua sessione, non è un FAIL', async () => {

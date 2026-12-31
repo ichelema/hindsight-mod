@@ -209,9 +209,10 @@ dice a quale turno appartiene un gate. Limiti:
 
 **Scritture.** Il server non registra le richieste, quindi lo script cerca i documenti con l'id di una sessione che ha un log
 nel periodo, anche se quel log non ha righe del retain. Un documento creato nel periodo è un FAIL. Un documento di prima
-riscritto nel periodo vale UNVERIFIED: `updated_at` si muove anche per un cambio di tag, quindi si controlla a mano. Non si
-vedono un documento già cancellato, una sessione con il log spento e, con una fine nel passato, una riscrittura seguita da
-un'altra dopo la fine.
+riscritto nel periodo vale UNVERIFIED: `updated_at` si muove anche per un cambio di tag, quindi si controlla a mano. Se una
+ricerca non riesce lo script prosegue con le altre: un documento già trovato resta un FAIL, altrimenti l'esito è UNVERIFIED, e
+la riga dei documenti dice quali ricerche mancano. Non si vedono un documento già cancellato, una sessione con il log spento
+e, con una fine nel passato, una riscrittura seguita da un'altra dopo la fine.
 
 **Cosa dice un PASS.** La soglia riguarda il campione (ore, sessioni, valutazioni), senza le
 sessioni con una riga che non si legge, e la cadenza riguarda i soli tratti

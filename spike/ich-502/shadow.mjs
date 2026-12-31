@@ -5,7 +5,7 @@
 // non si controlla. Anche i timeout del gate e di Jev e i bank del recall sono quelli di /config adesso, con --logs i default.
 // Default: i log della mod installata e il server vero in lettura (nessun documento con l'id di una sessione).
 // Exit: 0 PASS, 1 FAIL (cadenza sbagliata, un evento di live o un documento), 3 UNVERIFIED (soglia non raggiunta, nessun
-// gate controllato, documenti non cercati o di prima e riscritti), 2 uso sbagliato o dati che non si leggono.
+// gate controllato, documenti non cercati, non letti tutti, o di prima e riscritti), 2 uso sbagliato o dati che non si leggono.
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { resolveConfig } from '../../hindsight-mod/src/core/config.ts'
@@ -103,13 +103,14 @@ export function riassunto(sessioni, n, voloMs) {
   }
 }
 
-// documenti: gli id scritti e riscritti trovati da documentiDi, null se nessuno li ha cercati o letti.
+// documenti: gli id scritti e riscritti trovati da documentiDi e le sue ricerche non riuscite, null se nessuno li ha cercati
+// o l'elenco dei bank non si legge. Un documento trovato resta un FAIL anche se altre ricerche non sono riuscite.
 export function esito(r, { ore, documenti }) {
   const controllati = r.pezzi.filter(p => p.esito === 'ok' || p.esito === 'perso').reduce((s, p) => s + p.gate, 0)
   const falliti = r.pezzi.filter(p => p.esito === 'fail')
   const soglia = ore >= SOGLIA.ore && r.valutate >= SOGLIA.sessioni && r.valide >= SOGLIA.valutazioni
   if (falliti.length || Object.keys(r.solo_live).length || documenti?.scritti.length) return { exit: 1, testo: 'FAIL', controllati, soglia }
-  if (controllati === 0 || !soglia || !documenti || documenti.riscritti.length) return { exit: 3, testo: 'UNVERIFIED', controllati, soglia }
+  if (controllati === 0 || !soglia || !documenti || documenti.riscritti.length || documenti.errori.length) return { exit: 3, testo: 'UNVERIFIED', controllati, soglia }
   return { exit: 0, testo: 'PASS', controllati, soglia }
 }
 
@@ -165,21 +166,26 @@ async function documentiDi(server, ids, da, a) {
     if (!r.ok) throw new Error(`http ${r.status} da ${url}`)
     return r.json()
   }
-  const trovati = { scritti: [], riscritti: [] }
+  const [scritti, riscritti, errori] = [new Set(), new Set(), []]
   for (const { bank_id } of (await json(base)).banks) for (const campo of ['created_at', 'updated_at']) {
     let cursor
-    do {
-      const q = new URLSearchParams({ time_field: campo, start_date: new Date(da).toISOString(), end_date: new Date(a + 1).toISOString(), limit: '1000', ...(cursor ? { cursor } : {}) })
-      const r = await json(`${base}/${encodeURIComponent(bank_id)}/documents?${q}`)
-      for (const d of r.items) {
-        if (!/^[0-9a-f-]{36}-[0-9a-f]{12}$/.test(d.id) || !ids.has(d.id.slice(0, 8))) continue
-        if (campo === 'created_at') trovati.scritti.push(`${bank_id}/${d.id}`)
-        else if (!(Date.parse(d.created_at) >= da)) trovati.riscritti.push(`${bank_id}/${d.id}`)
-      }
-      cursor = r.next_cursor
-    } while (cursor)
+    try {
+      do {
+        const q = new URLSearchParams({ time_field: campo, start_date: new Date(da).toISOString(), end_date: new Date(a + 1).toISOString(), limit: '1000', ...(cursor ? { cursor } : {}) })
+        const r = await json(`${base}/${encodeURIComponent(bank_id)}/documents?${q}`)
+        for (const d of r.items) {
+          if (!/^[0-9a-f-]{36}-[0-9a-f]{12}$/.test(d.id) || !ids.has(d.id.slice(0, 8))) continue
+          // Un documento del periodo sta di solito in tutte e due le ricerche: se una fallisce resta l'altra.
+          const scritto = campo === 'created_at' || Date.parse(d.created_at) >= da
+          ;(scritto ? scritti : riscritti).add(`${bank_id}/${d.id}`)
+        }
+        cursor = r.next_cursor
+      } while (cursor)
+    } catch (e) {
+      errori.push(`${bank_id} per ${campo} (${e.message})`)
+    }
   }
-  return trovati
+  return { scritti: [...scritti], riscritti: [...riscritti], errori }
 }
 
 async function main() {
@@ -204,7 +210,7 @@ async function main() {
     try {
       // Tutte le sessioni con un log, anche senza righe del retain: la riga che manca può essere proprio quella.
       documenti = await documentiDi(o.server, new Set(lette.map(s => s.id)), da, a)
-      cercati = `${documenti.scritti.join(', ') || '0'}; di prima, riscritti nel periodo: ${documenti.riscritti.join(', ') || '0'}`
+      cercati = `${documenti.scritti.join(', ') || '0'}; di prima, riscritti nel periodo: ${documenti.riscritti.join(', ') || '0'}${documenti.errori.length ? `; elenco incompleto, non letti: ${documenti.errori.join(', ')}` : ''}`
     } catch (e) {
       cercati = `non letti (${e.message})`
     }
