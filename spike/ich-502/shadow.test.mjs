@@ -202,15 +202,18 @@ test('esito: a vuoto mai PASS, un evento di live o un documento è FAIL', () => 
 })
 
 // La CLI vera, con log finti e un server finto che ha un solo bank. Il campione passa la soglia: 10 sessioni nuove da 3
-// valutazioni, un turno ogni 10 minuti, in un periodo di 49 ore.
+// valutazioni, un turno ogni 10 minuti. Il periodo dura da 49 a 73 ore e comincia a mezzanotte UTC, quindi il giorno nel nome
+// dei file basta a dire che una sessione è nata dentro.
 const iso = ms => new Date(ms).toISOString()
-const DA = Date.now() - 49 * ORA
+const GIORNO = 24 * ORA
+const DA = Math.floor((Date.now() - 49 * ORA) / GIORNO) * GIORNO
 const cartelle = []
 afterAll(() => cartelle.forEach(d => rmSync(d, { recursive: true, force: true })))
 const righe = (eventi, inizio) => eventi.map((e, k) => JSON.stringify({ ts: iso(inizio + k * 600_000), ...e })).join('\n') + '\n'
 const id = i => i.toString(16).padStart(8, '0')
-const campione = () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`hindsight-mod-2026-12-31-${id(i)}.jsonl`, righe([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()], DA + (i + 1) * ORA)]))
-async function cli(file, args = ['--n', '3'], documenti = [], vecchi = []) {
+const nome = (i, nata = DA) => `hindsight-mod-${iso(nata).slice(0, 10)}-${id(i)}.jsonl`
+const campione = () => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [nome(i), righe([start, thr, thr, gate(), thr, thr, gate(), thr, thr, gate()], DA + (i + 1) * ORA)]))
+async function cli(file, args = ['--n', '3'], documenti = [], vecchi = [], { inizio = DA } = {}) {
   const dir = mkdtempSync(`${tmpdir()}/ich502-`)
   cartelle.push(dir)
   for (const [nome, testo] of Object.entries(file)) writeFileSync(`${dir}/${nome}`, testo)
@@ -226,7 +229,7 @@ async function cli(file, args = ['--n', '3'], documenti = [], vecchi = []) {
       return Response.json({ items: documenti.filter(dentro) })
     },
   })
-  const p = Bun.spawn(['bun', `${import.meta.dirname}/shadow.mjs`, iso(DA), ...args, '--logs', dir, '--server', `http://127.0.0.1:${server.port}`], { stdout: 'pipe', stderr: 'pipe' })
+  const p = Bun.spawn(['bun', `${import.meta.dirname}/shadow.mjs`, iso(inizio), ...args, '--logs', dir, '--server', `http://127.0.0.1:${server.port}`], { stdout: 'pipe', stderr: 'pipe' })
   const [out, err, exit] = [await new Response(p.stdout).text(), await new Response(p.stderr).text(), await p.exited]
   server.stop(true)
   return { exit, out, err }
@@ -252,10 +255,9 @@ test('CLI: un documento della sessione conta solo dentro il periodo', async () =
 })
 
 test('CLI: il documento di una sessione senza nessuna riga del retain è un FAIL', async () => {
-  const nome = `hindsight-mod-2026-12-31-${id(99)}.jsonl`
   const muta = righe([start, config(), ev('session_end')], DA + ORA)
-  expect((await cli({ ...campione(), [nome]: muta })).exit).toBe(0)
-  expect(await cli({ ...campione(), [nome]: muta }, undefined, [documento(99, DA + 2 * ORA)])).toMatchObject({ exit: 1, out: expect.stringContaining(`b/${id(99)}`) })
+  expect((await cli({ ...campione(), [nome(99)]: muta })).exit).toBe(0)
+  expect(await cli({ ...campione(), [nome(99)]: muta }, undefined, [documento(99, DA + 2 * ORA)])).toMatchObject({ exit: 1, out: expect.stringContaining(`b/${id(99)}`) })
 })
 
 test('CLI: un documento di prima riscritto nel periodo toglie il PASS, senza essere un FAIL', async () => {
@@ -272,7 +274,6 @@ test('CLI: un documento di prima riscritto nel periodo toglie il PASS, senza ess
 })
 
 test('CLI: un log vuoto, a metà o con una riga rotta esclude la sua sessione, non è un FAIL', async () => {
-  const nome = i => `hindsight-mod-2026-12-31-${id(i)}.jsonl`
   const intera = righe([start, thr, thr, gate(), thr, thr, thr, thr, thr], DA + ORA)
   for (const testo of ['', '{"ts":"2026-', intera.replace(/\n/, '\n{"ts":\n'), intera.replace(/"ts":"[^"]*"/, '"ts":"ieri"'), intera.replace('"event"', '"evento"')]) {
     // In più alle dieci sessioni buone: resta il loro PASS. Al posto di una delle dieci: la soglia non c'è più.
@@ -303,7 +304,6 @@ test('CLI: senza --n la cadenza non è controllata, e l\'esito dice quanti gate 
 })
 
 test('CLI: una sessione è nuova solo se il log ne mostra l\'inizio prima del retain', async () => {
-  const nome = i => `hindsight-mod-2026-12-31-${id(i)}.jsonl`
   const pagina = source => ev('knowledge_page', { mode: 'live', source })
   const turni = [thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]
   const con = eventi => cli({ ...campione(), [nome(1)]: righe(eventi, DA + 2 * ORA) })
@@ -316,10 +316,34 @@ test('CLI: una sessione è nuova solo se il log ne mostra l\'inizio prima del re
   expect((await cli({ ...campione(), [nome(99)]: righe([start, gate()], DA + ORA) })).exit).toBe(1)
 })
 
+test('CLI: una sessione nata prima del periodo e ripresa non è nuova, ma la sua cadenza si controlla', async () => {
+  const pagina = source => ev('knowledge_page', { mode: 'live', source })
+  const turni = [thr, thr, gate(), thr, thr, gate(), thr, thr, gate()]
+  const { [nome(1)]: _, ...nove } = campione()
+  const con = (file, opz) => cli({ ...nove, ...file }, undefined, [], [], opz)
+  const nuove = k => expect.stringContaining(`nuove con almeno una valutazione ${k};`)
+  // Il log era spento quando è nata: la ripresa scrive session_start, ma il nome del file porta il giorno della nascita.
+  const ripresa = righe([start, config(), ...turni], DA + 2 * ORA)
+  const vecchia = { [nome(1, DA - GIORNO)]: ripresa }
+  expect(await con(vecchia)).toMatchObject({ exit: 3, out: nuove(9) })
+  expect(await con(vecchia)).toMatchObject({ out: expect.stringContaining('gate nei tratti controllati: 30 su 30') })
+  expect(await con({ [nome(1)]: ripresa })).toMatchObject({ exit: 0, out: nuove(10) })
+  // Con due file vale il giorno più vecchio, in qualunque ordine la cartella li elenchi (qui dipende da quale nasce prima).
+  for (const altro of [DA - GIORNO, DA + GIORNO]) {
+    const due = [[nome(1, Math.min(DA, altro)), ripresa], [nome(1, Math.max(DA, altro)), righe([ev('session_end')], DA + 5 * ORA)]]
+    for (const file of [due, due.toReversed()]) expect(await con(Object.fromEntries(file))).toMatchObject({ out: nuove(altro < DA ? 9 : 10) })
+  }
+  // Nel giorno in cui comincia il periodo il nome non dice se la sessione è nata prima o dopo: serve la knowledge page.
+  const aGiornoIniziato = { inizio: DA + 60_000 }
+  expect(await con({ [nome(1)]: ripresa }, aGiornoIniziato)).toMatchObject({ exit: 3, out: nuove(0) })
+  for (const source of ['startup', 'clear']) expect(await con({ [nome(1)]: righe([start, pagina(source), ...turni], DA + 2 * ORA) }, aGiornoIniziato)).toMatchObject({ out: nuove(1) })
+  expect(await con({ [nome(1)]: righe([start, pagina('compact'), ...turni, pagina('startup')], DA + 2 * ORA) }, aGiornoIniziato)).toMatchObject({ out: nuove(0) })
+})
+
 test('CLI senza --logs: n e i timeout vengono da /config', async () => {
   // Una sessione in più, con due gate ancora in volo dopo 100 s.
   const lenta = [[0, start], ...[10, 15, 25, 30, 45, 50].map(s => [s, thr]), [150, ev('failcheck')]].map(([s, e]) => JSON.stringify({ ts: iso(DA + ORA + s * 1000), ...e })).join('\n') + '\n'
-  const casa = (options, file = { ...campione(), [`hindsight-mod-2026-12-31-${id(99)}.jsonl`]: lenta }) => {
+  const casa = (options, file = { ...campione(), [nome(99)]: lenta }) => {
     const home = mkdtempSync(`${tmpdir()}/ich502-`)
     cartelle.push(home)
     mkdirSync(`${home}/.claude/mods/hindsight-mod/logs`, { recursive: true })

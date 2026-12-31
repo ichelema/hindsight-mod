@@ -113,22 +113,25 @@ export function esito(r, { ore, documenti }) {
   return { exit: 0, testo: 'PASS', controllati, soglia }
 }
 
-// Le righe che provano l'inizio di una sessione. session_start manca nella maggior parte delle REPL
-// (doc/verifica-knowledge-page-ich499.md §8); con knowledge_page_mode acceso c'è la knowledge page di un avvio o di /clear,
-// che un reload non ripete.
-const inizia = e => e.event === 'session_start' || (e.event === 'knowledge_page' && ['startup', 'clear'].includes(e.source))
+// Le righe che provano che una sessione è nata lì. La knowledge page di un avvio o di /clear (con knowledge_page_mode
+// acceso) basta da sola: un reload e --resume non la ripetono. session_start manca nella maggior parte delle REPL
+// (doc/verifica-knowledge-page-ich499.md §8) e lo scrive anche la ripresa di una sessione vecchia: dice che il contatore
+// riparte da 0, non che la sessione è nuova. Vale con il giorno UTC nel nome del file, che è quello del primo avvio.
+const pagina = e => e.event === 'knowledge_page' && ['startup', 'clear'].includes(e.source)
+const avvio = e => e.event === 'session_start'
 
 function leggi(logs, da, a) {
   const per = new Map()
   // Tutte le parti di ogni sessione attiva nel periodo: la prima di un log ruotato può essere ferma da prima.
   const parti = readdirSync(logs).flatMap(f => {
-    const [, id, parte] = /-([0-9a-f]{8})(-\d+)?\.jsonl$/.exec(f) ?? []
-    return id ? [{ f, id, prima: !parte, viva: statSync(`${logs}/${f}`).mtimeMs >= da }] : []
+    const [, giorno, id, parte] = /-(\d{4}-\d\d-\d\d)-([0-9a-f]{8})(-\d+)?\.jsonl$/.exec(f) ?? []
+    return id ? [{ f, id, giorno: Date.parse(giorno), prima: !parte, viva: statSync(`${logs}/${f}`).mtimeMs >= da }] : []
   })
   const vive = new Set(parti.filter(p => p.viva).map(p => p.id))
-  for (const { f, id, prima } of parti.filter(p => vive.has(p.id))) {
-    const s = per.get(id) ?? { righe: [], incompleta: false, inizio: false }
+  for (const { f, id, giorno, prima } of parti.filter(p => vive.has(p.id))) {
+    const s = per.get(id) ?? { righe: [], incompleta: false, inizio: false, giorno }
     s.inizio ||= prima
+    s.giorno = Math.min(s.giorno, giorno)
     // Il log è vivo: quello che segue l'ultimo a capo è una riga che la mod sta scrivendo.
     const testi = readFileSync(`${logs}/${f}`, 'utf8').split('\n').slice(0, -1)
     for (const l of testi) {
@@ -142,11 +145,13 @@ function leggi(logs, da, a) {
     if (testi.length === 0) s.incompleta = true
     per.set(id, s)
   }
-  return [...per].map(([id, { righe, incompleta, inizio }]) => {
+  return [...per].map(([id, { righe, incompleta, inizio, giorno }]) => {
     const eventi = righe.toSorted((x, y) => ts(x) - ts(y))
     // La prima parte del file non basta: il log si può accendere a sessione aperta, con il contatore già avanti.
-    const primo = eventi.findIndex(e => inizia(e) || e.event.startsWith('retain'))
-    return { id, incompleta, nuova: inizio && primo >= 0 && inizia(eventi[primo]) && ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
+    const primo = eventi.findIndex(e => e.event.startsWith('retain'))
+    const prima = primo < 0 ? eventi : eventi.slice(0, primo)
+    const nata = prima.some(pagina) || (giorno >= da && prima.some(avvio))
+    return { id, incompleta, nuova: inizio && nata && ts(eventi[0]) >= da, eventi: eventi.filter(e => ts(e) >= da && ts(e) <= a) }
   })
 }
 
