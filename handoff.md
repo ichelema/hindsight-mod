@@ -36,7 +36,6 @@ Ultimo aggiornamento: 2026-12-31 · Sessione: interattiva-20261231-ich-500 · Mi
 ## In attesa dell'utente
 
 - **PR #81, check `trinity/review`:** dopo l'unione di `master` lo ripubblichiamo con `review-gate.mjs` senza una nuova review?
-- **Transcript di prova di ICH-500:** confermi la cancellazione? Id che finisce con `5a5a05050505`, più `~/.claude/tmp/ich500/`.
 - **ICH-502, alla fine dell'osservazione:** la qualità basta per `live`? Soglia di Jev 0,49 (10 salvataggi sbagliati su 43) o
   0,48 (13 su 49)? Valore finale di `retain_mode`? Quali finding F1–F5 del §7 del rapporto diventano issue?
 - L'accesso di Claude Code sulla VPS scade fra il 2027-01-05 e il 2027-01-08: `claude auth login`.

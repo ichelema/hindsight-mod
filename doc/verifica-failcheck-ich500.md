@@ -220,8 +220,8 @@ Due sessioni che mostrano un'anomalia nello stesso istante (§10 della spec) dan
   scritture di `$.fs` sono `hindsight-mod.json` del progetto (`config.ts`) e il log di debug (`debug-log.ts`). È una prova
   sul codice: le letture di file dal vivo non sono state tracciate.
 - `shadow` resta acceso fino a ICH-506. Il valore non è nel template di chezmoi: un `chezmoi apply` lo toglie.
-- Log, esami e schermate stanno in `~/.claude/tmp/ich500/`. I transcript di prova hanno l'id che finisce con
-  `5a5a05050505`.
+- Log, esami, schermate (`~/.claude/tmp/ich500/`) e i 23 transcript di prova (id che finisce con `5a5a05050505`) sono
+  cancellati dal 2026-12-31, con il consenso dell'utente.
 
 **UNVERIFIED:** lo spegnimento vero di `hindsight.service` durante un controllo; l'avviso per un retain fallito nell'uso vero
 (provato nel §3); i retain non arrivati e il reranker degradato in uso vero (ICH-507, ICH-508); il desktop, non ripetuto qui
