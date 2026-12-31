@@ -207,7 +207,9 @@ Chiave nuova nel catalogo della fondamenta (§5):
      Un altro stato fa fallire l'apertura (`http`).
 - **Chiamata:** POST `{"jsonrpc":"2.0","id":<n>,"method":"tools/call","params":{"name":"<tool>","arguments":{…}}}`. Gli
   `id` sono numeri crescenti per sessione. Gli argomenti sono quelli del modello, dopo la redazione (§6); la mod non
-  aggiunge né toglie campi.
+  aggiunge né toglie campi, con una sola eccezione: a un `recall` senza la chiave `max_tokens` aggiunge
+  `max_tokens: 2500` (ADR 0033; il default del server è 4096). Un `max_tokens` indicato dal modello resta com'è. Lo schema
+  registrato non cambia (§2).
 - **Lettura della risposta:** con `Content-Type: text/event-stream` il corpo è una serie di eventi separati da una riga
   vuota; i dati di un evento sono le righe `data: ` unite con `\n`. La mod prende il primo evento il cui JSON ha lo stesso
   `id` della richiesta e ignora gli altri (per esempio le notifiche di log). Con `application/json` il corpo è il
@@ -286,8 +288,9 @@ Con l'ADR:
 - redazione dei tre tool che scrivono (ADR 0022);
 - permessi chiesti dalla mod con le regole e il dialogo di Claude Code, senza il classificatore della modalità auto, e
   14 regole `allow` al posto di 4 (ADR 0023);
-- risposta di `recall` ridotta a `id`, `fact_type`, `date` e `text` per risultato (ADR 0033). Lo shim fa lo stesso dal
-  2026-11-30, quindi al passaggio la sessione non vede differenze.
+- risposta di `recall` ridotta a `id`, `fact_type`, `date` e `text` per risultato, e `max_tokens: 2500` aggiunto ai
+  `recall` che non lo indicano (ADR 0033). Lo shim riduce la risposta dal 2026-11-30 e aggiunge il limite dal 2026-12-30,
+  quindi al passaggio la sessione non vede differenze.
 
 Senza ADR, perché sono meccanismi e non logica:
 
@@ -342,6 +345,8 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
     apertura;
   - **chiamata:** corpo di `tools/call` con gli argomenti invariati per un tool che non scrive; header di sessione e di
     versione; id crescenti; sessione riusata per la seconda chiamata sullo stesso endpoint; sessioni diverse per due bank;
+  - **limite di `recall`:** senza `max_tokens` → il corpo ha `max_tokens: 2500` e gli altri argomenti invariati; con
+    `max_tokens: 1000` e con `max_tokens: 4096` → invariato; `reflect` senza `max_tokens` → nessun campo aggiunto;
   - **SSE:** un evento; più eventi con una notifica prima della risposta; `data:` su più righe; risposta
     `application/json`; nessun evento con l'id giusto → `json`;
   - **sessione scaduta:** 404 → nuova apertura e una sola ripetizione, `session_renewed` vero; secondo 404 → `http`;
@@ -356,8 +361,8 @@ condiviso dopo l'ultimo strumento (`spec/ticket-m2-m6.md`, «Strumenti»). Fino 
   - **trasporto:** `network`; `timeout` di `recall` e di `sync_retain` (testo con il consiglio di controllare); `http 500`
     con corpo lungo tagliato a 300 caratteri;
   - **redazione:** `content` con `password=…` e con un blocco PEM, `context`, valore di `metadata`, `text` di
-    `update_memory`; conteggio e riga di nota; `tags` e `document_id` invariati; `recall` con `password=…` nella query
-    invariato; nessuna redazione → nessuna nota;
+    `update_memory`; conteggio e riga di nota; `tags` e `document_id` invariati; query di `recall` con `password=…`
+    invariata; nessuna redazione → nessuna nota;
   - **flag:** flag effettivo `off` dal file di progetto → errore senza richieste;
   - **permessi:** verdetto `allow` → chiamata; `deny` con e senza `reason` → errore e **nessuna richiesta HTTP**; `ask`
     con «Permetti» → chiamata; `ask` con «Rifiuta», con un testo libero e con il dialogo che rifiuta → errore e nessuna

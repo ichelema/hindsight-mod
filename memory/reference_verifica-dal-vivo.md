@@ -24,6 +24,9 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   posto: `recall_mode: "sbagliato"` arriva come `off` (provato il 2026-11-19 con ICH-237). Le chiavi
   senza campo nel manifest arrivano invariate (`retain_jev_threshold: 7`, `anthropic_api_key`): su
   quelle lavora il controllo della mod.
+- **Regole manuali nelle prove di ICH-507 e ICH-508:** con Trinity acceso, `inject-core-behavior.sh` non vede i flag passati
+  con `--settings` e considera non installata una mod caricata solo con `--plugin-dir`. In quelle sessioni le regole
+  manuali RECALL e RETAIN possono essere doppie o mancare: non è un difetto della mod (ICH-504, PR ichelema/Trinity#110).
 - **Log di debug:** di default in `hindsight-mod/logs/` (ignorata da git); la ricetta lo porta in
   `~/.claude/tmp/verify.*/logs`.
 - **Prova in Claude Code Desktop (macchina Linux locale, 2026-11-23):** `avvia.sh` non serve. In
@@ -121,3 +124,15 @@ non salta più lo step 2c di `issue-cycle` (`loop/prompt.md` §4).
   blocchi di ogni avvio (`nuova`, `ripresa`, `repl`, `esamina`) e controlla le sessioni vere dopo un momento dato
   (`osserva <ISO>`). `nuova`, `ripresa` e `repl` aprono sessioni vere, con Trinity e il server vero: chiedi prima il
   consenso dell'utente. `spike/ich-499/corsa.mjs` resta per il confronto in shadow, che vuole il legacy acceso.
+- **Failcheck accanto al legacy (2026-12-29, ICH-500, Claude Code 2.1.358, VPS):** `spike/ich-500/sessione.mjs <caso>`
+  apre una REPL con Trinity acceso, `esamina.mjs` la controlla mentre è aperta, `osserva.mjs <ISO>` legge l'uso vero (exit 0 PASS, 1 FAIL,
+  3 UNVERIFIED; da lanciare con il limite di memoria di `feedback_insidie-ambiente.md`). Il
+  failcheck non gira in `claude -p`: servono REPL in tmux. Insidie:
+  - `XDG_CACHE_HOME` per sessione tiene separati i «già mostrati» del legacy; il server finto per il legacy si dà con
+    `HS_CONFIG_FILE` (una copia di `hindsight.config.json` con un altro `bank.api_base`). `HS_CFG_API_BASE` non fa niente:
+    `api_base` sta nel blocco `bank`;
+  - un avviso lungo del legacy nel transcript è un'anteprima `<persisted-output>` con il percorso del file intero;
+  - l'avviso del legacy ha `hookName` `UserPromptSubmit`; il contesto delle mod ha `prompt.submit`;
+  - il primo prompt si passa come argomento di `claude` e arriva come scritto dalla persona (`composer`). Un testo lungo con
+    `Enter` nello stesso `send-keys` resta nella casella: manda `Enter` da solo;
+  - i record falliti spariscono dal server dopo circa 30 giorni (dedotto): il confronto su dati veri ha una scadenza.

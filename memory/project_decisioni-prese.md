@@ -232,8 +232,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   failcheck e ritentata dentro la finestra non si segnala. Vale il §7.3: il bank si ferma al primo record con
   `created_at` valido più vecchio del limite, prima del filtro su `updated_at` del §7.4. La spec si contraddiceva (frase
   «un retry recente tiene dentro un'operazione nata prima» e test «tenuto per `updated_at` recente con `created_at`
-  vecchio», tolti). Scartato: leggere pagine oltre la finestra, fino a 1000 record per bank a ogni prompt. Non
-  provato: quale lettura fa il legacy (clean room).
+  vecchio», tolti). Scartato: leggere pagine oltre la finestra, fino a 1000 record per bank a ogni prompt.
+  Il legacy fa la stessa cosa: provato il 2026-12-29 con ICH-500 (`doc/verifica-failcheck-ich500.md` §3).
 - **2026-11-20 (ICH-565, ADR 0030):** `failcheck_page_limit` con parte intera oltre 100 non è valido: va nell'evento
   `config` con motivo `invalid` e resta il valore sotto (di solito 100). Il contratto OpenAPI 1.2.1 di `/operations`
   vuole `limit` tra 1 e 100 e un server conforme risponde `422`, che faceva fallire il controllo a ogni prompt. Sotto
@@ -390,7 +390,10 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   modello non li usa. Eccezione all'ADR 0004 per lo shim prima del passaggio. Scartati: `max_tokens` più basso (taglia
   fatti citati nel piano di ICH-611) e `document_id` nel formato ridotto (i metadati si leggono con `get_memory`).
   Dal 2026-12-29 (decisione dell'utente, server 1.4.1) si toglie anche `contexts`, che il server manda dalla 1.3.2 in
-  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511.
+  ogni risposta: nello shim con il commit `c6a1c4b` di Trinity, nella mod con ICH-511. Dal 2026-12-30 (decisione
+  dell'utente) un `recall` senza `max_tokens` parte con `max_tokens: 2500` al posto del default 4096 del server, e un
+  valore indicato dal modello resta com'è: nello shim con il commit `013a19e` di Trinity, nella mod con ICH-511 (spec tool
+  MCP §4). Scartata in Trinity la preferenza per le observation sul server: toglieva fatti fra i più pertinenti.
 - **2026-12-01 (ICH-255, Jev ed errori del gate):** l'utente ha approvato il piano con i casi che la issue e `spec/retain`
   §9, §14 e §16 non scrivono. 1: errori di Jev con i tipi del §8 al posto delle eccezioni Python: corpo non JSON o non
   oggetto → `jev: json`, `answers` non oggetto → `jev: format: answers`, prima chiave non valida nell'ordine di
@@ -974,3 +977,21 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   store:** vale in memoria, dopo un reload il pannello può tornare. (6) **`$.ui.open` che rifiuta:** il comando non dice
   `debug aperto.`. (7) **Il comando non porta davanti** un Inspector dietro un'altra scheda. (8) **Prefisso
   `improvments`** senza chiedere, come le altre issue della spec UI.
+- **2026-12-29 (ICH-500, verifica del failcheck in shadow, piano approvato dall'utente, commento su ICH-500,
+  `doc/verifica-failcheck-ich500.md`).** (1) **Confronto su record veri con la finestra a 720 ore** nelle sole sessioni di
+  prova, per la mod e per il legacy, perché nelle ultime 24 ore non c'erano operazioni fallite; server finto uguale per
+  tutti e due per i casi che i dati veri non hanno. (2) **Cache del legacy separata** in ogni sessione di prova, al posto
+  del failcheck spento di ICH-499: qui il legacy serve acceso. (3) **«Server fermo» simulato con una porta chiusa.**
+  Scartato: stop vero di `hindsight.service`. (4) **Osservazione dell'uso vero: 2 giorni e almeno 10 sessioni nuove**, come
+  ICH-505, poi il merge. Scartato: solo prove controllate. (5) **`shadow` resta acceso** fino a ICH-506, senza toccare il
+  template di chezmoi. (6) **Criteri 2 e 3 della issue precisati:** il failcheck non scrive nello store (la mod scrive le
+  sue chiavi di sessione); nell'uso vero il confronto è per bank su tutta la macchina, perché il legacy mostra
+  un'anomalia una volta sola. (7) **Prefisso `improvments`** senza chiedere, come ICH-499 e ICH-503.
+- **2026-12-29 (ICH-504, regole manuali di Trinity e flag della mod, piano approvato dall'utente, commento su ICH-504, PR
+  ichelema/Trinity#110).** (1) **Lo script legge direttamente `~/.claude/settings.json` e `hindsight-mod.json`.** Scartato: un
+  file di stato scritto dalla mod, che avrebbe cambiato la mod durante l'osservazione di ICH-500. (2) **Mod non installata:
+  decide solo il flag del legacy.** «Installata» basta, anche se la mod si rompe al caricamento; scartato un segnale di vita
+  scritto dalla mod. (3) **In `claude -p` con `retain_mode: live` niente regola manuale**, anche se lì la mod non salva.
+  Scartato: tenere la regola in `-p`, che può salvare cose non volute. (4) **Lettura come testo, senza processi in più;**
+  scartata la lettura JSON vera, 200-450 ms sul PC. (5) **`CLAUDE_CONFIG_DIR` vale al posto di `~/.claude`.** (6) **Nessuna
+  ADR:** cambia dove si legge il flag, non la logica (ADR 0001). (7) **Prefisso `improvments`** senza chiedere, come ICH-652.
