@@ -37,6 +37,14 @@ test('minuti: nello stesso minuto, 24 ore dopo, vale il giorno che il server con
   expect(minuti(testo, bordo + 60_000, new Set(['p|2026-12-23T14:32']))).toEqual(new Map([['p|2026-12-24T14:32', 1]]))
 })
 
+test('minuti: un controllo a cavallo del minuto vale per l\'ora in cui è partito', () => {
+  // Partito alle 14:32:58 e finito alle 14:33:01: l'anomalia nata ieri alle 14:32:59 era ancora nella finestra.
+  const [inizio, fine] = ['2026-12-24T14:32:58Z', '2026-12-24T14:33:01Z'].map(Date.parse)
+  const note = new Set(['p|2026-12-23T14:32'])
+  expect(minuti('- retain [bank: p, 14:32] — x', inizio, note)).toEqual(new Map([['p|2026-12-23T14:32', 1]]))
+  expect(minuti('- retain [bank: p, 14:32] — x', fine, note)).toEqual(new Map([['p|2026-12-24T14:32', 1]]))
+})
+
 test('massimo tiene il numero più alto di ogni chiave', () => {
   expect(massimo([new Map([['a', 1]]), new Map([['a', 2], ['b', 1]]), new Map([['a', 1]])])).toEqual(new Map([['a', 2], ['b', 1]]))
 })
@@ -78,6 +86,33 @@ describe('parita', () => {
     expect(p).toEqual({ confrontate: 1, mai: 1, ambigue: [{ k: 'p|1', server: 2, controllate: 1, mod: 1, legacy: 1 }], diverse: [] })
     expect(esito(p).nome).toBe('UNVERIFIED')
     expect(di(server, m(['p|1', 2]), m(['p|1', 2]))).toBe('PASS')
+  })
+  test('in un minuto con un\'anomalia di prima del periodo un numero più alto è ambiguo, uno più basso è un FAIL', () => {
+    // Quattro nate insieme, una fallita prima dell'inizio e tre dopo: le mostrano tutte e quattro, il server ne conta tre.
+    const server = Array(3).fill({ k: 'p|1', controllata: true })
+    const dubbi = { dubbie: new Set(['p|1']) }
+    const p = parita(server, m(['p|1', 4]), m(['p|1', 4]), dubbi)
+    expect(p).toEqual({ confrontate: 0, mai: 0, ambigue: [{ k: 'p|1', server: 3, controllate: 3, mod: 4, legacy: 4 }], diverse: [] })
+    expect(esito(p).nome).toBe('UNVERIFIED')
+    // Anche con i conteggi uguali: quale delle quattro manca non si sa.
+    expect(di(server, m(['p|1', 3]), m(['p|1', 3]), dubbi)).toBe('UNVERIFIED')
+    // Solo anomalie di prima, o mai controllate: niente da confrontare e nessun dubbio.
+    expect(parita([], m(['p|1', 1]), m(['p|1', 1]), dubbi)).toEqual({ confrontate: 0, mai: 0, ambigue: [], diverse: [] })
+    expect(parita([{ k: 'p|1', controllata: false }], m(), m(['p|1', 2]), dubbi)).toEqual({ confrontate: 0, mai: 1, ambigue: [], diverse: [] })
+    // Meno di quelle controllate nel periodo, o un numero più alto in un altro minuto: la differenza è certa.
+    expect(di(server, m(['p|1', 2]), m(['p|1', 4]), dubbi)).toBe('FAIL')
+    expect(di(server, m(['p|1', 4]), m(['p|1', 2]), dubbi)).toBe('FAIL')
+    expect(di(server, m(['p|1', 4]), m(['p|1', 4], ['p|2', 1]), dubbi)).toBe('FAIL')
+  })
+  test('con un avviso perso, quello che manca al legacy è ambiguo; quello che manca alla mod resta un FAIL', () => {
+    const server = [{ k: 'p|1', controllata: true }]
+    const p = parita(server, m(['p|1', 1]), m(), { persi: 1 })
+    expect(p).toEqual({ confrontate: 0, mai: 0, ambigue: [{ k: 'p|1', server: 1, controllate: 1, mod: 1, legacy: 0 }], diverse: [] })
+    expect(esito(p, { persi: 1 }).nome).toBe('UNVERIFIED')
+    expect(di(server, m(['p|1', 1]), m())).toBe('FAIL')
+    expect(di(server, m(), m(['p|1', 1]), { persi: 1 })).toBe('FAIL')
+    expect(di(server, m(), m(), { persi: 1 })).toBe('FAIL')
+    expect(di(server, m(['p|1', 1]), m(['p|1', 2]), { persi: 1 })).toBe('FAIL')
   })
   test('esito: un avviso non letto toglie il PASS, un conteggio diverso dà FAIL', () => {
     const p = parita([{ k: 'p|1', controllata: true }], m(['p|1', 1]), m(['p|1', 1]))

@@ -35,18 +35,6 @@ const conEventi = [...sessioni.values()].filter(s => s.eventi.length)
 const eventi = conEventi.flatMap(s => s.eventi)
 const nuove = conEventi.filter(s => s.prima >= da).length
 
-// I record falliti di ogni bank del server.
-const { banks } = await fetch(`${VERO}/banks`).then(r => r.json())
-const record = Object.fromEntries(await Promise.all(banks.map(async b => [b.bank_id, await falliti(VERO, b.bank_id)])))
-
-// Ogni evento contro il server com'era in quel momento: contano i record già falliti (updated_at) all'inizio del controllo.
-const diversi = eventi.filter(e => {
-  const t = Date.parse(e.ts) - e.ms
-  const sani = e.banks.filter(b => !b.error).map(b => b.bank)
-  const allora = Object.fromEntries(sani.map(b => [b, (record[b] ?? []).filter(o => Date.parse(o.updated_at ?? o.created_at) <= t)]))
-  return attese(allora, t - ORE * 3_600_000).coppie.length !== e.fresh
-})
-
 // Legacy: gli avvisi nei transcript, una volta sola per uuid (un fork copia le righe della madre), e le coppie nuove del file
 // dei «già mostrati». Il legacy toglie dal file le coppie vecchie, un transcript può sparire: vale il numero più alto.
 const base = `${HOME}/.claude/projects`
@@ -58,15 +46,29 @@ const avvisi = unici(readdirSync(base).flatMap(d => {
 }))
 const persi = avvisi.filter(x => x.testo === null).length
 const prima = new Set(coppieLegacy(`${DIR}/seen.prima.json`))
+const viste = coppieLegacy(`${HOME}/.cache/trinity/hs-failcheck-seen.json`)
 
-// Le coppie fallite nel periodo; quelle di prima di `da` non si confrontano, il legacy può averle già mostrate.
+// I record falliti di ogni bank del server, letti dopo il file del legacy: una coppia che il legacy ha già segnato c'è di sicuro.
+const { banks } = await fetch(`${VERO}/banks`).then(r => r.json())
+const record = Object.fromEntries(await Promise.all(banks.map(async b => [b.bank_id, await falliti(VERO, b.bank_id)])))
+
+// Ogni evento contro il server com'era in quel momento: contano i record già falliti (updated_at) all'inizio del controllo.
+const diversi = eventi.filter(e => {
+  const t = Date.parse(e.ts) - e.ms
+  const sani = e.banks.filter(b => !b.error).map(b => b.bank)
+  const allora = Object.fromEntries(sani.map(b => [b, (record[b] ?? []).filter(o => Date.parse(o.updated_at ?? o.created_at) <= t)]))
+  return attese(allora, t - ORE * 3_600_000).coppie.length !== e.fresh
+})
+
+// Le coppie fallite nel periodo; quelle di prima di `da` non si confrontano, il legacy può averle già mostrate. Se ce n'è una
+// nello stesso minuto di una del periodo, quel minuto è dubbio.
 const limite = da - ORE * 3_600_000
 const fallito = o => Date.parse(o.updated_at ?? o.created_at)
 const coppie = tieni => attese(Object.fromEntries(Object.entries(record).map(([b, r]) => [b, r.filter(tieni)])), limite).coppie
 const nelPeriodo = coppie(o => dentro(fallito(o)))
 // Il file del legacy arriva fino a oggi: con una fine passata, le coppie fallite dopo non contano.
 const dopo = new Set(coppie(o => fallito(o) > fine))
-const legacy = coppieLegacy(`${HOME}/.cache/trinity/hs-failcheck-seen.json`).filter(k => !prima.has(k) && !dopo.has(k))
+const legacy = viste.filter(k => !prima.has(k) && !dopo.has(k))
 const minuto = k => k.slice(0, k.indexOf('|') + 17)
 const segnate = somma(legacy.map(k => new Map([[minuto(k), 1]])))
 const note = new Set(Object.entries(record).flatMap(([b, r]) => r.map(o => minuto(`${b}|${o.created_at}`))))
@@ -80,9 +82,9 @@ const server = nelPeriodo.map(k => {
   const quando = Math.max(...record[bank].filter(o => o.created_at === created).map(fallito))
   return { k: minuto(k), controllata: eventi.some(e => vedeva(e, bank, Date.parse(created), quando)) }
 })
-const senzaPrima = m => new Map([...m].filter(([k]) => !diPrima.has(k)))
-const p = parita(server, senzaPrima(massimo(eventi.map(e => minuti(e.text, Date.parse(e.ts), note)))),
-  senzaPrima(massimo([somma(avvisi.map(x => minuti(x.testo, x.t, note))), segnate])))
+// Per la mod vale l'ora in cui il controllo è partito, come per la finestra: ts è l'ora in cui è finito.
+const p = parita(server, massimo(eventi.map(e => minuti(e.text, Date.parse(e.ts) - e.ms, note))),
+  massimo([somma(avvisi.map(x => minuti(x.testo, x.t, note))), segnate]), { dubbie: diPrima, persi })
 
 console.log(`periodo ${new Date(da).toISOString()} – ${new Date(fine).toISOString()} (${((fine - da) / 3_600_000).toFixed(1)} ore)`)
 console.log(`sessioni con eventi ${conEventi.length}, di cui nuove ${nuove}; controlli ${eventi.length}; modi ${[...new Set(eventi.map(e => e.mode))]}`)
@@ -104,6 +106,6 @@ if (!existsSync(`${DIR}/seen.prima.json`)) console.log('ATTENZIONE: manca seen.p
 const giorni = (fine - da) / 86_400_000
 console.log(`soglia (2 giorni e 10 sessioni nuove): ${giorni >= 2 && nuove >= 10 ? 'raggiunta' : 'non ancora'}`)
 const { nome, exit } = esito(p, { diversi: diversi.length, persi })
-const perche = p.confrontate ? 'il confronto non è completo (ambigue o avvisi persi)' : 'nessuna anomalia vista da tutti e due'
+const perche = p.ambigue.length || persi ? 'il confronto non è completo (ambigue o avvisi persi)' : 'nessuna anomalia vista da tutti e due'
 console.log(`${nome}${nome === 'UNVERIFIED' ? `: ${perche}, non vale come parità` : ''}`)
 process.exitCode = exit

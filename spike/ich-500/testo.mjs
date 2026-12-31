@@ -45,8 +45,10 @@ export const massimo = unisci(Math.max)
 // Il confronto dell'uso vero, per bank e minuto. server: una voce per coppia fallita, controllata se almeno un controllo
 // della mod la poteva vedere; a quel prompt gira anche il legacy, quindi devono averla mostrata tutti e due. Una coppia mai
 // controllata non è una differenza (il legacy avvisa anche in claude -p), ma non prova niente. ambigue: nello stesso minuto
-// ci sono coppie controllate e no, e i conteggi non dicono quali sono state mostrate.
-export function parita(server, mod, legacy) {
+// ci sono coppie controllate e no, e i conteggi non dicono quali sono state mostrate. Lo stesso vale per le chiavi dubbie, i
+// minuti con una coppia fallita prima del periodo: server non la conta e gli avvisi sì, quindi un numero più alto non è una
+// differenza, uno più basso sì. E, con un avviso perso, per quello che manca al legacy.
+export function parita(server, mod, legacy, { dubbie = new Set(), persi = 0 } = {}) {
   const per = new Map()
   for (const { k, controllata } of server) {
     const x = per.get(k) ?? { tot: 0, si: 0 }
@@ -58,8 +60,9 @@ export function parita(server, mod, legacy) {
     const { tot, si } = per.get(k) ?? { tot: 0, si: 0 }
     const [m, l] = [mod.get(k) ?? 0, legacy.get(k) ?? 0]
     const riga = { k, server: tot, controllate: si, mod: m, legacy: l }
-    if ([m, l].some(n => n < si || n > tot)) diverse.push(riga)
-    else if (si > 0 && Math.min(m, l) < tot) ambigue.push(riga)
+    const dubbia = dubbie.has(k)
+    if (m < si || (l < si && !persi) || (!dubbia && Math.max(m, l) > tot)) diverse.push(riga)
+    else if (si > 0 && (dubbia || Math.min(m, l) < tot)) ambigue.push(riga)
     else confrontate += si
     mai += tot - si
   }

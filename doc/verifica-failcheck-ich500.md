@@ -182,12 +182,19 @@ Durata di `ms` nei 435 controlli senza errori, per bank del progetto:
 | Esito | Exit | Quando |
 |---|---|---|
 | `PASS` | 0 | almeno un'anomalia vista da mod e legacy, nessuna differenza e nessun dubbio |
-| `FAIL` | 1 | un'anomalia che un controllo della mod poteva vedere manca alla mod o al legacy, una delle due ne mostra una che il server non ha, o un conteggio diverso dal server |
+| `FAIL` | 1 | un'anomalia che un controllo della mod poteva vedere manca alla mod o al legacy (senza avvisi persi), una delle due ne mostra una che il server non ha, o un conteggio diverso dal server |
 | `UNVERIFIED` | 3 | nessuna anomalia vista da tutti e due (nessuna operazione fallita, o fallite senza un controllo della mod nella finestra), oppure un dubbio: un avviso lungo del legacy senza più il suo file, o righe `ambigue` |
 
 **`UNVERIFIED` non vale come parità.** Un'anomalia mostrata dal legacy solo in `claude -p` non è una differenza e non è una
-prova. `ambigue`: nello stesso bank e minuto c'è un'anomalia che la mod poteva vedere e una che non poteva, e una delle due
-parti non le ha mostrate tutte. La riga di un avviso porta solo l'ora: si leggono a mano le coppie stampate. Due sessioni che la mostrano nello stesso istante (§10 della spec) danno un `FAIL` da leggere a mano.
+prova. Una riga è `ambigua` in tre casi, e le sue coppie si leggono a mano:
+
+- nello stesso bank e minuto c'è un'anomalia che la mod poteva vedere e una che non poteva, e una delle due parti non le ha
+  mostrate tutte: la riga di un avviso porta solo l'ora;
+- in quel minuto c'è anche un'anomalia fallita prima dell'inizio del periodo: un numero più alto di quello del server non è
+  una differenza, uno più basso resta un `FAIL`;
+- un'anomalia manca al legacy, ma un suo avviso è perso.
+
+Due sessioni che mostrano un'anomalia nello stesso istante (§10 della spec) danno un `FAIL` da leggere a mano.
 
 ## 8. Stato finale e UNVERIFIED
 
