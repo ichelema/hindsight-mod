@@ -556,7 +556,7 @@ comuni a tutte le sessioni. La mod non legge quei file.
 - **Decisione dell'utente del 2026-11-20 (ICH-564):** la spec diceva due cose diverse su un'operazione nata prima
   della finestra e ritentata dentro la finestra. Vale il §7.3: il bank si ferma al primo `created_at` vecchio, e
   l'operazione non si segnala. Scartato: leggere le pagine oltre la finestra (fino a 1000 record per bank a ogni
-  prompt) per trovare i retry recenti. Non provato: quale delle due letture fa il legacy (clean room).
+  prompt) per trovare i retry recenti. Il legacy fa la stessa cosa (provato con ICH-500, 2026-12-29).
 - **Differenze dal legacy coperte da ADR:** avviso fuori dal contesto, controllo senza attesa, niente failcheck in
   `claude -p`, solo i prompt scritti dalla persona (ADR 0016); knowledge page anche dopo `/clear` e dopo la compattazione (ADR 0017);
   dati fuori contratto (ADR 0018, decisa il 2026-10-25 con la spec del recall): regole di validità più strette su

@@ -85,6 +85,9 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   copia del file e rimettila dopo.
 - Provato il 2026-11-19 con Claude Code 2.1.328 (ICH-237, PR #18): un valore di `pluginConfigs` fuori dalle `options`
   del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
+  Un valore del tipo sbagliato è peggio (2.1.358, ICH-500): con `recall_banks` come lista, dove il manifest vuole una
+  stringa (`auto,core`), la mod non ha scritto nessun log e nessuna chiave nello store, in 3 sessioni su 3 (non caricata,
+  dedotto). Prima di leggere un'assenza controlla l'evento `config`.
   Il caricatore accetta `$` passato dentro una freccia a una funzione al livello alto (`serial(() => ensure($, true))`).
   Con `claude plugin test`, un hook del `$` finto che lancia viene saltato e la mod riceve l'errore del hook di fondo,
   senza il messaggio originale (niente `ENOENT`): un codice d'errore non si prova con un fake che lancia,

@@ -232,8 +232,8 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   failcheck e ritentata dentro la finestra non si segnala. Vale il §7.3: il bank si ferma al primo record con
   `created_at` valido più vecchio del limite, prima del filtro su `updated_at` del §7.4. La spec si contraddiceva (frase
   «un retry recente tiene dentro un'operazione nata prima» e test «tenuto per `updated_at` recente con `created_at`
-  vecchio», tolti). Scartato: leggere pagine oltre la finestra, fino a 1000 record per bank a ogni prompt. Non
-  provato: quale lettura fa il legacy (clean room).
+  vecchio», tolti). Scartato: leggere pagine oltre la finestra, fino a 1000 record per bank a ogni prompt.
+  Il legacy fa la stessa cosa: provato il 2026-12-29 con ICH-500 (`doc/verifica-failcheck-ich500.md` §3).
 - **2026-11-20 (ICH-565, ADR 0030):** `failcheck_page_limit` con parte intera oltre 100 non è valido: va nell'evento
   `config` con motivo `invalid` e resta il valore sotto (di solito 100). Il contratto OpenAPI 1.2.1 di `/operations`
   vuole `limit` tra 1 e 100 e un server conforme risponde `422`, che faceva fallire il controllo a ogni prompt. Sotto
@@ -968,6 +968,16 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**; se insieme superano 4 MiB, a
   gruppi consecutivi entro il limite (deciso dopo la review: scartata la scrittura una riga alla volta del piano, che
   riscriveva il file intero a ogni riga; un errore di scrittura perde tutto il gruppo).
+- **2026-12-29 (ICH-500, verifica del failcheck in shadow, piano approvato dall'utente, commento su ICH-500,
+  `doc/verifica-failcheck-ich500.md`).** (1) **Confronto su record veri con la finestra a 720 ore** nelle sole sessioni di
+  prova, per la mod e per il legacy, perché nelle ultime 24 ore non c'erano operazioni fallite; server finto uguale per
+  tutti e due per i casi che i dati veri non hanno. (2) **Cache del legacy separata** in ogni sessione di prova, al posto
+  del failcheck spento di ICH-499: qui il legacy serve acceso. (3) **«Server fermo» simulato con una porta chiusa.**
+  Scartato: stop vero di `hindsight.service`. (4) **Osservazione dell'uso vero: 2 giorni e almeno 10 sessioni nuove**, come
+  ICH-505, poi il merge. Scartato: solo prove controllate. (5) **`shadow` resta acceso** fino a ICH-506, senza toccare il
+  template di chezmoi. (6) **Criteri 2 e 3 della issue precisati:** il failcheck non scrive nello store (la mod scrive le
+  sue chiavi di sessione); nell'uso vero il confronto è per bank su tutta la macchina, perché il legacy mostra
+  un'anomalia una volta sola. (7) **Prefisso `improvments`** senza chiedere, come ICH-499 e ICH-503.
 - **2026-12-29 (ICH-504, regole manuali di Trinity e flag della mod, piano approvato dall'utente, commento su ICH-504, PR
   ichelema/Trinity#110).** (1) **Lo script legge direttamente `~/.claude/settings.json` e `hindsight-mod.json`.** Scartato: un
   file di stato scritto dalla mod, che avrebbe cambiato la mod durante l'osservazione di ICH-500. (2) **Mod non installata:
