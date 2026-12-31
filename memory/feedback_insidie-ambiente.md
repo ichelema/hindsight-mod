@@ -1,6 +1,6 @@
 ---
 name: insidie-ambiente
-description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti litellm-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati, push dopo il merge che ricrea il branch, macchina Linux locale), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
+description: insidie comuni (Blast Radius rifiuta rm -r/-f e un comando in coda approvato parte intero più tardi, Bash dei subagenti litellm-bridge solo con CLAUDE_CODE_AUTO_MODE_SERVER=0, tsc via bunx, openapi-typescript, Linear (anche la PR parziale che chiude la issue), commit separati costruiti nell'indice, git worktree remove che cancella i file ignorati, push dopo il merge che ricrea il branch, check `trinity/review` legato a un solo commit, transcript che si spostano con `EnterWorktree`, macchina Linux locale), del PC (solo D:, subst E: rimosso; python mise + PYTHONUTF8) e della VPS (PATH negli script, chiavi solo nella shell di login, LiteLLM `disabled` da riaccendere dopo un riavvio, home piccola)
 metadata:
   type: feedback
 ---
@@ -182,6 +182,16 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **Push e merge:** dopo il merge GitHub cancella il branch della PR; un push sul branch arrivato dopo il
   merge lo ricrea (risposta `pull/new/...`). Non fare push sul branch di una PR mentre l'utente può unirla;
   se succede, `git push origin --delete <branch>` e `git branch -D` (2026-11-17, PR #15).
+- **Check `trinity/review` legato a un solo commit** (2026-12-31, ICH-500): il ruleset di `master` lo chiede per il merge e la
+  review lo pubblica sulla HEAD recensita. Un commit dopo, anche il solo merge di `master` nel branch, resta senza check e
+  GitHub segna la PR `BLOCKED`. Unisci `master` prima della review, oppure ripubblica lo status sul nuovo commit con
+  `commands/script/review-gate.mjs status` di Trinity, se l'utente è d'accordo a non rifare la review.
+- **Transcript di Claude Code** (2026-12-31, VPS, ICH-500): `~/.claude/projects` è un link simbolico, e `bfs` non lo segue
+  senza la `/` finale: dà zero file senza errori. Il transcript di una sessione si sposta nella cartella del worktree con
+  `EnterWorktree` e torna indietro con `ExitWorktree`: cercalo per id, non per cartella.
+- **`toMatchObject` di Bun cambia l'oggetto ricevuto** (2026-12-31, Bun 1.4.3, ICH-502): con `expect.stringContaining` nel
+  valore atteso, il campo dell'oggetto ricevuto diventa il matcher, e un `expect` dopo sullo stesso campo fallisce. Leggi il
+  campo prima, o ripeti la chiamata.
 - **`master` che si muove durante `5_remove-worktree`** (2026-12-09, VPS, ICH-677): mentre il comando girava un altro
   processo ha riscritto `memory/metriche.jsonl` nel checkout principale e ha fatto un commit locale non spinto
   (`chore(metrics): aggiunge by_severity ai record delle review`). Il fast-forward di `master` è fallito («Fast
