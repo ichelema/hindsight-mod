@@ -185,7 +185,9 @@ Percorsi delle due macchine: tabella in `CLAUDE.md`.
 - **Check `trinity/review` legato a un solo commit** (2026-12-31, ICH-500): il ruleset di `master` lo chiede per il merge e la
   review lo pubblica sulla HEAD recensita. Un commit dopo, anche il solo merge di `master` nel branch, resta senza check e
   GitHub segna la PR `BLOCKED`. Unisci `master` prima della review, oppure ripubblica lo status sul nuovo commit con
-  `commands/script/review-gate.mjs status` di Trinity, se l'utente è d'accordo a non rifare la review.
+  `commands/script/review-gate.mjs status` di Trinity, se l'utente è d'accordo a non rifare la review. Precedente: per la PR
+  #81 (ICH-265) l'utente ha detto sì, perché dal commit recensito `hindsight-mod/` era identico (`git diff --name-only
+  <recensito> <HEAD>` dava solo file già su `master`) e `mise run test-mod` era verde. Chiedilo di nuovo per ogni PR.
 - **Transcript di Claude Code** (2026-12-31, VPS, ICH-500): `~/.claude/projects` è un link simbolico, e `bfs` non lo segue
   senza la `/` finale: dà zero file senza errori. Il transcript di una sessione si sposta nella cartella del worktree con
   `EnterWorktree` e torna indietro con `ExitWorktree`: cercalo per id, non per cartella.
