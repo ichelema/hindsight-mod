@@ -200,11 +200,12 @@ il log può essere stato acceso a sessione aperta, con il contatore già avanti.
 che avvia il gate non scrive niente e `retain_gate` arriva alla fine del lavoro staccato, quindi l'ordine delle righe non
 dice a quale turno appartiene un gate. Per ogni tratto vale il primo caso che si verifica:
 
-1. **UNVERIFIED, i totali non si guardano:** manca `--n`; il contatore di partenza non è noto (un reload, o una sessione di
-   cui non si vede l'inizio); c'è un `retain_error`; il log della sessione ha una riga che non si legge; il file del progetto
-   ha `retain_every_n_turns`, `retain_gate_timeout`, `retain_jev_timeout` o `debug_log_enabled`. Le altre due chiavi della
-   precondizione non contano qui: `recall_banks` nel file del progetto è bloccata, `knowledge_page_mode` non tocca la
-   cadenza.
+1. **UNVERIFIED, i totali non si guardano:** manca `--n`; il contatore di partenza non è noto (un reload a turni già iniziati,
+   o una sessione di cui non si vede l'inizio; un reload prima del primo turno non cambia niente); c'è un `retain_error`; il
+   log della sessione ha una riga che non si legge; il file del progetto applica `retain_every_n_turns`,
+   `retain_gate_timeout`, `retain_jev_timeout` o `debug_log_enabled`. Le altre due chiavi della precondizione non contano
+   qui: `recall_banks` nel file del progetto è bloccata; `knowledge_page_mode` non cambia la cadenza, ma spenta toglie la
+   pagina di avvio, una delle due prove del contatore a 0.
 2. **FAIL:** i totali non tornano, nemmeno con i gate che possono essere ancora in volo. Vale **anche per un tratto con errori
    del gate**: ogni errore allarga il margine di un gate, oltre quel margine la cadenza è sbagliata.
 3. **UNVERIFIED:** i totali tornano, ma c'è un errore del gate o manca più di un gate.
