@@ -83,6 +83,15 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   `/config` scrive le options di una mod caricata con `--plugin-dir` in `~/.claude/settings.json`
   (`pluginConfigs["hindsight-mod@inline"]`) anche con `--setting-sources project,local`: prima di una prova salva una
   copia del file e rimettila dopo.
+- Provato dal vivo il 2026-12-31 con Claude Code 2.1.358 (ICH-502, VPS): `/config` **non mostra i campi `sensitive`** della
+  mod (visto dall'utente per `openai_api_key` e `typesafe_api_key`). Si impostano con `claude plugin configure
+  hindsight-mod@inline --values-stdin`, che legge da stdin un oggetto JSON; i campi assenti restano come sono:
+  `jq -n '{openai_api_key: env.OPENAI_API_KEY}' | claude plugin configure hindsight-mod@inline --values-stdin`. Senza
+  `--values-stdin` il comando elenca i campi come `set` o `not set`, senza valori. Le chiavi vanno in
+  `~/.claude/.credentials.json` (`pluginSecrets`, `0600`), le altre opzioni in `~/.claude/settings.json`. Il comando risponde
+  «Restart Claude Code to apply it», ma le 5 sessioni aperte si sono ricaricate entro 2 s, con le chiavi a `set` nell'evento
+  `config`. Le spec che dicono di mettere le chiavi in `/config` (fondamenta, recall, comandi) vanno lette con questo comando.
+  Non provato: se `$.config.list()` dà le righe dei campi `sensitive` (serve a ICH-266).
 - Provato il 2026-11-19 con Claude Code 2.1.328 (ICH-237, PR #18): un valore di `pluginConfigs` fuori dalle `options`
   del manifest arriva a `register` come default del manifest; una chiave senza campo nel manifest arriva invariata.
   Un valore del tipo sbagliato è peggio (2.1.358, ICH-500): con `recall_banks` come lista, dove il manifest vuole una

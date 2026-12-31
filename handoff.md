@@ -3,25 +3,23 @@
 Cosa fare nella prossima sessione. Si riscrive a ogni fine sessione con le regole di `CLAUDE.md`
 («Fine della sessione»).
 
-Ultimo aggiornamento: 2026-12-31 · Sessione: interattiva-20261231-ich-265 · Milestone corrente: **M3 — Memory Engine**
+Ultimo aggiornamento: 2026-12-31 · Sessione: interattiva-20261231-ich-502-shadow · Milestone corrente: **M3 — Memory Engine**
 
 ## Prossimo passo
 
 1. Esegui i passi 1–4 di «Riprendere il lavoro» in `CLAUDE.md`. Il loop resta in pausa (`loop/STOP` dal 2026-11-17).
-2. **ICH-502, PR #82: non unirla prima della fine della sua osservazione** (decisione confermata il 2026-12-31). Le PR #80 e
-   #81 sono unite, quindi l'osservazione può partire. Restano, in ordine:
-   - facoltativa, prima dell'osservazione, la review mirata degli ultimi fix (la regola della sessione nuova è cambiata):
+2. **ICH-502, PR #82: osservazione in corso dal `2026-12-31T21:03:13Z`** (`retain_mode: shadow` e chiavi viste dalla mod in 5
+   sessioni). Finisce non prima del 2027-01-02 21:03 UTC. Contano le sessioni nate dalle 21:13:13 UTC del 2026-12-31. Fino
+   alla fine: non unire la PR #82 né PR che cambiano `hindsight-mod/`, non cambiare le altre opzioni della mod (precondizione
+   del §6 di `doc/verifica-retain-ich502.md`, nel branch), non lanciare `chezmoi apply`. Restano:
+   - facoltativa, prima di lanciare `shadow.mjs`, la review mirata degli ultimi fix (la regola della sessione nuova è cambiata):
 
      ```text
      /trinity:workflow:3_independent-review ICH-502 model=gpt-sol-high verify=sonnet-high since=91b212c06b069d1232175fa4148f9eb14c9b823a
      ```
 
-   - l'utente mette in `/config` della mod `retain_mode: shadow` e le chiavi OpenAI e TypeSafe: annota l'ora ISO. Le sessioni
-     aperte nei primi 10 minuti non contano per la soglia. Le altre chiavi restano ferme (precondizione del §6 di
-     `doc/verifica-retain-ich502.md`, nel branch); fino alla fine non unire PR che cambiano `hindsight-mod/` e non lanciare
-     `chezmoi apply`;
    - alla soglia (48 ore, 10 sessioni nuove con una valutazione, 30 valutazioni), dal worktree `improvments+ICH-502`:
-     `bun spike/ich-502/shadow.mjs <ISO di inizio> --n 3`; completa §1, §6 e §8 del rapporto, porta all'utente le decisioni
+     `bun spike/ich-502/shadow.mjs 2026-12-31T21:03:13Z --n 3`; completa §1, §6 e §8 del rapporto, porta all'utente le decisioni
      qui sotto, unisci `master` (il check `trinity/review` va ripubblicato: `memory/feedback_insidie-ambiente.md`),
      `test-mod` verde, merge dell'utente. Poi, con la sua conferma, cancella `~/.claude/tmp/ich502/` e i transcript di prova
      (`~/.claude/projects/-mnt-data-home-offload-claude-tmp-ich502-*`).
@@ -32,7 +30,6 @@ Ultimo aggiornamento: 2026-12-31 · Sessione: interattiva-20261231-ich-265 · Mi
 
 ## In attesa dell'utente
 
-- **ICH-502, inizio dell'osservazione:** `retain_mode: shadow` e le due chiavi in `/config` (passo 2).
 - **ICH-502, alla fine dell'osservazione:** la qualità basta per `live`? Soglia di Jev 0,49 (10 salvataggi sbagliati su 43) o
   0,48 (13 su 49)? Valore finale di `retain_mode`? Quali finding F1–F5 del §7 del rapporto diventano issue?
 - L'accesso di Claude Code sulla VPS scade fra il 2027-01-05 e il 2027-01-08: `claude auth login`.
