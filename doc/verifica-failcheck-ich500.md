@@ -1,8 +1,8 @@
 # Verifica del failcheck della mod in shadow (ICH-500)
 
 Rapporto della verifica del failcheck prima del passaggio a `live` (ICH-506): confronto con gli avvisi del legacy, quando
-parte il controllo, durata, bank irraggiungibile, uso vero. Prove controllate del 2026-12-29 sulla VPS `ov-beb073`;
-l'osservazione dell'uso vero è aperta (§7). Un comportamento senza prova è UNVERIFIED.
+parte il controllo, durata, bank irraggiungibile, uso vero. Prove controllate del 2026-12-29 sulla VPS `ov-beb073`, uso vero
+dal 2026-12-29 al 2026-12-31 (§7). Un comportamento senza prova è UNVERIFIED.
 
 | Ambiente | Valore |
 |---|---|
@@ -19,9 +19,9 @@ l'osservazione dell'uso vero è aperta (§7). Un comportamento senza prova è UN
 | Mod collegata, `failcheck_mode: shadow` in `/config`, legacy invariato | PASS | §2, §7 |
 | In shadow nessun avviso nella fascia, nessuna scrittura del failcheck nello store | PASS in 16 REPL, 12 con anomalie da mostrare | §3 |
 | Stesse anomalie del legacy, sessioni di prova | PASS: testo identico in 10 casi su 11 (due senza anomalie), l'undicesimo diverso solo per l'ADR 0018 | §3 |
-| Stesse anomalie del legacy, uso vero | **in corso** | §7 |
+| Stesse anomalie del legacy, uso vero | nessuna differenza su 35 anomalie di manutenzione viste da tutti e due; **lo script dà UNVERIFIED** per una riga ambigua, chiarita a mano. Nessun retain fallito nel periodo | §7 |
 | Il controllo parte solo per i prompt della persona | PASS | §4 |
-| Il prompt non aspetta; p50 e p95 di `ms` | PASS; 22 e 58 ms nelle prove | §5, §6 |
+| Il prompt non aspetta; p50 e p95 di `ms` | PASS; 22 e 58 ms nelle prove, 14 e 48 ms nell'uso vero | §5, §6, §7 |
 | Bank irraggiungibile: errore per quel bank, gli altri continuano | PASS | §6 |
 | Nessuna modifica a Trinity, file del legacy non usati | PASS | §8 |
 
@@ -141,7 +141,41 @@ Progetto `notcursesruby`, 5 anomalie attese dai bank sani.
 `failcheck_mode: shadow` in `~/.claude/settings.json` (il file di `/config`) dal 2026-12-29 03:16:11 UTC. Le sessioni già
 aperte l'hanno preso senza riavvio. Soglia decisa dall'utente: 2 giorni e almeno 10 sessioni nuove.
 
-**In corso:** esito, conteggi e durate per progetto si scrivono qui alla fine, prima del merge.
+| Dato | Valore |
+|---|---|
+| Periodo | 2026-12-29 03:16:11 – 2026-12-31 03:20:18 UTC, 48,1 ore |
+| Sessioni con un controllo | 42, di cui 38 nuove: soglia raggiunta |
+| Controlli | 447, tutti in `shadow`; 441 senza anomalie, 6 con un avviso da mostrare |
+| Conteggi diversi dal server | 0 su 447 |
+| Bank con un errore | solo `Switchyard_Test`, che non esiste: 12 volte `status` 404 |
+| Anomalie sul server | 77 in 7 bank, tutte `refresh_mental_model`: credito OpenAI esaurito dalle 03:00 UTC del 2026-12-31 |
+| Viste da mod e legacy | 34 secondo lo script, 35 con la riga ambigua letta a mano |
+| Mai controllate dalla mod | 42: nessun prompt della persona in quel progetto dopo l'errore |
+| Differenze | 0 |
+| Esito dello script | **UNVERIFIED** (exit 3), per una riga ambigua |
+
+**La riga ambigua, letta a mano:** `trinity-project`, 03:15, 4 anomalie sul server, 1 mostrata dalla mod e 4 dal legacy. Le 4
+operazioni sono fallite alle 03:19:17, 03:19:49, 03:19:59 e 03:20:00. L'ultimo controllo della mod è delle 03:19:47: poteva
+vedere solo la prima, e il suo conteggio (11 per quel bank) è quello del server in quel momento. Le altre 3 le ha mostrate il
+legacy alle 03:20 in un turno programmato, che non è un prompt della persona: lì la mod non controlla (§4). Non è una
+differenza.
+
+**Cosa non prova l'uso vero:** le anomalie sono di un solo tipo, manutenzione, e di un solo episodio di 20 minuti. L'avviso per
+un retain fallito resta provato solo dalle sessioni di prova (§3).
+
+Durata di `ms` nei 435 controlli senza errori, per bank del progetto:
+
+| Bank | n | p50 | p95 | Massimo |
+|---|---|---|---|---|
+| `ratacharm` | 98 | 20 ms | 89 ms | 123 ms |
+| `notcursesruby` | 94 | 14 ms | 40 ms | 1643 ms |
+| `wt` | 70 | 14 ms | 27 ms | 2613 ms |
+| `switchyard` | 50 | 11 ms | 40 ms | 66 ms |
+| `hindsight-mod` | 38 | 14 ms | 42 ms | 61 ms |
+| `trinity-project` | 38 | 8 ms | 27 ms | 65 ms |
+| `Ethereal` | 25 | 16 ms | 30 ms | 39 ms |
+| `termway` | 22 | 14 ms | 48 ms | 114 ms |
+| **Tutti** | 435 | 14 ms | 48 ms | 2613 ms |
 
 `osserva.mjs` confronta server, mod e legacy per bank e minuto di nascita dell'anomalia:
 
@@ -168,6 +202,6 @@ parti non le ha mostrate tutte. La riga di un avviso porta solo l'ora: si leggon
 - Log, esami e schermate stanno in `~/.claude/tmp/ich500/`. I transcript di prova hanno l'id che finisce con
   `5a5a05050505`.
 
-**UNVERIFIED:** lo spegnimento vero di `hindsight.service` durante un controllo; i retain non arrivati e il reranker
-degradato in uso vero (ICH-507, ICH-508); il desktop, non ripetuto qui (visto il 2026-11-23); la durata dell'hook del
-legacy.
+**UNVERIFIED:** lo spegnimento vero di `hindsight.service` durante un controllo; l'avviso per un retain fallito nell'uso vero
+(provato nel §3); i retain non arrivati e il reranker degradato in uso vero (ICH-507, ICH-508); il desktop, non ripetuto qui
+(visto il 2026-11-23); la durata dell'hook del legacy.
