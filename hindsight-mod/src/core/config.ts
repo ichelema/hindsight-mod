@@ -56,6 +56,8 @@ export const CATALOG = {
   core_repo: str('github.com/ichelema/trinity', blocked),
   debug_log_enabled: bool(true),
   debug_log_dir: str('', blocked),
+  // spec/ui/spec.md §12: auto apre l'Inspector anche da solo.
+  debug_panel: oneOf('command', ['command', 'auto']),
   openai_api_key: secret(),
   typesafe_api_key: secret(),
   anthropic_api_key: secret(),

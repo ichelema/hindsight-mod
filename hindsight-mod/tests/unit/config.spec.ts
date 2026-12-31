@@ -8,10 +8,10 @@ const project = (values: Record<string, unknown>) => resolveConfig({}, values)
 describe('catalogo e precedenza', () => {
   test('senza fonti valgono i default del §5, con i quattro flag a off', () => {
     const { config, applied, ignored } = resolveConfig({}, undefined)
-    expect(Object.keys(config).length).toBe(60)
+    expect(Object.keys(config).length).toBe(61)
     expect(config).toMatchObject({
       knowledge_page_mode: 'off', failcheck_mode: 'off', recall_mode: 'off', retain_mode: 'off',
-      api_base: 'http://127.0.0.1:8888/v1/default', recall_banks: ['auto', 'core'], mental_model_inject_banks: ['auto'], mental_models: [], debug_log_enabled: true,
+      api_base: 'http://127.0.0.1:8888/v1/default', recall_banks: ['auto', 'core'], mental_model_inject_banks: ['auto'], mental_models: [], debug_log_enabled: true, debug_panel: 'command',
       recall_result_filter_model: 'claude-haiku-5-5', retain_jev_threshold: 0.49, recall_min_semantic: null,
       retain_window_max_chars: 10000, consent_recall_medium: 'ask',
     })
@@ -624,5 +624,19 @@ describe('evento config', () => {
     const event = configEvent(r, { path: '/repo/hindsight-mod.json', status: 'read' })
     expect(event.applied.config).toEqual(['api_base'])
     expect(JSON.stringify(event)).not.toContain('passwordlunga')
+  })
+})
+
+describe('debug_panel (spec/ui/spec.md §12)', () => {
+  test('auto vale da /config e dal file del progetto; un altro valore lascia command', () => {
+    expect(resolveConfig({ debug_panel: 'auto' }, undefined).config.debug_panel).toBe('auto')
+    expect(project({ debug_panel: 'auto' }).config.debug_panel).toBe('auto')
+    expect(resolveConfig({ debug_panel: 'auto' }, { debug_panel: 'command' }).config.debug_panel).toBe('command')
+    const wrong = project({ debug_panel: 'sempre' })
+    expect([wrong.config.debug_panel, wrong.ignored]).toEqual(['command', [{ source: 'project', key: 'debug_panel', reason: 'invalid' }]])
+  })
+
+  test('il manifest ha il campo con gli stessi valori', () => {
+    expect(manifest.userConfig.debug_panel).toMatchObject({ type: 'string', options: ['command', 'auto'], default: 'command' })
   })
 })

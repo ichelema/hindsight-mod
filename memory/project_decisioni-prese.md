@@ -968,6 +968,15 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   prima sono chiusi**, anche dopo un reload. (4) **Le righe di un buffer restano insieme**; se insieme superano 4 MiB, a
   gruppi consecutivi entro il limite (deciso dopo la review: scartata la scrittura una riga alla volta del piano, che
   riscriveva il file intero a ogni riga; un errore di scrittura perde tutto il gruppo).
+- **2026-12-29 (ICH-265, Inspector, piano approvato dall'utente, commento su ICH-265).** (1) **Criterio corretto:**
+  `language` al posto di `lang` nel `Code`. (2) **L'apertura da sola riprova** all'evento di area dopo, se una domanda
+  aperta, l'assenza di superfici o un errore l'hanno fermata: alla lettera del «primo evento» non si aprirebbe più.
+  (3) **Aspetta la fine del prompt in corso**, per non coprire la domanda del recall e non contare come chiesta dalla
+  persona (ADR 0008); un timer non basta (provato dal vivo). (4) **Gli errori scritti da un disegno non chiedono un altro
+  disegno**, contro la lettera di «a ogni evento nuovo»: altrimenti girano all'infinito. (5) **Chiusura non salvata dallo
+  store:** vale in memoria, dopo un reload il pannello può tornare. (6) **`$.ui.open` che rifiuta:** il comando non dice
+  `debug aperto.`. (7) **Il comando non porta davanti** un Inspector dietro un'altra scheda. (8) **Prefisso
+  `improvments`** senza chiedere, come le altre issue della spec UI.
 - **2026-12-29 (ICH-500, verifica del failcheck in shadow, piano approvato dall'utente, commento su ICH-500,
   `doc/verifica-failcheck-ich500.md`).** (1) **Confronto su record veri con la finestra a 720 ore** nelle sole sessioni di
   prova, per la mod e per il legacy, perché nelle ultime 24 ore non c'erano operazioni fallite; server finto uguale per

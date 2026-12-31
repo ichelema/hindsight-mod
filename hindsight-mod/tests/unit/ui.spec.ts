@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
+import type { LogRow } from '../../src/core/debug-log'
 import type { InvalidateQuestion, OpenQuestion, SaveQuestion } from '../../src/core/retain-questions'
 import { DEAD_MS, type StoreResult } from '../../src/core/session-state'
-import { bandView, collectLost, CONTEXT_LABEL, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, restoreLost, statusLine } from '../../src/core/ui'
+import { addDebug, bandView, collectLost, CONTEXT_LABEL, DEBUG_EMPTY, DEBUG_OPENED, DEBUG_TITLE, debugClosedKey, debugView, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, lostAtEnd, lostKey, lostRows, lostText, NO_SURFACE, opensDebug, PANE_TITLE, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, redrawsDebug, restoreLost, statusLine } from '../../src/core/ui'
 import type { StorePort } from '../../src/ports/ports'
 import { versions } from './versions'
 
@@ -862,5 +863,52 @@ describe('domande perse', () => {
 
   test('la regola di /exit vale anche con i soli id delle domande', () => {
     expect([exitStop([{ id: 'q1' }], ['q1']), exitStop([{ id: 'q1' }, { id: 'q2' }], ['q1'])]).toEqual([undefined, ['q1', 'q2']])
+  })
+})
+
+describe('Inspector (§12)', () => {
+  const row = (n: number, more: Record<string, unknown> = {}): LogRow => ({ ts: new Date(Date.UTC(2026, 11, 29, 14, 36, n % 60)).toISOString(), event: `e${n}`, ...more })
+
+  test('testi fissi e chiave della chiusura', () => {
+    expect([DEBUG_TITLE, DEBUG_OPENED, DEBUG_EMPTY]).toEqual(['Hindsight · debug', 'debug aperto.', 'Nessun evento in questa sessione.'])
+    expect(debugClosedKey('abc')).toBe('s:abc:ui:debug-closed')
+  })
+
+  test('la lista va dal più recente e tiene gli ultimi 100 eventi', () => {
+    const rows: LogRow[] = []
+    for (let n = 1; n <= 100; n++) addDebug(rows, row(n))
+    expect([rows.length, rows[0]?.event, rows.at(-1)?.event]).toEqual([100, 'e100', 'e1'])
+    addDebug(rows, row(101))
+    expect([rows.length, rows[0]?.event, rows.at(-1)?.event]).toEqual([100, 'e101', 'e2'])
+  })
+
+  test('un evento: ora UTC e nome nel titolo, gli altri campi come JSON indentato di 2 spazi', () => {
+    expect(debugView({ ts: '2026-12-29T23:05:09.123Z', event: 'recall', mode: 'shadow', banks: ['core'] })).toEqual({
+      title: '23:05:09 recall',
+      source: '{\n  "mode": "shadow",\n  "banks": [\n    "core"\n  ]\n}',
+    })
+    expect(debugView({ ts: '2026-12-29T23:05:09.123Z', event: 'x' }).source).toBe('{}')
+  })
+
+  // Un carattere di controllo fa rifiutare a Claude Code l'intero disegno.
+  test('nessun carattere di controllo nel JSON oltre agli a capo, e il JSON resta lo stesso valore', () => {
+    const text = `${Array.from({ length: 0xa1 }, (_, i) => String.fromCharCode(i)).join('')}città 日本 🙂`
+    const { source } = debugView(row(1, { text }))
+    expect([...source].filter(c => c !== '\n' && (c < ' ' || (c >= '\x7f' && c <= '\x9f')))).toEqual([])
+    expect(source).toContain('\\u007f\\u0080')
+    expect(source).toContain('città 日本 🙂')
+    expect(JSON.parse(source)).toEqual({ text })
+  })
+
+  test('auto si apre per gli eventi di recall, retain, knowledge page e failcheck, non per gli altri', () => {
+    const yes = ['recall', 'recall_skip', 'recall_error', 'recall_consent', 'retain_skip', 'retain_gate', 'retain', 'retain_result', 'invalidate_question', 'knowledge_page', 'failcheck']
+    const no = ['config', 'bank', 'session_start', 'session_end', 'store_sweep', 'store_error', 'ui_error', 'ui_exit', 'ui_lost', 'recaller', 'failchecks']
+    expect(yes.filter(e => !opensDebug(e))).toEqual([])
+    expect(no.filter(opensDebug)).toEqual([])
+  })
+
+  test('gli errori scritti da un disegno non chiedono un altro disegno, gli altri eventi sì', () => {
+    expect([row(1, { event: 'ui_error', where: 'render' }), row(1, { event: 'retain_error', where: 'questions' })].map(redrawsDebug)).toEqual([false, false])
+    expect([row(1), row(1, { event: 'ui_error', where: 'open' }), row(1, { event: 'retain_error', where: 'gate' }), row(1, { where: 'render' })].map(redrawsDebug)).toEqual([true, true, true, true])
   })
 })

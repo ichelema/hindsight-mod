@@ -519,6 +519,8 @@ Stessi contenuti di oggi, nel log della mod e mai nel contesto (ADR 0009), già 
   `ts` con i microsecondi e `+00:00`; gli script di analisi leggono tutte e due le forme.
 - **Acceso o spento:** `debug_log_enabled` (default `true`, come oggi). Spento → nessuna chiamata a
   `$.fs`.
+- **Ascoltatore** (ICH-265, spec UI §1 e §12): il log passa ogni evento all'Inspector, anche spento, dopo averlo messo nel
+  buffer. L'evento è riletto dalla riga del file, quindi ha la stessa redazione. Un errore dell'ascoltatore si ignora.
 - **Mai un'eccezione:** ogni errore del log si ignora, come oggi (DBG:43-62).
 - **Redazione centrale:** prima di entrare nel buffer, ogni stringa dell'evento passa da `redact`
   (§11). Le chiavi `sensitive` non entrano mai: l'evento `config` dice solo `set` o `unset`.

@@ -1,4 +1,5 @@
 import type { StorePort } from '../ports/ports'
+import type { LogRow } from './debug-log'
 import { strip } from './knowledge-page'
 import { ellipsize, LABELS, type OpenQuestion, type Question } from './retain-questions'
 import { endLife, failure, lifeOf, readVersioned, type StoreFailure, type StoreResult } from './session-state'
@@ -107,6 +108,36 @@ export const exitReply = (n: number) =>
   n === 1
     ? '1 domanda aperta. Se esci, viene scartata: rispondi nel pannello, oppure ripeti /exit per uscire.'
     : `${n} domande aperte. Se esci, vengono scartate: rispondi nel pannello, oppure ripeti /exit per uscire.`
+
+// Inspector (§12, ADR 0009): gli ultimi eventi del log di debug della sessione, già redatti (ADR 0013), nel pannello.
+export const DEBUG_TITLE = `${PANE_TITLE} · debug`
+export const DEBUG_OPENED = 'debug aperto.'
+export const DEBUG_EMPTY = 'Nessun evento in questa sessione.'
+// La chiusura della persona (§14): il nome per lo stato di sessione e la chiave nello store.
+export const DEBUG_CLOSED = 'ui:debug-closed'
+export const debugClosedKey = (id: string) => `s:${id}:${DEBUG_CLOSED}`
+
+// La lista del pannello, dal più recente: un evento nuovo va in testa, e oltre DEBUG_MAX escono i più vecchi.
+const DEBUG_MAX = 100
+export function addDebug(rows: LogRow[], row: LogRow): void {
+  rows.unshift(row)
+  rows.splice(DEBUG_MAX)
+}
+
+// Un evento nel pannello: il titolo con l'ora UTC, e gli altri campi come JSON. Un carattere di controllo fa rifiutare a
+// Claude Code l'intero disegno (provato nel kit 2.1.358), e JSON.stringify lascia in chiaro quelli da \x7f a \x9f.
+export const debugView = ({ ts, event, ...fields }: LogRow) => ({
+  title: `${ts.slice(11, 19)} ${event}`,
+  source: JSON.stringify(fields, null, 2).replace(/[\x7f-\x9f]/g, c => `\\u00${c.charCodeAt(0).toString(16)}`),
+})
+
+// Con debug_panel auto il pannello si apre da solo per un evento di recall, retain (invalidate_* compresi), knowledge
+// page o failcheck.
+export const opensDebug = (event: string) => /^(recall|retain|invalidate|knowledge_page|failcheck)(_|$)/.test(event)
+
+// Gli errori che scrive un disegno (la fascia, un pannello, la lettura delle domande che fanno) entrano nella lista ma
+// non chiedono un altro disegno: con lo store che rifiuta, evento e ridisegno girerebbero all'infinito.
+export const redrawsDebug = (row: LogRow) => !(row.event === 'ui_error' && row.where === 'render') && !(row.event === 'retain_error' && row.where === 'questions')
 
 // Domande perse (§11, §14, ADR 0007): le domande senza risposta si scartano a fine sessione, e una sessione dopo lo
 // dice nella fascia. ui:lost:<sessionId>:<life> = { n } non ha il prefisso s:, così resta dopo la fine della sessione e

@@ -31,12 +31,12 @@ file.
 | `src/core/retain.ts` | parte veloce del retain a fine turno e contatore (ICH-252): `retainTurn`, `counterOf`; lavoro staccato (ICH-254, ICH-255, ICH-256): `retainGate`, errori del gate sul contatore e avviso, decisione del consenso (`decide`) |
 | `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11 (`draftItem`, `metadataOf`, `readyItem`, tipo `ReadyItem`, condivisi con le domande da ICH-257), `document_id`, eventi `retain`, `retain_result`, `retain_error` |
 | `src/core/retain-questions.ts` | domande di salvataggio (ICH-257): `askToSave`, `openQuestions`, `fallbackContext`, `PROPOSE_PROMPT`, `PROPOSE_SCHEMA`, tipi `SaveQuestion` e `OpenQuestion` |
-| `src/core/ui.ts` | testi della UI senza `$` (ICH-260): `questionView` (righe del pannello delle domande), `questionsReply`, costanti `PANE_TITLE`, `NO_SURFACE`, `QUESTIONS_FOOTER`. Id del pannello e nome del comando stanno in `hooks/register.ts`: `claude plugin validate` non legge un nome importato (`requestId=?`, «may register what it does not spell») |
+| `src/core/ui.ts` | testi della UI senza `$` (ICH-260): `questionView` (righe del pannello delle domande), `questionsReply`, costanti `PANE_TITLE`, `NO_SURFACE`, `QUESTIONS_FOOTER`; Inspector (ICH-265): `addDebug`, `debugView`, `opensDebug`, `redrawsDebug`. Id del pannello e nome del comando stanno in `hooks/register.ts`: `claude plugin validate` non legge un nome importato (`requestId=?`, «may register what it does not spell») |
 | `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS`; `askJev` e `jevF1` esportati per il benchmark (ICH-496) |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
 | `src/core/session-state.ts` | stato di sessione (ICH-240), battito e sessioni morte (ICH-241): `bornState`, `openWithoutCard`, `startedAtOf`, `heartbeat`, `clearKeys`, `clearSession`, `lostReporter`, `sweeper` |
-| `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`) e redazione (`redact`) |
+| `src/core/debug-log.ts`, `src/core/redact.ts` | log di debug (`lastEvents`, ascoltatore `listen` per l'Inspector) e redazione (`redact`) |
 | `src/core/bench/` | benchmark `gate`, `filtro` e `recall` (ICH-496, ICH-497, ICH-498): `dataset.ts`, `args.ts`, `gate.ts`, `metrics.ts`, `report.ts`, `filtro.ts`, `filtro-report.ts`, `recall.ts`, `recall-report.ts`, `run.ts` (`main`); lo lancia `bench/main.ts` alla radice del repo, fuori dalla mod |
 | `src/ports/ports.ts` | porte del core |
 
@@ -835,6 +835,35 @@ Spec: `spec/ui/spec.md` §1–§11, §14, §15.
   `changed()` con la lettura incompleta, riga al primo `prompt.submit` dopo un reload, `session.end` della sessione
   vecchia dopo una domanda della nuova, turno di un subagente come primo evento; `get` dell'avviso rifiutata.
 
+## UI: Inspector `/hindsight-debug` (ICH-265)
+
+Spec: `spec/ui/spec.md` §12. Tutto in `hooks/register.ts`, con le regole senza `$` in `src/core/ui.ts`.
+
+- **Dati:** `createDebugLog` ha un ultimo argomento facoltativo, `listen`, che riceve `JSON.parse` della riga del file:
+  stessa redazione, stessa riga breve `too_large`. Lo passano `start` ed `ensure`, non `logLeft`. Con il log spento
+  `event()` legge lo stesso l'orologio e costruisce la riga, senza `$.fs`. `inspect` aggiunge l'evento a
+  `Current.events` solo se la sessione è ancora aperta: id nuovo, reload e `session.end` svuotano la lista da soli.
+- **`inspecting`** (memoria del modulo): vero da ogni disegno del pannello, falso a `ui.close`. Solo con `inspecting` un
+  evento chiede `redraw`, che ridisegna anche fascia e domande. `redrawsDebug` esclude gli errori scritti da un disegno:
+  **chi aggiunge un evento scritto da un disegno (per esempio il pannello delle impostazioni, ICH-266) lo aggiunge lì**,
+  altrimenti con l'Inspector aperto evento e disegno girano all'infinito. Il `retain_error` di una risposta ha lo stesso
+  nome di quello di un disegno: per questo `answerOn` mette il suo ultimo `redraw` nella coda `serial`, dietro le righe
+  della risposta.
+- **Apertura da sola** (`openDebugAlone`, `debug_panel: auto`): una promessa `prompting` copre i `prompt.submit` in corso
+  (`prompted` avvolge il gestore); l'apertura la aspetta fuori da `painted`, così una domanda del recall di 60 s non ferma
+  `/hindsight-domande` né `/exit`. Poi, in `painted`: superfici, chiave `ui:debug-closed`, `$.ui.panes()` senza
+  `hindsight-domande`, e subito prima di aprire nessun prompt nuovo (`prompting !== seen`). `Current.debugDone` dice che
+  la mod l'ha già aperto o la persona l'ha chiuso; un controllo che dice no non lo tocca, e l'evento di area dopo riprova.
+- **Chiusura della persona** (`debugClosed`): `debugDone` subito, prima di `next(e)`, poi la chiave con `state.set` nella
+  sessione che `entered` apre se serve (dopo un reload o `/clear`); non riapre una sessione già chiusa (`ended`).
+- **Limiti noti:** oltre 100.000 caratteri mancano gli eventi più vecchi; il comando non porta davanti un Inspector già
+  aperto dietro un'altra scheda; una domanda nuova con `hindsight-domande` già aperto dietro l'Inspector non passa davanti
+  (spec §7, lo dice la riga di stato); con `pluginPanes.inlineRows: 5` si vedono tre righe alla volta.
+- Test: `debug-log.spec.ts` (ascoltatore), `ui.spec.ts` (lista, vista, regole), `hooks.test.ts` in fondo. Otto regole
+  tolte una alla volta fanno fallire ognuna almeno un test. `ui.close` della persona sta in `inspector.spec.ts`: il `$` del
+  kit 2.1.358 non ha `ui.close`, quindi i gestori di `register` girano in `bun test` con un `$` finto (sei regole tolte, sei
+  test falliti).
+
 ## Evento `config`
 
 - Le soglie «numero o vuoto» (`floor` in `config.ts`) accettano anche un testo, da `/config` e dal file del progetto:
@@ -957,7 +986,8 @@ in `project_decisioni-prese.md` (2026-12-15).
 
 ## Test della mod
 
-- `mise run test-mod` ha quattro fasi: `bun test tests/unit` (core, file `*.spec.ts`),
+- `mise run test-mod` ha quattro fasi: `bun test tests/unit` (core, file `*.spec.ts`; solo
+  `inspector.spec.ts` esegue `register`),
   `claude plugin test .` (gestori con il `$` finto, file `*.test.ts` in `tests/mod/`), `tsc` (anche
   `tests/typecheck/`) e `claude plugin validate`. Comandi e insidie: `reference_comandi.md`.
 - Aiuti di `tests/mod/hooks.test.ts`: `holdingStore` trattiene una `set` in volo; `fakeFs` ha
