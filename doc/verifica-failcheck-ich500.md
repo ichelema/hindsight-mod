@@ -9,7 +9,7 @@ dal 2026-12-29 al 2026-12-31 (§7). Un comportamento senza prova è UNVERIFIED.
 | Macchina | VPS `ov-beb073` (Arch Linux), server Hindsight su `127.0.0.1:8888`, `api_version` 1.4.1 |
 | Claude Code | 2.1.358 |
 | Mod | codice di `master` `a46075e` (il branch non cambia la mod), installata in `~/.claude/mods` |
-| Legacy | Trinity `c6a1c4b`, `failcheck_enabled` acceso |
+| Legacy | Trinity `c6a1c4b` nelle prove, fino a `b9bf13e` nell'uso vero, `failcheck_enabled` acceso; in `hooks/` cambiano solo lo shim MCP, `inject-core-behavior.sh` e i loro test, non l'hook del failcheck |
 | Strumenti | `spike/ich-500/` |
 
 ## 1. Esito per criterio
@@ -107,6 +107,7 @@ al primo e al secondo prompt; il legacy avvisa solo al primo.
 | Prompt durante un controllo ancora in corso | nessuno (§6 della spec) | `e-muto`: 2 prompt, 1 evento |
 | Ritorno di un subagente in background (`peer`) e sua notifica (`task-notification`) | nessuno | `d-repl`: 3 prompt scritti, 3 eventi |
 | `claude -p` | nessuno, con la mod attiva in `shadow` | `d-p` |
+| Turno programmato (`scheduled`) e notifica di un task (`task-notification`), uso vero | nessuno | §7: 23 anomalie mostrate solo dal legacy |
 
 In `claude -p` il legacy ha mostrato il suo avviso (623 caratteri): lo scostamento è quello dell'ADR 0016.
 
@@ -150,7 +151,7 @@ aperte l'hanno preso senza riavvio. Soglia decisa dall'utente: 2 giorni e almeno
 | Bank con un errore | solo `Switchyard_Test`, che non esiste: 12 volte `status` 404 |
 | Anomalie sul server | 77 in 7 bank, tutte `refresh_mental_model`: credito OpenAI esaurito dalle 03:00 UTC del 2026-12-31 |
 | Viste da mod e legacy | 34 secondo lo script, 35 con la riga ambigua letta a mano |
-| Mai controllate dalla mod | 42: nessun prompt della persona in quel progetto dopo l'errore |
+| Mai controllate dalla mod | 42: nessun prompt della persona in quel progetto dopo l'errore. 23 le ha mostrate solo il legacy, 19 nessuno dei due |
 | Differenze | 0 |
 | Esito dello script | **UNVERIFIED** (exit 3), per una riga ambigua |
 
@@ -160,8 +161,21 @@ vedere solo la prima, e il suo conteggio (11 per quel bank) è quello del server
 legacy alle 03:20 in un turno programmato, che non è un prompt della persona: lì la mod non controlla (§4). Non è una
 differenza.
 
-**Cosa non prova l'uso vero:** le anomalie sono di un solo tipo, manutenzione, e di un solo episodio di 20 minuti. L'avviso per
-un retain fallito resta provato solo dalle sessioni di prova (§3).
+**Le 23 mostrate solo dal legacy** sono arrivate in due turni che la persona non ha scritto. È lo scostamento deciso con l'ADR
+0016: la mod controlla solo i prompt della persona.
+
+| Ora (UTC) | Turno | Sessione | Anomalie |
+|---|---|---|---|
+| 03:16:14 | notifica di un task (`task-notification`) | `68a54550`, progetto `wt` | 11 di `wt` |
+| 03:20:01 | turno programmato (`scheduled`) | `a553aa0a`, progetto `hindsight-mod` | 9 di `hindsight-mod`, 3 di `trinity-project` |
+
+**Per il passaggio a `live`:** sono 23 su 58 le anomalie che il legacy ha mostrato in turni dove la mod tace. Per la
+spec (§6) la mod le mostra al primo prompt della persona in quel progetto, se arriva entro la finestra di 24 ore: nell'uso vero
+non è stato osservato.
+
+**Cosa non prova l'uso vero:** le anomalie sono di un solo tipo, manutenzione, e vengono dai primi 20 minuti di un solo
+episodio, ancora in corso alla fine del periodo (l'ultimo errore è delle 03:25:29). L'avviso per un retain fallito resta
+provato solo dalle sessioni di prova (§3).
 
 Durata di `ms` nei 435 controlli senza errori, per bank del progetto:
 
@@ -198,8 +212,8 @@ Due sessioni che mostrano un'anomalia nello stesso istante (§10 della spec) dan
 
 ## 8. Stato finale e UNVERIFIED
 
-- Trinity invariata: stesso commit e stesso `git status` prima e dopo le prove. Il file dei «già mostrati» dell'utente ha
-  lo stesso hash. Nessun bank di prova sul server.
+- Trinity invariata: stesso commit e stesso `git status` prima e dopo le prove del 2026-12-29 (per l'uso vero: tabella
+  dell'ambiente). Il file dei «già mostrati» dell'utente ha lo stesso hash. Nessun bank di prova sul server.
 - **File del legacy non usati dalla mod:** nel codice (`hindsight-mod/src`, `hindsight-mod/hooks` e manifest) non c'è
   nessuno dei quattro nomi del §12 della spec (`hs-failcheck-seen.json`, `hs-retain-failed.log`,
   `hs-reranker-degraded.log`, `hs-reranker-notified.ts`), né `XDG_CACHE_HOME` o un percorso in `.cache`. Le sole letture e
