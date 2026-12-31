@@ -171,7 +171,7 @@ test('dopo session_end o session_start il contatore riparte da zero', () => {
 test('sessione già aperta, n dal file di progetto o retain_error: non si controlla', () => {
   expect(esiti([thr, gate(), thr, thr, gate()], { nuova: false })).toEqual(['unverified'])
   for (const k of ['retain_every_n_turns', 'retain_gate_timeout', 'retain_jev_timeout', 'debug_log_enabled']) expect(esiti([start, config([k]), thr, thr, gate()])).toEqual(['unverified'])
-  expect(esiti([start, config(['mental_models_inject_ids']), thr, thr, gate()])).toEqual(['ok'])
+  for (const k of ['mental_models_inject_ids', 'knowledge_page_mode']) expect(esiti([start, config([k]), thr, thr, gate()])).toEqual(['ok'])
   expect(esiti([start, thr, thr, ev('retain_error', { where: 'gate' })])).toEqual(['unverified'])
 })
 

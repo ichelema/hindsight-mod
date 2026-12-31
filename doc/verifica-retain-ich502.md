@@ -197,10 +197,20 @@ acceso a sessione aperta, con il contatore già avanti.
 
 `shadow.mjs` controlla la cadenza sui totali di ogni tratto fra due ripartenze del contatore, non riga per riga: il turno
 che avvia il gate non scrive niente e `retain_gate` arriva alla fine del lavoro staccato, quindi l'ordine delle righe non
-dice a quale turno appartiene un gate. Limiti:
+dice a quale turno appartiene un gate. Per ogni tratto vale il primo caso che si verifica:
 
-- un tratto dopo un reload, di una sessione di cui non si vede l'inizio, con un errore del gate, con una di quelle chiavi
-  nel file del progetto o con più gate ancora in volo alla fine vale UNVERIFIED;
+1. **UNVERIFIED, i totali non si guardano:** manca `--n`; il contatore di partenza non è noto (un reload, o una sessione di
+   cui non si vede l'inizio); c'è un `retain_error`; il log della sessione ha una riga che non si legge; il file del progetto
+   ha `retain_every_n_turns`, `retain_gate_timeout`, `retain_jev_timeout` o `debug_log_enabled`. Le altre due chiavi della
+   precondizione non contano qui: `recall_banks` nel file del progetto è bloccata, `knowledge_page_mode` non tocca la
+   cadenza.
+2. **FAIL:** i totali non tornano, nemmeno con i gate che possono essere ancora in volo. Vale **anche per un tratto con errori
+   del gate**: ogni errore allarga il margine di un gate, oltre quel margine la cadenza è sbagliata.
+3. **UNVERIFIED:** i totali tornano, ma c'è un errore del gate o manca più di un gate.
+4. **Controllato:** i totali tornano, al più con un gate ancora in volo.
+
+Limiti:
+
 - i gate in volo ammessi sono quelli che possono essere partiti prima della fine del tratto da meno del caso peggiore del
   §15 della spec del retain, calcolato sui valori di `/config` (95 s con i default): oltre, la cadenza è sbagliata. La fine
   del tratto è `session_end`, altrimenti la sua ultima riga: un `config` o un `session_start` successivo può venire da un
@@ -210,9 +220,9 @@ dice a quale turno appartiene un gate. Limiti:
 **Scritture.** Il server non registra le richieste, quindi lo script cerca i documenti con l'id di una sessione che ha un log
 nel periodo, anche se quel log non ha righe del retain. Un documento creato nel periodo è un FAIL. Un documento di prima
 riscritto nel periodo vale UNVERIFIED: `updated_at` si muove anche per un cambio di tag, quindi si controlla a mano. Se una
-ricerca non riesce lo script prosegue con le altre: un documento già trovato resta un FAIL, altrimenti l'esito è UNVERIFIED, e
-la riga dei documenti dice quali ricerche mancano. Non si vedono un documento già cancellato, una sessione con il log spento
-e, con una fine nel passato, una riscrittura seguita da un'altra dopo la fine.
+ricerca non riesce lo script prosegue con le altre: un documento già trovato resta un FAIL, e senza documenti il PASS non è
+possibile. La riga dei documenti dice quali ricerche mancano. Non si vedono un documento già cancellato, una sessione con il
+log spento e, con una fine nel passato, una riscrittura seguita da un'altra dopo la fine.
 
 **Cosa dice un PASS.** La soglia riguarda il campione (ore, sessioni, valutazioni), senza le
 sessioni con una riga che non si legge, e la cadenza riguarda i soli tratti
