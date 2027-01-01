@@ -879,8 +879,8 @@ Spec: `spec/ui/spec.md` §13. In sola lettura; i controlli arrivano con ICH-267.
 - **Note:** la vista fa girare `resolveConfig` due volte sui valori delle righe, senza e con il file del progetto, e
   confronta i due risultati come JSON (due liste uguali sono array diversi). Così valgono da sole le regole di flag, chiavi
   bloccate, soglie e `mental_models`.
-- **Valori del file:** `Current.project`, aggiornato da `start` ed `ensure` insieme a `config`; al cambio `ensure` chiede un
-  `redraw`. Senza sessione (reload prima di ogni evento) il disegno legge il file con un lettore suo.
+- **Valori del file:** `Current.project`, aggiornato da `start` ed `ensure` insieme a `config`; tutti e due chiedono
+  un `redraw` (chi aggiunge un altro punto che lo cambia lo chieda anche lì). Senza sessione (reload prima di ogni evento) il disegno legge il file con un lettore suo.
 - **Scheda:** `picked` in memoria del modulo, con l'id della sessione, vale più della chiave `s:<id>:ui:tab`. Il disegno lo
   legge dopo le attese, così un disegno lento non riporta la scheda di prima.
 - **`entered($, id)`:** con l'id non riapre una sessione che `session.end` ha chiuso, e il controllo sta in coda. Lo usano

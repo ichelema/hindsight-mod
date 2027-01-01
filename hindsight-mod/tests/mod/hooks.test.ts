@@ -1006,7 +1006,8 @@ test('live: l avviso va nella fascia e non al modello; una chiave fc:seen: per i
   expect(open.length).toBe(1)
   expect(open[0]).toMatch(/^## ⚠️ Hindsight — anomalie rilevate\n/)
   expect(store.get(FC_SEEN)).toBe(true)
-  expect(invalidated).toBe(1)
+  // Uno all'apertura della sessione, uno per l'avviso.
+  expect(invalidated).toBe(2)
 
   // Il prompt dopo non mostra di nuovo la stessa anomalia.
   await $.prompt.submit(composer as never)
@@ -4946,7 +4947,8 @@ test('domande perse: dopo la consegna la mod chiede il nuovo disegno della fasci
   on('ui.invalidate', () => (invalidated++, { value: undefined }) as never)
   await $.session.start(startTerminal as never)
   await until(() => events(w.files).some(e => e.event === 'ui_lost'))
-  expect(invalidated).toBe(1)
+  // Uno all'apertura della sessione, uno per la consegna.
+  expect(invalidated).toBe(2)
   expect(w.store.get(UI_OPEN)).toEqual([lostNotice(1)])
 })
 
@@ -5975,6 +5977,28 @@ test('il file del progetto cambia a pannello aperto: la nota compare al prompt d
   expect(await settingRows(ui)).toEqual([...FUNZIONI, 'Il file del progetto la porta a off.'])
   await ui.unmount()
 })
+
+// Lo stesso cambio quando l'evento dopo apre la sessione nella mod (start) invece di trovarla aperta (ensure).
+for (const [when, before, event] of [
+  ['un reload e il primo prompt', async (_: Engine, store: Map<string, unknown>) => alive(store), ($: Engine) => $.prompt.submit(composer as never)],
+  ['l avvio e session.start', async () => {}, ($: Engine) => $.session.start(startTerminal as never)],
+  ['/clear e il primo prompt', async ($: Engine) => {
+    await $.session.start(startTerminal as never)
+    await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+    return 'bbbbbbbb22222222'
+  }, ($: Engine) => $.prompt.submit(composer as never)],
+] as const)
+  test(`il file del progetto cambia a pannello aperto fra ${when}: la nota compare senza un clic`, async ($, on) => {
+    let id = RETAIN_ID
+    const w = settingsWorld(on, { id: () => id })
+    id = (await before($, w.store)) ?? id
+    const ui = await $.ui.mount(settingsPane())
+    expect(await settingRows(ui)).toEqual(FUNZIONI)
+    w.files.set('/w/hindsight-mod.json', '{"retain_mode":"off"}')
+    await event($)
+    expect(await settingRows(ui)).toEqual([...FUNZIONI, 'Il file del progetto la porta a off.'])
+    await ui.unmount()
+  })
 
 test('riga bloccata, valore non valido, riga sconosciuta in Altre e caratteri di controllo da /config e dal file del progetto: il pannello si disegna', async ($, on) => {
   const w = settingsWorld(on, {}, () => [

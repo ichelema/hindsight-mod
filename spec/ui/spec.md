@@ -814,8 +814,8 @@ altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sar
 - **File del progetto:** se il valore effettivo (fondamenta §3) è diverso da quello di `/config` perché lo cambia
   `hindsight-mod.json`, la riga mostra in dim `Il file del progetto la porta a <valore>.` Per i flag il file può solo
   abbassare (fondamenta §4); le chiavi bloccate non hanno questa riga. I valori del file sono quelli che la mod ha già
-  letto; quando li rilegge, al `prompt.submit` o al `turn.complete` dopo un cambio, chiede un ridisegno. Dopo un reload,
-  prima di ogni evento, il disegno legge il file da sé (ICH-266).
+  letto; quando li legge, all'apertura della sessione nella mod o al `prompt.submit` o `turn.complete` dopo un cambio,
+  chiede un ridisegno. Dopo un reload, prima di ogni evento, il disegno legge il file da sé (ICH-266).
 - **Valore non valido:** se la mod scarta il valore di `/config` (fondamenta §5; per esempio `0,5` con la virgola), la riga
   mostra in dim `Valore non valido: la mod usa <valore>.` (**decisione dell'utente del 2027-01-01**; scartati il solo
   valore di `/config` e il rinvio a ICH-267).

@@ -255,9 +255,10 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const cur: Current = { id, log, logCfg, config: r.config, project: file.values, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set(), tries: new Map(), events: [], debugDone: false }
   retire(current)
   current?.beat?.cancel()
-  // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
-  if (current) redraw($)
   current = cur
+  // La fascia legge gli avvisi dell'id nuovo (dopo /clear via quelli della sessione lasciata), e il pannello delle
+  // impostazioni i valori del file del progetto letto adesso, anche al primo evento dopo un reload.
+  redraw($)
   restatus($, cur)
   // Senza scheda nello store la sessione ancora aperta la riconosce il log: dopo il suo session_start lo store ha
   // rifiutato la scheda (store pieno, poi un reload; ICH-587). Una sessione chiusa senza session_end non ha quel rifiuto.
