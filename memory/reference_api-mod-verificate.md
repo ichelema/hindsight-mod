@@ -406,3 +406,6 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
     (in fullscreen). Ctrl+X X vuole la `x` minuscola: `send-keys C-x`, poi `x`.
   - Con il focus sul pannello un testo senza un bottone con quel tasto finisce nel prompt. In `claude -p` un comando della mod
     risponde con il suo testo (`hindsight-mod: nessuna interfaccia in questa sessione.`), senza turno del modello.
+  - **Dopo `/clear` il pannello aperto si ridisegna con un ritardo variabile** (2027-01-01): in 5 prove il disegno della sessione
+    vecchia c'era ancora dopo 0, 0,1 e 1 s, e non più dopo 0,3 e 3 s. Un clic in quel momento chiama il gestore del disegno
+    vecchio, con l'id della sessione chiusa.

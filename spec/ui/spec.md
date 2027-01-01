@@ -777,7 +777,9 @@ altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sar
 - **Schede:** la prima riga del pannello ha un bottone per scheda, che va a capo dentro `bodyColumns` (`flexWrap`). La
   scheda scelta ha `▸` davanti ed è in grassetto. All'apertura vale `Funzioni`. La scheda scelta sta in
   `s:<sessionId>:ui:tab`, perché un cambio di valore può ricaricare la mod (sotto) e il pannello deve restare sulla
-  stessa scheda.
+  stessa scheda. Un clic sul disegno di una sessione già chiusa non vale: per circa un secondo dopo `/clear` Claude Code
+  mostra ancora il pannello di prima, e quel clic porta a `Funzioni` (**decisione dell'utente del 2027-01-01**, review di
+  ICH-266, #3: stessa regola dei bottoni delle domande, §9; scartato: il clic che vale nella sessione nuova).
 - **Riga:** la `label` della riga di `/config` in grassetto; sotto, il controllo; sotto ancora, in dim, la `description`
   tagliata a una riga; per ultime, in dim, le note di questa sezione. Nessun tasto: si sceglie con il clic o con Tab e Invio, così le lettere non entrano in conflitto
   con le altre mod.

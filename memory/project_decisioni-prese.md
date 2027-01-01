@@ -1006,4 +1006,6 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   (5) **Nessuna ADR:** il legacy non ha questo pannello. (6) **Prefisso `improvments`** senza chiedere, come le altre issue
   della spec UI. (7) **Il comando è `/hindsight-impostazioni`, non `/hindsight`** (dalla prova dal
   vivo): Claude Code rifiuta un comando con il nome breve di una skill, e `trinity:hindsight` c'è su ogni macchina. Scartati: `/hindsight-config`;
-  rinominare la skill di Trinity.
+  rinominare la skill di Trinity. (8) **Un clic sul pannello rimasto dalla sessione chiusa da `/clear`
+  non vale** (review della PR #83, finding 3): la sessione nuova parte da `Funzioni`, come i bottoni delle domande.
+  Scartato: il clic che vale nella sessione nuova.
