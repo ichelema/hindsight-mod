@@ -240,8 +240,8 @@ file.
   review). Le righe vengono da `bandRows` (core), con il tetto `BAND_CHARS` (20.000 caratteri di
   testo, poi `… altre <N> righe`). «Chiudi» (`fc-close`, tasto `c`)
   chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. `end()`
-  chiede un nuovo disegno (a `/clear` arriva `session.end` prima dell'id nuovo); `start()` lo chiede
-  quando lascia una sessione ancora aperta.
+  chiede un nuovo disegno, perché dopo `/clear` `start()` arriva solo al primo evento dell'id nuovo;
+  `start()` lo chiede a ogni apertura della sessione nella mod.
 - Kit di test: un `ui.render` finto è il disegno sotto la mod; se la mod lo avvolge, `drawn()` lo
   mostra come nodo `{ type: 'engine' }`. Un `ui.invalidate` finto toglie il nuovo disegno del kit.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code

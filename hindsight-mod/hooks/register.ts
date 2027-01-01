@@ -396,7 +396,7 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   }
   current = undefined
   cur.beat?.cancel()
-  // La fascia non mostra più gli avvisi della sessione chiusa (/clear: start() dopo non vede una sessione da lasciare).
+  // La fascia non mostra più gli avvisi della sessione chiusa: dopo /clear start() arriva solo al primo evento dell'id nuovo.
   redraw($)
   // Prima il passo della UI (spec/ui/spec.md §11): conta le domande e scrive ui:lost: finché le chiavi della sessione
   // ci sono. Senza chiavi nello store (claude -p) niente letture.
