@@ -139,7 +139,7 @@ const hasKind = (kind: Kind, v: unknown) =>
   : typeof v === kind
 
 // /config non mostra i campi multiple (prova di ICH-235): una lista arriva come stringa con valori separati da virgola.
-const splitList = (v: string) => v.split(',').map(x => x.trim()).filter(x => x !== '')
+export const splitList = (v: string) => v.split(',').map(x => x.trim()).filter(x => x !== '')
 
 // Testo di una soglia: vuoto → null (nessuna soglia), un numero decimale → il numero, altro testo resta e non è valido.
 const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/
@@ -244,15 +244,18 @@ export function projectFileReader() {
   }
 }
 
+// Le chiavi sensitive con il loro stato, mai il valore: una stringa di soli spazi vale unset.
+export const secretStates = (config: Config): Record<string, 'set' | 'unset'> =>
+  Object.fromEntries((Object.keys(CATALOG) as ConfigKey[]).filter(k => CATALOG[k].sensitive).map(k => [k, String(config[k]).trim() === '' ? 'unset' : 'set']))
+
 // Campi dell'evento config (§10): chiavi applicate e ignorate solo per nome, perché un valore può contenere
 // un segreto che redact non riconosce (credenziali in api_base); le chiavi sensitive solo come set o unset.
 export function configEvent(r: Resolved, file: ProjectFile) {
-  const secrets = (Object.keys(CATALOG) as ConfigKey[]).filter(k => CATALOG[k].sensitive)
   return {
     file: { path: file.path, status: file.status },
     applied: { config: Object.keys(r.applied.config), project: Object.keys(r.applied.project) },
     ignored: r.ignored,
     flags: Object.fromEntries(FLAGS.map(k => [k, r.config[k]])),
-    secrets: Object.fromEntries(secrets.map(k => [k, String(r.config[k]).trim() === '' ? 'unset' : 'set'])),
+    secrets: secretStates(r.config),
   }
 }

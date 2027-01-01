@@ -43,7 +43,7 @@ La mod disegna l'interfaccia fuori dal contesto del modello:
   fascia quante domande sono andate perse (ADR 0007).
 - **Inspector:** `/hindsight-debug` apre un pannello con gli eventi di debug della sessione, gli stessi del log (ADR
   0009, ICH-165). Con `debug_panel: auto` il pannello si apre anche da solo.
-- **Impostazioni:** `/hindsight` apre un pannello con tutte le chiavi della mod, divise in schede per area; un clic o un
+- **Impostazioni:** `/hindsight-impostazioni` apre un pannello con tutte le chiavi della mod, divise in schede per area; un clic o un
   campo cambia il valore in `/config`, e il valore vale subito (ICH-172).
 
 La UI non ha un flag suo: il pannello delle domande e la riga di stato lavorano quando il retain scrive domande, cioè
@@ -87,7 +87,7 @@ con `retain_mode: live`. I comandi esistono sempre, anche con le funzioni `off`.
 34. Come utente, voglio che con `debug_panel: auto` l'Inspector si apra da solo al primo evento della sessione, senza coprire una domanda e senza riaprirsi dopo che l'ho chiuso (D1).
 35. Come utente, voglio che l'Inspector mostri anche gli eventi di `shadow`, così confronto la mod con il legacy durante M5.
 36. Come utente, voglio che l'Inspector contenga solo testi redatti, come il log (ADR 0013).
-37. Come utente, voglio aprire con `/hindsight` un pannello con tutte le chiavi della mod, divise in schede per area, così trovo subito quella che cerco (ICH-172, D4).
+37. Come utente, voglio aprire con `/hindsight-impostazioni` un pannello con tutte le chiavi della mod, divise in schede per area, così trovo subito quella che cerco (ICH-172, D4).
 38. Come utente, voglio cambiare con un clic un valore fisso e scrivere un numero, un testo o una lista nel suo campo, con lo stesso controllo di validità della config.
 39. Come utente, voglio che dopo un cambio il pannello resti sulla stessa scheda.
 40. Come utente, voglio che un valore cambiato nel pannello valga subito, senza riavviare Claude Code.
@@ -172,7 +172,7 @@ che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo:
 
   | Comando | `description` | Cosa fa | Risposta |
   |---|---|---|---|
-  | `/hindsight` | `Impostazioni della memoria Hindsight` | apre `hindsight-impostazioni` (§13) | `impostazioni aperte.` |
+  | `/hindsight-impostazioni` | `Impostazioni della memoria Hindsight` | apre `hindsight-impostazioni` (§13) con `focus: true` | `impostazioni aperte.` |
   | `/hindsight-domande` | `Domande aperte della memoria Hindsight` | apre `hindsight-domande` con `focus: true` se ci sono domande | `<N> domande aperte.` / `1 domanda aperta.` / `nessuna domanda aperta.` / `domande non lette: riprova.` |
   | `/hindsight-debug` | `Eventi di debug della memoria Hindsight` | apre `hindsight-debug` (§12) | `debug aperto.` |
 
@@ -181,6 +181,13 @@ che non lo ha nominato in `draws` riceve un Box vuoto e l'hook non può saperlo:
   `/hindsight-debug` non prende il focus (§12): se l'Inspector è già aperto dietro un'altra scheda, il comando risponde ma
   non lo porta davanti, e serve un clic sulla scheda. Se `$.ui.open` rifiuta non risponde `debug aperto.`: scrive
   `ui_error` con `where: open` e passa l'evento (assunzioni approvate con il piano di ICH-265).
+  `/hindsight-impostazioni` fa lo stesso quando `$.ui.open` rifiuta; prende il focus, così Tab e Invio scelgono subito la
+  scheda (assunzioni approvate con il piano di ICH-266).
+
+  Il comando delle impostazioni si chiamava `/hindsight` (D4). **Decisione dell'utente del 2027-01-01:** si chiama
+  `/hindsight-impostazioni`, perché Claude Code rifiuta di registrare un comando con il nome breve di una skill di un
+  plugin, e `trinity:hindsight` occupa `/hindsight` (provato dal vivo, 2.1.358). Scartati: `/hindsight-config`;
+  rinominare la skill.
 
   La risposta porta `isTextDisplayOnly: true`: è per la persona e resta fuori dalle richieste al modello (ADR 0006,
   review di ICH-260). Lettura delle domande e apertura del pannello stanno nella stessa coda delle riletture del §4:
@@ -745,8 +752,9 @@ anche da solo. Scartata l'apertura solo dal comando.
 Scartato il pannello con le sole chiavi a valori fissi. Scartata anche la riduzione del catalogo (32 chiavi su 60, con le
 altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sarà in uso.
 
-- **Id:** `hindsight-impostazioni`, aperto da `/hindsight`, quindi collocato a ogni larghezza.
-- **Righe:** da `$.config.list()`, solo quelle con `key` che comincia con `hindsight-mod.`. Le 59 chiavi del catalogo
+- **Id:** `hindsight-impostazioni`, aperto da `/hindsight-impostazioni`, quindi collocato a ogni larghezza.
+- **Righe:** da `$.config.list()`, solo quelle con `key` che comincia con `hindsight-mod.`, tranne le quattro chiavi
+  segrete, che `$.config.list()` non dà (sotto). Le 59 chiavi del catalogo
   della fondamenta (§5) con un campo in `/config` (tutte tranne `mental_models`, ADR 0040), `debug_panel` e le chiavi degli strumenti hanno ognuna una sola scheda, in questa tabella, che
   sta nel core della UI; dentro una scheda le righe seguono l'ordine del catalogo.
 
@@ -771,8 +779,12 @@ altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sar
   `s:<sessionId>:ui:tab`, perché un cambio di valore può ricaricare la mod (sotto) e il pannello deve restare sulla
   stessa scheda.
 - **Riga:** la `label` della riga di `/config` in grassetto; sotto, il controllo; sotto ancora, in dim, la `description`
-  tagliata a una riga. Nessun tasto: si sceglie con il clic o con Tab e Invio, così le lettere non entrano in conflitto
+  tagliata a una riga; per ultime, in dim, le note di questa sezione. Nessun tasto: si sceglie con il clic o con Tab e Invio, così le lettere non entrano in conflitto
   con le altre mod.
+- **Valore come testo** (ICH-266, assunzioni approvate con il piano): un booleano si legge `sì` o `no`, una lista ha i
+  valori uniti da `, `, un valore vuoto si legge `nessun valore`. A capo e caratteri di controllo diventano spazi, perché
+  un carattere di controllo fa rifiutare a Claude Code l'intero disegno, e oltre 300 caratteri il testo si taglia con
+  `…`. Vale anche per i valori nelle note. `api_base` si vede per intero, come in `/config`.
 - **Controlli** per tipo di riga (`kind`):
   - `boolean`: due bottoni, `sì` e `no`;
   - `choice`: un bottone per ogni valore di `options`;
@@ -787,18 +799,29 @@ altre come costanti): l'utente valuterà quali chiavi togliere quando la mod sar
 - **Scrittura:** `$.config.set({ key, value })`. Claude Code scrive il valore come in `/config`, e un cambio in `/config`
   ricarica la mod (fondamenta §3). Che `$.config.set` ricarichi la mod e lasci aperto il pannello è da provare:
   - se ricarica, il modulo nuovo ridisegna il pannello con il valore nuovo, sulla stessa scheda; se il pannello non
-    resta aperto, la persona lo riapre con `/hindsight` e ritrova la scheda salvata;
+    resta aperto, la persona lo riapre con `/hindsight-impostazioni` e ritrova la scheda salvata;
   - se non ricarica, la issue fa rileggere alla mod la config dopo ogni `$.config.set` riuscito, così il valore vale
     subito.
 - **Esito della scrittura:** con `{ deny }` la riga mostra in dim `Non cambiata: <motivo>.`
 - **Chiavi segrete:** le quattro chiavi `sensitive` del catalogo (fondamenta §5). La UI le riconosce per nome dal
-  catalogo, perché `ConfigRow` non dice se una riga è `sensitive`. Mostrano solo `impostata` o `vuota`, con la riga dim
-  `Cambiala in /config.`; il loro valore non entra mai nella vista né nel log. Il pannello non ha un campo per loro:
+  catalogo, perché `ConfigRow` non dice se una riga è `sensitive`. `$.config.list()` non dà mai le loro righe, né
+  impostate né vuote (provato dal vivo il 2026-12-31, 2.1.358): label e `description` stanno nel core, uguali al
+  manifest, e lo stato viene dalle `options` della mod; se una versione dopo le desse, la UI le scarta. Mostrano solo
+  `impostata` o `vuota`, con la riga dim
+  `Cambiala dal terminale: claude plugin configure hindsight-mod@inline --values-stdin` (**decisione dell'utente del
+  2026-12-31**: `/config` non le mostra; scartati un testo breve e il comando una volta sola nella scheda); il loro valore non entra mai nella vista né nel log. Il pannello non ha un campo per loro:
   `Input` mostra il testo in chiaro sullo schermo.
 - **File del progetto:** se il valore effettivo (fondamenta §3) è diverso da quello di `/config` perché lo cambia
   `hindsight-mod.json`, la riga mostra in dim `Il file del progetto la porta a <valore>.` Per i flag il file può solo
-  abbassare (fondamenta §4); le chiavi bloccate non hanno questa riga.
-- **Riga bloccata** (`isLocked`): il valore senza controlli, con `Bloccata dalle impostazioni gestite.`
+  abbassare (fondamenta §4); le chiavi bloccate non hanno questa riga. I valori del file sono quelli che la mod ha già
+  letto; quando li rilegge, al `prompt.submit` o al `turn.complete` dopo un cambio, chiede un ridisegno. Dopo un reload,
+  prima di ogni evento, il disegno legge il file da sé (ICH-266).
+- **Valore non valido:** se la mod scarta il valore di `/config` (fondamenta §5; per esempio `0,5` con la virgola), la riga
+  mostra in dim `Valore non valido: la mod usa <valore>.` (**decisione dell'utente del 2027-01-01**; scartati il solo
+  valore di `/config` e il rinvio a ICH-267).
+- **Riga bloccata** (`isLocked`): il valore senza controlli, con `Bloccata dalle impostazioni gestite.` Vale anche per un
+  valore dato con `--settings`. La nota del file del progetto resta, perché il file cambia lo stesso il valore usato; la
+  riga di `mobile` no.
 - **Mobile:** niente `Input`, quindi le righe `number` e `text` mostrano il valore come testo, con
   `Cambiala dal terminale o in /config.`; bottoni e schede funzionano.
 - Evento `ui_setting` nel log con `key`, `value` (per una chiave `sensitive` solo `set` o `unset`) e `outcome`
@@ -849,6 +872,9 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
 - Un rifiuto di `$.ui.focus` dopo Invio nel campo finisce in `ui_error` con `where: focus`; la bozza resta (§6).
 - Inspector (§12): `where` è `render` per il disegno, `open` per l'apertura (dal comando o da sola, con i suoi
   controlli), `close` per la chiusura non salvata, `command` per il resto del comando.
+- Impostazioni (§13): `where` è `render` per il disegno, `press` per il clic su una scheda, `open` per l'apertura, `command`
+  per il resto del comando. Se lo store rifiuta solo la lettura di `ui:tab` il pannello apre `Funzioni`; se rifiuta la
+  scrittura la scheda del clic vale lo stesso, in memoria, fino al reload (ICH-266).
 - Un `set` o `delete` dello store che rifiuta finisce in `ui_error`; per l'avviso delle domande perse vale l'ordine del
   §11. Per le domande perse `where` è `lost` ed `error` dice operazione e chiave (`set ui:lost:<sessionId>:<seenAt>: …`): vale
   per il conteggio a `session.end` (anche per il segno della scheda, `set s:<sessionId>:meta`, ICH-653), per
@@ -908,7 +934,7 @@ Chiavi nuove in `$.store`, con le regole dell'ADR 0011 e della fondamenta (§9):
     `Code`; nessuna chiave `sensitive`; evento `shadow` compreso; lista vuota con il testo esatto; con `debug_panel:
     auto` il primo evento di recall apre il pannello senza `focus`, un evento `config` no; nessuna apertura da sola con
     `hindsight-domande` aperto o dopo una chiusura della persona; il comando lo apre lo stesso;
-  - **impostazioni:** `/hindsight` apre il pannello sulla scheda `Funzioni`; un clic su una scheda mostra le sue righe e
+  - **impostazioni:** `/hindsight-impostazioni` apre il pannello sulla scheda `Funzioni`; un clic su una scheda mostra le sue righe e
     la salva in `ui:tab`; dopo un reload il pannello torna sulla stessa scheda; un clic su un valore chiama `config.set`
     con chiave e valore; nel campo di un numero, di un testo e di una lista Invio scrive il valore letto (lista divisa
     sulle virgole); un valore non valido non chiama `config.set` e dà la riga del motivo; `{ deny }` dà la sua riga; le
