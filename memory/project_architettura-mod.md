@@ -873,7 +873,9 @@ Spec: `spec/ui/spec.md` §13. In sola lettura; i controlli arrivano con ICH-267.
 - **Righe:** `settingsView` riceve le righe di `$.config.list()`, le `options` della mod (solo per lo stato delle chiavi API),
   i valori del file del progetto, la scheda salvata e se la superficie è `mobile`. Le chiavi `sensitive` non arrivano da
   `$.config.list()`: i loro testi stanno in `SECRETS`, uguali al manifest (lo prova un test); una loro riga non si legge.
-- **Chiave nuova del catalogo:** va anche in `TABS`. Senza finisce in `Altre`, e il test sulle schede fallisce.
+- **Chiave nuova del catalogo:** va anche in `TABS`, nell'ordine del catalogo. Senza, o fuori ordine, il test sulle schede
+  fallisce; senza, la riga finisce in `Altre`.
+- **Comandi che aprono un pannello:** `openAsCommand` risponde per `/hindsight-debug` e `/hindsight-impostazioni`.
 - **Note:** la vista fa girare `resolveConfig` due volte sui valori delle righe, senza e con il file del progetto, e
   confronta i due risultati come JSON (due liste uguali sono array diversi). Così valgono da sole le regole di flag, chiavi
   bloccate, soglie e `mental_models`.
