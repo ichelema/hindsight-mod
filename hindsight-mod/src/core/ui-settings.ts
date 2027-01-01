@@ -10,7 +10,7 @@ export const TAB = 'ui:tab'
 export const tabKey = (id: string) => `s:${id}:${TAB}`
 
 // La scheda di ogni chiave con un campo in /config: mental_models vive solo nel file del progetto (ADR 0040). Una chiave
-// nuova del catalogo va anche qui (§13): senza, finisce in Altre. L'ordine delle righe è quello del catalogo.
+// nuova del catalogo va anche qui, nell'ordine del catalogo (§13): senza, finisce in Altre.
 const TABS: Readonly<Record<string, readonly ConfigKey[]>> = {
   Funzioni: ['knowledge_page_mode', 'failcheck_mode', 'recall_mode', 'retain_mode'],
   Consenso: ['consent_recall_high', 'consent_recall_medium', 'consent_retain_sure', 'consent_retain_uncertain', 'consent_invalidate_contradicted'],
@@ -33,7 +33,7 @@ const TABS: Readonly<Record<string, readonly ConfigKey[]>> = {
 }
 const FIRST = 'Funzioni'
 const OTHER = 'Altre'
-const TAB_OF = new Map<string, string>(Object.entries(TABS).flatMap(([tab, keys]) => keys.map((k): [string, string] => [k, tab])))
+const TABBED = new Set<string>(Object.values(TABS).flat())
 
 // $.config.list() non dà le righe dei campi sensitive (provato dal vivo con 2.1.358): i loro testi stanno qui, uguali al
 // manifest.
@@ -81,7 +81,7 @@ export function settingsView(
 ): SettingsView {
   const secrets = secretStates(resolveConfig(options, undefined).config)
   const own = new Map(rows.filter(r => r.key.startsWith(PREFIX)).map((r): [string, SettingRow] => [r.key.slice(PREFIX.length), r]))
-  const others = [...own.keys()].filter(k => !TAB_OF.has(k))
+  const others = [...own.keys()].filter(k => !TABBED.has(k))
   const tabs = [...Object.keys(TABS), ...(others.length > 0 ? [OTHER] : [])]
   const chosen = typeof tab === 'string' && tabs.includes(tab) ? tab : FIRST
 
@@ -106,6 +106,6 @@ export function settingsView(
       ...(row.isLocked ? ['Bloccata dalle impostazioni gestite.'] : mobile && (row.kind === 'number' || row.kind === 'text') ? ['Cambiala dal terminale o in /config.'] : []),
     ])
   }
-  const keys = chosen === OTHER ? others : Object.keys(CATALOG).filter(k => TAB_OF.get(k) === chosen)
+  const keys: readonly string[] = TABS[chosen] ?? others
   return { tabs, tab: chosen, lines: keys.flatMap(lines) }
 }

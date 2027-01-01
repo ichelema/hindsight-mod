@@ -1473,10 +1473,8 @@ export const register: Register = (on, opts) => {
       const view = settingsView({ rows, options, project, tab: picked?.id === id ? picked.tab : saved, mobile: e.surface === 'mobile' })
       const { Box, Text, Button } = $.ui.resolve(e)
       const tabs = view.tabs.map(tab => {
-        const onPress = () => void pickTab($, id, tab)
-        if (tab !== view.tab) return Button({ key: `tab-${tab}`, label: tab, onPress })
-        const label = `▸ ${tab}`
-        return Button({ key: `tab-${tab}`, label, children: Text({ bold: true, children: label }), onPress })
+        const label = tab === view.tab ? `▸ ${tab}` : tab
+        return Button({ key: `tab-${tab}`, label, children: Text({ bold: tab === view.tab, children: label }), onPress: () => void pickTab($, id, tab) })
       })
       return Box({
         flexDirection: 'column',
