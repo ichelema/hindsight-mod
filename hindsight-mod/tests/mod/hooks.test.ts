@@ -3219,7 +3219,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
 function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean; deleting?: (key: string) => void; edited?: Record<string, string> } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
-  if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
+  if (Object.keys(questions).length > 0) alive(w.store)
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
   fakeRetain(on, w)
   below(on)
@@ -3227,6 +3227,8 @@ function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { su
   on('prompt.submit', (_, e) => ({ text: e.text }) as never)
   return w
 }
+// La sessione già nello store, come dopo un reload della mod.
+const alive = (store: Map<string, unknown>) => void store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
 const openKeys = (store: Map<string, unknown>) => [...store.keys()].filter(k => k.includes(':q:'))
 
 // Le righe del pannello dall'alto, senza quelle vuote: il testo di ogni figlio del Box esterno, con un bottone scritto
@@ -5732,7 +5734,7 @@ test('debug_panel auto con hindsight-domande aperto, anche non collocato: l Insp
 // reload. La scrittura si prova dal vivo.
 test('debug_panel auto dopo una chiusura della persona: la mod non apre l Inspector, il comando sì, e a fine sessione la chiave sparisce', { options: AUTO }, async ($, on) => {
   const w = debugWorld(on)
-  w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
+  alive(w.store)
   w.store.set(DEBUG_CLOSED_KEY, true)
   await $.prompt.submit(composer as never)
   await until(() => w.ops.includes(`get ${DEBUG_CLOSED_KEY}`))
@@ -5873,8 +5875,6 @@ const settingsWorld = (on: On, o: Parameters<typeof questionsWorld>[2] = {}, row
   fakeConfig(on, rows)
   return questionsWorld(on, {}, o)
 }
-// La sessione già nello store, come dopo un reload della mod.
-const alive = (store: Map<string, unknown>) => void store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
 const TAB_LABELS = ['Funzioni', 'Consenso', 'Recall', 'Retain', 'Knowledge page e failcheck', 'Server e bank', 'Log e debug', 'Chiavi API']
 const tabKeyOf = (tab: string) => ({ key: `tab-${tab}` })
 const tabsOf = async (ui: Parameters<typeof buttonsOf>[0]) => (await buttonsOf(ui)).map(([, label]) => label)
