@@ -92,14 +92,14 @@ export function settingsView(
   const invalid = new Set(base.ignored.filter(i => i.reason === 'invalid').map(i => i.key))
 
   const lines = (key: string): SettingLine[] => {
-    const state = secrets[key]
-    if (state) {
+    // hasOwn: il nome di un campo può essere quello di una proprietà ereditata da ogni oggetto.
+    if (Object.hasOwn(secrets, key)) {
       const { label, description } = SECRETS[key] ?? { label: key, description: '' }
-      return block(label, state === 'set' ? 'impostata' : 'vuota', description, ['Cambiala dal terminale: claude plugin configure hindsight-mod@inline --values-stdin'])
+      return block(label, secrets[key] === 'set' ? 'impostata' : 'vuota', description, ['Cambiala dal terminale: claude plugin configure hindsight-mod@inline --values-stdin'])
     }
     const row = own.get(key)
     if (!row) return []
-    const list = key in CATALOG && CATALOG[key as ConfigKey].kind === 'list' && typeof row.value === 'string'
+    const list = Object.hasOwn(CATALOG, key) && CATALOG[key as ConfigKey].kind === 'list' && typeof row.value === 'string'
     return block(row.label, valueText(list ? splitList(row.value as string) : row.value), row.description ?? '', [
       ...(JSON.stringify(configured[key]) === JSON.stringify(used[key]) ? [] : [`Il file del progetto la porta a ${valueText(used[key])}.`]),
       ...(invalid.has(key) ? [`Valore non valido: la mod usa ${valueText(used[key])}.`] : []),

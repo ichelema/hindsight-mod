@@ -71,6 +71,11 @@ describe('schede (§13)', () => {
     for (const tab of TABS) expect(blocks(view(rows, { tab }))).toEqual(blocks(view(ROWS, { tab })))
   })
 
+  test('una riga sconosciuta con il nome di una proprietà ereditata da ogni oggetto va in Altre come le altre', () => {
+    const names = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']
+    expect(blocks(view(names.map(k => row(k, 'valore', { label: k, description: undefined })), { tab: 'Altre', project: { constructor: 'x' } }))).toEqual(names.map(k => [k, 'valore']))
+  })
+
   test('senza una scheda salvata, con un valore sconosciuto e con Altre rimasta vuota si apre Funzioni', () => {
     for (const tab of [undefined, null, 3, 'Sconosciuta', 'Altre', ['Recall']]) expect(view(ROWS, { tab }).tab).toBe('Funzioni')
   })
