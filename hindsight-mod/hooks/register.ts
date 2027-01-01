@@ -784,10 +784,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
   let cur: Current | undefined
   try {
     if ((await $.session.surfaces()).length === 0) return undefined
-    const opened = await entered($)
-    if (!opened) return undefined
-    if ('error' in opened) throw opened.error
-    const session = opened.cur
+    const session = await entered($)
     if (!session) return undefined
     cur = session
     const { store } = ports($)
@@ -796,7 +793,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
       if (!complete) throw new Error(INCOMPLETE)
       const mark = open.length > 0 ? exitStop(open, await store.get(exitKey(session.id))) : undefined
       if (mark !== undefined) {
-        await keep(session, EXIT, mark)
+        await saveState(session, EXIT, mark)
         await openPane($, true).catch(err => uiError(session, 'open', err))
       }
       return { n: open.length, stopped: mark !== undefined }
@@ -844,22 +841,24 @@ async function heir($: EngineInterface, cur: Current): Promise<Current | undefin
 }
 
 // La sessione aperta nella mod per un'azione della persona (una pressione, /exit), che dopo un reload la apre come ogni
-// altro evento. In coda; serial inghiotte un rifiuto, quindi l'errore di ensure torna come valore: chi chiama lo
-// scrive in ui_error (§15). id: la sessione dell'azione, quando la mod non deve riaprirla se session.end l'ha già chiusa;
-// il controllo sta in coda, dietro un session.end già arrivato.
-function entered($: EngineInterface, id?: string): Promise<{ cur: Current | undefined } | { error: unknown } | undefined> {
-  return serial(async () => {
+// altro evento. In coda; serial inghiotte un rifiuto, quindi l'errore di ensure ne esce come valore e si rilancia qui: chi
+// chiama lo scrive in ui_error (§15). id: la sessione dell'azione, quando la mod non deve riaprirla se session.end l'ha già
+// chiusa; il controllo sta in coda, dietro un session.end già arrivato.
+async function entered($: EngineInterface, id?: string): Promise<Current | undefined> {
+  const opened = await serial(async () => {
     if (id !== undefined && id === ended && current?.id !== id) return { cur: undefined }
     return ensure($).then(
       () => ({ cur: current }),
       (error: unknown) => ({ error }),
     )
   })
+  if (opened && 'error' in opened) throw opened.error
+  return opened?.cur
 }
 
 // Una chiave della UI nello stato della sessione (§14). Senza stato, o con lo store che rifiuta, lancia: chi chiama lo
 // scrive in ui_error (§15).
-async function keep(cur: Current, name: string, value: unknown) {
+async function saveState(cur: Current, name: string, value: unknown) {
   if (!cur.state) throw new Error('no session state')
   const saved = await cur.state.set(name, value)
   if (!saved.ok) throw new Error(refusal(saved))
@@ -883,10 +882,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   let cur: Current | undefined
   let accepted = false
   try {
-    const opened = await entered($)
-    if (!opened) return
-    if ('error' in opened) return uiError(current, 'press', opened.error)
-    cur = opened.cur
+    cur = await entered($)
     // Un bottone disegnato per un'altra sessione (/clear) non risponde nella nuova.
     if (cur?.id !== sessionId) return
     if ((cur.tries.get(id) ?? 0) !== attempt) return
@@ -1031,13 +1027,10 @@ async function openDebugAlone($: EngineInterface, cur: Current) {
 // Non lancia mai.
 async function debugClosed($: EngineInterface) {
   try {
-    const opened = await entered($, await $.session.id())
-    if (!opened) return
-    if ('error' in opened) throw opened.error
-    const cur = opened.cur
+    const cur = await entered($, await $.session.id())
     if (!cur) return
     cur.debugDone = true
-    await keep(cur, DEBUG_CLOSED, true)
+    await saveState(cur, DEBUG_CLOSED, true)
   } catch (err) {
     uiError(current, 'close', err)
   }
@@ -1059,10 +1052,8 @@ async function pickTab($: EngineInterface, id: string, tab: string) {
   picked = { id, tab }
   redraw($)
   try {
-    const opened = await entered($, id)
-    if (!opened) return
-    if ('error' in opened) throw opened.error
-    if (opened.cur?.id === id) await keep(opened.cur, TAB, tab)
+    const cur = await entered($, id)
+    if (cur?.id === id) await saveState(cur, TAB, tab)
   } catch (err) {
     uiError(current, 'press', err)
   }
