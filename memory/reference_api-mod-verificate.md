@@ -398,4 +398,11 @@ con `--plugin-dir`: per `tsc` vanno copiati da una mod installata (spike ICH-191
   - Sul terminale Claude Code disegna in grassetto la label di **ogni** bottone: un `Text` con `bold` dentro un `Button` lì non
     lo distingue dagli altri. Un `Box` con `flexWrap: 'wrap'` e `width: bodyColumns` manda i bottoni a capo (provato a 60, 80,
     160 e 200 colonne).
-  - `/reload-plugins` con il pannello aperto: il pannello resta e si ridisegna, e la chiave nello store ridà la scheda.
+  - **Reload con il pannello aperto (2027-01-01, sul codice della PR #83):** con un file della mod cambiato il pannello resta e
+    si ridisegna da solo, sulla scheda salvata e con i valori nuovi (provato con un default del manifest e `register.ts`
+    cambiati in una copia della mod). Con `/reload-plugins` senza file cambiati il pannello resta com'è: il disegno nuovo
+    arriva con un clic o con un altro ridisegno.
+  - Un clic del mouse in tmux si prova con `send-keys -l` e la sequenza SGR `ESC[<0;<colonna>;<riga>M`, poi la stessa con `m`
+    (in fullscreen). Ctrl+X X vuole la `x` minuscola: `send-keys C-x`, poi `x`.
+  - Con il focus sul pannello un testo senza un bottone con quel tasto finisce nel prompt. In `claude -p` un comando della mod
+    risponde con il suo testo (`hindsight-mod: nessuna interfaccia in questa sessione.`), senza turno del modello.
