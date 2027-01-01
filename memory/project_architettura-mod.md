@@ -32,6 +32,7 @@ file.
 | `src/core/retain-post.ts` | POST del salvataggio (ICH-256): `saveMemory`, item del §11 (`draftItem`, `metadataOf`, `readyItem`, tipo `ReadyItem`, condivisi con le domande da ICH-257), `document_id`, eventi `retain`, `retain_result`, `retain_error` |
 | `src/core/retain-questions.ts` | domande di salvataggio (ICH-257): `askToSave`, `openQuestions`, `fallbackContext`, `PROPOSE_PROMPT`, `PROPOSE_SCHEMA`, tipi `SaveQuestion` e `OpenQuestion` |
 | `src/core/ui.ts` | testi della UI senza `$` (ICH-260): `questionView` (righe del pannello delle domande), `questionsReply`, costanti `PANE_TITLE`, `NO_SURFACE`, `QUESTIONS_FOOTER`; Inspector (ICH-265): `addDebug`, `debugView`, `opensDebug`, `redrawsDebug`. Id del pannello e nome del comando stanno in `hooks/register.ts`: `claude plugin validate` non legge un nome importato (`requestId=?`, «may register what it does not spell») |
+| `src/core/ui-settings.ts` | pannello delle impostazioni senza `$` (ICH-266): `settingsView` (schede, righe e note), tabella delle schede, testi delle chiavi API |
 | `src/core/retain-jev.ts` | Jev su TypeSafe (ICH-255): `confirmWithJev`, `JEV_STATE_NOTE`, `JEV_QUESTIONS`; `askJev` e `jevF1` esportati per il benchmark (ICH-496) |
 | `src/core/retain-candidates.ts` | candidati del retain (ICH-253): `candidateQuery`, `findCandidates`, tipo `Candidate` |
 | `src/core/retain-gate.ts` | gate del retain su OpenAI (ICH-254): `askGate`, `gateUser`, `GATE_PROMPT`, `GATE_SCHEMA`; client OpenAI condiviso con la proposta del context (`askOpenAi`, ICH-257) |
@@ -239,8 +240,8 @@ file.
   review). Le righe vengono da `bandRows` (core), con il tetto `BAND_CHARS` (20.000 caratteri di
   testo, poi `… altre <N> righe`). «Chiudi» (`fc-close`, tasto `c`)
   chiama `closeBand`, che cancella la chiave anche dopo un reload, prima di ogni evento. `end()`
-  chiede un nuovo disegno (a `/clear` arriva `session.end` prima dell'id nuovo); `start()` lo chiede
-  quando lascia una sessione ancora aperta.
+  chiede un nuovo disegno, perché dopo `/clear` `start()` arriva solo al primo evento dell'id nuovo;
+  `start()` lo chiede a ogni apertura della sessione nella mod.
 - Kit di test: un `ui.render` finto è il disegno sotto la mod; se la mod lo avvolge, `drawn()` lo
   mostra come nodo `{ type: 'engine' }`. Un `ui.invalidate` finto toglie il nuovo disegno del kit.
 - Visto dal vivo: `/cost` (comando locale) non avvia il failcheck. Un prompt nel composer di Claude Code
@@ -863,6 +864,28 @@ Spec: `spec/ui/spec.md` §12. Tutto in `hooks/register.ts`, con le regole senza 
   tolte una alla volta fanno fallire ognuna almeno un test. `ui.close` della persona sta in `inspector.spec.ts`: il `$` del
   kit 2.1.358 non ha `ui.close`, quindi i gestori di `register` girano in `bun test` con un `$` finto (sei regole tolte, sei
   test falliti).
+
+## UI: impostazioni `/hindsight-impostazioni` (ICH-266)
+
+Spec: `spec/ui/spec.md` §13. In sola lettura; i controlli arrivano con ICH-267. Vista in `src/core/ui-settings.ts`, gestori in
+`hooks/register.ts`.
+
+- **Righe:** `settingsView` riceve le righe di `$.config.list()`, le `options` della mod (solo per lo stato delle chiavi API),
+  i valori del file del progetto, la scheda salvata e se la superficie è `mobile`. Le chiavi `sensitive` non arrivano da
+  `$.config.list()`: i loro testi stanno in `SECRETS`, uguali al manifest (lo prova un test); una loro riga non si legge.
+- **Chiave nuova del catalogo:** va anche in `TABS`, nell'ordine del catalogo. Senza, o fuori ordine, il test sulle schede
+  fallisce; senza, la riga finisce in `Altre`.
+- **Comandi che aprono un pannello:** `openAsCommand` risponde per `/hindsight-debug` e `/hindsight-impostazioni`.
+- **Note:** la vista fa girare `resolveConfig` due volte sui valori delle righe, senza e con il file del progetto, e
+  confronta i due risultati come JSON (due liste uguali sono array diversi). Così valgono da sole le regole di flag, chiavi
+  bloccate, soglie e `mental_models`.
+- **Valori del file:** `Current.project`, aggiornato da `start` ed `ensure` insieme a `config`; tutti e due chiedono
+  un `redraw` (chi aggiunge un altro punto che lo cambia lo chieda anche lì). Senza sessione (reload prima di ogni evento) il disegno legge il file con un lettore suo.
+- **Scheda:** `picked` in memoria del modulo, con l'id della sessione, vale più della chiave `s:<id>:ui:tab`. Il disegno lo
+  legge dopo le attese, così un disegno lento non riporta la scheda di prima.
+- **`entered($, id)`:** con l'id non riapre una sessione che `session.end` ha chiuso, e il controllo sta in coda. Lo usano
+  il clic su una scheda e la chiusura dell'Inspector (prima il suo controllo stava fuori dalla coda).
+- **Limite accettato:** con un reload fra il clic e la `set`, la scheda si aggiorna solo al ridisegno dopo.
 
 ## Evento `config`
 

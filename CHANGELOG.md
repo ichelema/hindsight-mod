@@ -11,6 +11,9 @@ Tutti i cambi rilevanti di hindsight-mod. Il formato segue
 - `/hindsight-debug` apre un pannello con gli ultimi 100 eventi della mod nella sessione (recall, retain, domande,
   knowledge page, failcheck), gli stessi del log di debug e già redatti, anche con il log spento. Con la chiave nuova
   `debug_panel` a `auto` il pannello si apre anche da solo al primo di questi eventi. ICH-265
+- `/hindsight-impostazioni` apre un pannello in sola lettura con tutte le chiavi della mod, divise in schede. Ogni riga dice anche
+  quando il file del progetto cambia il valore, quando il valore di `/config` non è valido e quale usa la mod, e quando
+  la chiave è bloccata. Delle chiavi API si vede solo se sono impostate. ICH-266
 
 ### Fixed
 

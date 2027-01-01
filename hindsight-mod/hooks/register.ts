@@ -1,4 +1,4 @@
-import type { ElementConstructor, EngineInterface, PluginOptions, PromptSubmitInput, Register, TextProps, TurnCompleteInput } from 'claude-code'
+import type { ElementConstructor, EngineInterface, PaneOpenArgs, PluginOptions, PromptSubmitInput, Register, TextProps, TurnCompleteInput } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig, type LogRow } from '../src/core/debug-log'
@@ -8,6 +8,7 @@ import { line, recall, type RecallEvent } from '../src/core/recall'
 import { type RetainEvent, type RetainGate, retainGate, retainTurn } from '../src/core/retain'
 import { answerQuestion, type OpenQuestion, openQuestions } from '../src/core/retain-questions'
 import { addDebug, bandView, collectLost, DEBUG_CLOSED, DEBUG_EMPTY, DEBUG_OPENED, DEBUG_TITLE, debugClosedKey, debugView, EXIT, exitKey, exitReply, exitStop, FIELD_LABEL, fieldContext, LOST_OPEN, type LostCount, lostAtEnd, lostKey, lostRows, NO_SURFACE, opensDebug, PANE_TITLE, type Part, QUESTIONS_FOOTER, QUESTIONS_UNREAD, questionsReply, questionView, recordLost, redrawsDebug, restoreLost, statusLine } from '../src/core/ui'
+import { SETTINGS_OPENED, SETTINGS_TITLE, settingsView, TAB, tabKey } from '../src/core/ui-settings'
 import { beatNow, bornState, clearSession, heartbeat, isDate, lostReporter, openWithoutCard, type SessionState, type StoreFailure, startedAtOf, type Swept, sweeper, type Until } from '../src/core/session-state'
 import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory, SessionPort, StorePort, Timer } from '../src/ports/ports'
 
@@ -19,7 +20,8 @@ import type { ClockPort, ConsentAnswer, FsPort, GitInfo, HttpPort, RecallMemory,
 let options: PluginOptions = {}
 let readProjectFile = projectFileReader()
 // logCfg.enabled cambia con il file del progetto: createDebugLog lo legge a ogni evento.
-// config: l'ultima config effettiva, per risolvere i bank senza rileggere il file; banks: l'ultima risoluzione scritta
+// config: l'ultima config effettiva, per risolvere i bank senza rileggere il file; project: i valori del file del progetto
+// da cui viene, per il pannello delle impostazioni; banks: l'ultima risoluzione scritta
 // nel log, per scriverne una nuova solo quando cambia. I bank si risolvono comunque a ogni evento: niente cache.
 // state: lo stato in $.store, assente finché un evento del loop principale non trova un'interfaccia e una scheda leggibile.
 // stored: lo store può avere chiavi della sessione (stato aperto, scheda trovata o non letta): session.end le cancella.
@@ -29,7 +31,7 @@ let readProjectFile = projectFileReader()
 // un disegno porta il numero letto prima dello store (answerOn).
 // events: gli ultimi eventi del log per l'Inspector, dal più recente. debugDone: con debug_panel auto l'Inspector non si
 // apre più da solo in questa sessione, perché la mod l'ha già aperto o la persona l'ha chiuso.
-type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer; asked: Set<string>; tries: Map<string, number>; events: LogRow[]; debugDone: boolean }
+type Current = { id: string; log: DebugLog; logCfg: DebugLogConfig; config: Config; project: ProjectFile['values']; banks: string; state?: SessionState; stored: boolean; startedAt: number; beat?: Timer; asked: Set<string>; tries: Map<string, number>; events: LogRow[]; debugDone: boolean }
 let current: Current | undefined
 // L'ultimo id chiuso da session.end: un turno che finisce dopo (Ctrl+C con un turno in corso) non lo riapre.
 let ended: string | undefined
@@ -250,12 +252,13 @@ async function start($: EngineInterface, id: string, session: SessionPort, main:
   const born = await bornState(store, port, id, now, main, (await engine) ?? now, reportLost)
   // Una sessione già nello store (reload della mod) resta com'è: il log continua il file del suo inizio, senza session_start.
   const log = createDebugLog(fs, clock, logCfg, id, born.startedAt, row => inspect($, cur, row))
-  const cur: Current = { id, log, logCfg, config: r.config, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set(), tries: new Map(), events: [], debugDone: false }
+  const cur: Current = { id, log, logCfg, config: r.config, project: file.values, banks: '', state: born.state, stored: born.stored, startedAt: born.startedAt, asked: new Set(), tries: new Map(), events: [], debugDone: false }
   retire(current)
   current?.beat?.cancel()
-  // Un id nuovo (/clear) toglie dalla fascia gli avvisi della sessione lasciata: la fascia legge quelli dell'id nuovo.
-  if (current) redraw($)
   current = cur
+  // La fascia legge gli avvisi dell'id nuovo (dopo /clear via quelli della sessione lasciata), e il pannello delle
+  // impostazioni i valori del file del progetto letto adesso, anche al primo evento dopo un reload.
+  redraw($)
   restatus($, cur)
   // Senza scheda nello store la sessione ancora aperta la riconosce il log: dopo il suo session_start lo store ha
   // rifiutato la scheda (store pieno, poi un reload; ICH-587). Una sessione chiusa senza session_end non ha quel rifiuto.
@@ -314,6 +317,9 @@ async function ensure($: EngineInterface, eventSession?: SessionPort, turn?: { a
     await cur.log.event('config', configEvent(r, file))
     cur.logCfg.enabled = r.config.debug_log_enabled
     cur.config = r.config
+    cur.project = file.values
+    // Il pannello delle impostazioni aperto dice quali valori cambia il file (spec/ui/spec.md §13).
+    redraw($)
   }
   await logBanks(cur, session, file !== undefined)
 }
@@ -390,7 +396,7 @@ async function end($: EngineInterface, sessionId: string, deadline: Promise<numb
   }
   current = undefined
   cur.beat?.cancel()
-  // La fascia non mostra più gli avvisi della sessione chiusa (/clear: start() dopo non vede una sessione da lasciare).
+  // La fascia non mostra più gli avvisi della sessione chiusa: dopo /clear start() arriva solo al primo evento dell'id nuovo.
   redraw($)
   // Prima il passo della UI (spec/ui/spec.md §11): conta le domande e scrive ui:lost: finché le chiavi della sessione
   // ci sono. Senza chiavi nello store (claude -p) niente letture.
@@ -779,10 +785,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
   let cur: Current | undefined
   try {
     if ((await $.session.surfaces()).length === 0) return undefined
-    const opened = await entered($)
-    if (!opened) return undefined
-    if ('error' in opened) throw opened.error
-    const session = opened.cur
+    const session = await entered($)
     if (!session) return undefined
     cur = session
     const { store } = ports($)
@@ -791,9 +794,7 @@ async function exitGuard($: EngineInterface): Promise<number | undefined> {
       if (!complete) throw new Error(INCOMPLETE)
       const mark = open.length > 0 ? exitStop(open, await store.get(exitKey(session.id))) : undefined
       if (mark !== undefined) {
-        if (!session.state) throw new Error('no session state')
-        const saved = await session.state.set(EXIT, mark)
-        if (!saved.ok) throw new Error(refusal(saved))
+        await saveState(session, EXIT, mark)
         await openPane($, true).catch(err => uiError(session, 'open', err))
       }
       return { n: open.length, stopped: mark !== undefined }
@@ -841,15 +842,27 @@ async function heir($: EngineInterface, cur: Current): Promise<Current | undefin
 }
 
 // La sessione aperta nella mod per un'azione della persona (una pressione, /exit), che dopo un reload la apre come ogni
-// altro evento. In coda; serial inghiotte un rifiuto, quindi l'errore di ensure torna come valore: chi chiama lo
-// scrive in ui_error (§15).
-function entered($: EngineInterface) {
-  return serial(() =>
-    ensure($).then(
+// altro evento. In coda; serial inghiotte un rifiuto, quindi l'errore di ensure ne esce come valore e si rilancia qui: chi
+// chiama lo scrive in ui_error (§15). id: la sessione dell'azione, quando la mod non deve riaprirla se session.end l'ha già
+// chiusa; il controllo sta in coda, dietro un session.end già arrivato.
+async function entered($: EngineInterface, id?: string): Promise<Current | undefined> {
+  const opened = await serial(async () => {
+    if (id !== undefined && id === ended && current?.id !== id) return { cur: undefined }
+    return ensure($).then(
       () => ({ cur: current }),
       (error: unknown) => ({ error }),
-    ),
-  )
+    )
+  })
+  if (opened && 'error' in opened) throw opened.error
+  return opened?.cur
+}
+
+// Una chiave della UI nello stato della sessione (§14). Senza stato, o con lo store che rifiuta, lancia: chi chiama lo
+// scrive in ui_error (§15).
+async function saveState(cur: Current, name: string, value: unknown) {
+  if (!cur.state) throw new Error('no session state')
+  const saved = await cur.state.set(name, value)
+  if (!saved.ok) throw new Error(refusal(saved))
 }
 
 // Sì o No sulla domanda disegnata (§9, spec/retain/spec.md §13). context: il testo del campo che Sì manda (§6); senza,
@@ -870,10 +883,7 @@ async function answerOn($: EngineInterface, sessionId: string, id: string, attem
   let cur: Current | undefined
   let accepted = false
   try {
-    const opened = await entered($)
-    if (!opened) return
-    if ('error' in opened) return uiError(current, 'press', opened.error)
-    cur = opened.cur
+    cur = await entered($)
     // Un bottone disegnato per un'altra sessione (/clear) non risponde nella nuova.
     if (cur?.id !== sessionId) return
     if ((cur.tries.get(id) ?? 0) !== attempt) return
@@ -976,9 +986,7 @@ function prompted<T>(work: () => Promise<T>): Promise<T> {
 }
 
 // Senza focus e senza closeOnEscape (§12).
-function openDebug($: EngineInterface) {
-  return $.ui.open({ id: DEBUG_PANE, title: DEBUG_TITLE })
-}
+const DEBUG_OPEN = { id: DEBUG_PANE, title: DEBUG_TITLE }
 
 // L'ascoltatore del log (§1): ogni evento della sessione aperta entra nella lista. Non lancia mai e non si aspetta.
 function inspect($: EngineInterface, cur: Current, row: LogRow) {
@@ -1007,7 +1015,7 @@ async function openDebugAlone($: EngineInterface, cur: Current) {
     if ((await ports($).store.get(debugClosedKey(cur.id))) === true) cur.debugDone = true
     const questioned = (await $.ui.panes()).some(p => p.id === QUESTIONS_PANE)
     if (questioned || !wanted() || prompting !== seen) return
-    await openDebug($)
+    await $.ui.open(DEBUG_OPEN)
     cur.debugDone = true
   }).catch(e => uiError(cur, 'open', e))
 }
@@ -1018,19 +1026,51 @@ async function openDebugAlone($: EngineInterface, cur: Current) {
 // Non lancia mai.
 async function debugClosed($: EngineInterface) {
   try {
-    const id = await $.session.id()
-    if (id === ended && current?.id !== id) return
-    const opened = await entered($)
-    if (!opened) return
-    if ('error' in opened) throw opened.error
-    const cur = opened.cur
+    const cur = await entered($, await $.session.id())
     if (!cur) return
     cur.debugDone = true
-    if (!cur.state) throw new Error('no session state')
-    const saved = await cur.state.set(DEBUG_CLOSED, true)
-    if (!saved.ok) throw new Error(refusal(saved))
+    await saveState(cur, DEBUG_CLOSED, true)
   } catch (err) {
     uiError(current, 'close', err)
+  }
+}
+
+// Impostazioni (§13): il pannello con le chiavi della mod in schede. Il comando non è /hindsight: Claude Code lo rifiuta
+// quando una skill si chiama così, come trinity:hindsight.
+const SETTINGS_PANE = 'hindsight-impostazioni'
+const SETTINGS_COMMAND = 'hindsight-impostazioni'
+
+// L'ultima scheda scelta con un clic, con la sua sessione, in memoria del modulo: vale più della chiave nello store, così
+// il clic risponde subito e anche con lo store che rifiuta. Dopo un reload vale la chiave.
+let picked: { id: string; tab: string } | undefined
+
+// Il clic su una scheda (§13, §14): il disegno nuovo parte subito, poi la chiave nello stato della sessione id, quella del
+// disegno, che dopo un reload si apre come a ogni pressione. Un disegno rimasto da un'altra sessione (/clear) non scrive
+// in quella nuova. Un errore va in ui_error con where press. Non lancia mai.
+async function pickTab($: EngineInterface, id: string, tab: string) {
+  picked = { id, tab }
+  redraw($)
+  try {
+    const cur = await entered($, id)
+    if (cur?.id === id) await saveState(cur, TAB, tab)
+  } catch (err) {
+    uiError(current, 'press', err)
+  }
+}
+
+// La risposta di un comando che apre un pannello (§3): lo chiede la persona, quindi il pannello si apre a ogni larghezza.
+// Dopo un errore, in ui_error, undefined: il comando passa sotto. isTextDisplayOnly: la risposta è per la persona e resta
+// fuori dalle richieste al modello (ADR 0006). Non lancia mai.
+async function openAsCommand($: EngineInterface, pane: PaneOpenArgs, text: string) {
+  let where = 'command'
+  try {
+    if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true } as const
+    where = 'open'
+    await $.ui.open(pane)
+    return { text, isTextDisplayOnly: true } as const
+  } catch (err) {
+    uiError(current, where, err)
+    return undefined
   }
 }
 
@@ -1042,6 +1082,7 @@ async function commands($: EngineInterface, cur: Current | undefined) {
   try {
     await $.command.register({ name: QUESTIONS_COMMAND, description: 'Domande aperte della memoria Hindsight' })
     await $.command.register({ name: DEBUG_COMMAND, description: 'Eventi di debug della memoria Hindsight' })
+    await $.command.register({ name: SETTINGS_COMMAND, description: 'Impostazioni della memoria Hindsight' })
   } catch (e) {
     commanded = false
     uiError(cur, 'command', e)
@@ -1157,6 +1198,7 @@ export const register: Register = (on, opts) => {
   placed = false
   drafts = new Map()
   inspecting = false
+  picked = undefined
   prompting = Promise.resolve()
   commanded = false
 
@@ -1413,20 +1455,43 @@ export const register: Register = (on, opts) => {
     if (person) void debugClosed($)
     return out
   })
-  // /hindsight-debug (§3): lo chiede la persona, quindi il pannello si apre a ogni larghezza, ma senza focus (§12).
-  on('command.run', { command: DEBUG_COMMAND }, async ($, e, next) => {
-    let where = 'command'
+  on('command.run', { command: DEBUG_COMMAND }, async ($, e, next) => (await openAsCommand($, DEBUG_OPEN, DEBUG_OPENED)) ?? next(e))
+  // Pannello delle impostazioni (§13), in sola lettura. I valori del file del progetto sono quelli che la mod usa; dopo un
+  // reload, prima di ogni evento, il disegno legge il file da sé. Con la sola lettura della scheda rifiutata il pannello
+  // apre Funzioni. picked si legge dopo le attese: un disegno partito prima di un clic non riporta la scheda di prima. Gli
+  // errori hanno where render: con un altro where, a Inspector aperto, errore e disegno girerebbero all'infinito
+  // (redrawsDebug).
+  on('ui.render', { component: 'Pane', requestId: SETTINGS_PANE }, async ($, e, next) => {
     try {
-      // isTextDisplayOnly: la risposta è per la persona e resta fuori dalle richieste al modello (ADR 0006).
-      if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true }
-      where = 'open'
-      await openDebug($)
-      return { text: DEBUG_OPENED, isTextDisplayOnly: true }
+      const id = await $.session.id()
+      const { fs, session, store } = ports($)
+      const cur = current?.id === id ? current : undefined
+      const [rows, project, saved] = await Promise.all([
+        $.config.list(),
+        cur ? cur.project : projectFileReader()(fs, session, true).then(file => file?.values),
+        store.get(tabKey(id)).catch(err => uiError(current, 'render', err)),
+      ])
+      const view = settingsView({ rows, options, project, tab: picked?.id === id ? picked.tab : saved, mobile: e.surface === 'mobile' })
+      const { Box, Text, Button } = $.ui.resolve(e)
+      const tabs = view.tabs.map(tab => {
+        const label = tab === view.tab ? `▸ ${tab}` : tab
+        return Button({ key: `tab-${tab}`, label, children: Text({ bold: tab === view.tab, children: label }), onPress: () => void pickTab($, id, tab) })
+      })
+      return Box({
+        flexDirection: 'column',
+        children: [
+          Text({ bold: true, children: PANE_TITLE }),
+          Box({ flexDirection: 'row', flexWrap: 'wrap', width: e.props.bodyColumns, children: tabs }),
+          ...view.lines.map(line => partsText(Text, line.parts, line.cut ? 'truncate-end' : 'wrap')),
+        ],
+      })
     } catch (err) {
-      uiError(current, where, err)
+      uiError(current, 'render', err)
       return next(e)
     }
   })
+  // Con il focus (§3): Tab e Invio scelgono la scheda.
+  on('command.run', { command: SETTINGS_COMMAND }, async ($, e, next) => (await openAsCommand($, { id: SETTINGS_PANE, title: SETTINGS_TITLE, focus: true }, SETTINGS_OPENED)) ?? next(e))
   // Guardia di /exit (§11): la risposta senza next(e) tiene aperta la sessione (spike ICH-191 §7), ed è solo per la
   // persona, come quelle dei comandi della mod (ADR 0006).
   on('command.run', { command: EXIT_COMMAND }, async ($, e, next) => {

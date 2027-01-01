@@ -1006,7 +1006,8 @@ test('live: l avviso va nella fascia e non al modello; una chiave fc:seen: per i
   expect(open.length).toBe(1)
   expect(open[0]).toMatch(/^## ⚠️ Hindsight — anomalie rilevate\n/)
   expect(store.get(FC_SEEN)).toBe(true)
-  expect(invalidated).toBe(1)
+  // Uno all'apertura della sessione, uno per l'avviso.
+  expect(invalidated).toBe(2)
 
   // Il prompt dopo non mostra di nuovo la stessa anomalia.
   await $.prompt.submit(composer as never)
@@ -3192,6 +3193,7 @@ const QUESTIONS_OPEN = { id: QUESTIONS_PANE, title: 'Hindsight' }
 const QUESTIONS_CLOSE = { id: QUESTIONS_PANE, origin: { kind: 'plugin' } }
 const QUESTIONS_COMMAND = { name: 'hindsight-domande', description: 'Domande aperte della memoria Hindsight' }
 const DEBUG_COMMAND = { name: 'hindsight-debug', description: 'Eventi di debug della memoria Hindsight' }
+const SETTINGS_COMMAND = { name: 'hindsight-impostazioni', description: 'Impostazioni della memoria Hindsight' }
 const QUESTIONS_FOOTER = 'Le domande senza risposta si scartano a fine sessione.'
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 const questionsPane = (surface: (typeof SURFACES)[number] = 'terminal') => ({ plugin: 'hindsight-mod', surface, component: 'Pane', requestId: QUESTIONS_PANE, props: PANE_PROPS as never }) as const
@@ -3218,7 +3220,7 @@ const NOT_SAVED = 'Hindsight: salvataggio della memoria in attesa NON riuscito �
 // della sessione le cancella. o cambia le risposte finte di fakeRetain; post si può cambiare anche a test avviato.
 function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { surfaces?: string[]; gate?: string; post?: number; refuseOpen?: boolean; refuseClose?: boolean; commands?: unknown[] | false; id?: () => string | Promise<string>; patch?: (url: string) => number; placed?: boolean; opening?: () => Promise<void>; hold?: () => Promise<void>; reading?: (key: string) => void | Promise<void>; refuse?: (key: string) => boolean; deleting?: (key: string) => void; edited?: Record<string, string> } = {}) {
   const w = { ...retainWorld(), opened: [] as unknown[], closed: [] as unknown[], ...o }
-  if (Object.keys(questions).length > 0) w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
+  if (Object.keys(questions).length > 0) alive(w.store)
   for (const [id, q] of Object.entries(questions)) w.store.set(qKey(id), q)
   fakeRetain(on, w)
   below(on)
@@ -3226,6 +3228,8 @@ function questionsWorld(on: On, questions: Record<string, unknown> = {}, o: { su
   on('prompt.submit', (_, e) => ({ text: e.text }) as never)
   return w
 }
+// La sessione già nello store, come dopo un reload della mod.
+const alive = (store: Map<string, unknown>) => void store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
 const openKeys = (store: Map<string, unknown>) => [...store.keys()].filter(k => k.includes(':q:'))
 
 // Le righe del pannello dall'alto, senza quelle vuote: il testo di ogni figlio del Box esterno, con un bottone scritto
@@ -3321,15 +3325,15 @@ test('live: un turno che porta a una domanda di salvataggio apre il pannello da 
 })
 
 for (const first of ['session.start', 'prompt.submit'] as const)
-  test(`${first} registra /hindsight-domande e /hindsight-debug con nome e descrizione, una volta sola`, async ($, on) => {
+  test(`${first} registra /hindsight-domande, /hindsight-debug e /hindsight-impostazioni con nome e descrizione, una volta sola`, async ($, on) => {
     const commands: unknown[] = []
     questionsWorld(on, {}, { commands })
     if (first === 'session.start') await $.session.start(startTerminal as never)
     else await $.prompt.submit(composer as never)
-    await until(() => commands.length > 1)
+    await until(() => commands.length > 2)
     await $.prompt.submit(composer as never)
     await wait(20)
-    expect(commands).toEqual([QUESTIONS_COMMAND, DEBUG_COMMAND])
+    expect(commands).toEqual([QUESTIONS_COMMAND, DEBUG_COMMAND, SETTINGS_COMMAND])
   })
 
 // Il comando come lo solleva Claude Code quando la persona scrive /hindsight-domande. La risposta è solo per la persona
@@ -3659,10 +3663,10 @@ test('command.register che rifiuta: ui_error con where command, e l evento dopo 
   await until(() => uiErrors(w.files).length > 0)
   expect(uiErrors(w.files)).toMatchObject([{ where: 'command' }])
   await $.prompt.submit(composer as never)
-  await until(() => asked.length > 2)
+  await until(() => asked.length > 3)
   await $.prompt.submit(composer as never)
   await wait(20)
-  expect(asked).toEqual([QUESTIONS_COMMAND, QUESTIONS_COMMAND, DEBUG_COMMAND])
+  expect(asked).toEqual([QUESTIONS_COMMAND, QUESTIONS_COMMAND, DEBUG_COMMAND, SETTINGS_COMMAND])
   expect(uiErrors(w.files).length).toBe(1)
 })
 
@@ -4943,7 +4947,8 @@ test('domande perse: dopo la consegna la mod chiede il nuovo disegno della fasci
   on('ui.invalidate', () => (invalidated++, { value: undefined }) as never)
   await $.session.start(startTerminal as never)
   await until(() => events(w.files).some(e => e.event === 'ui_lost'))
-  expect(invalidated).toBe(1)
+  // Uno all'apertura della sessione, uno per la consegna.
+  expect(invalidated).toBe(2)
   expect(w.store.get(UI_OPEN)).toEqual([lostNotice(1)])
 })
 
@@ -5731,7 +5736,7 @@ test('debug_panel auto con hindsight-domande aperto, anche non collocato: l Insp
 // reload. La scrittura si prova dal vivo.
 test('debug_panel auto dopo una chiusura della persona: la mod non apre l Inspector, il comando sì, e a fine sessione la chiave sparisce', { options: AUTO }, async ($, on) => {
   const w = debugWorld(on)
-  w.store.set(`s:${RETAIN_ID}:meta`, { startedAt: RETAIN_NOW - 3_600_000, seenAt: RETAIN_NOW - 60_000, root: '/w' })
+  alive(w.store)
   w.store.set(DEBUG_CLOSED_KEY, true)
   await $.prompt.submit(composer as never)
   await until(() => w.ops.includes(`get ${DEBUG_CLOSED_KEY}`))
@@ -5851,4 +5856,286 @@ test('Inspector aperto e store che rifiuta la risposta: il suo errore compare se
   expect(await debugNames(debug)).toEqual(['retain_error', 'bank', 'config'])
   await ui.unmount()
   await debug.unmount()
+})
+
+// Pannello delle impostazioni (spec/ui/spec.md §13; ICH-266). $.config.list() finto: le righe che dà rows a ogni chiamata.
+const SETTINGS_PANE = 'hindsight-impostazioni'
+const SETTINGS_OPEN = { id: SETTINGS_PANE, title: 'Hindsight · impostazioni', focus: true }
+const TAB_KEY = `s:${RETAIN_ID}:ui:tab`
+const settingsPane = (surface: (typeof SURFACES)[number] = 'terminal') => ({ plugin: 'hindsight-mod', surface, component: 'Pane', requestId: SETTINGS_PANE, props: PANE_PROPS as never }) as const
+const configRow = (key: string, kind: string, value: unknown, more: Record<string, unknown> = {}) => ({ key: `hindsight-mod.${key}`, label: `Label di ${key}`, description: `Descrizione di ${key}.`, kind, value, provider: { plugin: 'hindsight-mod@inline', tier: 'user' }, isLocked: false, ...more })
+const CONFIG_ROWS = [
+  { ...configRow('', 'boolean', true), key: 'autoCompact' },
+  configRow('recall_mode', 'choice', 'shadow'),
+  configRow('retain_mode', 'choice', 'live'),
+  configRow('recall_types', 'text', 'observation,world'),
+  configRow('recall_max_results', 'number', 3),
+  configRow('recall_include_entities', 'boolean', false),
+]
+const fakeConfig = (on: On, rows: () => unknown = () => CONFIG_ROWS) => on('config.list', async () => ({ value: await rows() }) as never)
+const settingsWorld = (on: On, o: Parameters<typeof questionsWorld>[2] = {}, rows?: () => unknown) => {
+  fakeConfig(on, rows)
+  return questionsWorld(on, {}, o)
+}
+const TAB_LABELS = ['Funzioni', 'Consenso', 'Recall', 'Retain', 'Knowledge page e failcheck', 'Server e bank', 'Log e debug', 'Chiavi API']
+const tabKeyOf = (tab: string) => ({ key: `tab-${tab}` })
+const tabsOf = async (ui: Parameters<typeof buttonsOf>[0]) => (await buttonsOf(ui)).map(([, label]) => label)
+const marked = (tab: string, labels = TAB_LABELS) => labels.map(t => (t === tab ? `▸ ${t}` : t))
+// Le righe sotto le schede.
+const settingRows = async (ui: Ui) => (await paneRows(ui)).slice(2)
+const FUNZIONI = ['Label di recall_mode', 'shadow', 'Descrizione di recall_mode.', 'Label di retain_mode', 'live', 'Descrizione di retain_mode.']
+
+for (const surface of SURFACES)
+  test(`/hindsight-impostazioni su ${surface}: apre il pannello con il focus su Funzioni; un clic mostra la scheda e la salva in ui:tab`, async ($, on) => {
+    const w = settingsWorld(on, { surfaces: [surface] })
+    await $.session.start(startTerminal as never)
+    expect(await runCommand($, 'hindsight-impostazioni')).toEqual({ text: 'impostazioni aperte.', isTextDisplayOnly: true })
+    expect(w.opened).toEqual([SETTINGS_OPEN])
+    const ui = await $.ui.mount(settingsPane(surface))
+    expect(await tabsOf(ui)).toEqual(marked('Funzioni'))
+    expect(await settingRows(ui)).toEqual(FUNZIONI)
+    const [title, bar] = (await drawnOf(ui)) as { type: string; props?: Record<string, unknown> }[]
+    expect(title).toMatchObject({ type: 'Text', props: { bold: true }, children: ['Hindsight'] })
+    expect(bar).toMatchObject({ type: 'Box', props: { flexDirection: 'row', flexWrap: 'wrap', width: PANE_PROPS.bodyColumns } })
+    expect(await ui.find(tabKeyOf('Funzioni'))).toMatchObject({ children: [{ type: 'Text', props: { bold: true }, children: ['▸ Funzioni'] }] })
+
+    await ui.press(tabKeyOf('Recall'))
+    expect(await tabsOf(ui)).toEqual(marked('Recall'))
+    const hint = surface === 'mobile' ? ['Cambiala dal terminale o in /config.'] : []
+    expect(await settingRows(ui)).toEqual([
+      'Label di recall_max_results', '3', 'Descrizione di recall_max_results.', ...hint,
+      'Label di recall_types', 'observation, world', 'Descrizione di recall_types.', ...hint,
+      'Label di recall_include_entities', 'no', 'Descrizione di recall_include_entities.',
+    ])
+    const texts = (await ui.findAll({ type: 'Text' })) as { props: Record<string, unknown>; children?: unknown[] }[]
+    const propsOf = (text: string) => texts.filter(t => (t.children ?? []).join('') === text).map(t => t.props)
+    expect(propsOf('Label di recall_types').some(p => p.bold === true)).toBe(true)
+    expect(propsOf('Descrizione di recall_types.').some(p => p.dimColor === true)).toBe(true)
+    // La description si taglia a una riga, il valore va a capo.
+    const wrapOf = async (text: string) => ((await drawnOf(ui)) as { props?: Record<string, unknown> }[]).find(el => shown(el as Drawn) === text)?.props?.wrap
+    expect([await wrapOf('Descrizione di recall_types.'), await wrapOf('observation, world')]).toEqual(['truncate-end', 'wrap'])
+    await until(() => w.store.has(TAB_KEY))
+    expect(w.store.get(TAB_KEY)).toBe('Recall')
+    expect(uiErrors(w.files)).toEqual([])
+
+    await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+    expect([...w.store.keys()]).toEqual([])
+    await ui.unmount()
+  })
+
+const SECRET_KEYS = { openai_api_key: 'sk-vera-1', typesafe_api_key: '', anthropic_api_key: 'sk-vera-2', voyage_api_key: '  ' }
+for (const surface of SURFACES)
+  test(`chiavi segrete su ${surface}: impostata o vuota, nessun campo, e il valore non sta né nel pannello né nel log, anche se $.config.list() le dà come righe text`, { options: SECRET_KEYS }, async ($, on) => {
+    const secrets = Object.keys(SECRET_KEYS).map(k => configRow(k, 'text', `sk-riga-${k}`))
+    const w = settingsWorld(on, { surfaces: [surface] }, () => [...CONFIG_ROWS, ...secrets])
+    w.files.set('/w/hindsight-mod.json', '{"openai_api_key":"sk-file"}')
+    alive(w.store)
+    w.store.set(TAB_KEY, 'Chiavi API')
+    await $.session.start(startTerminal as never)
+    const ui = await $.ui.mount(settingsPane(surface))
+    const rows = await settingRows(ui)
+    expect(rows.filter((_, i) => i % 4 === 0)).toEqual(['Chiave API di OpenAI', 'Chiave API di TypeSafe', 'Chiave API di Anthropic', 'Chiave API di Voyage'])
+    expect(rows.filter((_, i) => i % 4 === 1)).toEqual(['impostata', 'vuota', 'impostata', 'vuota'])
+    expect(rows.filter((_, i) => i % 4 === 3)).toEqual(Array(4).fill('Cambiala dal terminale: claude plugin configure hindsight-mod@inline --values-stdin'))
+    expect(await ui.findAll({ type: 'Input' })).toEqual([])
+    let all = ''
+    for (const tab of TAB_LABELS) {
+      await ui.press(tabKeyOf(tab))
+      all += JSON.stringify(await ui.drawn())
+    }
+    await until(() => w.store.get(TAB_KEY) === 'Chiavi API')
+    await $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+    for (const text of [all, ...[...w.files].filter(([p]) => p.endsWith('.jsonl')).map(([, t]) => t)]) expect(text).not.toMatch(/sk-(vera|riga|file)/)
+    await ui.unmount()
+  })
+
+test('dopo un reload, prima di ogni evento, il pannello è sulla scheda salvata con la nota del file del progetto; il primo clic apre la sessione e salva', async ($, on) => {
+  const w = settingsWorld(on)
+  alive(w.store)
+  w.store.set(TAB_KEY, 'Recall')
+  w.files.set('/w/hindsight-mod.json', '{"recall_max_results":7,"retain_mode":"shadow","recall_mode":"live"}')
+  const ui = await $.ui.mount(settingsPane())
+  expect(await tabsOf(ui)).toEqual(marked('Recall'))
+  expect((await settingRows(ui)).slice(0, 4)).toEqual(['Label di recall_max_results', '3', 'Descrizione di recall_max_results.', 'Il file del progetto la porta a 7.'])
+  await ui.press(tabKeyOf('Funzioni'))
+  // recall_mode non sale: solo retain_mode cambia.
+  expect(await settingRows(ui)).toEqual([...FUNZIONI, 'Il file del progetto la porta a shadow.'])
+  await until(() => w.store.get(TAB_KEY) === 'Funzioni')
+  expect(events(w.files).map(e => e.event)).not.toContain('session_start')
+  await ui.unmount()
+})
+
+test('il file del progetto cambia a pannello aperto: la nota compare al prompt dopo, senza un clic', async ($, on) => {
+  const w = settingsWorld(on)
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(settingsPane())
+  expect(await settingRows(ui)).toEqual(FUNZIONI)
+  w.files.set('/w/hindsight-mod.json', '{"retain_mode":"off"}')
+  // Finché la mod non rilegge il file il valore usato è quello di prima.
+  expect(await settingRows(ui)).toEqual(FUNZIONI)
+  await $.prompt.submit(composer as never)
+  expect(await settingRows(ui)).toEqual([...FUNZIONI, 'Il file del progetto la porta a off.'])
+  await ui.unmount()
+})
+
+// Lo stesso cambio quando l'evento dopo apre la sessione nella mod (start) invece di trovarla aperta (ensure).
+for (const [when, before, event] of [
+  ['un reload e il primo prompt', async (_: Engine, store: Map<string, unknown>) => alive(store), ($: Engine) => $.prompt.submit(composer as never)],
+  ['l avvio e session.start', async () => {}, ($: Engine) => $.session.start(startTerminal as never)],
+  ['/clear e il primo prompt', async ($: Engine) => {
+    await $.session.start(startTerminal as never)
+    await $.session.end({ sessionId: RETAIN_ID, reason: 'clear' } as never)
+    return 'bbbbbbbb22222222'
+  }, ($: Engine) => $.prompt.submit(composer as never)],
+] as const)
+  test(`il file del progetto cambia a pannello aperto fra ${when}: la nota compare senza un clic`, async ($, on) => {
+    let id = RETAIN_ID
+    const w = settingsWorld(on, { id: () => id })
+    id = (await before($, w.store)) ?? id
+    const ui = await $.ui.mount(settingsPane())
+    expect(await settingRows(ui)).toEqual(FUNZIONI)
+    w.files.set('/w/hindsight-mod.json', '{"retain_mode":"off"}')
+    await event($)
+    expect(await settingRows(ui)).toEqual([...FUNZIONI, 'Il file del progetto la porta a off.'])
+    await ui.unmount()
+  })
+
+test('riga bloccata, valore non valido, riga sconosciuta in Altre e caratteri di controllo da /config e dal file del progetto: il pannello si disegna', async ($, on) => {
+  const w = settingsWorld(on, {}, () => [
+    configRow('retain_mode', 'choice', 'live', { isLocked: true }),
+    configRow('recall_max_results', 'number', 0),
+    configRow('recall_tags', 'text', 'a\x00\x1b[2Jb'),
+    configRow('nuova', 'text', 'x\x9by'),
+  ])
+  w.files.set('/w/hindsight-mod.json', JSON.stringify({ recall_tags: ['c\x1b\x07d', 'e\x85f'] }))
+  const ui = await $.ui.mount(settingsPane())
+  expect(await tabsOf(ui)).toEqual(marked('Funzioni', [...TAB_LABELS, 'Altre']))
+  expect(await settingRows(ui)).toEqual(['Label di retain_mode', 'live', 'Descrizione di retain_mode.', 'Bloccata dalle impostazioni gestite.'])
+  await ui.press(tabKeyOf('Recall'))
+  expect(await settingRows(ui)).toEqual([
+    'Label di recall_max_results', '0', 'Descrizione di recall_max_results.', 'Valore non valido: la mod usa 3.',
+    'Label di recall_tags', 'a [2Jb', 'Descrizione di recall_tags.', 'Il file del progetto la porta a c d, e f.',
+  ])
+  await ui.press(tabKeyOf('Altre'))
+  expect(await settingRows(ui)).toEqual(['Label di nuova', 'x y', 'Descrizione di nuova.'])
+  await until(() => w.store.get(TAB_KEY) === 'Altre')
+  await ui.unmount()
+})
+
+test('/hindsight-impostazioni senza superfici: nessun pannello e niente nello store', async ($, on) => {
+  const w = settingsWorld(on, { surfaces: [] })
+  expect(await runCommand($, 'hindsight-impostazioni')).toEqual({ text: 'nessuna interfaccia in questa sessione.', isTextDisplayOnly: true })
+  expect(w.opened).toEqual([])
+  expect([...w.store.keys()]).toEqual([])
+})
+
+test('/hindsight-impostazioni con ui.open che rifiuta: ui_error con where open, e il comando passa sotto', async ($, on) => {
+  const w = settingsWorld(on, { refuseOpen: true })
+  on('command.run', () => ({ text: 'sotto' }) as never)
+  await $.session.start(startTerminal as never)
+  expect(await runCommand($, 'hindsight-impostazioni')).toEqual({ text: 'sotto' })
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'open' }])
+})
+
+test('$.config.list() che rifiuta: il disegno di sotto e ui_error con where render, senza un giro infinito con l Inspector aperto', async ($, on) => {
+  const w = settingsWorld(on, {}, () => {
+    throw new Error('rifiutato')
+  })
+  await $.session.start(startTerminal as never)
+  const debug = await $.ui.mount(debugPane())
+  const ui = await $.ui.mount(settingsPane())
+  const turns = async () => {
+    for (let i = 0; i < 10; i++) {
+      expect(JSON.stringify(await ui.drawn())).toContain('sotto')
+      await debug.drawn()
+      await wait(5)
+    }
+    return uiErrors(w.files)
+  }
+  const first = await turns()
+  expect(first.length).toBeGreaterThan(0)
+  expect(first.every(e => e.where === 'render')).toBe(true)
+  expect((await turns()).length).toBe(first.length)
+  await ui.unmount()
+  await debug.unmount()
+})
+
+test('lo store rifiuta la scheda: in lettura si apre Funzioni con ui_error render; in scrittura il clic vale lo stesso, con ui_error press', async ($, on) => {
+  const r = refusing(TAB_KEY)
+  const w = settingsWorld(on, { reading: r.reading, refuse: key => key === TAB_KEY })
+  await $.session.start(startTerminal as never)
+  r.broken = true
+  const ui = await $.ui.mount(settingsPane())
+  expect(await settingRows(ui)).toEqual(FUNZIONI)
+  await until(() => uiErrors(w.files).length > 0)
+  expect(uiErrors(w.files)).toMatchObject([{ where: 'render' }])
+  await ui.press(tabKeyOf('Consenso'))
+  await until(() => uiErrors(w.files).some(e => e.where === 'press'))
+  expect(uiErrors(w.files).filter(e => e.where === 'press')).toMatchObject([{ error: expect.stringContaining(`set ${TAB_KEY}: `) }])
+  expect(await tabsOf(ui)).toEqual(marked('Consenso'))
+  expect(w.store.has(TAB_KEY)).toBe(false)
+  await ui.unmount()
+})
+
+test('un disegno partito prima di un clic e finito dopo mostra la scheda del clic', async ($, on) => {
+  const slow = gate()
+  let calls = 0
+  settingsWorld(on, {}, async () => {
+    if (++calls === 1) await slow.p
+    return CONFIG_ROWS
+  })
+  await $.session.start(startTerminal as never)
+  const late = $.ui.mount(settingsPane('desktop'))
+  await until(() => calls === 1)
+  const ui = await $.ui.mount(settingsPane())
+  await ui.press(tabKeyOf('Recall'))
+  slow.release()
+  const old = await late
+  expect(await tabsOf(old)).toEqual(marked('Recall'))
+  await ui.unmount()
+  await old.unmount()
+})
+
+test('un clic su un disegno della sessione lasciata da /clear non scrive nella sessione nuova, che parte da Funzioni', async ($, on) => {
+  let id = RETAIN_ID
+  const w = settingsWorld(on, { id: () => id })
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(settingsPane())
+  await ui.press(tabKeyOf('Recall'))
+  await until(() => w.store.has(TAB_KEY))
+  id = 'bbbbbbbb22222222'
+  await ui.press(tabKeyOf('Retain'))
+  await wait(40)
+  expect([...w.store.entries()].filter(([k]) => k.endsWith(':ui:tab'))).toEqual([[TAB_KEY, 'Recall']])
+  expect(await tabsOf(ui)).toEqual(marked('Funzioni'))
+  await ui.unmount()
+})
+
+// Il prompt aspetta l'id della sessione e tiene ferma la coda: session.end non la aspetta, e il clic arriva prima che la mod
+// abbia chiuso la sessione.
+test('un clic arrivato dietro un session.end fermo in coda non riapre la sessione chiusa e non lascia chiavi', async ($, on) => {
+  const line = gate()
+  let armed = false
+  const w = settingsWorld(on, { id: async () => {
+    if (armed) {
+      armed = false
+      await line.p
+    }
+    return RETAIN_ID
+  } })
+  await $.session.start(startTerminal as never)
+  const ui = await $.ui.mount(settingsPane())
+  armed = true
+  const submitted = $.prompt.submit(composer as never)
+  await until(() => !armed)
+  const ended = $.session.end({ sessionId: RETAIN_ID, reason: 'exit' } as never)
+  await wait(20)
+  await ui.press(tabKeyOf('Recall'))
+  line.release()
+  await Promise.all([submitted, ended])
+  await wait(60)
+  expect([...w.store.keys()]).toEqual([])
+  expect(events(w.files).map(e => e.event).filter(e => e === 'session_start').length).toBe(1)
+  await ui.unmount()
 })

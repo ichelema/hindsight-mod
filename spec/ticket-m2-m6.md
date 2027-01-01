@@ -18,7 +18,7 @@ passaggio = ICH-519; 58, Python condiviso e benchmark del legacy fuori da Trinit
 
 Archi cambiati rispetto a questa bozza e alle Note delle spec: il 37 è bloccato da ICH-260 (senza UI le domande saltano
 con `no_ui`); export e import dopo ICH-513 (modulo dei comandi ed evento `command`); diagnostica dopo export e import
-(chiave `export_dir`); tool MCP e ICH-513 anche dopo ICH-266 (schede del pannello `/hindsight`, decisione dell'utente
+(chiave `export_dir`); tool MCP e ICH-513 anche dopo ICH-266 (schede del pannello `/hindsight-impostazioni`, decisione dell'utente
 del 2026-11-15 nella spec della UI, §13).
 
 Fonti: le cinque spec in `spec/<area>/spec.md`, `PLAYBOOK.md` §6 (M2–M6), §9–§12, le ADR in `docs/adr/`. Sigle: F =
@@ -85,8 +85,8 @@ fondamenta (ICH-195), K = knowledge page e failcheck (ICH-196), R = recall (ICH-
 | 29 | Contare le domande nella riga di stato e fermare il primo `/exit` | 26 | `$.ui.status` al singolare e al plurale, nessuna riga a 0; guardia di `/exit` con `s:<id>:ui:exit`, testo, pannello con `focus`, evento `ui_exit` | U §10, §11 |
 | 30 | Avvisare delle domande perse dopo Ctrl+C, `/clear` o un crash | 7, 28, 29 | gestore unico di `session.end` (UI, poi fondamenta, poi `next`), `ui:lost:`, `recordLostQuestions`, raccolta nelle sessioni con la fascia, `s:<id>:ui:open` con il «Chiudi» comune, evento `ui_lost` | U §11, §14 |
 | 31 | Aprire l'Inspector `/hindsight-debug` con gli eventi della sessione | 3, 6 | ascoltatore del log (anche con il log spento), ultimi 100 eventi, `Code` con i campi, chiave `debug_panel` (`command`/`auto`), apertura da sola con le sue regole, `s:<id>:ui:debug-closed` | U §12, §3, §1 |
-| 32 | Mostrare le chiavi della mod nel pannello `/hindsight`, in schede | 3, 6 | schede per area con `s:<id>:ui:tab`, righe da `$.config.list()`, valori attuali, chiavi segrete come `impostata`/`vuota`, nota del file del progetto, riga bloccata, scheda `Altre`, mobile | U §13, §3 |
-| 33 | Cambiare le chiavi dal pannello `/hindsight` | 32 | controlli per tipo, lettura dei campi, validità della config, `$.config.set`, `deny`, valore che vale subito, evento `ui_setting` | U §13 |
+| 32 | Mostrare le chiavi della mod nel pannello `/hindsight-impostazioni`, in schede | 3, 6 | schede per area con `s:<id>:ui:tab`, righe da `$.config.list()`, valori attuali, chiavi segrete come `impostata`/`vuota`, nota del file del progetto, riga bloccata, scheda `Altre`, mobile | U §13, §3 |
+| 33 | Cambiare le chiavi dal pannello `/hindsight-impostazioni` | 32 | controlli per tipo, lettura dei campi, validità della config, `$.config.set`, `deny`, valore che vale subito, evento `ui_setting` | U §13 |
 
 ## M5 — Verification
 

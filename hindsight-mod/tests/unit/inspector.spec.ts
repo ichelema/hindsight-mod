@@ -13,6 +13,8 @@ function world(id: string, refuse?: string) {
   const ver = versions(store)
   const files = new Map<string, string>()
   const opened: unknown[] = []
+  // Finché c'è, $.session.id() aspetta: un gestore fermo tiene ferma la coda degli eventi.
+  let held: Promise<void> | undefined
   const read = async (path: string) => {
     const text = files.get(path)
     if (text === undefined) throw new Error('ENOENT')
@@ -20,7 +22,7 @@ function world(id: string, refuse?: string) {
   }
   const $ = {
     plugin: { root: '/plugin', name: 'hindsight-mod' },
-    session: { id: async () => id, surfaces: async () => ['terminal'], repo: async () => null, root: async () => '/w', cwd: async () => '/w', usage: async () => ({}) },
+    session: { id: async () => (await held, id), surfaces: async () => ['terminal'], repo: async () => null, root: async () => '/w', cwd: async () => '/w', usage: async () => ({}) },
     clock: {
       now: async () => NOW,
       sleep: async () => undefined,
@@ -61,6 +63,14 @@ function world(id: string, refuse?: string) {
   return {
     store,
     opened,
+    settle,
+    hold: () => {
+      let release = () => {}
+      held = new Promise(done => (release = done))
+      return () => ((held = undefined), release())
+    },
+    end: () => run('session.end', {}, { sessionId: id, reason: 'exit' }),
+    names: () => [...files.values()].flatMap(t => t.trimEnd().split('\n').map(l => JSON.parse(l).event as string)),
     // Un prompt corto: l'evento recall_skip, che con debug_panel auto apre l'Inspector.
     prompt: async () => (await run('prompt.submit', {}, { text: 'ciao', origin: { kind: 'composer' } }), await settle()),
     draw: () => run('ui.render', { requestId: PANE.id }, { requestId: PANE.id }),
@@ -108,4 +118,20 @@ test('una chiusura che lo store rifiuta vale in memoria: ui_error con where clos
   expect(w.opened).toEqual([])
   expect(w.store.has(key)).toBe(false)
   expect(w.errors()).toMatchObject([{ where: 'close', error: `set ${key}: store pieno` }])
+})
+
+// Il prompt aspetta l'id della sessione e tiene ferma la coda: la chiusura del pannello arriva prima che la mod abbia chiuso
+// la sessione, e il controllo sulla sessione chiusa vale dopo (ICH-266).
+test('una chiusura arrivata dietro un session.end fermo in coda non riapre la sessione chiusa', async () => {
+  const w = world('chiusa-in-coda')
+  await w.prompt()
+  const release = w.hold()
+  const prompt = w.prompt()
+  const end = w.end()
+  const close = w.close('person')
+  release()
+  await Promise.all([prompt, end, close])
+  await w.settle()
+  expect([...w.store.keys()]).toEqual([])
+  expect(w.names().filter(e => e === 'session_start').length).toBe(1)
 })
