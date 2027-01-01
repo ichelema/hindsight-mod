@@ -1009,3 +1009,9 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   rinominare la skill di Trinity. (8) **Un clic sul pannello rimasto dalla sessione chiusa da `/clear`
   non vale** (review della PR #83, finding 3): la sessione nuova parte da `Funzioni`, come i bottoni delle domande.
   Scartato: il clic che vale nella sessione nuova.
+- **2027-01-01 (ICH-502 e ICH-266, mod aggiornata a osservazione aperta, decisione dell'utente).** La PR #83 è entrata nella
+  mod installata alle 20:50:59 UTC, a 23,8 ore dall'inizio dell'osservazione del retain in shadow, che **continua senza
+  ripartire**. Motivi: la PR non cambia la logica del retain, e a quel punto c'era 1 sessione nuova su 10, quindi la fine non
+  era vicina. Conseguenza: la misura copre due versioni della mod (`2b57a2b` e `f6c8da8`) con lo stesso retain, e il §6 del
+  rapporto lo deve dire. Scartato: rimandare l'aggiornamento alla soglia. Vale per questa PR: per le altre che cambiano
+  `hindsight-mod/` resta la regola di aspettare la fine. Precedente simile: PR #79 durante l'osservazione di ICH-505.
