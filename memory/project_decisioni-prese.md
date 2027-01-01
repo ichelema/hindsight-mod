@@ -142,7 +142,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   sempre presente con funzioni, domande e ultimo salvataggio.
 - **D3, chiusura a mano del pannello delle domande:** vale «dopo», la domanda va nella fascia.
   Scartata: vale No, come nel pannello del recall.
-- **D4, impostazioni:** `/hindsight` con tutte le 60 chiavi, divise in schede per area. Scartato il
+- **D4, impostazioni:** `/hindsight` (dal 2027-01-01 `/hindsight-impostazioni`, ICH-266) con tutte le 60 chiavi, divise in schede per area. Scartato il
   pannello con le sole chiavi a valori fissi. **Catalogo:** l'utente tiene tutte le chiavi e
   valuterà quali togliere con la mod in uso; la proposta dell'agente (32 su 60, regola nelle Note di
   `spec/ui/spec.md`) è il punto di partenza.
@@ -211,7 +211,7 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   `--merge` e `skip`; la mod non cancella mai un bank (ADR 0028). Archivi scaricati e caricati con `curl` via
   `$.process.run` (il core pesa 29,4 MB), file di conferma `<archivio>.json` perché `$.fs` non ha rename né delete.
 - **2026-11-15 (secondo giro di ticket):** ticket 58 in più, «Togliere da Trinity il Python condiviso e i benchmark del
-  legacy», dopo i tre passaggi degli strumenti (ICH-520). Schede del pannello `/hindsight` per le chiavi degli strumenti:
+  legacy», dopo i tre passaggi degli strumenti (ICH-520). Schede del pannello `/hindsight-impostazioni` per le chiavi degli strumenti:
   `mcp_tools_mode` in `Funzioni`; le 9 chiavi dei comandi con un campo in `/config` (`retain_mission` compresa, fuori
   da `Retain`) ed `export_dir` in una scheda nuova `Comandi e strumenti` (`spec/ui/spec.md` §13). Le issue con la riga
   `Interattivo: richiede l'utente, il loop non lo prende.` il loop non le prende (`LOOP.md` §4, `loop/prompt.md` §3).
@@ -995,3 +995,15 @@ Elenco completo e motivazioni in `PLAYBOOK.md` §1; qui la sintesi per le sessio
   Scartato: tenere la regola in `-p`, che può salvare cose non volute. (4) **Lettura come testo, senza processi in più;**
   scartata la lettura JSON vera, 200-450 ms sul PC. (5) **`CLAUDE_CONFIG_DIR` vale al posto di `~/.claude`.** (6) **Nessuna
   ADR:** cambia dove si legge il flag, non la logica (ADR 0001). (7) **Prefisso `improvments`** senza chiedere, come ICH-652.
+- **2027-01-01 (ICH-266, pannello `/hindsight-impostazioni`, piano approvato dall'utente, commento su ICH-266).** (1) **Le
+  quattro chiavi API vengono dal catalogo**, non da `$.config.list()`, che non le dà mai (criterio corretto). (2) **Testo sotto le chiavi
+  API:** `Cambiala dal terminale: claude plugin configure hindsight-mod@inline --values-stdin`. Scartati: un testo breve
+  senza il comando; il comando una volta sola nella scheda. (3) **Un valore di `/config` che la mod scarta ha una nota**,
+  `Valore non valido: la mod usa <valore>.` Scartati: il solo valore di `/config`; il rinvio a ICH-267. (4) **Assunzioni
+  approvate:** apertura con il focus; `sì`/`no` e `nessun valore`; taglio a 300 caratteri e caratteri di controllo come
+  spazi; una riga bloccata tiene la nota del file del progetto e non ha quella di `mobile`; lo store che rifiuta la scheda
+  apre `Funzioni`; `api_base` per intero, come in `/config`, anche con credenziali nell'URL (scartato: nasconderle).
+  (5) **Nessuna ADR:** il legacy non ha questo pannello. (6) **Prefisso `improvments`** senza chiedere, come le altre issue
+  della spec UI. (7) **Il comando è `/hindsight-impostazioni`, non `/hindsight`** (dalla prova dal
+  vivo): Claude Code rifiuta un comando con il nome breve di una skill, e `trinity:hindsight` c'è su ogni macchina. Scartati: `/hindsight-config`;
+  rinominare la skill di Trinity.
