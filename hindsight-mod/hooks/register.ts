@@ -1,4 +1,4 @@
-import type { ElementConstructor, EngineInterface, PluginOptions, PromptSubmitInput, Register, TextProps, TurnCompleteInput } from 'claude-code'
+import type { ElementConstructor, EngineInterface, PaneOpenArgs, PluginOptions, PromptSubmitInput, Register, TextProps, TurnCompleteInput } from 'claude-code'
 import { bankEvent, resolveBanks } from '../src/core/banks'
 import { type Config, configEvent, type ProjectFile, projectFileReader, resolveConfig } from '../src/core/config'
 import { createDebugLog, type DebugLog, type DebugLogConfig, type LogRow } from '../src/core/debug-log'
@@ -985,9 +985,7 @@ function prompted<T>(work: () => Promise<T>): Promise<T> {
 }
 
 // Senza focus e senza closeOnEscape (§12).
-function openDebug($: EngineInterface) {
-  return $.ui.open({ id: DEBUG_PANE, title: DEBUG_TITLE })
-}
+const DEBUG_OPEN = { id: DEBUG_PANE, title: DEBUG_TITLE }
 
 // L'ascoltatore del log (§1): ogni evento della sessione aperta entra nella lista. Non lancia mai e non si aspetta.
 function inspect($: EngineInterface, cur: Current, row: LogRow) {
@@ -1016,7 +1014,7 @@ async function openDebugAlone($: EngineInterface, cur: Current) {
     if ((await ports($).store.get(debugClosedKey(cur.id))) === true) cur.debugDone = true
     const questioned = (await $.ui.panes()).some(p => p.id === QUESTIONS_PANE)
     if (questioned || !wanted() || prompting !== seen) return
-    await openDebug($)
+    await $.ui.open(DEBUG_OPEN)
     cur.debugDone = true
   }).catch(e => uiError(cur, 'open', e))
 }
@@ -1056,6 +1054,22 @@ async function pickTab($: EngineInterface, id: string, tab: string) {
     if (cur?.id === id) await saveState(cur, TAB, tab)
   } catch (err) {
     uiError(current, 'press', err)
+  }
+}
+
+// La risposta di un comando che apre un pannello (§3): lo chiede la persona, quindi il pannello si apre a ogni larghezza.
+// Dopo un errore, in ui_error, undefined: il comando passa sotto. isTextDisplayOnly: la risposta è per la persona e resta
+// fuori dalle richieste al modello (ADR 0006). Non lancia mai.
+async function openAsCommand($: EngineInterface, pane: PaneOpenArgs, text: string) {
+  let where = 'command'
+  try {
+    if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true } as const
+    where = 'open'
+    await $.ui.open(pane)
+    return { text, isTextDisplayOnly: true } as const
+  } catch (err) {
+    uiError(current, where, err)
+    return undefined
   }
 }
 
@@ -1440,20 +1454,7 @@ export const register: Register = (on, opts) => {
     if (person) void debugClosed($)
     return out
   })
-  // /hindsight-debug (§3): lo chiede la persona, quindi il pannello si apre a ogni larghezza, ma senza focus (§12).
-  on('command.run', { command: DEBUG_COMMAND }, async ($, e, next) => {
-    let where = 'command'
-    try {
-      // isTextDisplayOnly: la risposta è per la persona e resta fuori dalle richieste al modello (ADR 0006).
-      if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true }
-      where = 'open'
-      await openDebug($)
-      return { text: DEBUG_OPENED, isTextDisplayOnly: true }
-    } catch (err) {
-      uiError(current, where, err)
-      return next(e)
-    }
-  })
+  on('command.run', { command: DEBUG_COMMAND }, async ($, e, next) => (await openAsCommand($, DEBUG_OPEN, DEBUG_OPENED)) ?? next(e))
   // Pannello delle impostazioni (§13), in sola lettura. I valori del file del progetto sono quelli che la mod usa; dopo un
   // reload, prima di ogni evento, il disegno legge il file da sé. Con la sola lettura della scheda rifiutata il pannello
   // apre Funzioni. picked si legge dopo le attese: un disegno partito prima di un clic non riporta la scheda di prima. Gli
@@ -1490,21 +1491,8 @@ export const register: Register = (on, opts) => {
       return next(e)
     }
   })
-  // /hindsight-impostazioni (§3): lo chiede la persona, quindi il pannello si apre a ogni larghezza, e con il focus: Tab e
-  // Invio scelgono la scheda.
-  on('command.run', { command: SETTINGS_COMMAND }, async ($, e, next) => {
-    let where = 'command'
-    try {
-      // isTextDisplayOnly: la risposta è per la persona e resta fuori dalle richieste al modello (ADR 0006).
-      if ((await $.session.surfaces()).length === 0) return { text: NO_SURFACE, isTextDisplayOnly: true }
-      where = 'open'
-      await $.ui.open({ id: SETTINGS_PANE, title: SETTINGS_TITLE, focus: true })
-      return { text: SETTINGS_OPENED, isTextDisplayOnly: true }
-    } catch (err) {
-      uiError(current, where, err)
-      return next(e)
-    }
-  })
+  // Con il focus (§3): Tab e Invio scelgono la scheda.
+  on('command.run', { command: SETTINGS_COMMAND }, async ($, e, next) => (await openAsCommand($, { id: SETTINGS_PANE, title: SETTINGS_TITLE, focus: true }, SETTINGS_OPENED)) ?? next(e))
   // Guardia di /exit (§11): la risposta senza next(e) tiene aperta la sessione (spike ICH-191 §7), ed è solo per la
   // persona, come quelle dei comandi della mod (ADR 0006).
   on('command.run', { command: EXIT_COMMAND }, async ($, e, next) => {
