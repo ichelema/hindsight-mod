@@ -56,7 +56,8 @@ metadata:
   `memory_id`, `reason` e `restore`, quindi agisce sul bank dello shim. Una POST `/memories` con `async: false` aspetta
   l'estrazione (2 fatti `world` e 5 observation per due item brevi). `DELETE /banks/hsmod-prova-ich501` → 200,
   `deleted_count` 26 (4 documenti).
-- **Backup e ripristino (2026-12-05, ICH-501):** il DB del server è l'istanza pg0 `~/.pg0/instances/hindsight-mcp`
+- **Backup e ripristino (2026-12-05, ICH-501):** il DB del server è l'istanza pg0 `hindsight-mcp`, con i dati in
+  `/mnt/data/home-offload/.pg0/instances/hindsight-mcp/data` dal 2027-01-02 (prima in `~/.pg0`, dove restano i binari)
   (PostgreSQL 18.7, porta 5432). `mise -C $TRINITY_PLUGIN_DIR run db-dump` scrive un dump in formato custom in
   `~/backups/hindsight` (230 MB, file `LATEST`, tiene gli ultimi 5) con le estensioni `btree_gin`, `pg_trgm` e
   `vector`. Il PostgreSQL di sistema non ha `vector`: per un ripristino di prova servono i binari di
