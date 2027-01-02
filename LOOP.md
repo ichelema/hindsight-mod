@@ -95,7 +95,7 @@ Il testo completo, in inglese, è in `loop/prompt.md`. In sintesi:
 
 - **Modalità `auto`:** il classificatore di Claude Code blocca le azioni rischiose; in `-p` un'azione bloccata viene rifiutata e la sessione prosegue.
 - **Regole `deny` in `loop/settings.json`.** Si aggiungono a quelle della configurazione della VPS (`.env`, chiavi SSH) e vietano:
-  - lettura e scrittura di `~/.pg0/` (database di Hindsight) e `~/backups/`;
+  - lettura e scrittura del database di Hindsight (dati in `/mnt/data/home-offload/.pg0/`, anche come `/Dati/home-offload/.pg0/`; binari in `~/.pg0/`) e di `~/backups/`;
   - Edit e Write su Trinity, con `//Dati/AI/Claude/Trinity/**` e `//mnt/data/AI/Claude/Trinity/**`: nelle regole `//` indica un percorso assoluto, `/` uno relativo al file delle impostazioni;
   - `systemctl --user` con `stop`, `disable`, `restart`, `mask`;
   - `git push --force`, `git push --delete`, `git reset --hard`, `git clean`, `git branch -D`, `git worktree prune`;
